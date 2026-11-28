@@ -34,7 +34,7 @@ const shapes = new Map<string, number>();
 const scratched = new Set<string>();
 
 // One post in the feed, Instagram-style: the whole photo (nothing cut off) with rounded corners,
-// then like + comment buttons, the number of likes and the caption. Double-tap the photo to like it.
+// then the like + comment buttons with their numbers, and the caption. Double-tap the photo to like it.
 export function FeedCard({
   post,
   url,
@@ -250,6 +250,7 @@ export function FeedCard({
         <Bouncy
           style={styles.action}
           pressScale={0.85}
+          hitSlop={8}
           onPress={() => {
             if (post.likedByMe) {
               Haptics.selectionAsync();
@@ -260,7 +261,9 @@ export function FeedCard({
             }
             onLike(!post.likedByMe);
           }}
-          accessibilityLabel={post.likedByMe ? 'Unlike' : 'Like'}>
+          accessibilityRole="button"
+          accessibilityLabel={post.likedByMe ? 'Unlike' : 'Like'}
+          accessibilityValue={{ text: likesLabel(post.likeCount) }}>
           <Animated.View style={likeButton.style}>
             <Ionicons
               name={post.likedByMe ? 'heart' : 'heart-outline'}
@@ -268,23 +271,25 @@ export function FeedCard({
               color={post.likedByMe ? colors.pink : colors.text}
             />
           </Animated.View>
+          {/* The numbers sit next to their buttons, the same as on the full-screen photo. */}
+          <Text style={styles.actionCount} maxFontSizeMultiplier={1.3}>
+            {post.likeCount}
+          </Text>
         </Bouncy>
         <Bouncy
           style={styles.action}
           pressScale={0.85}
+          hitSlop={8}
           onPress={() => router.push(`/comments/${post.id}`)}
           accessibilityRole="button"
           accessibilityLabel={commentsLabel(post.commentCount)}
           accessibilityHint="Opens the comments">
           <Ionicons name="chatbubble-outline" size={26} color={colors.text} />
-          {/* How many comments, on every post (0 too), like on the full-screen photo. */}
-          <Text style={styles.actionCount} maxFontSizeMultiplier={1.6}>
+          <Text style={styles.actionCount} maxFontSizeMultiplier={1.3}>
             {post.commentCount}
           </Text>
         </Bouncy>
       </View>
-
-      <Text style={styles.likes}>{post.likeCount === 1 ? '1 like' : `${post.likeCount} likes`}</Text>
 
       {post.peek_stats ? (
         // Your own drop: who peeked (only you see this).
@@ -318,15 +323,14 @@ export function FeedCard({
           {post.caption}
         </Text>
       ) : null}
-      {post.commentCount > 0 ? (
-        <Pressable onPress={() => router.push(`/comments/${post.id}`)}>
-          <Text style={styles.viewComments}>
-            {post.commentCount === 1 ? 'View 1 comment' : `View all ${post.commentCount} comments`}
-          </Text>
-        </Pressable>
-      ) : null}
     </View>
   );
+}
+
+// What a screen reader says with the ♡ button: "No likes yet", "1 like" or "5 likes".
+export function likesLabel(count: number): string {
+  if (count <= 0) return 'No likes yet';
+  return count === 1 ? '1 like' : `${count} likes`;
 }
 
 // What a screen reader says for the 💬 button: "No comments yet", "1 comment" or "5 comments".
@@ -495,18 +499,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
-  likes: {
-    ...font.body,
-    fontWeight: '800',
-  },
   caption: {
     ...font.body,
     lineHeight: 22,
   },
   captionName: {
     fontWeight: '800',
-  },
-  viewComments: {
-    ...font.small,
   },
 });

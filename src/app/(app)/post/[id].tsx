@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
@@ -81,26 +81,31 @@ export default function PostViewer() {
       .catch(() => {});
   }, [posterId, userId, hasVerdict]);
 
-  // Likes and comment count – refreshed when you come back from the comments.
+  // Likes and comment count – refreshed when you come back from the comments. While this screen is on top, a comment
+  // you wrote that finished sending after you closed the comments (a slow signal) makes the 💬 number catch up too.
+  // Only the newest ask counts, so an older answer never puts an older number back.
+  const statsAsk = useRef(0);
   useFocusEffect(
     useCallback(() => {
-      fetchPostStats(userId, id)
-        .then(setStats)
-        .catch(() => {});
-    }, [id, userId]),
-  );
-
-  // A comment you wrote that finished sending after you closed the comments (a slow signal): the 💬 number catches up.
-  useEffect(() => {
-    return onOutboxDone((job) => {
-      if (job.owner !== userId || job.state !== 'sent' || job.what.kind !== 'comment' || job.what.postId !== id) return;
+      const ask = ++statsAsk.current;
       fetchPostStats(userId, id)
         .then((fresh) => {
-          if (fresh) setStats((shown) => (shown ? { ...shown, commentCount: fresh.commentCount } : fresh));
+          if (ask === statsAsk.current) setStats(fresh);
         })
         .catch(() => {});
-    });
-  }, [id, userId]);
+      return onOutboxDone((job) => {
+        if (job.owner !== userId || job.state !== 'sent' || job.what.kind !== 'comment' || job.what.postId !== id) return;
+        const again = ++statsAsk.current;
+        fetchPostStats(userId, id)
+          .then((fresh) => {
+            if (!fresh || again !== statsAsk.current) return;
+            // Only the comment number: a like you just tapped stays as it is.
+            setStats((shown) => (shown ? { ...shown, commentCount: fresh.commentCount } : fresh));
+          })
+          .catch(() => {});
+      });
+    }, [id, userId]),
+  );
 
   async function toggleLike() {
     if (!stats) return;
@@ -117,7 +122,8 @@ export default function PostViewer() {
     try {
       await setLiked(userId, id, liked);
     } catch {
-      setStats(before);
+      // Undo the like only (the comment number may have changed meanwhile).
+      setStats((shown) => (shown ? { ...shown, likedByMe: before.likedByMe, likeCount: before.likeCount } : shown));
     }
   }
 

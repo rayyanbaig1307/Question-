@@ -267,7 +267,8 @@ function dropSendingSwitch(start) {
   const listeners = new Set();
   return {
     set(next) { sending = next; listeners.forEach((listener) => listener()); },
-    mock: { useDropSending: () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => sending) },
+    // (Home also listens for finished comments – nothing finishes here.)
+    mock: { onOutboxDone: () => () => {}, useDropSending: () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => sending) },
   };
 }
 

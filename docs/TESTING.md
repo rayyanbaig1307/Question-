@@ -211,7 +211,11 @@ You need **two accounts that are friends** (step 5).
 2. Swipe to the **Stories** page and scroll down past the stories → the **Feed** shows posts from you and your
    friends, newest first. Pull down to refresh; keep scrolling to load older posts.
 3. **Double-tap a photo** → a big pink ❤️ pops up and the post is liked. Tap the ❤️ under it to unlike/like.
-4. Tap the 💬 → **Comments**. Write one and tap the pink **↑**. Go back – the comment count went up.
+   Under every post the number of likes sits next to the ❤️ and the number of comments next to the 💬 – **0 too**
+   (since 28 Nov: the same as the full-screen photo; the old "N likes" and "View all N comments" lines are gone).
+4. Tap the 💬 → **Comments**. Write one and tap the pink **↑**. Go back – the number next to the 💬 went up.
+   On a weak signal (or Airplane mode, then back on), close the comments while your comment still says
+   "Sending…": once it's in, the number on Home goes up by itself.
 5. Press and hold a comment:
    - your own comment → **Delete comment**
    - someone else's → **Report comment** (and if it's on *your* post you can delete it too)

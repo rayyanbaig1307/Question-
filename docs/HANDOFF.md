@@ -37,6 +37,20 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## Comment count under every post (28 Nov, owner: "it should show number of comments under each post")
+
+- **What changed:** under every Home post the like number sits next to the ♡ and the comment number next to the 💬,
+  0 too – the same as the full-screen photo. The separate "N likes" and "View all N comments" lines are gone (they
+  said the same numbers again; a screenshot review picked this layout). Both buttons got `hitSlop` 8 and screen
+  reader words ("No comments yet" / "1 comment" / "5 comments"; the heart says its likes as its value).
+- **Keeping it right:** coming back from the comments already loaded Home (and the full-screen photo) again. New: a
+  comment that finishes sending after you closed the comments makes the number go up – Home asks only while it's
+  on screen and only for posts it shows; the full-screen photo only while it's on top. An older answer never puts
+  an older number back (newest ask wins; a feed page from a load that started earlier keeps the fresh number), and
+  a failed like on the full-screen photo undoes only the like.
+- **Files:** `src/components/FeedCard.tsx` (`likesLabel`, `commentsLabel`), `src/components/home/HomePage.tsx`,
+  `src/app/(app)/post/[id].tsx`; tests in `tests/frontend/comment-count.test.cjs`. JS only. TESTING Step 8.
+
 ## Look-and-feel fixes for Down now, Pull up, Plans and polls (28 Nov – NOT live, not committed or pushed)
 
 A second review (screenshots of the web build and the map) found ~50 small things in how the four new features look

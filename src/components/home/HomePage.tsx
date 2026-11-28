@@ -58,12 +58,49 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
   // Friends who are live right now 🔴 (only on downloads that can open a live).
   const [lives, setLives] = useState<FriendLive[]>([]);
 
+  // 💬 A comment you wrote that finished sending after you closed the comments (a slow signal): the number on its post
+  // catches up. Only while Home is on screen (coming back to Home loads everything again anyway) and only for posts
+  // Home shows. An older answer never replaces a newer one: each post remembers its newest ask, and a feed load that
+  // started before a fresh number was asked for keeps that fresh number.
+  const shownIds = useRef(new Set<string>());
+  useEffect(() => {
+    shownIds.current = new Set((posts ?? []).map((post) => post.id));
+  }, [posts]);
+  const latestAsk = useRef(new Map<string, number>());
+  const askCount = useRef(0);
+  const freshComments = useRef(new Map<string, { count: number; askedAt: number }>());
+  useEffect(() => {
+    if (!visible) return;
+    return onOutboxDone((job) => {
+      if (job.owner !== userId || job.state !== 'sent' || job.what.kind !== 'comment') return;
+      const postId = job.what.postId;
+      if (!shownIds.current.has(postId)) return;
+      const ask = ++askCount.current;
+      const askedAt = Date.now();
+      latestAsk.current.set(postId, ask);
+      fetchPostStats(userId, postId)
+        .then((stats) => {
+          if (!stats || latestAsk.current.get(postId) !== ask) return;
+          freshComments.current.set(postId, { count: stats.commentCount, askedAt });
+          setPosts((current) => current?.map((p) => (p.id === postId ? { ...p, commentCount: stats.commentCount } : p)) ?? null);
+        })
+        .catch(() => {});
+    });
+  }, [visible, userId]);
+  // A page of posts from a load that started at `startedAt`: a comment number asked for then or later is newer.
+  const keepFreshCounts = (page: DiscoverPost[], startedAt: number) =>
+    page.map((post) => {
+      const fresh = freshComments.current.get(post.id);
+      return fresh && fresh.askedAt >= startedAt ? { ...post, commentCount: fresh.count } : post;
+    });
+
   // Loads everything on Home. Each part shows the moment it arrives: the posts never wait for the stories, your
   // drops, the Guess Who number or the lives (before, the slowest of them held up all the others). `current()` says
   // whether this load still counts (Home may have been left meanwhile). Resolves once every part is done.
   const loadAll = useCallback(
     (current: () => boolean) => {
       const ticket = storyRingsTicket();
+      const startedAt = Date.now();
       const stories = fetchStoryRings(userId)
         .then((loaded) => {
           // The same list gives the rings on profile pictures everywhere else.
@@ -80,7 +117,7 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
       const feed = fetchDiscover(userId)
         .then((page) => {
           if (!current()) return;
-          setPosts(page.posts);
+          setPosts(keepFreshCounts(page.posts, startedAt));
           setNext(page.next);
         })
         .catch((error) => {
@@ -172,8 +209,10 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
     if (!posts || !next || loadingMore) return;
     setLoadingMore(true);
     try {
+      const startedAt = Date.now();
       const page = await fetchDiscover(userId, next);
-      setPosts([...posts, ...page.posts.filter((post) => !posts.some((p) => p.id === post.id))]);
+      const fresh = keepFreshCounts(page.posts, startedAt);
+      setPosts([...posts, ...fresh.filter((post) => !posts.some((p) => p.id === post.id))]);
       setNext(page.next);
     } catch (error) {
       console.warn('Could not load more posts', error);
@@ -181,21 +220,6 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
       setLoadingMore(false);
     }
   }
-
-  // A comment you wrote that finished sending after you closed the comments (a slow signal): the 💬 number on its
-  // post catches up. (Coming back from the comments loads Home again anyway.)
-  useEffect(() => {
-    return onOutboxDone((job) => {
-      if (job.owner !== userId || job.state !== 'sent' || job.what.kind !== 'comment') return;
-      const postId = job.what.postId;
-      fetchPostStats(userId, postId)
-        .then((stats) => {
-          if (!stats) return;
-          setPosts((current) => current?.map((p) => (p.id === postId ? { ...p, commentCount: stats.commentCount } : p)) ?? null);
-        })
-        .catch(() => {});
-    });
-  }, [userId]);
 
   const updatePost = (id: string, change: (post: DiscoverPost) => DiscoverPost) =>
     setPosts((current) => current?.map((post) => (post.id === id ? change(post) : post)) ?? null);
