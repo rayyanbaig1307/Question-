@@ -10,7 +10,13 @@ import { colors, font, radius, space } from '@/theme';
 
 // One person in a list: picture, name, @username (tap → their profile), and a button on the right.
 // The picture shows their story ring (tap → their story), unless `plain` (lists inside a sheet).
-export function PersonRow({ person, right, plain = false }: { person: Profile; right?: ReactNode; plain?: boolean }) {
+// `status`: a short green line under the @username, like "🟢 Down now · 45m left".
+export function PersonRow({ person, right, plain = false, status }: {
+  person: Profile;
+  right?: ReactNode;
+  plain?: boolean;
+  status?: string;
+}) {
   return (
     <View style={styles.row}>
       <Pressable
@@ -32,6 +38,11 @@ export function PersonRow({ person, right, plain = false }: { person: Profile; r
           <Text style={styles.username} numberOfLines={1}>
             @{person.username}
           </Text>
+          {status ? (
+            <Text style={styles.status} numberOfLines={1}>
+              {status}
+            </Text>
+          ) : null}
         </View>
       </Pressable>
       {right}
@@ -69,5 +80,10 @@ const styles = StyleSheet.create({
   },
   username: {
     ...font.small,
+  },
+  status: {
+    ...font.small,
+    color: colors.green,
+    fontWeight: '800',
   },
 });

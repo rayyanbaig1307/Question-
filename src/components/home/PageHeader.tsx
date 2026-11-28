@@ -1,17 +1,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Wordmark } from '@/components/Wordmark';
 import { colors, font, space, pageBackground } from '@/theme';
 
-// Top bar for the Chat and Home pages: a title (or the Peekaboo logo) in the middle, and the 🔔 Inbox bell on
-// the left, with a red number (and a pink ring) when something new is waiting. Your profile is on the Camera
-// screen's top bar. (No camera button here: the bottom bar has one.)
-export function PageHeader({ title, logo = false, inbox }: {
+// Top bar for the Chat and Home pages: a title (or the Peekaboo logo) in the middle, the 🔔 Inbox bell on the
+// left, with a red number (and a pink ring) when something new is waiting, and on the right whatever the page
+// puts there (`right` – Home's 🙋 Down now button). Your profile is on the Camera screen's top bar. (No camera
+// button here: the bottom bar has one.)
+export function PageHeader({ title, logo = false, inbox, right }: {
   title?: string;
   logo?: boolean;
   inbox?: { count: number; onPress: () => void };
+  right?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
 
@@ -42,8 +45,8 @@ export function PageHeader({ title, logo = false, inbox }: {
       ) : (
         <Text style={styles.title}>{title}</Text>
       )}
-      {/* An empty space the same width as the left side, so the title stays in the middle. */}
-      <View style={styles.side} />
+      {/* The right side is the same width as the left side, so the title stays in the middle. */}
+      <View style={[styles.side, styles.right]}>{right}</View>
     </View>
   );
 }
@@ -59,6 +62,9 @@ const styles = StyleSheet.create({
   side: {
     width: 48,
     paddingTop: space.sm,
+  },
+  right: {
+    alignItems: 'flex-end',
   },
   bell: {
     width: 40,

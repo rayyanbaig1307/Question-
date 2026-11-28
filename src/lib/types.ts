@@ -70,6 +70,16 @@ export type Story = MediaFields & {
   expires_at: string;
 };
 
+// Down now 🟢 (20270104000000_down_now.sql): a friend (or you) is free to hang out until `until`.
+// The server sets the times and never sends one that has ended. `id` is new each time it's turned on.
+// The app only asks for id, user_id and until.
+export type DownNow = {
+  id: string;
+  user_id: string;
+  until: string;
+  started_at?: string;
+};
+
 export type ReportContentType =
   | 'user'
   | 'post'

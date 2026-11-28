@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { IconButton } from '@/components/IconButton';
 import { SafeEdge } from '@/components/SafeEdge';
 import { useMe } from '@/lib/auth';
+import { downLabel, refreshDownNow, useDownNow } from '@/lib/downNow';
 import { fetchMapLocations, type FriendLocation } from '@/lib/location';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
@@ -13,10 +14,12 @@ import { colors, font, radius, space } from '@/theme';
 // The friend map, for the web version of the app.
 // The real map (map.tsx) uses the phone's own map, which a web browser doesn't have – loading it in a
 // browser crashes the app. Here we show the same friends as a simple list instead.
-// Turning your own sharing on or off is done in the phone app.
+// Turning your own sharing on or off is done in the phone app. Friends who are down now 🟢 say so (read only).
 export default function FriendMapWeb() {
   const { userId } = useMe();
   const [spots, setSpots] = useState<FriendLocation[] | null>(null);
+  // (Loaded below each time the page opens.)
+  const down = useDownNow(userId, false);
 
   useFocusEffect(
     useCallback(() => {
@@ -24,10 +27,11 @@ export default function FriendMapWeb() {
       fetchMapLocations()
         .then((found) => !cancelled && setSpots(found))
         .catch(() => !cancelled && setSpots((current) => current ?? []));
+      void refreshDownNow(userId, true);
       return () => {
         cancelled = true;
       };
-    }, []),
+    }, [userId]),
   );
 
   const friends = (spots ?? []).filter((spot) => spot.user_id !== userId);
@@ -51,6 +55,7 @@ export default function FriendMapWeb() {
         </Text>
         {friends.map((spot) => {
           const name = spot.profile?.display_name || spot.profile?.username || 'Friend';
+          const until = down.friends.get(spot.user_id);
           return (
             <Pressable
               key={spot.user_id}
@@ -64,6 +69,7 @@ export default function FriendMapWeb() {
                   {name}
                 </Text>
                 <Text style={styles.rowTime}>{timeAgo(spot.updated_at)}</Text>
+                {until ? <Text style={styles.rowDown}>{downLabel(until)}</Text> : null}
               </View>
             </Pressable>
           );
@@ -131,5 +137,11 @@ const styles = StyleSheet.create({
   rowTime: {
     ...font.small,
     fontSize: 12,
+  },
+  rowDown: {
+    ...font.small,
+    fontSize: 12,
+    color: colors.green,
+    fontWeight: '800',
   },
 });

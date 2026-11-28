@@ -3,12 +3,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { DownNowRow } from '@/components/DownNow';
 import { EmptyState } from '@/components/EmptyState';
 import { FriendButton } from '@/components/FriendButton';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useMe } from '@/lib/auth';
+import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
 import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
 import { inviteFriends } from '@/lib/invite';
 import { supabase } from '@/lib/supabase';
@@ -24,6 +26,8 @@ export default function Friends() {
   const [links, setLinks] = useState<FriendLink[] | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ query: string; people: Profile[] } | null>(null);
+  // Down now 🟢: which friends are free to hang out right now (nothing at all until the server has it).
+  const down = useDownNow(userId);
 
   // Each load gets a number, so an answer that comes in after a newer one is already on screen is left out (it may
   // be from before a change).
@@ -44,10 +48,11 @@ export default function Friends() {
   }, [userId]);
 
   // Load when the screen opens, and again whenever a request arrives or changes. (That reload asks the server again:
-  // it never reuses a load that started before the change.)
+  // it never reuses a load that started before the change.) Down now listens on a channel of its own.
   useFocusEffect(
     useCallback(() => {
       loadLinks();
+      const stopDown = listenForDownNow(userId);
       const channel = supabase
         .channel(`friends-screen-${userId}-${++friendsListener}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => {
@@ -56,6 +61,7 @@ export default function Friends() {
         })
         .subscribe();
       return () => {
+        stopDown();
         supabase.removeChannel(channel);
       };
     }, [loadLinks, userId]),
@@ -77,6 +83,10 @@ export default function Friends() {
   const received = all.filter((link) => link.status === 'pending' && link.addressee_id === userId);
   const sent = all.filter((link) => link.status === 'pending' && link.requester_id === userId);
   const friends = all.filter((link) => link.status === 'accepted');
+  // Friends who are down now go first (each keeps its place otherwise).
+  const isDown = (link: FriendLink) => down.friends.has(otherPerson(link, userId)?.id ?? '');
+  const downFriends = friends.filter(isDown);
+  const otherFriends = friends.filter((link) => !isDown(link));
 
   const relationWith = (personId: string) =>
     relationFrom(
@@ -84,13 +94,16 @@ export default function Friends() {
       userId,
     );
 
-  const renderLink = (link: FriendLink) => {
+  // `withStatus`: show "🟢 Down now · 45m left" under a friend who is down (only in My friends).
+  const renderLink = (link: FriendLink, withStatus = false) => {
     const person = otherPerson(link, userId);
     if (!person) return null;
+    const until = withStatus ? down.friends.get(person.id) : undefined;
     return (
       <PersonRow
         key={link.id}
         person={person}
+        status={until ? downLabel(until) : undefined}
         right={<FriendButton person={person} relation={relationFrom(link, userId)} onChanged={loadLinks} small />}
       />
     );
@@ -148,15 +161,20 @@ export default function Friends() {
           </EmptyState>
         ) : (
           <>
+            {/* Down now 🟢: tell your friends you're free right now. */}
+            <DownNowRow />
             {/* Invite friends: share your username, or type a friend's code. */}
             <Button title="Invite friends" icon="paper-plane" onPress={() => router.push('/invite')} />
             {received.length > 0 ? (
-              <Section title={`Friend requests (${received.length})`}>{received.map(renderLink)}</Section>
+              <Section title={`Friend requests (${received.length})`}>{received.map((link) => renderLink(link))}</Section>
             ) : null}
             {friends.length > 0 ? (
-              <Section title={`My friends (${friends.length})`}>{friends.map(renderLink)}</Section>
+              <Section title={`My friends (${friends.length})`}>
+                {downFriends.map((link) => renderLink(link, true))}
+                {otherFriends.map((link) => renderLink(link))}
+              </Section>
             ) : null}
-            {sent.length > 0 ? <Section title="Waiting for them">{sent.map(renderLink)}</Section> : null}
+            {sent.length > 0 ? <Section title="Waiting for them">{sent.map((link) => renderLink(link))}</Section> : null}
           </>
         )}
       </ScrollView>

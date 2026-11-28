@@ -215,9 +215,9 @@ describe('legal documents', () => {
     expect(file('src/lib/legal.ts')).toContain("LIVE_RULES_VERSION = '2026-11-20'");
     expect(file('src/lib/legal.ts')).toContain("DARE_RULES_VERSION = '2026-10-31'");
 
-    // Privacy: the new date (22 Nov: the public chat), LiveKit as a provider and in the short version, and how long
-    // live data is kept.
-    expect(effectiveDate(privacy)).toBe('2026-11-22');
+    // Privacy: the newest date (27 Nov: Down now; before that 22 Nov, the public chat), LiveKit as a provider and in
+    // the short version, and how long live data is kept.
+    expect(effectiveDate(privacy)).toBe('2026-11-27');
     const livekit = privacy.split('\n').find((line) => line.startsWith('| **LiveKit, Inc.**'));
     expect(livekit).toContain("doesn't keep the video or sound");
     expect(livekit).toContain('your Peekaboo user ID (a random code)');
@@ -357,6 +357,44 @@ describe('legal documents', () => {
     // A repeat report does nothing.
     expect(sql).toContain('create trigger reports_once_public_chat before insert on public.reports');
     expect(ugc).toContain("reporting the same thing twice doesn't count (or push) twice");
+  });
+
+  // Down now 🟢 (27 Nov): the documents must say what supabase/migrations/20270104000000_down_now.sql really does –
+  // friends only (the lives rule: also not older one-tap adds an under-18 never said yes to), 1 hour, 10 turn-ons an
+  // hour, and nothing on the map in ghost mode (the map only shows people who share their location). Every list of
+  // what a friend can see includes it. TERMS_VERSION stays.
+  it('Down now: the documents match the server rules', () => {
+    const sql = file('supabase/migrations/20270104000000_down_now.sql');
+    expect(sql).toContain("until <= started_at + interval '1 hour'");
+    expect(sql).toContain("now() + interval '1 hour'");
+    expect(sql).toContain('if used > 10 then');
+    expect(sql).toContain('using (until > now() and private.can_see_down_now(user_id));');
+    expect(sql).toContain('select coalesce(owner = auth.uid() or private.live_friends(owner, auth.uid()), false);');
+    expect(sql).toContain("delete from private.down_now_turn_ons t where t.since <= now() - interval '1 hour';");
+    expect(sql).toContain("'peekaboo-down-now-tidy', '23 * * * *'");
+    expect(sql).toContain('references public.profiles (id) on delete cascade');
+    expect(sql).toContain('references auth.users (id) on delete cascade');
+    expect(sql).not.toMatch(/send_push/);
+
+    expect(effectiveDate(privacy)).toBe('2026-11-27');
+    expect(privacy).toContain('| **Down now** | Whether you turned on "Down now" (free to hang out right now) and when it turns off by itself, plus a count of how often you turned it on in the last hour. | To show your friends you\'re free, and to stop misuse. | Contract |');
+    expect(privacy).toContain("- **Down now:** only your friends see it – in their friends list, and on the friend map next to your spot (only while your location sharing is on; with ghost mode on it doesn't show on the map). It turns off by itself after 1 hour, or when you turn it off. People you've blocked, or who blocked you, never see it. If you're under 18, friends who added you in one tap before friend requests needed your OK don't see it either.");
+    // The lists of what friends (and instant friends from the public chat) can see.
+    expect(privacy).toContain("Friends can chat with you, see your stories, see when you're Down now and, while your sharing is on, your place on the friend map.");
+    for (const doc of [privacy, guidelines]) {
+      expect(doc).toContain("– then they can message you, see your stories, see when you're Down now and, while your location sharing is on, your place on the friend map.");
+    }
+    expect(privacy).toContain('| Down now | Deleted when you turn it off. If it turns off by itself after 1 hour, deleted within about an hour after that. The count of how often you turned it on is deleted within about 2 hours. Both are deleted with your account. |');
+    expect(guidelines).toContain("Don't use the friend map, Down now, profile views, story views or screenshot alerts to follow, pressure or scare someone.");
+    expect(checklist).toContain('**Down now status** (free to hang out, 27 Nov)');
+    expect(checklist).toContain('✅ Privacy Policy (27 Nov 2026)');
+    expect(file('website/privacy.html')).toContain('<strong>Down now:</strong> only your friends see it');
+    // The app says the same: 1 hour, and the server's limit.
+    expect(file('src/components/DownNow.tsx')).toContain("Tell your friends you're free for the next hour.");
+    expect(file('src/components/DownNow.tsx')).toContain('Your friends can see it for 1 hour.');
+    expect(file('src/lib/downNow.ts')).toContain('export const DOWN_NOW_LIMIT = 10;');
+    // No new Terms to agree to.
+    expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
   });
 
   it('the README is up to date for a paid app on Cloudflare Pages', () => {

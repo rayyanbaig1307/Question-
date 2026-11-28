@@ -1,14 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import { Alert, Linking, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import MapView, { Marker, type LatLng } from 'react-native-maps';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
+import { DownNowRow } from '@/components/DownNow';
 import { IconButton } from '@/components/IconButton';
 import { useOverlays } from '@/components/Overlays';
 import { SafeEdge } from '@/components/SafeEdge';
 import { useMe } from '@/lib/auth';
+import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
 import { friendlyError } from '@/lib/errors';
 import { fetchMapLocations, setLocationSharing, type FriendLocation } from '@/lib/location';
 import { supabase } from '@/lib/supabase';
@@ -20,15 +22,34 @@ let mapListener = 0;
 
 const WHOLE_WORLD = { latitude: 25, longitude: 0, latitudeDelta: 120, longitudeDelta: 120 };
 
+// Zooming so everyone fits keeps them clear of the card at the bottom: the card's height (with the space around it),
+// plus room for a bubble and its name tag, and never less than before Down now made the card taller.
+const LEAST_ROOM_AT_BOTTOM = 260;
+const BUBBLE_ROOM = 80;
+const roomAtBottom = (cardArea: number) => Math.max(LEAST_ROOM_AT_BOTTOM, cardArea + BUBBLE_ROOM);
+// The card got at least this much taller after the first zoom (Down now's row came in a moment later): zoom again.
+const GREW_A_LOT = 40;
+
+function fitEveryone(map: MapView | null, points: LatLng[], bottom: number) {
+  map?.fitToCoordinates(points, { edgePadding: { top: 160, right: 80, bottom, left: 80 }, animated: true });
+}
+
 // The friend map: see friends who share their location. You stay hidden unless you turn sharing on.
+// Friends who are down now 🟢 get a green ring. (Ghost mode means no spot on the map at all, so a friend who is down
+// but hidden never shows here – only in the friends list.)
 export default function FriendMap() {
   const { userId, profile, setProfile } = useMe();
   const { showToast } = useOverlays();
   const mapRef = useRef<MapView>(null);
   const zoomedIn = useRef(false);
+  // How tall the card at the bottom is (with the space around it), and the last zoom: who it fitted, how much room it
+  // left at the bottom, and whether it was already done again once because the card grew.
+  const cardArea = useRef(0);
+  const lastFit = useRef<{ points: LatLng[]; bottom: number; again: boolean } | null>(null);
   const [spots, setSpots] = useState<FriendLocation[] | null>(null);
   const [busy, setBusy] = useState(false);
   const sharing = profile?.location_sharing ?? false;
+  const down = useDownNow(userId);
 
   const load = useCallback(() => {
     fetchMapLocations()
@@ -37,28 +58,42 @@ export default function FriendMap() {
         // The first time, zoom so everyone fits on screen.
         if (!zoomedIn.current && found.length > 0) {
           zoomedIn.current = true;
-          mapRef.current?.fitToCoordinates(
-            found.map((spot) => ({ latitude: spot.latitude, longitude: spot.longitude })),
-            { edgePadding: { top: 160, right: 80, bottom: 260, left: 80 }, animated: true },
-          );
+          const points = found.map((spot) => ({ latitude: spot.latitude, longitude: spot.longitude }));
+          const bottom = roomAtBottom(cardArea.current);
+          lastFit.current = { points, bottom, again: false };
+          fitEveryone(mapRef.current, points, bottom);
         }
       })
       .catch(() => setSpots((current) => current ?? []));
   }, []);
 
-  // Load now, and move friends around live when they update their spot.
+  // Load now, and move friends around live when they update their spot. Down now listens on a channel of its own.
   useFocusEffect(
     useCallback(() => {
       load();
+      const stopDown = listenForDownNow(userId);
       const channel = supabase
         .channel(`map-${userId}-${++mapListener}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'locations' }, load)
         .subscribe();
       return () => {
+        stopDown();
         supabase.removeChannel(channel);
       };
     }, [load, userId]),
   );
+
+  // The card was drawn (or changed size). If it grew a lot after the first zoom, zoom once more so nobody is hidden
+  // under it.
+  function cardLaidOut(event: LayoutChangeEvent) {
+    cardArea.current = event.nativeEvent.layout.height;
+    const last = lastFit.current;
+    const bottom = roomAtBottom(cardArea.current);
+    if (last && !last.again && bottom >= last.bottom + GREW_A_LOT) {
+      lastFit.current = { points: last.points, bottom, again: true };
+      fitEveryone(mapRef.current, last.points, bottom);
+    }
+  }
 
   async function toggleSharing() {
     setBusy(true);
@@ -86,7 +121,11 @@ export default function FriendMap() {
     }
   }
 
-  const friendsOnMap = (spots ?? []).filter((spot) => spot.user_id !== userId).length;
+  const friendSpots = (spots ?? []).filter((spot) => spot.user_id !== userId);
+  const friendsOnMap = friendSpots.length;
+  // Friends on the map who are down now.
+  const downOnMap = friendSpots.filter((spot) => down.friends.has(spot.user_id)).length;
+  const sharingText = friendsOnMap === 1 ? '1 friend sharing' : `${friendsOnMap} friends sharing`;
 
   return (
     <View style={styles.fill}>
@@ -100,6 +139,7 @@ export default function FriendMap() {
         {(spots ?? []).map((spot) => {
           const isMe = spot.user_id === userId;
           const name = isMe ? 'You' : spot.profile?.display_name || spot.profile?.username || 'Friend';
+          const until = isMe ? down.mine : down.friends.get(spot.user_id);
           return (
             <Marker
               key={spot.user_id}
@@ -107,7 +147,7 @@ export default function FriendMap() {
               anchor={{ x: 0.5, y: 0.5 }}
               onPress={() => !isMe && router.push(`/profile/${spot.user_id}`)}>
               <View style={styles.marker}>
-                <View style={[styles.markerRing, isMe && styles.markerRingMe]}>
+                <View style={[styles.markerRing, isMe && styles.markerRingMe, until ? styles.markerRingDown : null]}>
                   <Avatar path={spot.profile?.avatar_path} name={name} size={44} />
                 </View>
                 <View style={styles.label}>
@@ -115,6 +155,11 @@ export default function FriendMap() {
                     {name}
                   </Text>
                   <Text style={styles.labelTime}>{timeAgo(spot.updated_at)}</Text>
+                  {until ? (
+                    <Text style={styles.labelDown} numberOfLines={1}>
+                      {downLabel(until, true)}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
             </Marker>
@@ -127,14 +172,16 @@ export default function FriendMap() {
         <View style={styles.titlePill}>
           <Text style={styles.title}>Friend Map</Text>
           <Text style={styles.subtitle}>
-            {spots === null ? 'Loading…' : friendsOnMap === 1 ? '1 friend sharing' : `${friendsOnMap} friends sharing`}
+            {spots === null ? 'Loading…' : downOnMap > 0 ? `${sharingText} · ${downOnMap} down now` : sharingText}
           </Text>
         </View>
         <View style={styles.topSpacer} />
       </SafeEdge>
 
-      <SafeEdge edge="bottom" style={styles.bottom} pointerEvents="box-none">
+      <SafeEdge edge="bottom" style={styles.bottom} pointerEvents="box-none" onLayout={cardLaidOut}>
         <View style={styles.card}>
+          {/* Down now 🟢 (hidden until the server has it). */}
+          <DownNowRow hiddenOnMap={!sharing} />
           <Pressable style={styles.cardRow} onPress={toggleSharing} disabled={busy}>
             <Text style={styles.cardEmoji}>{sharing ? '👀' : '🙈'}</Text>
             <View style={styles.cardText}>
@@ -175,6 +222,10 @@ const styles = StyleSheet.create({
   markerRingMe: {
     backgroundColor: colors.pink,
   },
+  // Down now 🟢
+  markerRingDown: {
+    backgroundColor: colors.green,
+  },
   label: {
     marginTop: 4,
     backgroundColor: colors.overlayStrong,
@@ -193,6 +244,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 10,
     fontWeight: '600',
+  },
+  labelDown: {
+    color: colors.green,
+    fontSize: 10,
+    fontWeight: '800',
   },
   top: {
     position: 'absolute',

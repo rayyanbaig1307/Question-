@@ -108,6 +108,23 @@ it.each([
   expect(body(compiledText(withoutOptOut, file), name)).toMatch(/_compilerRuntime\.c\)\(/);
 });
 
+// Down now 🟢: the row and the Home button say how many minutes are left ("45m left"). That changes with the clock,
+// not with anything React can see (your own end time stays the same for the whole hour), so with the compiler's
+// memory the row said "59m left" for the whole hour and then suddenly went off. Both opt out with 'use no memo'.
+// This also checks the compiler WOULD memoise them without it (otherwise "not memoised" would prove nothing).
+it.each(['DownNowRow', 'DownNowButton'])('src/components/DownNow.tsx %s is not memoised by the React Compiler', (name) => {
+  const file = 'src/components/DownNow.tsx';
+  expect(body(compiled(file), name)).not.toMatch(/_compilerRuntime\.c\)\(/);
+  const source = readFileSync(file, 'utf8');
+  const start = source.indexOf(`export function ${name}(`);
+  expect(start).toBeGreaterThan(-1);
+  // The first line inside the component.
+  const firstLine = source.slice(source.indexOf(') {\n', start) + 4).split('\n')[0];
+  expect(firstLine.trim(), `${name} starts with the 'use no memo' line`).toBe("'use no memo';");
+  const withoutOptOut = source.replace(/^\s*['"]use no memo['"];?\s*$/gm, '');
+  expect(body(compiledText(withoutOptOut, file), name)).toMatch(/_compilerRuntime\.c\)\(/);
+});
+
 // SoftGlowCamera draws a custom look's Overlay and CameraWrap (section "custom" in SoftGlowCamera.tsx). Each must be
 // made once, at the top of its file: a component made inside another component is a brand-new component on every
 // redraw, so React would throw its drawing away and start again each time (and the compiler can't help).

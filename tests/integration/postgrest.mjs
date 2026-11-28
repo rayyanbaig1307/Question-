@@ -820,6 +820,46 @@ try {
       await sameIdTwice('comments', { id: crypto.randomUUID(), post_id: post, user_id: users[0], body: 'outbox comment' });
     });
   }
+  // 🟢 Down now (supabase/migrations/20270104000000_down_now.sql) over real HTTP/JWT/RLS: users[20] turns it on,
+  // users[21] (a friend) sees it, users[22] (not a friend) doesn't, nobody can write the table directly, and the
+  // friend map's own query (src/lib/location.ts) still works next to it.
+  if (!original) {
+    await check('Down now over HTTP: on and off through the function, only a friend sees it, no direct writes', async () => {
+      await friend(db, users[20], users[21]);
+      const turn = (user, on, expected) => request('rpc/set_down_now', { user, method: 'POST', body: { turn_on: on, expected_user_id: expected } });
+      const read = (user) => request('down_now?select=id,user_id,until', { user });
+      const on = await turn(20, true, users[20]);
+      assert.equal(on.status, 200, JSON.stringify(on.data));
+      assert.equal(typeof on.data, 'string');
+      assert.ok(Date.parse(on.data) > Date.now() + 59 * 60 * 1000 && Date.parse(on.data) <= Date.now() + 61 * 60 * 1000, on.data);
+      const friendView = await read(21);
+      assert.equal(friendView.status, 200);
+      assert.deepEqual(friendView.data.map((row) => row.user_id), [users[20]]);
+      assert.deepEqual(Object.keys(friendView.data[0]).sort(), ['id', 'until', 'user_id']);
+      assert.equal(Date.parse(friendView.data[0].until), Date.parse(on.data));
+      const stranger = await read(22);
+      assert.equal(stranger.status, 200); assert.deepEqual(stranger.data, []);
+      // Visitors get nothing at all.
+      assert.equal((await read(null)).status, 401);
+      assert.equal((await turn(null, true, users[20])).status, 401);
+      // Writing the table directly is refused (only the function writes it).
+      const forged = await request('down_now', { user: 22, method: 'POST', body: { user_id: users[22], until: new Date(Date.now() + 3_600_000).toISOString() } });
+      assert.ok([401, 403].includes(forged.status), `${forged.status} ${JSON.stringify(forged.data)}`);
+      const stretched = await request(`down_now?user_id=eq.${users[20]}`, { user: 20, method: 'PATCH', body: { until: new Date(Date.now() + 86_400_000).toISOString() } });
+      assert.ok([401, 403].includes(stretched.status), `${stretched.status} ${JSON.stringify(stretched.data)}`);
+      // Another account's screen can't change it.
+      const wrong = await turn(21, false, users[20]);
+      assert.equal(wrong.status, 400); assert.equal(wrong.data.message, 'Your login has changed - please try again');
+      assert.equal((await read(21)).data.length, 1);
+      // Off: gone for the friend at once.
+      const off = await turn(20, false, users[20]);
+      assert.equal(off.status, 200); assert.equal(off.data, null);
+      assert.deepEqual((await read(21)).data, []);
+      // The friend map's query is unchanged and still works.
+      const map = await request('locations?select=*,profile:profiles!locations_user_id_fkey(*)', { user: 21 });
+      assert.equal(map.status, 200, JSON.stringify(map.data));
+    });
+  }
   // ⚡ Home's feed (src/lib/feed.ts): your friends' ids from a light request, then the posts with YOUR like inside
   // (`my_like:likes(user_id)` filtered with `my_like.user_id=eq.<you>`), so no separate likes request is needed.
   // Through the app's own fetchDiscover and supabase-js, over real HTTP/JWT/RLS.

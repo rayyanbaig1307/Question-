@@ -133,6 +133,17 @@ Database (PGlite, part of `npm test`):
   apps see the room exactly as before (photos only, same query, same slow mode and reports),
   `prepare_report` keeps its public photo and live lines, the new helpers can't be run by app users, and running
   the migration twice changes nothing.
+- `down-now.test.mjs` (`20270104000000_down_now.sql`, Down now 🟢, 27 Nov): turning it on gives exactly 1 hour, set by
+  the server (even a direct insert of more than an hour is refused); app users can't write the table and visitors
+  can't read it; you and your friends see it, strangers, pending requests and blocks (either way) don't, and it's
+  gone at once after a block or unfriending; an adult's request to a teen stays pending (nothing seen) until the teen
+  accepts, and an older one-tap add a teen never said yes to (`private.live_unconfirmed_friends`) never sees the
+  teen's (the lives rule), also in ghost mode; an ended one is never returned; "on" while on keeps the same row and hour, "off" deletes it; logged out,
+  another account's screen, a banned account (it can still turn it off) or no profile are refused; at most 10
+  turn-ons an hour (the message avoids the words the app swaps for its own); ghost mode hides the map spot but not
+  the status; deleting the account deletes both rows; the hourly tidy-up; live updates and the cron job are set up
+  once; the emergency off switch; safe on its own without 20261231/20270102, and running it twice changes nothing.
+  `review-media.test.mjs` allows `set_down_now` and `private.can_see_down_now` for app users.
 
 API and library (Vitest, part of `npm test`):
 
@@ -186,6 +197,19 @@ API and library (Vitest, part of `npm test`):
   the room; a sticker is sent by its name only; the room puts photos and messages newest first and stops where
   a cut-short list ran out; only "no such table" (or "no permission") gives a photos-only room – a network or
   server error is thrown; live updates listen to messages only when the server has them.
+- `tests/unit/down-now-client.test.mjs` (Down now 🟢, `src/lib/downNow.ts`): asks for exactly `id, user_id, until`;
+  the function's argument names match the migration; every "the server doesn't have it" answer (no table, no
+  function, the emergency off switch, 404) hides it quietly with no live channel, while a lost connection keeps what
+  is shown; your own and friends' are kept apart and ended ones drop off; turning on shows at once, then the server's
+  time, and a "no" puts it back and throws the server's words; an answer that got lost (no signal, too late, a 504)
+  puts it back and then asks the server what's true; a phone clock 2 hours ahead or behind goes by the server's
+  clock after turning on (right minutes, and the next tap turns it off), a right clock is left alone; the hook says
+  whether the server has answered yet; a second tap while the first is going sends nothing;
+  a load answering mid-tap never flips your own back, and an older answer never replaces a newer one; another
+  account never sees the previous one's; a removed row nobody knew is ignored and a burst of updates makes one load;
+  each listener has its own channel (on `down_now` only) and a load every minute, and stop ends both.
+  `compiler-hooks.test.mjs`: the Down now row and Home button opt out of the React Compiler (it would otherwise keep
+  "59m left" on screen for the whole hour), and would be memoised without it.
 - `tests/unit/legal-docs.test.mjs`: the app's copy (`src/lib/legalDocs.ts`) and every website page match
   `legal/*.md` (the operator-only part of the Dare Safety Rules never shows), and TERMS_VERSION is bumped when
   the Terms change. The Terms have the Peekaboo+ wording Apple checks. The documents say what the app and the
@@ -285,6 +309,14 @@ Frontend (rendered screens, part of `npm test`):
   the app loads again; words typed while a message sends are kept; a box of only invisible characters can't be
   sent; a link in your name stops Send, stickers and the camera; in the photos-only room the newest photo isn't
   under the big camera button.
+- `down-now.test.cjs` (Down now 🟢): My friends puts friends who are down first with the green "🟢 Down now · 45m
+  left" line (requests never get one) and listens while open; the real toggle row and Home 🙋 button (on/off
+  toasts, "Could not change it", one call for a double tap, the ghost-mode wording, the green ring and dot, the
+  button waits for the app to finish opening, checks again when Home comes back on screen or you come back to the
+  app, and tries again every 30 seconds while the server hasn't answered); nothing at all without the server part;
+  the friend map gives a friend who is down a green ring and "🟢 Down · …", never shows a ghost friend, says "· 1
+  down now", keeps its own locations channel exactly as before, and zooms so everyone stays above its bottom card
+  (once more if Down now makes the card taller); the web map lists who is down; PersonRow's `status` and PageHeader's `right`.
 - `zoomable-image.test.cjs`: pinch-zoom on photos (posts, public chat, group chat). Fingers lifting a moment
   apart at the end of a pinch (looks like a double tap) no longer zoom out; a drag or pinch ending while the photo
   glides never leaves it at normal size but pushed off screen (the owner's screenshot, 21 Nov); a real double tap
@@ -457,7 +489,10 @@ over REST takes your vote away and you can't vote any more); username search esc
 through supabase-js); the Community dares list loaded with the app's own `fetchIdeas`; a hidden dare idea
 cannot be reported to learn who wrote it; app users cannot call the username-limit functions; the word
 filter over HTTP (f.u.c.k, fancy letters, invisible and look-alike letters, accents, real names still save,
-a huge comment refused quickly, a 1:1 chat dare not filtered).
+a huge comment refused quickly, a 1:1 chat dare not filtered). Down now 🟢: `/rpc/set_down_now` turns it on for
+about an hour; a friend reads exactly one row with only `id, user_id, until`, a stranger reads `[]`, a visitor gets
+401; a direct POST or PATCH is refused; another account's screen gets the "login has changed" message; off gives
+null and the friend then reads `[]`; the friend map's `locations` query with its profile embed still works.
 
 Newer concurrency scenarios: ten people voting on one proof at once while changing and taking back votes, and
 the voter whose account is deleted at that moment voting too (the totals equal the votes table, no deadlock,

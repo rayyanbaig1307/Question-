@@ -37,6 +37,57 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## Down now 🟢 (27 Nov – NOT live: the migration needs the owner's OK)
+
+- **What it does:** one tap tells your friends you're free to hang out right now. It turns off by itself after 1 hour,
+  or when you tap it off. Friends see it in their friends list (down friends first, with "🟢 Down now · 45m left"
+  under the name) and on the friend map (a green ring and "🟢 Down · 45m left" on the bubble, and "· 1 down now" at
+  the top). With ghost mode on (location sharing off) you have no spot on the map, so it only shows in friends lists.
+  Only friends see it: accepted friendships, nobody blocked either way, and – for under-18s – not the older one-tap
+  adds from before 6 Nov that the teen never said yes to (the same rule as who may watch a live:
+  `private.live_friends`). You can turn it on at most 10 times an hour. No notifications.
+- **Where to tap it:** 🙋 at the top right of Home (green ring and dot while it's on), and a "Free right now?" row
+  with a switch at the top of My friends and in the friend map's bottom card.
+- **Server:** `supabase/migrations/20270104000000_down_now.sql` – table `public.down_now` (app users can only read
+  it; the read rule never returns one that has ended, and uses `private.can_see_down_now`, which calls the lives
+  rule), `public.set_down_now(turn_on, expected_user_id)` (the only way to write; the server sets the times), a
+  private 10-an-hour count, live updates, and an hourly tidy-up (pg_cron `peekaboo-down-now-tidy`). It is **NOT
+  applied** and needs the owner's OK. It doesn't need `20270102000000_public_chat_text.sql` or
+  `20261231000000_main_character.sql` (both not live either); it only uses things that are live (the core tables,
+  `20261223000000_invite_links.sql` and `20261226000000_livestreams.sql`), and it is safe to run more than once.
+- **App:** `src/lib/downNow.ts` (one shared copy for every screen; hides everything quietly while the server doesn't
+  have it, so an update that lands before the migration shows nothing new), `src/components/DownNow.tsx` (the row
+  and the Home button), `src/components/PersonRow.tsx` (a green `status` line), `src/components/home/PageHeader.tsx`
+  (a `right` side), `src/components/home/HomePage.tsx`, `src/app/(app)/friends.tsx`, `src/app/(app)/map.tsx`,
+  `src/app/(app)/map.web.tsx` (read only), `src/lib/types.ts`. Down now listens on a live channel of its own, so the
+  map's and the friends list's own live updates work exactly as before. JS only – works over the air on App Store
+  builds 10 and 12 and TestFlight builds 11 and 13.
+- **Things the app takes care of:** the Home button checks again each time Home comes on screen and each time you
+  come back to the app (at most every 30 seconds), and every 30 seconds while the server hasn't answered at all
+  (no signal when the app opened). A tap whose answer got lost puts the button back and then asks the server what's
+  really true. The row and the button have `'use no memo'`, so the React Compiler can't freeze "59m left". The map
+  measures its bottom card and zooms so every bubble stays above it (once more if Down now's row arrives a moment
+  later). A phone clock that is clearly wrong (an hour or more, set by hand) is noticed when you turn it on, and the
+  app goes by the server's clock, so it can always be turned off again.
+- **Legal:** Privacy Policy (effective 27 Nov: what's kept, who sees it – including the under-18 rule – how long, and
+  Down now in the lists of what friends and instant friends from the public chat can see), Community Guidelines
+  (don't use Down now to keep tabs on people; the public chat's list of what instant friends see), App Store
+  checklist (Other User Content). `TERMS_VERSION` is unchanged (no re-accept; the Terms text didn't change).
+  `src/lib/legalDocs.ts` and `website/` are regenerated: **upload the new `website/`** (Cloudflare Pages) when this
+  goes live.
+- **Tests:** `tests/database/down-now.test.mjs`, `tests/unit/down-now-client.test.mjs`,
+  `tests/frontend/down-now.test.cjs`, plus additions to `review-media.test.mjs` (`set_down_now` and
+  `private.can_see_down_now` on the allow list), `legal-docs.test.mjs`, `compiler-hooks.test.mjs`,
+  `tests/integration/postgrest.mjs` and the frontend harness. Phone checks: `docs/TESTING.md` Step 76.
+- **Release order:** (1) the owner OKs the migration and it's applied; (2) a `testing` OTA, then Step 76 on two
+  phones; (3) `production` later, from the same commit, never while Apple is reviewing.
+- **Emergency off switch** (Supabase → SQL Editor): `revoke select on public.down_now from authenticated;` – the app
+  then hides Down now everywhere. `grant select on public.down_now to authenticated;` (or running the migration
+  again) brings it back.
+- **Known limits:** the minutes left use the phone's clock. A phone only learns that its clock is wrong when it turns
+  Down now on itself, so until then a phone with a badly wrong clock may show its friends' Down now ending early or
+  late (the server still never sends an ended one). A banned person's status can stay up to its hour.
+
 ## Username sign-up switched off (26 Nov – LIVE on the server: `username-auth` version 10, Verify JWT ON; the new sign-up screen rides the next OTA)
 
 - **Why:** the owner will pay people for each new account (affiliate codes), so every new account must come from

@@ -273,6 +273,21 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/posts': { createPost: async () => ({ id: 'qa-post', drop_late_seconds: 0 }) },
     '@/lib/stories': { createStory: async () => {} },
     '@/lib/storyRings': { refreshStoryBadges: async () => {}, setStoryRings: () => {}, useStoryBadge: () => null },
+    // Down now 🟢: the server doesn't have it (hidden everywhere), unless a test says so (tests/frontend/down-now.test.cjs).
+    '@/lib/downNow': {
+      DOWN_NOW_LIMIT: 10,
+      useDownNow: () => ({ available: false, checked: true, mine: null, friends: new Map() }),
+      listenForDownNow: () => () => {},
+      refreshDownNow: async () => {},
+      setDownNow: async () => null,
+      downNowChanged() {},
+      downLabel: (until, short) => (short ? '🟢 Down · 45m left' : '🟢 Down now · 45m left'),
+      downTimeLeft: () => '45m left',
+      serverNow: () => Date.now(),
+      isDownActive: () => true,
+      serverHasNoDownNow: () => false,
+    },
+    '@/components/DownNow': { DownNowRow: host('DownNowRow'), DownNowButton: host('DownNowButton') },
     '@/lib/guess': { postMystery: async () => {} },
     // 🕵️ Guess Who in group chats: a server without it (nothing to show, nothing to listen to).
     '@/lib/groupGuess': { fetchGroupGuesses: async () => null, subscribeToGroupGuesses: () => () => {}, postGroupGuess: async () => {} },

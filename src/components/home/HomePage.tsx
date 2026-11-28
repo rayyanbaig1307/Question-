@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, View, type ListViewToken } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { DownNowButton } from '@/components/DownNow';
 import { EmptyState } from '@/components/EmptyState';
 import { FeedCard } from '@/components/FeedCard';
 import { useOverlays } from '@/components/Overlays';
@@ -281,7 +282,7 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
 
   return (
     <View style={styles.fill}>
-      <PageHeader logo />
+      <PageHeader logo right={<DownNowButton visible={visible} />} />
       <FlatList
         data={posts ?? []}
         keyExtractor={(post) => post.id}

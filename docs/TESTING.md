@@ -1680,3 +1680,54 @@ Airplane mode works too. Turn both off at the end.
     "⏰ Today's drop is at …" – no "Open camera" button. Tap an old drop notification → the camera says today's drop
     hasn't happened yet, and your photo's Send to… has no "Today's drop" (send it to a friend instead). After the
     notification, the "Open camera" button is back.
+
+## Step 76 – Down now 🟢 (27 Nov)
+
+Only after the owner has OK'd and applied `20270104000000_down_now.sql`, and with the `testing` update. Before the
+database change, the new update shows nothing new at all (no 🙋 button, no rows) – check that too if you can.
+
+Use two phones that are friends (A and B), plus a third account C that is NOT a friend of A. A and B both share their
+location (camera → 🗺️ map button → **Show me to my friends**).
+
+1. **Turn it on**: on A, swipe to Home (the page with the Peekaboo logo) → tap **🙋** at the top right → a message
+   says "🟢 You're down now! Your friends can see it for 1 hour." and the 🙋 button gets a green ring and a green dot.
+2. **Friends list**: on B, open Settings (profile → ⚙️) → **My friends** → A is at the top of "My friends" with
+   "🟢 Down now · 59m left" in green under their @username. At the top of the list B sees "Free right now?" with a
+   switch (that's B's own).
+3. **Friend map**: on B, open the friend map (camera → 🗺️) → A's bubble has a green ring and "🟢 Down · 59m left"
+   under the name, and the top says "1 friend sharing · 1 down now" (or "2 friends sharing · 1 down now" and so on,
+   if more friends share). The card at the bottom has "Free right now?" with a switch above the sharing part, and
+   every bubble is above the card (none hidden under it when the map first zooms in).
+4. **Ghost mode**: on A, open the map → **Hide me**. On B's map, A is gone (no bubble anywhere), but B's friends list
+   still shows A with "🟢 Down now · …". On A's map, the Down now row now says "You're hidden on the map, so friends
+   see it in their friends list · …". Tap **Show me to my friends** again afterwards.
+5. **Turn it off**: on A, tap 🙋 on Home again (or flip the switch on the map or the friends list) → "👋 Down now is
+   off". Keep B's friends list (or map) open while A does this → within a few seconds the green line (or ring) goes
+   by itself, no pull-down needed.
+6. **It ends by itself**: on A, turn it on and leave it. The minutes left count down while you look, on A's own row
+   too (A: Settings → My friends → "Your friends can see it · 59m left", then 58m, 57m…). After 1 hour it's gone on
+   both phones (the 🙋 button has no green ring, B's list and map show nothing).
+7. **Strangers never see it**: with A down, on C open the friend map and Settings → My friends → nothing about A
+   (C isn't A's friend). Now the request case: on A, turn on Settings → **Private account**. On C, find A and tap
+   **Add** → it says "Requested". C still sees nothing about A: no green line, and A only shows under "Waiting for
+   them". On A, decline C's request and turn **Private account** off again. (With a public account, Add makes you
+   friends straight away – then C would see it, and that's expected.)
+8. **Blocking**: turn it on on both A and B. On B, block A (A's profile → **•••** at the top right → Block) → on B,
+   A's green line and green ring are gone straight away (blocking also ends the friendship), and on A, B's green
+   line is gone too. Undo it in Settings → Blocked accounts → Unblock, then add each other again.
+9. **No signal**: on A, turn on airplane mode and tap 🙋 → "Could not change it" with "Can't reach the internet…",
+   and it stays as it was. Turn airplane mode off, swipe to the camera and back to Home → the 🙋 button shows the
+   truth (green ring only if it's really on). Then close Peekaboo, turn airplane mode on, open Peekaboo → no 🙋
+   button. Turn airplane mode off and stay on Home → within about 30 seconds the 🙋 button appears by itself.
+10. **The limit**: on A, keep turning it off and on quickly. Every "on" in the last hour counts, including the ones
+    from the checks above. Once it has been turned on 10 times within an hour, the next "on" says "Could not change
+    it" – "You've turned on Down now a lot this hour – try again a bit later." – and it stays off. Turning it off
+    still works. An hour after the first of those "on"s, it works again.
+11. **No notifications**: none of the steps above sends a notification to anyone.
+
+Two things the phones can't easily show, so the automated tests check them instead:
+- Under-18s: friends who added an under-18 in one tap before friend requests needed the teen's OK (6 Nov) never see
+  that teen's Down now – the same rule as lives (`tests/database/down-now.test.mjs`).
+- A phone whose clock was set wrong by hand (an hour or more): it goes by the server's clock after you turn Down now
+  on, so it still shows on, with the right minutes, and the next tap turns it off (`tests/unit/down-now-client.test.mjs`).
+  Don't try this on a real phone: a wrong clock also upsets logging in.
