@@ -37,6 +37,119 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## Plans board 📋 (27 Nov – NOT live: the migration needs the owner's OK)
+
+- **What it does:** anyone can post a quick plan – "gym at 6", "anyone down for food?" – a short text (up to 100
+  characters) and, if they want, a time (No time, In 30 min, In 1 hour, Tonight 9 PM until 8:30 PM, or Pick a time:
+  today or tomorrow in 15-minute steps, the same picker as Pull up – no new native part). A time must be 5 minutes to
+  24 hours away. All their friends see it on the Plans board (ones with a time first, the soonest first, then the
+  newest) and tap **🙌 I'm in** (and can take it back with **✓ You're in**). The poster sees everyone who is in, live.
+  A plan disappears for everyone exactly at its time, or 24 hours after it was posted if it has no time (the server
+  sets the times and never sends one that is over). The poster can delete it (**⋯** → **🗑️ Delete plan**).
+- **Where to tap it:** a new **📋** at the top left of Home (where Chat has its 🔔; a ring and a dot when friends posted
+  plans you haven't seen and aren't in – remembered while the app is open), a **📋** at the top right of the friend map
+  (in the empty space there, so the bottom card and the zoom are unchanged), a **Plans board 📋** row in My friends
+  (under Pull up's button), a **Plans board** button on the web map, and Plans notifications (they open
+  `/plans/<id>`). Screens: `/plans` (the board, with a "What's the plan?" card at the top), `/plans/new`, `/plans/<id>`.
+- **Who sees what:** every friend of the poster (accepted friends, no block either way, checked both ways round with
+  the lives rule `private.live_friends`, so an under-18's older one-tap adds from before 6 Nov are left out) – also
+  adults who added a public account in one tap from the public chat (the Privacy Policy and Guidelines say so).
+  The poster sees everyone who is in (that they're still friends with). Friends see their own "I'm in", the names
+  of other people who are in only if they are friends with them too, and otherwise just the count ("+ 2 more",
+  "3 people are in"). Unfriending or blocking hides the plans at once and takes the person's "I'm in" off (also one
+  tapped at that very moment: `join_plan` holds the friendship row first, so the unfriend waits for it and then takes
+  it off, or the "I'm in" waits and finds they're not friends). A banned
+  poster's plans are hidden from everyone (also themselves), but they can still delete them. Adults and teens who
+  are friends see each other's plans (same as Down now and Pull up) – if the owner wants same-age only, it's a
+  one-line change in `private.plan_friends` plus a test.
+- **Limits and notifications:** at most 3 plans up at once, and 10 posted in any 24 hours (counted from the real post
+  times in `private.plan_post_log`; deleting one doesn't give it back), the word filter on the text. Two
+  notifications, both under the new **New plans 📋** switch in Settings → Notifications (on unless turned off), never
+  to someone blocked, under the teen rule, banned, or who muted that friend (🔕 Mute notifications):
+  "📋 A posted a plan" to each friend ("🏋️ Gym at 6 · today at 6:00 PM" in their own clock, or just the text) – only for
+  the first 3 plans a person posts in any 24 hours (later ones are posted quietly), and only to phones with this app
+  update (`push_tokens.can_plans`, set by the app through `set_plans_push_ok` after it registers for pushes, so App
+  Store phones without the update never get a notification they can't open); and "🙌 B is in" ("🍕 Food · 2 in so far")
+  to the poster, once per friend per plan (taking it back and joining again never sends it again) and at most once
+  every 10 minutes per plan. Nothing is sent when a plan is deleted. "I'm in" and taking it back: at most 10 changes
+  in 10 minutes per person and plan (each one makes everyone's open board load again); the 11th "I'm in" says
+  "Could not change it" – "Slow down – try again in a few minutes." Taking it back always works. While Home is on
+  screen it loads plans again every minute (like the lives check every 30 seconds), so the 📋 dot also shows quiet
+  plans (a friend's 4th and later of the day, or with "New plans" off).
+- **Reporting:** a friend's **⋯** → **Report** goes through `public.report_plan`: a normal report about the poster (type
+  `user` – the reports list isn't changed) with the server's own copy of the words and time in `details` ("Plan <id>:
+  🏋️ Gym at 6 · at 2026-11-27 23:00 UTC · posted 2026-11-27 22:10 UTC", or "· no time"), so the owner can still read it
+  after the plan is gone. Reporting the same plan twice saves it once. When the server doesn't have it (or the plan
+  just ended), the app files the plain report about the person instead. **Can the owner trust that copy?** Yes: words
+  that someone sends straight into a report about a person (the app never does this – only a made-up request can)
+  now always start with **"Written by the reporter:"** (trigger `reports_mark_reporter_words`, function
+  `private.mark_reporter_words`, exactly the same in the Pull up file). So in Supabase → reports, a `details` that
+  starts with "Plan <id>:" (or "Pull up <id>:") was written by the server; one that starts with "Written by the
+  reporter:" was typed by the reporter and proves nothing. A made-up one never stops the real copy being saved.
+- **Posting with weak signal:** the plan's id is made on the phone. If the answer gets lost and the app can't ask the
+  server either, the post screen locks the text and time and says "We couldn't tell if it went through – tap Post to
+  check.", so the retry posts exactly the same plan (the server keeps one, with no second count or notification).
+- **Server:** `supabase/migrations/20270106000000_plans.sql` – tables `public.plans` and `public.plan_joins` (app users
+  can only read them, through `private.can_see_plan` and `private.can_see_plan_join`), private `plan_post_log` and
+  `plan_join_pushes`, the RPCs `public.post_plan` (returns when it disappears), `join_plan`, `delete_plan`,
+  `report_plan` and `set_plans_push_ok`; helpers `private.plan_friends`, `plan_when`, `plan_push` (calls the existing
+  `private.send_push`, kind `plans`), `push_new_plan` (batches of 100), `plan_count_change` (the "I'm in" limit), the
+  count, word filter, unfriend/block and deleted-account triggers, the report mark (`private.mark_reporter_words` on
+  `public.reports`, for reports about a person only – also in the Pull up file, identical, so whichever is applied
+  last it's the same), live updates, `notification_prefs.plans`, `push_tokens.can_plans`, and an hourly tidy-up
+  (pg_cron `peekaboo-plans-tidy`, 53 past the hour). It is **NOT applied** and needs the owner's OK. It doesn't need
+  `20261231000000_main_character.sql`, `20270102000000_public_chat_text.sql`, `20270104000000_down_now.sql` or
+  `20270105000000_pull_up.sql` – it has its own copies of the two Pull up helpers (`plan_friends`, `plan_when`) and
+  uses only live things – it doesn't change the reports list, and it is safe to run more than once.
+- **App:** `src/lib/plans.ts` (one shared copy for every screen; hides everything quietly while the server doesn't
+  have it, so an update that lands before the migration shows nothing new; it reuses Pull up's time picker helpers
+  from `src/lib/pullUp.ts` – phone clock only, no server part), `src/components/Plans.tsx` (the Home 📋, the friends
+  row, the web button, the card and the "I'm in" button), `src/app/(app)/plans/index.tsx` (the board),
+  `plans/new.tsx` (post), `plans/[id].tsx` (one plan), `src/components/home/PageHeader.tsx` (a `left` side when
+  there's no bell) and `HomePage.tsx`, `src/app/(app)/map.tsx`, `map.web.tsx`, `friends.tsx`, `settings.tsx` (the
+  switch), `src/lib/notifications.ts` (opening a Plans notification, and `set_plans_push_ok`),
+  `src/lib/notificationPrefs.ts` (only saves `plans` to a server that has it, so the other switches keep working before
+  the migration), `src/lib/types.ts`. Plans listens on a live channel of its own, and adds nothing to the Inbox. JS
+  only – works over the air on App Store builds 10 and 12 and TestFlight builds 11 and 13.
+- **Legal:** Privacy Policy (what's kept – the words and time, who's in and when, the "told once" note, how often you
+  changed your answer lately, the daily post note, the copy kept with a report, and whether the app can open plans –
+  who sees it (friends also see when it was posted and when each person said they're in), how long, and the
+  notifications; the "Friends" and public chat sentences now say friends, including strangers who add a public
+  account in one tap, see the plans you post), Community Guidelines ("Plans are for real plans too": your plans go to
+  all your friends, so if any of them are under 18, no plans with alcohol, drugs or other adult-only stuff; and the
+  same sentence in "Your account and strangers"), App Store checklist (Other User Content and the privacy line), legal
+  README. `TERMS_VERSION` is unchanged and the date stays 27 Nov. `src/lib/legalDocs.ts` and `website/` are
+  regenerated: **upload the new `website/`** (Cloudflare Pages) when this goes live.
+- **Tests:** `tests/database/plans.test.mjs`, `tests/unit/plans-client.test.mjs`, `tests/frontend/plans.test.cjs`, plus
+  additions to `review-media.test.mjs`, `word-filter.test.mjs`, `legal-docs.test.mjs`, `compiler-hooks.test.mjs`,
+  `live-app-hooks.test.mjs`, `down-now.test.cjs`, `tests/integration/postgrest.mjs`, `tests/database/concurrency.mjs`
+  and the frontend harness. Phone checks: `docs/TESTING.md` Step 78 (three phones, and a fourth account for the
+  stranger check).
+- **Release order:** (1) the owner OKs the migration and it's applied (any time after `20270103000000`; together with
+  Down now and Pull up it goes last, in filename order); (2) a `testing` OTA right after, then friends open the app
+  once (so their phones can get plan notifications), then Step 78; (3) `production` later, from the same commit,
+  never while Apple is reviewing. Until (3), App Store phones (builds 10 and 12) see nothing about Plans and get no
+  "posted a plan" notifications. (Someone who posted a plan from another phone with the update gets "🙌 … is in" on
+  all their phones, like other notifications – on an App Store phone, tapping it just opens the app.)
+- **Emergency off switches** (Supabase → SQL Editor): `revoke select on public.plans from authenticated;` – the app then
+  hides Plans everywhere. To only stop new plans: `revoke execute on function public.post_plan(uuid, text,
+  timestamptz, uuid) from authenticated;` (posting then says "Plans aren't available right now."). To only stop the
+  "posted a plan" notifications: `revoke execute on function public.set_plans_push_ok(text, boolean) from
+  authenticated; update public.push_tokens set can_plans = false;`. Running the migration again brings them back
+  (phones get "posted a plan" again once the app is opened).
+- **Known limits:** a plan with a time disappears exactly at its time, so people on their way can't look it up
+  afterwards (the owner's words; a short grace period would be a small change in the check, `post_plan`, the app and
+  the tests). Adults who added a public account in one tap see all of its plans. `can_plans` is only set when a phone
+  opens the updated app, so friends who haven't opened it since the migration get no "posted a plan" until they do
+  (an OTA rollback would leave it on). The notification's time uses the time zone the friend's phone last told the
+  server. A phone clock more than about 5 minutes off can get "too soon" for a picked time ("No time" always works).
+  The Home dot is only remembered while the app is open. The friend checks run for each row (like Down now and Pull
+  up) – fine today; at a much bigger size they'd need a faster friends join (the app loads at most 200 plans). Joining
+  and taking it back causes live updates (but no notifications), at most 10 per person and plan in 10 minutes. Home
+  loads plans every minute while it's on screen (only once the server has Plans). Not built: editing a plan, a place or
+  map pin, picking which friends see it (that's Pull up), close-friends-only, an Inbox section, a notification when a
+  plan is deleted, repeating plans, comments on a plan, a new report type.
+
 ## Pull up 📍 (27 Nov – NOT live: the migration needs the owner's OK)
 
 - **What it does:** invite one friend or a few (up to 12) to a hangout – a party, chilling at your place, a meetup –
@@ -75,7 +188,10 @@ and the owner's standing preferences.
   copy of the note, place and start time in `details` ("Pull up <id>: 🎉 Party · My place · starts 2026-11-27 21:00
   UTC"), so the owner can still read what was sent after it's called off or tidied away. Reporting the same one
   twice saves it once. When the server doesn't have it (or the pull up just ended), the app files the plain report
-  about the person instead.
+  about the person instead. Words that someone sends straight into a report about a person (only a made-up request
+  can) start with "Written by the reporter:" (added on 27 Nov with Plans – the same trigger is in both files), so a
+  "Pull up <id>:" copy that doesn't start that way was written by the server, and a made-up one can't stop the real
+  copy being saved.
 - **Sending with weak signal:** if the answer gets lost and the app can't ask the server either, the invite screen
   locks the note, place, time and friends and says "We couldn't tell if it went through – tap Send to check.", so the
   retry sends exactly the same pull up (the server keeps one). A clear "no" unlocks it.

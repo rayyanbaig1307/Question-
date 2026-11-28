@@ -210,7 +210,7 @@ function host(name) {
 let pendingBubble = null;
 
 function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
-  const calls = { alerts: [], toasts: [], routes: [], timers: [], clearedTimers: new Set(), intervals: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
+  const calls = { alerts: [], toasts: [], routes: [], timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
   const componentNames = ['Avatar', 'Button', 'DareRulesSheet', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar'];
   const modules = {
     react: React,
@@ -319,6 +319,47 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/PullUp': {
       PullUpButton: host('PullUpButton'), PullUpMapRow: host('PullUpMapRow'), PullUpCard: host('PullUpCard'),
       PullUpAnswerButtons: host('PullUpAnswerButtons'), usePullUpAnswer: () => ({ busy: null, answer: async () => {} }),
+    },
+    // Plans 📋: the server doesn't have it (hidden everywhere), unless a test says so (tests/frontend/plans.test.cjs).
+    '@/lib/plans': {
+      PLAN_NOTE_MAX: 100, PLANS_OPEN_MAX: 3, PLANS_PER_DAY: 10, PLAN_PUSHES_PER_DAY: 3, PLAN_HOURS: 24, PLAN_MIN_LEAD_MINUTES: 5,
+      PLAN_CHANGES_MAX: 10, PLAN_SLOW_DOWN: 'Slow down – try again in a few minutes.',
+      PLAN_GONE: 'This plan is over or was deleted.',
+      PLANS_FULL: 'You have 3 plans up already – delete one first.',
+      PLAN_TIME_WORDS: { soon: 'That time is too soon or has passed – pick a later one.', far: 'Pick a time in the next 24 hours.' },
+      PLAN_COLUMNS: '',
+      PICK_STEP_MINUTES: 15,
+      usePlans: () => ({ available: false, checked: true, list: [], mine: [], friends: [], fresh: 0, deleting: [] }),
+      listenForPlans: () => () => {},
+      refreshPlans: async () => true,
+      plansChanged() {},
+      markPlansSeen() {},
+      fetchPlans: async () => null,
+      postPlan: async () => '2026-11-28T18:00:00.000Z',
+      joinPlan: async () => true,
+      deletePlan: async () => {},
+      reportPlan: async () => {},
+      maybePosted: () => false,
+      newPlanId: () => 'qa-plan',
+      isIn: () => false,
+      planPeople: () => ({ named: [], hidden: 0 }),
+      joinedLine: () => 'Be the first one in!',
+      sortPlans: (list) => list,
+      planTimeChoices: () => [],
+      planStartsAt: () => null,
+      planTimeProblem: () => null,
+      planTimeLine: () => '🙌 Any time · posted just now',
+      planGoneLine: () => '⌛ Disappears in 23h',
+      serverHasNoPlans: () => false,
+      clockTime: () => '9:00 PM',
+      defaultPick: () => ({ tomorrow: false, minutes: 1260 }),
+      stepPick: (pick) => pick,
+      whenLabel: () => 'Today at 9:00 PM',
+      startsIn: () => 'in 2h',
+    },
+    '@/components/Plans': {
+      PlansHomeButton: host('PlansHomeButton'), PlansRow: host('PlansRow'), PlansBoardButton: host('PlansBoardButton'),
+      PlanCard: host('PlanCard'), PlanJoinButton: host('PlanJoinButton'), usePlanJoin: () => ({ busy: false, toggle: async () => {} }),
     },
     '@/lib/guess': { postMystery: async () => {} },
     // 🕵️ Guess Who in group chats: a server without it (nothing to show, nothing to listen to).
@@ -443,7 +484,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       ? (callback, ms, ...args) => { calls.timers.push(callback); return setTimeout(callback, ms, ...args); }
       : callback => { calls.timers.push(callback); return calls.timers.length; },
     clearTimeout: timers === 'real' ? id => clearTimeout(id) : id => { calls.clearedTimers.add(id); },
-    setInterval: callback => { const id = Symbol('interval'); calls.intervals.set(id, callback); return id; }, clearInterval: id => calls.intervals.delete(id),
+    setInterval: (callback, ms) => { const id = Symbol('interval'); calls.intervals.set(id, callback); calls.intervalMs.set(id, ms); return id; }, clearInterval: id => { calls.intervals.delete(id); calls.intervalMs.delete(id); },
     require: id => {
       if (!(id in modules)) throw new Error(`Missing isolated test mock for ${id}`);
       return modules[id];

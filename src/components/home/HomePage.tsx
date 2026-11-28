@@ -8,6 +8,7 @@ import { DownNowButton } from '@/components/DownNow';
 import { EmptyState } from '@/components/EmptyState';
 import { FeedCard } from '@/components/FeedCard';
 import { useOverlays } from '@/components/Overlays';
+import { PlansHomeButton } from '@/components/Plans';
 import { useMe } from '@/lib/auth';
 import { fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
@@ -282,7 +283,7 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
 
   return (
     <View style={styles.fill}>
-      <PageHeader logo right={<DownNowButton visible={visible} />} />
+      <PageHeader logo left={<PlansHomeButton visible={visible} />} right={<DownNowButton visible={visible} />} />
       <FlatList
         data={posts ?? []}
         keyExtractor={(post) => post.id}

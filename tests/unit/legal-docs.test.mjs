@@ -430,19 +430,20 @@ describe('legal documents', () => {
     expect(privacy).toContain("- **Pull ups:** only the friends you invite see your pull up – its note, place and time – and only you see everyone's answers and when they answered. People you invite see the names and answers of others you invited only if they are friends with them too; otherwise they only see how many are invited, coming and can't make it. People you've blocked, or who blocked you, never see it, and if you unfriend or block someone they stop seeing your pull ups. If you're under 18, friends who added you in one tap before friend requests needed your OK can't send you pull ups or get yours. Friends you invite get a notification (you can turn these off in Settings → Notifications). The place is what you type – nothing is taken from your location. If someone you invited reports your pull up, a copy of its note, place and time is kept with the report so we can review it, even after it ends or you call it off.");
     expect(privacy).toContain('| Pull ups | Deleted within about an hour after they end (6 hours after the time you picked), or straight away when you call one off. Answers go with it. The note of when you sent each pull up is deleted about a day after you sent it. A copy kept with a report stays with that report (see "Reports and blocks"). All are deleted with your account. |');
     // Who can send you one: every friend – also strangers from the public chat who added a public account in one tap.
-    expect(privacy).toContain("your place on the friend map. Friends can also invite you to a pull up (a note, a place and a time). You can block anyone at any time.");
+    // (Plans 📋 added "and see the plans you post" to both sentences – see below.)
+    expect(privacy).toContain("your place on the friend map. Friends can also invite you to a pull up (a note, a place and a time) and see the plans you post. You can block anyone at any time.");
     for (const doc of [privacy, guidelines]) {
-      expect(doc).toContain('your place on the friend map. They can also send you pull up invites to meet somewhere – only go if you know and trust them. Turn on **Private account**');
+      expect(doc).toContain('your place on the friend map. They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them. Turn on **Private account**');
     }
-    expect(privacy).toContain('and Pull up notifications say the time in your own clock');
+    expect(privacy).toContain('and Pull up and Plans notifications say the time in your own clock');
     expect(guidelines).toContain("- **Pull ups are for real plans.** Only invite friends to things you're really doing. Don't use pull ups to pressure someone, send them somewhere unsafe, or spam them. If someone can't make it, leave it there. Never invite someone under 18 to anything with alcohol, drugs or other adult-only stuff. If a pull up worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.");
     expect(checklist).toContain('**Pull up invites** (note, place, time and answers, 27 Nov)');
-    expect(checklist).toContain('and **27 November 2026** for Down now 🟢 and Pull ups 📍.');
-    expect(readme).toContain('(Privacy Policy: Down now 🟢 and Pull ups 📍;');
+    expect(checklist).toContain('and **27 November 2026** for Down now 🟢, Pull ups 📍 and Plans 📋.');
+    expect(readme).toContain('(Privacy Policy: Down now 🟢, Pull ups 📍 and Plans 📋;');
     expect(file('website/privacy.html')).toContain('<strong>Pull ups:</strong> only the friends you invite');
-    expect(file('website/privacy.html')).toContain('Friends can also invite you to a pull up (a note, a place and a time).');
-    expect(file('website/guidelines.html')).toContain('They can also send you pull up invites to meet somewhere – only go if you know and trust them.');
-    expect(file('src/lib/legalDocs.ts')).toContain('They can also send you pull up invites to meet somewhere – only go if you know and trust them.');
+    expect(file('website/privacy.html')).toContain('Friends can also invite you to a pull up (a note, a place and a time) and see the plans you post.');
+    expect(file('website/guidelines.html')).toContain('They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them.');
+    expect(file('src/lib/legalDocs.ts')).toContain('They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them.');
     expect(file('website/guidelines.html')).toContain('<strong>Pull ups are for real plans.</strong>');
     // The app says the same: its limits are the server's, and the setting is in Settings → Notifications.
     const app = file('src/lib/pullUp.ts');
@@ -451,6 +452,73 @@ describe('legal documents', () => {
     }
     expect(file('src/app/(app)/settings.tsx')).toContain('title="Pull up invites 📍"');
     expect(file('src/app/(app)/pull-up/new.tsx')).toContain('Only the friends you invite see this.');
+    // No new Terms to agree to.
+    expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
+  });
+
+  // Plans 📋 (27 Nov): the documents must say what supabase/migrations/20270106000000_plans.sql really does – every
+  // friend sees a plan (both ways round the lives rule, so also not older one-tap adds of under-18s; also people who
+  // added a public account in one tap), other people's names only for their friends, it's gone when its time has
+  // passed or after 24 hours, notifications for the first 3 plans a day (only to phones that can open a plan) with
+  // their own switch, a reported plan's words kept with the report, and the hourly tidy-up. TERMS_VERSION stays.
+  it('Plans: the documents match the server rules', () => {
+    const sql = file('supabase/migrations/20270106000000_plans.sql');
+    expect(sql).toContain("constraint plans_gone_by check (expires_at = least(coalesce(starts_at, created_at + interval '24 hours'), created_at + interval '24 hours'))");
+    expect(sql).toContain("ends := least(coalesce(starts, now() + interval '24 hours'), now() + interval '24 hours');");
+    expect(sql).toContain('using (expires_at > now() and private.can_see_plan(user_id));');
+    expect(sql).toContain('using (private.can_see_plan_join(plan_id, user_id));');
+    expect(sql).toContain('and (person = auth.uid() or (private.plan_friends(auth.uid(), person) and private.plan_friends(p.user_id, person)))');
+    expect(sql).toContain('select coalesce(private.live_friends(a, b) and private.live_friends(b, a), false);');
+    // 3 up at once, 10 in any 24 hours, and only the first 3 notify.
+    expect(sql).toContain('if open_now >= 3 then');
+    expect(sql).toContain('if posted + 1 > 10 then');
+    expect(sql).toContain('tell := pushed < 3;');
+    expect(sql).toContain("where l.user_id = me and l.posted_at > now() - interval '24 hours';");
+    expect(sql).toContain("delete from private.plan_post_log l where l.posted_at <= now() - interval '24 hours';");
+    expect(sql).toContain("'peekaboo-plans-tidy', '53 * * * *'");
+    expect(sql).toContain("perform private.send_push(person, 'plans', title, body,");
+    expect(sql).toContain('and t.can_plans');
+    expect(sql).toContain('alter table public.notification_prefs add column if not exists plans boolean not null default true;');
+    expect(sql).toContain('alter table public.push_tokens add column if not exists can_plans boolean not null default false;');
+    expect(sql).toContain("for each row execute function private.enforce_word_filter('note', 'content');");
+    // A report keeps the server's own copy of the words and time, as a normal 'user' report: the list of report kinds
+    // isn't touched (20270102000000_public_chat_text.sql changes it).
+    expect(sql).toContain("values (me, p.user_id, 'user', p.user_id, left(coalesce(nullif(btrim(reason), ''), 'other'), 100), evidence);");
+    expect(sql).toContain("evidence := left('Plan ' || p.id || ': ' || p.note");
+    expect(sql).not.toMatch(/reports_content_type_check|alter table public\.reports/);
+    // Words someone sends into a report about a person themselves are marked, so the copy can't be faked; and the
+    // "I'm in" limit the Privacy Policy mentions.
+    expect(sql).toContain("new.details := left('Written by the reporter: ' || new.details, 1000);");
+    expect(sql).toContain("if known and since > now() - interval '10 minutes' and changes_now >= 10 then");
+
+    expect(effectiveDate(privacy)).toBe('2026-11-27');
+    expect(privacy).toContain('| **Plans** | Plans you post on the Plans board (the words you write and the time, if you pick one), which friends\' plans you said "I\'m in" to and when, a note that the person who posted it was told you\'re in (so they\'re only told once), how many times you changed your answer on a plan in the last few minutes (to stop spam), and a note of when you posted each plan, for the daily limit. If you report a plan, a copy of its words and time is kept with your report. | To show your plans to your friends, show who\'s in, keep people safe, and stop misuse. | Contract; legitimate interest (safety) |');
+    expect(privacy).toContain("- **Plans:** all your friends see the plans you post on the Plans board – the words, the time (if you picked one), when you posted it, and who's in and when each of them said so – until the time has passed, or for 24 hours if you didn't pick a time. You see the names of everyone who is in on your plan; your friends see the names of people who are in only if they are friends with them too, and otherwise just how many are in. People you've blocked, or who blocked you, never see your plans, and if you unfriend or block someone they stop seeing them. If you're under 18, friends who added you in one tap before friend requests needed your OK don't see your plans, and you don't see theirs. Friends get a notification for your first 3 plans in any 24 hours, and you get one when a friend is in (you can turn these off in Settings → Notifications). If a friend reports your plan, a copy of its words and time is kept with the report so we can review it, even after the plan is gone.");
+    expect(privacy).toContain('| Plans | Deleted within about an hour after they\'re over (when their time has passed, or 24 hours after you posted them), or straight away when you delete one. Who\'s in, the note of who the poster was already told about, and how often each person changed their answer go with it. The note of when you posted each plan is deleted about a day after you posted it. A copy kept with a report stays with that report (see "Reports and blocks"). All are deleted with your account. |');
+    // Who sees them: every friend – also strangers from the public chat who added a public account in one tap.
+    expect(privacy).toContain('Friends can also invite you to a pull up (a note, a place and a time) and see the plans you post.');
+    for (const doc of [privacy, guidelines]) {
+      expect(doc).toContain('They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them.');
+    }
+    expect(privacy).toContain('and Pull up and Plans notifications say the time in your own clock');
+    expect(privacy).toContain('whether your app can open plans (so "posted a plan" notifications only go to phones that can show them)');
+    expect(guidelines).toContain("- **Plans are for real plans too.** Only post plans you're really up for. Don't use the Plans board to spam your friends, pressure anyone or plan something unsafe. Your plans go to all your friends. If any of them are under 18, never post plans with alcohol, drugs or other adult-only stuff. If a plan worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.");
+    expect(checklist).toContain("**Plans** (words, time and who's in, 27 Nov)");
+    expect(checklist).toContain("and Plans 📋 (every friend sees them – also people who added a public account in one tap; other people's names only if they're friends too; gone when the time has passed or after 24 hours; a reported plan's words are kept with the report)");
+    expect(checklist).toContain('and **27 November 2026** for Down now 🟢, Pull ups 📍 and Plans 📋.');
+    expect(readme).toContain('(Privacy Policy: Down now 🟢, Pull ups 📍 and Plans 📋;');
+    expect(file('website/privacy.html')).toContain('<strong>Plans:</strong> all your friends see');
+    expect(file('website/guidelines.html')).toContain('<strong>Plans are for real plans too.</strong>');
+    expect(file('src/lib/legalDocs.ts')).toContain('They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them.');
+    expect(file('src/lib/legalDocs.ts')).toContain('**Plans:** all your friends see the plans you post on the Plans board');
+    // The app says the same: its limits are the server's, and the setting is in Settings → Notifications.
+    const app = file('src/lib/plans.ts');
+    for (const constant of ['PLAN_NOTE_MAX = 100', 'PLANS_OPEN_MAX = 3', 'PLANS_PER_DAY = 10', 'PLAN_PUSHES_PER_DAY = 3', 'PLAN_HOURS = 24', 'PLAN_MIN_LEAD_MINUTES = 5']) {
+      expect(app).toContain(`export const ${constant};`);
+    }
+    expect(file('src/app/(app)/settings.tsx')).toContain('title="New plans 📋"');
+    expect(file('src/app/(app)/plans/new.tsx')).toContain('Only your friends see it.');
+    expect(file('src/app/(app)/plans/index.tsx')).toContain('Only your friends see plans. Each one disappears when its time has passed, or after 24 hours.');
     // No new Terms to agree to.
     expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
   });

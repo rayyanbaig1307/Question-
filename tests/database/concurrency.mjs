@@ -989,6 +989,157 @@ try {
         return {rounds};
       });
     }
+    // Plans board 📋 (20270106000000_plans.sql). "I'm in" at the same moment keeps the count exact and the poster hears
+    // once; one person's parallel posts stop at 3 up at once; joins racing an unfriend, a block, a delete, account
+    // deletions (also a join from the account being deleted, with Pull up rows there too) and the tidy-up never wait
+    // for each other forever.
+    if(includeFixes){
+      const planPeople=async(label,n)=>{
+        const [poster,...guests]=await invitePeople(label,n+1);
+        for(const g of guests)await friend(db,poster,g);
+        return {poster,guests};
+      };
+      const postPlan=(poster,id=crypto.randomUUID())=>asUser(db,poster,tx=>tx.query("select post_plan($1,'Gym at 6',null,$2) as e",[id,poster])).then(()=>id);
+      const joinPlan=(g,id,joining)=>asUser(db,g,tx=>tx.query('select join_plan($1,$2,$3) as j',[id,joining,g])).then(r=>String(r.rows[0].j),e=>`ERR ${e.message}`);
+      const planCount=async(id)=>(await db.query(`select p.joined_count,(select count(*)::int from plan_joins j where j.plan_id=p.id) as joins
+        from plans p where p.id=$1`,[id])).rows[0];
+      await check('Plans: 12 friends tapping "I\'m in" at the same moment keep the count exact, and the poster hears once',async()=>{
+        const {poster,guests}=await planPeople('planjoin',12);
+        const token=`ExponentPushToken[qa-plan-${poster}]`;
+        await db.query("insert into push_tokens(token,user_id,platform) values($1,$2,'ios')",[token,poster]);
+        const id=await postPlan(poster);
+        const first=await Promise.all(guests.map(g=>joinPlan(g,id,true)));
+        const second=await Promise.all(guests.map((g,k)=>joinPlan(g,id,k%2===0)));
+        assert.deepEqual([...first,...second].filter(a=>a.startsWith('ERR')),[]);
+        const r=await planCount(id);
+        assert.deepEqual([r.joined_count,r.joins],[6,6]);
+        const heard=(await db.query("select count(*)::int as n from net.sent where body->0->>'to'=$1",[token])).rows[0].n;
+        assert.equal(heard,1);
+        return {joined:r.joins,pushes:heard};
+      });
+      await check('Plans: one person\'s parallel posts stop at exactly 3 up at once',async()=>{
+        const {poster}=await planPeople('planpost',1);
+        const all=await Promise.allSettled(Array.from({length:12},()=>postPlan(poster)));
+        const posted=all.filter(x=>x.status==='fulfilled').length;
+        const refused=all.filter(x=>x.status==='rejected').map(x=>x.reason.message);
+        assert.equal(posted,3);
+        assert.ok(refused.every(m=>m==='You have 3 plans up already – delete one first.'),refused.join(' | '));
+        assert.equal((await db.query('select count(*)::int as n from plans where user_id=$1',[poster])).rows[0].n,3);
+        assert.equal((await db.query('select count(*)::int as n from private.plan_post_log where user_id=$1',[poster])).rows[0].n,3);
+        return {posted,refused:refused.length};
+      });
+      // "I'm in" and an unfriend or block at the very same moment, in both orders, held open on purpose so the other
+      // one really runs in the middle. Afterwards there is never an "I'm in" between two people who aren't friends.
+      await check('Plans: "I\'m in" and an unfriend or block at the same moment never leave an "I\'m in" between non-friends',async()=>{
+        const open=async(user)=>{
+          const c=await pool.connect();
+          await c.query('begin');await c.query('set local role authenticated');
+          await c.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.role','authenticated',true)",[user]);
+          return c;
+        };
+        const settled=(p)=>Promise.race([p.then(()=>'done',()=>'done'),new Promise(r=>setTimeout(()=>r('waiting'),400))]);
+        const results=[];
+        for(const [order,how] of [['join first','unfriend'],['join first','block'],['unfriend first','unfriend'],['unfriend first','block']]){
+          const {poster,guests:[g]}=await planPeople(`planrace-${order.split(' ')[0]}-${how}`,1);
+          const id=await postPlan(poster);
+          const cut=()=>how==='block'
+            ?asUser(db,poster,tx=>tx.query('select block_user($1,$2)',[g,poster]))
+            :asUser(db,g,tx=>tx.query('delete from friendships where $1 in (requester_id,addressee_id)',[poster]));
+          let outcome;
+          if(order==='join first'){
+            const c=await open(g);
+            let other=null;
+            try{
+              await c.query('select join_plan($1,true,$2)',[id,g]);
+              other=cut();
+              // The unfriend waits for the "I'm in" to be saved…
+              assert.equal(await settled(other),'waiting',`${order}/${how}: the unfriend waits`);
+              await c.query('commit');
+              await other;
+            }finally{
+              // Never hand a connection back still in this transaction (as an app user), even when a check failed.
+              await c.query('rollback').catch(()=>{});c.release();
+              await other?.catch(()=>{});
+            }
+            outcome='joined, then taken off';
+          }else{
+            const c=await pool.connect();
+            let tap=Promise.resolve();
+            try{
+              await c.query('begin');
+              if(how==='block'){
+                await c.query('set local role authenticated');
+                await c.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.role','authenticated',true)",[poster]);
+                await c.query('select block_user($1,$2)',[g,poster]);
+              }else{
+                await c.query('delete from friendships where $1 in (requester_id,addressee_id) and $2 in (requester_id,addressee_id)',[poster,g]);
+              }
+              tap=joinPlan(g,id,true);
+              // … or the "I'm in" waits for the unfriend, and then finds they're not friends any more.
+              assert.equal(await settled(tap),'waiting',`${order}/${how}: the "I'm in" waits`);
+              await c.query('commit');
+              outcome=await tap;
+            }finally{
+              await c.query('rollback').catch(()=>{});c.release();
+              await tap;
+            }
+            assert.equal(outcome,'ERR This plan is over or was deleted.',`${order}/${how}`);
+          }
+          const r=await planCount(id);
+          assert.deepEqual([r.joined_count,r.joins],[0,0],`${order}/${how}: nobody is in`);
+          results.push(`${order}/${how}: ${outcome}`);
+        }
+        return results;
+      });
+      // Joining at the very moment your own account is deleted: either it goes first, or it finds the account gone.
+      const planRaceOk=new Set(['ERR This plan is over or was deleted.','ERR Plans aren\'t available on your account right now.',
+        'ERR insert or update on table "blocks" violates foreign key constraint "blocks_blocked_id_fkey"']);
+      await check('Plans: joins racing unfriends, blocks, deletes, account deletions and the tidy-up never deadlock',async()=>{
+        const errors=[];
+        const rounds=12;
+        for(let round=0;round<rounds;round++){
+          const {poster,guests}=await planPeople(`planrace${round}`,8);
+          // A second plan, from guest 0, that the poster and guest 1 join, so the locks cross between two plans.
+          await friend(db,guests[0],guests[1]);
+          const id=await postPlan(poster);
+          const other=await postPlan(guests[0]);
+          // Pull up rows too, so both features' account-deletion locks run.
+          await asUser(db,poster,tx=>tx.query("select send_pull_up($1,$2::uuid[],'Movie night','My place',null,$3)",[crypto.randomUUID(),[guests[0],guests[6]],poster]));
+          for(const g of guests.slice(4,7))await joinPlan(g,id,true);
+          const done=p=>p.then(()=>'ok',e=>`ERR ${e.message}`);
+          const kind=round%4;
+          const jobs=[
+            ...guests.slice(0,4).map((g,k)=>joinPlan(g,id,k%2===0||round%2===0)),
+            joinPlan(poster,other,true),joinPlan(guests[1],other,true),
+            done(asUser(db,guests[4],tx=>tx.query('delete from friendships where $1 in (requester_id,addressee_id)',[poster]))),
+            done(asUser(db,guests[5],tx=>tx.query('select block_user($1,$2)',[poster,guests[5]]))),
+            // Guest 6 deletes their account while tapping "I'm in" again from a second phone.
+            done(db.query('delete from auth.users where id=$1',[guests[6]])),joinPlan(guests[6],id,false),joinPlan(guests[6],other,true),
+            joinPlan(guests[7],id,true),
+          ];
+          // At the same moment: the poster deletes the plan; or deletes their account (while joining the other one);
+          // or guest 0 deletes theirs while deleting their own plan; or the tidy-up runs while two guests unfriend.
+          if(kind===0)jobs.push(done(asUser(db,poster,tx=>tx.query('select delete_plan($1,$2)',[id,poster]))));
+          if(kind===1)jobs.push(done(db.query('delete from auth.users where id=$1',[poster])));
+          if(kind===2)jobs.push(done(db.query('delete from auth.users where id=$1',[guests[0]])),done(asUser(db,guests[0],tx=>tx.query('select delete_plan($1,$2)',[other,guests[0]]))));
+          if(kind===3)jobs.push(done(db.query('select private.plan_tidy()')),done(asUser(db,guests[1],tx=>tx.query('delete from friendships where $1 in (requester_id,addressee_id)',[guests[0]]))));
+          for(const r of await Promise.all(jobs))if(r.startsWith('ERR')&&!planRaceOk.has(r))errors.push(`round ${round}: ${r}`);
+          for(const p of [id,other]){
+            const left=await planCount(p);
+            if(left)assert.equal(left.joined_count,left.joins,`round ${round}`);
+            if(p===id&&kind<2)assert.equal(left,undefined,`round ${round}: deleted`);
+            // The unfriended, blocked and deleted guests are taken off.
+            if(p===id&&kind>=2){
+              const ins=(await db.query('select user_id from plan_joins where plan_id=$1',[p])).rows.map(r=>r.user_id);
+              for(const gone of [guests[4],guests[5],guests[6]])assert.ok(!ins.includes(gone),`round ${round}`);
+            }
+          }
+          assert.equal((await db.query('select count(*)::int as n from private.plan_join_pushes where user_id=$1',[guests[6]])).rows[0].n,0,`round ${round}: the deleted account's lines are gone`);
+        }
+        assert.deepEqual(errors,[]);
+        return {rounds};
+      });
+    }
     await pool.end();pools=pools.filter(p=>p!==pool);
   }
   await admin.end();

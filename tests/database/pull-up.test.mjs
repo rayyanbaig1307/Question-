@@ -222,6 +222,8 @@ test('Safe on its own: it works on a database without the Down now, public chat 
     const missing = async (name) => (await other.query('select to_regclass($1) as t', [name])).rows[0].t === null;
     assert.ok(await missing('public.down_now'), 'the Down now update is left out');
     assert.ok(await missing('public.public_messages'), 'the public chat text update is left out');
+    // The mark on words a reporter sends in themselves comes with this file too (the Plans file has the same one).
+    await other.exec('drop trigger if exists reports_mark_reporter_words on public.reports; drop function if exists private.mark_reporter_words();');
     await applyMigrationFile(other, MIGRATION);
     await applyMigrationFile(other, MIGRATION);
     const people = await seedUsers(other, 3);
@@ -234,6 +236,13 @@ test('Safe on its own: it works on a database without the Down now, public chat 
     assert.deepEqual((await as(2, 'select id from pull_ups')).rows, []);
     assert.equal((await as(1, 'select answer_pull_up($1, true, $2) as a', [id, people[1]])).rows[0].a, 'going');
     assert.equal((await as(0, 'select going_count from pull_ups')).rows[0].going_count, 1);
+    await as(1, "select report_pull_up($1, 'other', $2)", [id, people[1]]);
+    await as(1, "insert into reports(reporter_id, reported_user_id, content_type, content_id, reason, details) values($1, $2, 'user', $2, 'other', $3)",
+      [people[1], people[0], `Pull up ${id}: made up`]);
+    const details = (await other.query('select details from reports where reporter_id = $1 order by created_at, id', [people[1]])).rows.map((r) => r.details);
+    assert.equal(details.length, 2);
+    assert.match(details[0], new RegExp(`^Pull up ${id}: Pizza 🍕 · The park · starts `));
+    assert.equal(details[1], `Written by the reporter: Pull up ${id}: made up`);
   } finally { await other.close(); }
 });
 
@@ -915,6 +924,20 @@ test('Reporting a pull up saves the note, place and time with the report (writte
   const [saved] = await reportsBy(2);
   assert.match(saved.details, new RegExp(`^Pull up ${other.id}: Pizza · The park · starts \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} UTC$`));
   assert.equal(saved.reason, 'other', 'an empty reason is saved as "other"');
+});
+
+test('A made-up copy can\'t be passed off as the server\'s: words sent straight into a report are marked, and the real copy is still saved', async () => {
+  await befriend(0, 1);
+  const { id } = await send(0, [1]);
+  const fake = `Pull up ${id}: something they never wrote · Nowhere · starts 2026-11-27 22:10 UTC`;
+  await rpc(1, `insert into reports(reporter_id, reported_user_id, content_type, content_id, reason, details)
+    values($1, $2, 'user', $2, 'other', $3)`, [users[1], users[0], fake]);
+  await reportPullUp(1, id);
+  await reportPullUp(1, id);
+  const details = (await reportsBy(1)).map((r) => r.details);
+  assert.equal(details.length, 2, 'the made-up one didn\'t count as "already reported"');
+  assert.equal(details[0], `Written by the reporter: ${fake}`);
+  assert.match(details[1], new RegExp(`^Pull up ${id}: Movie night 🍿 · My place · starts `));
 });
 
 test('Only an invited friend can report a pull up this way – not the sender, other friends, strangers, after a block or the end, or from another account', async () => {

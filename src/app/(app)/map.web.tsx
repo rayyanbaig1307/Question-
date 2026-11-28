@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { IconButton } from '@/components/IconButton';
+import { PlansBoardButton } from '@/components/Plans';
 import { PullUpButton } from '@/components/PullUp';
 import { SafeEdge } from '@/components/SafeEdge';
 import { useMe } from '@/lib/auth';
@@ -16,7 +17,7 @@ import { colors, font, radius, space } from '@/theme';
 // The real map (map.tsx) uses the phone's own map, which a web browser doesn't have – loading it in a
 // browser crashes the app. Here we show the same friends as a simple list instead.
 // Turning your own sharing on or off is done in the phone app. Friends who are down now 🟢 say so (read only).
-// Pull up 📍: a button to invite friends (picked from a list on the next screen).
+// Pull up 📍: a button to invite friends (picked from a list on the next screen). Plans 📋: a button to the Plans board.
 export default function FriendMapWeb() {
   const { userId } = useMe();
   const [spots, setSpots] = useState<FriendLocation[] | null>(null);
@@ -56,6 +57,7 @@ export default function FriendMapWeb() {
           🗺️ The map itself works in the Peekaboo phone app. That&apos;s also where you choose to show or hide your spot.
         </Text>
         <PullUpButton />
+        <PlansBoardButton />
         {friends.map((spot) => {
           const name = spot.profile?.display_name || spot.profile?.username || 'Friend';
           const until = down.friends.get(spot.user_id);

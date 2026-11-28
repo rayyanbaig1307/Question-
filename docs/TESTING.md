@@ -1810,3 +1810,95 @@ Things the phones can't easily show, so the automated tests check them instead:
   midnight can't double them (`tests/database/pull-up.test.mjs`).
 - Deleting an account, and two people answering at the very same moment (`tests/database/pull-up.test.mjs`,
   `tests/database/concurrency.mjs`).
+- Words someone sends straight into a report (only a made-up request can, not the app) start with "Written by the
+  reporter:", so a "Pull up …" copy in a report that doesn't start that way was written by the server
+  (`tests/database/pull-up.test.mjs`).
+
+## Step 78 – Plans board 📋 (27 Nov)
+
+Only after the owner has OK'd and applied `20270106000000_plans.sql`, and with the `testing` update. Before the
+database change, the new update shows nothing new at all – check that first if you can: there is no 📋 at the top
+left of Home, no 📋 at the top right of the friend map, no "Plans board 📋" row in My friends and no "New plans 📋"
+switch in Settings → Notifications.
+
+Until the `production` update is out too, App Store phones (builds 10 and 12) see nothing about Plans and get no
+"posted a plan" notifications – use phones with the `testing` update for these checks.
+
+Use three phones: A, B and C. A is friends with B and with C, but B and C are NOT friends with each other. D is a
+fourth account that is nobody's friend: use a fourth phone, or do check 15 by logging out of C and logging in as D.
+After the database change, open the updated app once on A, B and C (so their phones can get plan notifications).
+Good to know: only the first 3 plans each person posts in 24 hours send a notification (later ones are posted
+quietly) – the checks below are in an order that fits that.
+
+1. **Find it**: on A, tap the **📋** at the top left of Home → "Plans 📋" opens, with "What's the plan?" at the top.
+   Go back. Open the friend map → a **📋** at the top right opens it too. Settings → **My friends** → a **Plans board
+   📋** row opens it too.
+2. **Post with no time** (A's 1st plan): on the board, tap **What's the plan?** → tap **🍕 Food** (it fills in the text
+   box). Leave **No time** picked → under it: "No set time – it disappears in 24 hours." Tap **Post plan** → "📋 Plan
+   posted! Your friends can see it." and the plan's page opens, with "Who's in (0)" and "Nobody's in yet."
+3. **The notification**: B and C each get "📋 A posted a plan" with "🍕 Food". Tap it on B → the plan's page opens.
+4. **I'm in**: on B, tap **🙌 I'm in** → "🙌 You're in! A will see it." and the button changes to **✓ You're in**. A gets
+   "🙌 B is in" with "🍕 Food · 1 in so far", and A's page shows B under "Who's in (1)" by itself (no pull-down needed).
+   Note the time: check 5 needs it.
+5. **Names only for friends**: on C, open the plan (from the board or the notification) → "Who's in (1)" shows "+ 1
+   more" (not B's name, because B and C aren't friends), and at the bottom "You only see the names of people who are
+   your friends." Within 10 minutes of check 4, tap **🙌 I'm in** on C → A's page shows B and C, but A gets NO second
+   notification.
+6. **Take it back**: on B, tap **✓ You're in** → "👋 You're out of this plan." and the count goes down on A's page. Tap
+   **🙌 I'm in** again → A gets no notification this time either.
+7. **A plan with a time** (A's 2nd plan): on A, post "Gym at 6" with **In 30 min** (under it: "Today at … – it
+   disappears then.") → B's notification ends with "· today at …" (B's own clock). On B's board it comes first under
+   "FRIENDS' PLANS", with "⏰ Today at … · in 30m". Open it on B → "⌛ Disappears today at …" (the same time, with the
+   day). Back on A, start another plan and try **Pick a time**: tap **Today**,
+   then **−** until the time is before now → red "That time is too soon or has passed – pick a later one." and **Post
+   plan** is greyed out. Tap **Tomorrow** and **+** until it's later than now → red "Pick a time in the next 24 hours."
+   and Post is greyed out. Go back without posting.
+8. **No signal** (A's 3rd plan): on A, write a plan, turn on airplane mode and tap **Post plan** → "Plan not posted"
+   with "Can't reach the internet…", and "We couldn't tell if it went through – tap Post to check." The text and the
+   time can't be changed now. Turn airplane mode off and tap **Post plan** again → it's posted once, and B and C each
+   get exactly ONE notification.
+9. **It disappears at its time**: after the 30 minutes of check 7, pull down on the board on A, B and C → "Gym at 6"
+   is gone everywhere, and its page (if it was open) says "This plan is over".
+10. **The Home dot, and the daily notifications** (A's 4th plan): on B, go to Home and stay there. On A, post one more
+    plan → this time B and C get NO notification (A already posted 3 today). Wait up to a minute on B's Home (Home
+    checks for new plans every minute while it's on screen) → a dot (and a ring) shows on B's **📋** by itself. On B,
+    open the board → the plan is there. Go back to Home → the dot is gone.
+11. **The setting**: on A, Settings → Notifications → turn off **New plans 📋**. On C, post a plan → A gets no
+    notification, but the plan is on A's board. Turn the switch back on.
+12. **Mute**: on A, press and hold C's chat on the Chat page → **🔕 Mute notifications**. On C, post another plan → A
+    gets no notification (the plan is still on A's board). Unmute C again (**🔔 Unmute notifications**).
+13. **Report**: on B, open one of A's plans → **⋯** at the top right → **Report** → pick a reason → "Thanks for telling
+    us 💛" → **Not now**. In Supabase → Table Editor → **reports**, the newest row is about A, with type `user`, and its
+    details start with "Plan" and say the words and the time. (Afterwards, mark that test report as `dismissed`.)
+14. **Delete**: on A, open that plan → **⋯** → **🗑️ Delete plan** → "Delete this plan?" → **Delete** → "🗑️ Plan
+    deleted" and the page goes back (it doesn't flash "This plan is over" first). It's gone from B's and C's boards,
+    and nobody gets a notification. Look at the reports row from check 13 again → its details are still there.
+15. **Strangers**: on D (see the top), open the board → nothing of A's plans anywhere (and no notifications).
+16. **Blocking**: on B, open one of A's plans and tap **🙌 I'm in** (A sees B under "Who's in"). Then on B, block A
+    (A's profile → **•••** → Block) → A's plans are gone from B's board, and on A, B is no longer under "Who's in" on
+    that plan (and the count went down). Undo it in Settings → Blocked accounts → Unblock, then add each other again.
+17. **Limits and words** (do this last – after it, A can't post plans for 24 hours):
+    - With room for one more plan, put a slur in the text → "Plan not posted" with "That word isn't allowed on
+      Peekaboo." (swearing is fine). A refused plan doesn't count.
+    - Post until A has 3 plans up at once → the card at the top of the board says "You have 3 plans up – delete one to
+      post another.", and tapping it says "You have 3 plans up".
+    - Delete plans to make room and keep posting → the 11th plan in 24 hours (counting the ones above, also the
+      deleted ones) says "You've posted a lot of plans today – try again tomorrow."
+    - On B, on one of A's plans B hasn't touched yet, tap **🙌 I'm in** and **✓ You're in** again and again → the 11th
+      change within 10 minutes says "Could not change it" with "Slow down – try again in a few minutes." Taking it
+      back always works; after 10 minutes "I'm in" works again. A got only one "is in" notification for it.
+
+Things the phones can't easily show, so the automated tests check them instead:
+- Under-18s: friends who added an under-18 in one tap before friend requests needed the teen's OK (6 Nov) don't see
+  that teen's plans, and the teen doesn't see theirs – the same rule as Down now, Pull up and lives
+  (`tests/database/plans.test.mjs`).
+- A plan with no time disappears exactly 24 hours after it was posted, and one with a time exactly at its time, even
+  before the hourly tidy-up (`tests/database/plans.test.mjs`).
+- The 10 plans and 3 notifications count the real post times of the last 24 hours, so posting just before and just
+  after midnight can't double them (`tests/database/plans.test.mjs`).
+- Phones without the update never get "posted a plan" (`push_tokens.can_plans`, `tests/database/plans.test.mjs`).
+- Deleting an account, many friends tapping "I'm in" at the very same moment, and "I'm in" at the very moment of an
+  unfriend or block (it is always taken off) (`tests/database/plans.test.mjs`, `tests/database/concurrency.mjs`).
+- Words someone sends straight into a report (only a made-up request can, not the app) start with "Written by the
+  reporter:", so a "Plan …" copy in a report that doesn't start that way was written by the server
+  (`tests/database/plans.test.mjs`).

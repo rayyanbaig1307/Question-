@@ -950,6 +950,102 @@ try {
       assert.match(kept[0].details, new RegExp(`^Pull up ${id}: `));
     });
   }
+  // 📋 Plans (supabase/migrations/20270106000000_plans.sql) over real HTTP/JWT/RLS: users[27] posts a plan; users[28]
+  // and users[29] are friends of 27 but not of each other; users[31] is a stranger. The app's own select with its
+  // foreign-key hints works, each person gets only what the rules allow, and nobody can write the tables directly.
+  if (!original) {
+    await check('Plans over HTTP: post, read with the app\'s select, join, report and delete; only friends see it', async () => {
+      await friend(db, users[27], users[28]);
+      await friend(db, users[27], users[29]);
+      const id = crypto.randomUUID();
+      const rpc = (name, user, body) => request(`rpc/${name}`, { user, method: 'POST', body });
+      const postBody = { plan: id, note_text: '  Gym   at 6 🏋️ ', starts: new Date(Date.now() + 3_600_000).toISOString(), expected_user_id: users[27] };
+      const posted = await rpc('post_plan', 27, postBody);
+      assert.equal(posted.status, 200, JSON.stringify(posted.data));
+      // The same id again (a lost answer): the same time, nothing new.
+      const again = await rpc('post_plan', 27, postBody);
+      assert.equal(again.status, 200);
+      assert.equal(Date.parse(again.data), Date.parse(posted.data));
+      assert.equal((await db.query('select count(*)::int as n from private.plan_post_log where user_id = $1', [users[27]])).rows[0].n, 1);
+      // The app's select (src/lib/plans.ts), with explicit foreign-key hints.
+      const select = 'id,user_id,note,starts_at,expires_at,created_at,joined_count,poster:profiles!plans_user_id_fkey(*),'
+        + 'joins:plan_joins!plan_joins_plan_id_fkey(id,user_id,created_at,person:profiles!plan_joins_user_id_fkey(*))';
+      const read = (user) => request(`plans?select=${encodeURIComponent(select)}&order=expires_at.asc&limit=200`, { user });
+      // Joining through the function (the app's own names for the arguments).
+      for (const user of [28, 29]) {
+        const joined = await rpc('join_plan', user, { plan: id, joining: true, expected_user_id: users[user] });
+        assert.equal(joined.status, 200, JSON.stringify(joined.data)); assert.equal(joined.data, true);
+      }
+      const wrong = await rpc('join_plan', 29, { plan: id, joining: true, expected_user_id: users[28] });
+      assert.equal(wrong.status, 400); assert.equal(wrong.data.message, 'Your login has changed - please try again');
+      const friendView = await read(28);
+      assert.equal(friendView.status, 200, JSON.stringify(friendView.data));
+      assert.equal(friendView.data.length, 1);
+      const [row] = friendView.data;
+      assert.deepEqual(Object.keys(row).sort(), ['created_at', 'expires_at', 'id', 'joined_count', 'joins', 'note', 'poster', 'starts_at', 'user_id'].sort());
+      assert.equal(row.id, id);
+      assert.equal(row.note, 'Gym at 6 🏋️');
+      assert.equal(row.poster.id, users[27]);
+      assert.equal(Date.parse(row.expires_at), Date.parse(row.starts_at), 'a timed plan disappears at its time');
+      assert.equal(Date.parse(row.expires_at), Date.parse(posted.data));
+      assert.equal(row.joined_count, 2);
+      // Person 28 isn't friends with 29: only their own row, never 29's id.
+      assert.deepEqual(row.joins.map((j) => j.user_id), [users[28]]);
+      assert.deepEqual(Object.keys(row.joins[0]).sort(), ['created_at', 'id', 'person', 'user_id']);
+      assert.equal(row.joins[0].person.id, users[28]);
+      assert.doesNotMatch(JSON.stringify(friendView.data), new RegExp(users[29]));
+      // The poster sees everyone who is in.
+      const mine = await read(27);
+      assert.equal(mine.status, 200);
+      assert.deepEqual(mine.data[0].joins.map((j) => j.user_id).sort(), [users[28], users[29]].sort());
+      assert.ok(mine.data[0].joins.every((j) => j.person?.id === j.user_id));
+      // A stranger reads nothing; a visitor gets nothing at all.
+      const stranger = await read(31);
+      assert.equal(stranger.status, 200); assert.deepEqual(stranger.data, []);
+      assert.deepEqual((await request('plan_joins?select=id', { user: 31 })).data, []);
+      assert.equal((await read(null)).status, 401);
+      assert.equal((await rpc('post_plan', null, { ...postBody, plan: crypto.randomUUID() })).status, 401);
+      // Writing the tables directly is refused (only the functions write them).
+      const writes = [
+        request('plans', { user: 27, method: 'POST', body: { user_id: users[27], note: 'Hi', expires_at: new Date(Date.now() + 86_400_000).toISOString() } }),
+        request(`plans?id=eq.${id}`, { user: 27, method: 'PATCH', body: { joined_count: 99 } }),
+        request(`plans?id=eq.${id}`, { user: 27, method: 'DELETE' }),
+        request('plan_joins', { user: 31, method: 'POST', body: { plan_id: id, user_id: users[31] } }),
+        request(`plan_joins?plan_id=eq.${id}`, { user: 28, method: 'PATCH', body: { created_at: new Date(0).toISOString() } }),
+        request(`plan_joins?plan_id=eq.${id}`, { user: 27, method: 'DELETE' }),
+      ];
+      for (const result of await Promise.all(writes)) assert.ok([401, 403].includes(result.status), `${result.status} ${JSON.stringify(result.data)}`);
+      assert.equal((await db.query('select joined_count from plans where id = $1', [id])).rows[0].joined_count, 2);
+      // Taking it back.
+      const out = await rpc('join_plan', 29, { plan: id, joining: false, expected_user_id: users[29] });
+      assert.equal(out.status, 200); assert.equal(out.data, false);
+      assert.equal((await read(28)).data[0].joined_count, 1);
+      // The notification switch saves like the other switches (the app's upsert).
+      const prefs = await request('notification_prefs?on_conflict=user_id', { user: 28, method: 'POST', body: { user_id: users[28], plans: false, messages: true },
+        headers: { Prefer: 'resolution=merge-duplicates,return=representation' } });
+      assert.ok([200, 201].includes(prefs.status), `${prefs.status} ${JSON.stringify(prefs.data)}`);
+      assert.equal(prefs.data[0].plans, false);
+      // The phone's switch (only your own phone).
+      await db.query("insert into push_tokens(token, user_id, platform) values('qa-rest-plans', $1, 'ios')", [users[28]]);
+      const pushOk = await rpc('set_plans_push_ok', 28, { push_token: 'qa-rest-plans', plans_ok: true });
+      assert.equal(pushOk.status, 204, `${pushOk.status} ${JSON.stringify(pushOk.data)}`);
+      assert.equal((await db.query("select can_plans from push_tokens where token = 'qa-rest-plans'")).rows[0].can_plans, true);
+      // Reporting it: saved with the server's copy of what it said; the stranger is refused with the usual words.
+      const reported = await rpc('report_plan', 28, { plan: id, reason: 'spam', expected_user_id: users[28] });
+      assert.ok([200, 204].includes(reported.status), `${reported.status} ${JSON.stringify(reported.data)}`);
+      const notFriend = await rpc('report_plan', 31, { plan: id, reason: 'spam', expected_user_id: users[31] });
+      assert.equal(notFriend.status, 400); assert.equal(notFriend.data.message, 'This plan is over or was deleted.');
+      // Deleting it: gone for everyone (the report keeps its copy).
+      const gone = await rpc('delete_plan', 27, { plan: id, expected_user_id: users[27] });
+      assert.ok([200, 204].includes(gone.status), `${gone.status} ${JSON.stringify(gone.data)}`);
+      assert.deepEqual((await read(28)).data, []);
+      assert.deepEqual((await read(27)).data, []);
+      const kept = (await db.query('select content_type, content_id, details from reports where reporter_id = $1', [users[28]])).rows;
+      assert.equal(kept.length, 1);
+      assert.deepEqual([kept[0].content_type, kept[0].content_id], ['user', users[27]]);
+      assert.match(kept[0].details, new RegExp(`^Plan ${id}: Gym at 6 🏋️ · at `));
+    });
+  }
   // ⚡ Home's feed (src/lib/feed.ts): your friends' ids from a light request, then the posts with YOUR like inside
   // (`my_like:likes(user_id)` filtered with `my_like.user_id=eq.<you>`), so no separate likes request is needed.
   // Through the app's own fetchDiscover and supabase-js, over real HTTP/JWT/RLS.

@@ -113,6 +113,25 @@ export type PullUp = {
   invitees: PullUpInvitee[];
 };
 
+// Plans 📋 (20270106000000_plans.sql). The server sets expires_at (its time, or 24 h after posting) and never sends one that is over.
+// Who's in: the poster sees everyone; a friend sees their own row, and other people only if they're friends with them
+// too. `person` is null for someone you can't see any more (for example they blocked you) – the app skips those.
+export type PlanJoin = { id: string; user_id: string; created_at: string; person: Profile | null };
+
+// `joined_count` counts everyone who is in, also the people whose names you can't see. `starts_at` is null for a plan
+// with no set time.
+export type Plan = {
+  id: string;
+  user_id: string;
+  note: string;
+  starts_at: string | null;
+  expires_at: string;
+  created_at: string;
+  joined_count: number;
+  poster: Profile | null;
+  joins: PlanJoin[];
+};
+
 export type ReportContentType =
   | 'user'
   | 'post'

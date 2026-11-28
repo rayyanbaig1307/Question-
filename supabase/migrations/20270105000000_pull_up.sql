@@ -22,6 +22,8 @@
 -- * Reporting: an invited friend's report is saved with a copy of the note, place and time (written by the
 --   server), so the owner can still read what was sent after the pull up is called off or tidied away. It's a
 --   normal report about the person who sent it (content type 'user') – the list of report kinds is not changed.
+--   Words that someone sends into a report about a person themselves (only a made-up request can) start with
+--   "Written by the reporter: ", so a copy can't be faked.
 -- * Notifications (each with the "Pull up invites" switch in Settings → Notifications, on unless turned off):
 --   - each invited friend gets one;
 --   - the sender gets "is coming" at most once for each friend, and at most once every 10 minutes for each
@@ -585,10 +587,35 @@ $$;
 revoke execute on function public.cancel_pull_up(uuid, uuid) from public, anon;
 grant execute on function public.cancel_pull_up(uuid, uuid) to authenticated;
 
+-- Words in a report about a person that the reporter sent in themselves (the app never does – only a made-up
+-- request can) start with "Written by the reporter: ". So the words in a report like that which don't start that way
+-- were written by the server: the copy of a plan ("Plan <id>: …", from report_plan) or of a pull up ("Pull up
+-- <id>: …", from report_pull_up), which the owner can trust. Exactly the same in 20270106000000_plans.sql, so either file is enough
+-- (tests/unit/plans-client.test.mjs checks they match).
+-- It does NOT run "as the server" on purpose: `current_user` is then whoever saves the report – an app user
+-- ('authenticated') when the report comes straight from the app, or the server when report_plan, report_pull_up or
+-- another of the server's own report functions saves it.
+create or replace function private.mark_reporter_words()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if current_user in ('authenticated', 'anon') and new.details is not null
+     and new.details not like 'Written by the reporter: %' then
+    new.details := left('Written by the reporter: ' || new.details, 1000);
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.mark_reporter_words() from public, anon, authenticated;
+drop trigger if exists reports_mark_reporter_words on public.reports;
+create trigger reports_mark_reporter_words before insert on public.reports
+  for each row when (new.content_type = 'user' and new.details is not null)
+  execute function private.mark_reporter_words();
+
 -- An invited friend reports a pull up (the ⋯ menu → Report). The report is about the person who sent it (content
 -- type 'user', the same as reporting a profile or a hit up), and the server copies the pull up's note, place and
--- start time into it – the reporter can't change that copy, and it stays with the report after the pull up is
--- called off or tidied away. Only someone who is invited (and still friends with the sender) can do this; anyone
+-- start time into it. Nobody can fake that copy (words a reporter sends in themselves are marked "Written by the
+-- reporter: ", above, and a marked, made-up copy doesn't count as "already reported"), and it stays with the report
+-- after the pull up is called off or tidied away. Only someone who is invited (and still friends with the sender) can do this; anyone
 -- else gets the usual "ended or was called off" words. Reporting the same pull up again saves nothing new.
 create or replace function public.report_pull_up(invite_id uuid, reason text, expected_user_id uuid)
 returns void language plpgsql security definer set search_path = '' as $$

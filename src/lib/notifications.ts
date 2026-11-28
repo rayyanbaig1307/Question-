@@ -151,6 +151,11 @@ export async function registerForPush(): Promise<void> {
       .then(({ error: capabilityError }) => {
         if (capabilityError) console.warn('Could not save whether this phone can open lives', capabilityError);
       }, () => {});
+    // Plans 📋: this phone can open a plan, so the server may send it "… posted a plan" (phones without this app
+    // update never say so, and get none). A server from before Plans doesn't have this yet and just answers with an
+    // error, which is fine – nothing to say then. (src/lib/plans.ts isn't loaded here, so the two files never need
+    // each other in a loop.)
+    supabase.rpc('set_plans_push_ok', { push_token: token, plans_ok: true }).then(() => {}, () => {});
   } catch (error) {
     // Expected in Expo Go on Android, and in Android builds until Firebase is set up – everything else still works.
     console.warn('Push notifications are not available on this phone yet', error);
@@ -248,6 +253,10 @@ function openScreenFor(data: Record<string, unknown> | undefined) {
     case 'pull_up':
       // "📍 Sam invited you to pull up", "✅ Sam is coming", "❌ Sam called off the pull up": open the pull up.
       if (typeof data.pull_up === 'string') router.push(`/pull-up/${data.pull_up}`);
+      break;
+    case 'plan':
+      // "📋 Sam posted a plan" (to friends), and "🙌 Sam is in" (to the person who posted it): open the plan.
+      if (typeof data.plan === 'string') router.push(`/plans/${data.plan}`);
       break;
   }
 }

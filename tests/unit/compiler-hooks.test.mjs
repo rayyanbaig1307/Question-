@@ -149,6 +149,33 @@ it.each([
   }
 });
 
+// Plans 📋: the board, a plan's own screen, the post screen, the card, the Home 📋 and the friends-list row say when a
+// plan starts ("in 25m", "Today at 6:00 PM – it disappears then") or drop plans that are over, which changes with the
+// clock, and usePlans drops plans that are over by the clock. All opt out with 'use no memo'. The last column says
+// whether the compiler would memoise it without the line (it leaves the post screen alone anyway; the line is there
+// in case that changes).
+it.each([
+  ['src/components/Plans.tsx', 'PlanCard', 'export function PlanCard(', true],
+  ['src/components/Plans.tsx', 'PlansHomeButton', 'export function PlansHomeButton(', true],
+  ['src/components/Plans.tsx', 'PlansRow', 'export function PlansRow(', true],
+  ['src/app/(app)/plans/index.tsx', 'PlansScreen', 'export default function PlansScreen(', true],
+  ['src/app/(app)/plans/new.tsx', 'NewPlan', 'export default function NewPlan(', false],
+  ['src/app/(app)/plans/[id].tsx', 'PlanScreen', 'export default function PlanScreen(', true],
+  ['src/lib/plans.ts', 'usePlans', 'export function usePlans(', true],
+])('%s %s is not memoised by the React Compiler', (file, name, declaration, wouldBeMemoised) => {
+  expect(body(compiled(file), name)).not.toMatch(/_compilerRuntime\.c\)\(/);
+  const source = readFileSync(file, 'utf8');
+  const start = source.indexOf(declaration);
+  expect(start).toBeGreaterThan(-1);
+  // The first line inside it (after any comment lines).
+  const firstLine = source.slice(source.indexOf(' {\n', start) + 3).split('\n').find((line) => !line.trim().startsWith('//'));
+  expect(firstLine.trim(), `${name} starts with the 'use no memo' line`).toBe("'use no memo';");
+  if (wouldBeMemoised) {
+    const withoutOptOut = source.replace(/^\s*['"]use no memo['"];?\s*$/gm, '');
+    expect(body(compiledText(withoutOptOut, file), name)).toMatch(/_compilerRuntime\.c\)\(/);
+  }
+});
+
 // SoftGlowCamera draws a custom look's Overlay and CameraWrap (section "custom" in SoftGlowCamera.tsx). Each must be
 // made once, at the top of its file: a component made inside another component is a brand-new component on every
 // redraw, so React would throw its drawing away and start again each time (and the compiler can't help).

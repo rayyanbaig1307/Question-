@@ -169,11 +169,55 @@ Database (PGlite, part of `npm test`):
   friends who said "I'm coming", and never one who was banned, blocked (friendship row kept) or put under the teen
   rule since; an invited friend's report keeps the server's copy of the note, place and time after a call-off or the
   tidy-up and is saved once, and the sender, other friends, strangers, a blocked guest, an ended one and another
-  account's screen are refused; unfriending, blocking and deleting accounts take people off and count the totals
+  account's screen are refused; words sent straight into a report about a person are marked "Written by the
+  reporter:" and never stop the real copy being saved (also with only this file – it has the same mark as Plans);
+  unfriending, blocking and deleting accounts take people off and count the totals
   again; the hourly tidy-up; the helpers can't be run by app users; the emergency off switches; safe on its own
   without 20261231/20270102/20270104, and running it again changes nothing. `review-media.test.mjs` allows
   `send_pull_up`, `answer_pull_up`, `cancel_pull_up`, `report_pull_up`, `private.can_see_pull_up` and `private.can_see_pull_up_invitee`
   for app users, and `word-filter.test.mjs` lists the note and place.
+- `plans.test.mjs` (`20270106000000_plans.sql`, Plans board 📋, 27 Nov): posting returns when it disappears – 24 hours
+  after posting with no time, or exactly at its time – set by the server (a direct insert or update that breaks
+  `plans_gone_by`, `plans_time_window` or the note length is refused); no time is fine, 5 minutes to 24 hours ahead is
+  fine, sooner, the past or later is refused with the app's words; the note is squeezed and trimmed, empty or over 100
+  is refused, over 2,000 characters before it is looked at; the word filter refuses slurs (nothing saved, counted or
+  sent) and lets swearing through; logged out, another account's screen, a banned account, no profile and visitors
+  are refused for posting, joining, deleting, reporting and the phone's switch; the same id again returns the same
+  time with no second count or notification, and someone else's id is refused; at most 3 up at once (a deleted or
+  finished one makes room) and 10 in any 24 hours (counted from the real post times, deleting gives nothing back);
+  only the poster and their friends see it – not strangers, requests either way, blocks either way (a block row with
+  the friendship kept, or block_user), the teen one-tap rule (both ways round) or visitors; becoming friends shows it
+  and unfriending hides it at once; a plan past its time or 24 hours is never returned, joinable or reportable, even
+  before the tidy-up; a banned poster's plans are hidden from everyone (also themselves) and can't be joined, but can
+  be deleted; the app can't write either table; "I'm in" and taking it back keep the count right (twice changes
+  nothing); joining is refused for your own plan, strangers, over, deleted or unfriended plans, and for a banned
+  joiner (who can still take it back); at most 10 "I'm in" changes in 10 minutes per person and plan (the 11th says
+  to slow down and saves nothing, taps that change nothing don't count, other people and plans aren't held up, taking
+  it back always works, and the count starts again after 10 minutes); the poster sees everyone who is in, a friend sees themselves and joiners who
+  are their friends too (a block or the teen rule between them hides the name, a joiner the poster blocked is hidden),
+  always the count, and the read check only answers for someone who is really in; one "posted a plan" notification per
+  friend's phone that can open plans, with the time in the friend's own clock (or just the note), never to the poster,
+  strangers, requests, blocks, the teen rule or banned friends; none when the switch is off, the friend muted the
+  poster or the phone can't open plans (the plan is still there); only the first 3 plans in any 24 hours notify;
+  100 messages per request; a failed notification never stops a post or a join; "is in" once per friend (also after
+  taking it back or unfriending and joining again) and at most once every 10 minutes per plan (still none after 9
+  minutes, one after 11, and the 10 minutes start again from the last one sent), to every phone of the
+  poster, respecting the switch and mutes (a skipped one doesn't start the 10 minutes); the helper sends nothing to
+  or about banned people, non-friends, a switched-off or muted person; deleting removes it for everyone with no
+  notification, someone else's changes nothing; a friend's report keeps the server's copy of the note and time
+  after a delete or the tidy-up and is saved once, and the poster, strangers, blocks, a finished plan and another
+  account's screen are refused; words sent straight into a report about a person (a made-up "Plan <id>: …" copy,
+  with extra spaces or other letters too) are marked "Written by the reporter:" once (at most 1000 characters), never
+  count as "already reported", and the owner's own and the server's reports are not marked – and the marking
+  function must not run as the server; unfriending, blocking and deleting accounts take people off and count again (and a
+  deleted account's private "is in" lines go too); the hourly tidy-up; the helpers can't be run by app users;
+  `set_plans_push_ok` changes only your own phone; the three emergency off switches; safe on its own without
+  20261231/20270102/20270104/20270105 – posting, seeing, joining, the notification, reporting (and the mark), an
+  unfriend and a block after joining, deleting a plan, deleting accounts (with and without plans) and the tidy-up all
+  run there – and running it again changes nothing. `review-media.test.mjs` allows
+  `post_plan`, `join_plan`, `delete_plan`, `report_plan`, `set_plans_push_ok`, `private.can_see_plan` and
+  `private.can_see_plan_join` for app users, and `word-filter.test.mjs` lists the note. The Down now and Pull up
+  "safe on its own" checks now also apply the Plans file before their own.
 
 API and library (Vitest, part of `npm test`):
 
@@ -262,6 +306,32 @@ API and library (Vitest, part of `npm test`):
   Pull up notification opens `/pull-up/<id>`. `compiler-hooks.test.mjs`: the Inbox card, a pull up's screen, the
   invite screen and `usePullUps` opt out of the React Compiler; `legal-docs.test.mjs`: the Pull up policy lines
   match the server.
+- `tests/unit/plans-client.test.mjs` (Plans board 📋, `src/lib/plans.ts`): reads exactly the app's columns with all three
+  foreign-key hints, the soonest to disappear first and at most 200, and leaves out people it can't see; the four
+  functions' argument names match the migration, and the app's limits and words (3 up, 10 a day, 3 notifications a
+  day, 100 characters, 5 minutes, 24 hours, "over or was deleted", "3 plans up", too soon / too far) are the
+  server's; no time sends no time; every "the server doesn't have it" answer hides it quietly with no live channel,
+  while a lost connection keeps what is shown; loads again after 30 seconds unless forced, two screens share one
+  load, another account never sees the previous one's and an older load never wins; a removed row nobody knew is
+  ignored and a burst makes one load; each listener has its own channel on the two Plans tables (only once the
+  server has Plans) and a load every minute, and stop ends both; posting gives back when it disappears, a clear "no"
+  throws the server's words, a lost answer asks the server (there = posted, not there = "maybe posted"; someone
+  else's id never counts) and "not on this server" says so; "I'm in" shows at once (you and the count), a late older
+  load can't undo it, taking it back counts down, a "no" or a lost answer puts it back and asks again, a double tap
+  sends once; deleting is gone at once (kept as "deleting" for its own screen), comes back on a "no" or a lost answer,
+  and a late older load never brings it back; reporting keeps the server's copy and falls back to the plain report;
+  plans that are over drop off by the clock, yours and friends' are each in order (with a time first, soonest first,
+  then newest); the Home dot counts friends' plans you're not in until you look at the board; a screen that loads does
+  so when it opens, when you come back to the app and once for a burst of Plans notifications; who's in (you first)
+  and every wording of the "who's in" line; the time choices ("No time" first, "Tonight 9 PM" until 8:30 PM), too
+  soon / too far, the time lines and "Disappears today at …" / "tomorrow at …"; the "I'm in" limit and "is in" 10
+  minutes match the SQL, "Slow down" comes back as the server's words; the report mark is the same in the Pull up
+  and Plans files and doesn't run as the server; the "New plans" setting counts as on and is only saved to a
+  server that has it (Pull up's is unaffected); tapping a Plans notification opens `/plans/<id>`.
+  `compiler-hooks.test.mjs`: the board, a plan's screen, the post screen, the card, the Home 📋, the friends row and
+  `usePlans` opt out of the React Compiler; `live-app-hooks.test.mjs`: after registering for pushes the phone says it
+  can open plans (`set_plans_push_ok`); `legal-docs.test.mjs`: the Plans policy lines match the server, and the
+  changed Pull up sentences.
 - `tests/unit/legal-docs.test.mjs`: the app's copy (`src/lib/legalDocs.ts`) and every website page match
   `legal/*.md` (the operator-only part of the Dare Safety Rules never shows), and TERMS_VERSION is bumped when
   the Terms change. The Terms have the Peekaboo+ wording Apple checks. The documents say what the app and the
@@ -388,6 +458,27 @@ Frontend (rendered screens, part of `npm test`):
   (invites you still owe first), its empty text, the Chat tab's number (after the app has finished opening), the
   Settings switch (only with the server part, and saves say whether the server has it), and the profile, friends
   list, web map and Chat menu ways in.
+- `plans.test.cjs` (Plans board 📋): without the server part there's no Home 📋, friends row, web map button, map 📋
+  (its empty space stays) or Settings switch; the Home 📋 waits for the app to finish opening and for Home to be on
+  screen, tries again every 30 seconds while the server hasn't answered and then loads every minute while Home stays
+  on screen (not while it's off screen or the server has no Plans), has a ring and dot only for new friends'
+  plans and opens the board; the board shows your plans then friends' (in order), the "What's the plan?" card (with 3
+  up it says so and a tap explains), the empty texts and the footnote, listens while open, marks plans seen when it
+  opens and when you leave, pulls down to load again, and shows a spinner, "Couldn't load plans" with Try again, or
+  "Plans aren't here yet"; the real card (one tap area, the "I'm in" button outside it, who's in with up to 3 little
+  pictures, "Your plan" with an accent border and no button), "🙌 I'm in" / "✓ You're in" with their messages,
+  "Could not change it" (also "Slow down – try again in a few minutes."), and one call for a double tap; the friends row and the web map button; a plan's screen: the
+  plan, its time and when it disappears, names only of your friends with "+ 2 more", "Nobody's in yet", you as "You",
+  ⋯ → Delete plan (asks first, then a message and back, and the plan stays on screen meanwhile – no "over" flash),
+  See profile / Report (through the plan's own report) / Block, a gone one says it is over (or Try again with no
+  signal); the post screen: the text box, ideas that never write over your words, "No time" picked, Post waits for
+  words, posting with no time or "In 1 hour" (and says when it disappears), the 15-minute picker with too soon / too far
+  in red, a slur or a "no" with the same id each try, a lost answer locks it so a retry posts the same plan (with
+  "Pick a time" the day chips and −/+ buttons are locked and say so too), a picked time that became too soon after a
+  lost answer still lets Post ask the server (and a clear "no" unlocks it), the screen draws again every 30 seconds
+  by itself so its time words follow the clock, 3 up already, no server part; the friend map's 📋, the web map and My friends; the Settings switch (only with the
+  server part, and saves say whether the server has it); PageHeader's `left`. `down-now.test.cjs`: Home's header now
+  has the 📋 on the left.
 - `zoomable-image.test.cjs`: pinch-zoom on photos (posts, public chat, group chat). Fingers lifting a moment
   apart at the end of a pinch (looks like a double tap) no longer zoom out; a drag or pinch ending while the photo
   glides never leaves it at normal size but pushed off screen (the owner's screenshot, 21 Nov); a real double tap
@@ -572,6 +663,14 @@ profiles, a stranger reads `[]` and a visitor gets 401; direct POST, PATCH and D
 notification settings upsert saves `pull_ups: false`; `/rpc/report_pull_up` saves a report with the server's copy
 of what was sent (someone not invited is refused); `/rpc/cancel_pull_up` removes it for everyone, and the report
 keeps its copy.
+Plans 📋: `/rpc/post_plan` posts a plan with a time (the note squeezed) and the same id again returns the same end
+time with no second count; two friends tap in with `/rpc/join_plan`, and another account's screen gets the "login has
+changed" message; the app's own select with its three foreign-key hints and `order=expires_at.asc` gives exactly the
+app's keys, a friend only their own "I'm in" row (never the other joiner's id, as they aren't friends), the poster
+both rows with profiles, a stranger `[]` and a visitor 401; direct POST, PATCH and DELETE on both tables are refused
+and the count can't be forged; taking it back counts down; the notification settings upsert saves `plans: false`;
+`/rpc/set_plans_push_ok` answers 204 and marks the phone; `/rpc/report_plan` saves the server's copy (a stranger gets
+"This plan is over or was deleted."); `/rpc/delete_plan` removes it for everyone, and the report keeps its copy.
 
 Newer concurrency scenarios: ten people voting on one proof at once while changing and taking back votes, and
 the voter whose account is deleted at that moment voting too (the totals equal the votes table, no deadlock,
@@ -590,6 +689,14 @@ pull ups racing an unfriend, a block, a guest's account deletion and, in turn, t
 sender deleting their account while answering another pull up, a guest deleting theirs while calling off their
 own, or the hourly tidy-up – never a deadlock, and the totals always equal the answers. (A block at the very moment
 the blocked account is deleted is refused by the blocks table's own link to the account; that is older than Pull up.)
+Plans 📋 concurrency: 12 friends tapping "I'm in" (then half taking it back) at the same moment keep the count exact and
+the poster hears "is in" once; 12 parallel posts by one person stop at exactly 3 up at once (3 counted); "I'm in" held
+open while an unfriend or block runs (the unfriend waits, then takes it off) and an unfriend or block held open while
+"I'm in" runs (it waits, then says the plan is over) never leave an "I'm in" between non-friends; 12 rounds of
+joins on two crossing plans (with Pull up rows too) racing an unfriend, a block, a joiner deleting their account
+while tapping from a second phone and, in turn, the poster deleting the plan, the poster deleting their account while
+joining another plan, the other poster deleting theirs while deleting their own plan, or the hourly tidy-up – never a
+deadlock, the count always equals the "I'm in" rows, and the deleted account's private "is in" lines are gone.
 
 ### On Linux: run as a normal user
 

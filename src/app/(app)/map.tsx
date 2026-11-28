@@ -16,6 +16,7 @@ import { useMe } from '@/lib/auth';
 import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
 import { friendlyError } from '@/lib/errors';
 import { fetchMapLocations, setLocationSharing, type FriendLocation } from '@/lib/location';
+import { usePlans } from '@/lib/plans';
 import { PULL_UP_MAX_FRIENDS, usePullUps } from '@/lib/pullUp';
 import { supabase } from '@/lib/supabase';
 import { timeAgo } from '@/lib/time';
@@ -66,6 +67,8 @@ export default function FriendMap() {
   const sharing = profile?.location_sharing ?? false;
   const down = useDownNow(userId);
   const pull = usePullUps(userId);
+  // Plans 📋: a button at the top right opens the Plans board (only once the server has it).
+  const plans = usePlans(userId);
   // The friends picked for a pull up (by tapping their bubbles).
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
 
@@ -237,7 +240,12 @@ export default function FriendMap() {
             {spots === null ? 'Loading…' : downOnMap > 0 ? `${sharingText} · ${downOnMap} down now` : sharingText}
           </Text>
         </View>
-        <View style={styles.topSpacer} />
+        {/* Plans 📋 (in the empty space on the right, so the card at the bottom and the zoom stay the same). */}
+        {plans.available ? (
+          <IconButton icon="clipboard" label="Plans board" background={colors.overlayStrong} onPress={() => router.push('/plans')} />
+        ) : (
+          <View style={styles.topSpacer} />
+        )}
       </SafeEdge>
 
       <SafeEdge edge="bottom" style={styles.bottom} pointerEvents="box-none" onLayout={cardLaidOut}>

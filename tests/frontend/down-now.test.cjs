@@ -298,8 +298,8 @@ test('the Home button: a first check that got no answer is tried again every 30 
   await unmount(noneTree);
 });
 
-test('Home puts the 🙋 button at the top right, and tells it when Home is on screen', () => {
-  assert.match(readSource('src/components/home/HomePage.tsx'), /<PageHeader logo right=\{<DownNowButton visible=\{visible\} \/>\} \/>/);
+test('Home puts the 🙋 button at the top right (and Plans 📋 at the top left), and tells both when Home is on screen', () => {
+  assert.match(readSource('src/components/home/HomePage.tsx'), /<PageHeader logo left=\{<PlansHomeButton visible=\{visible\} \/>\} right=\{<DownNowButton visible=\{visible\} \/>\} \/>/);
 });
 
 // ---------------------------------------------------------------------------

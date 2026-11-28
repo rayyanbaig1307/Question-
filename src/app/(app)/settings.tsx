@@ -18,6 +18,7 @@ import { liveMaybeAvailable } from '@/lib/liveAccess';
 import { setLocationSharing } from '@/lib/location';
 import { ALL_ON, fetchNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
 import { scheduleDropNotifications } from '@/lib/notifications';
+import { usePlans } from '@/lib/plans';
 import { openManageSubscription, usePlus, useStorePlus } from '@/lib/plus';
 import { usePullUps } from '@/lib/pullUp';
 import { useScratchToReveal } from '@/lib/preferences';
@@ -53,6 +54,8 @@ export default function Settings() {
   const [notify, setNotify] = useState<NotificationPrefs | null>(null);
   // Pull up 📍: its notification switch only shows once the server has it.
   const pullUps = usePullUps(userId);
+  // Plans 📋: the same, for its "New plans" switch.
+  const plans = usePlans(userId);
   // Your birthday: undefined while loading, null if you haven't added it yet.
   const [birthday, setBirthday] = useState<string | null | undefined>(undefined);
   // "Show me in Profile views" (null while loading, or if it can't be loaded yet).
@@ -132,7 +135,7 @@ export default function Settings() {
     const next = { ...notify, [key]: on };
     setNotify(next);
     try {
-      await saveNotificationPrefs(userId, next, pullUps.available);
+      await saveNotificationPrefs(userId, next, pullUps.available, plans.available);
       if (!active.current) return;
       if (key === 'drops') await scheduleDropNotifications(on);
     } catch (error) {
@@ -366,6 +369,16 @@ export default function Settings() {
               title="Pull up invites 📍"
               subtitle="Invites from friends, and who's coming to yours"
               right={notifySwitch('pull_ups')}
+            />
+          ) : null}
+          {/* Plans 📋: only once the server has it. */}
+          {plans.available ? (
+            <Row
+              icon="clipboard"
+              color={colors.purple}
+              title="New plans 📋"
+              subtitle="Friends' new plans, and who's in on yours"
+              right={notifySwitch('plans')}
             />
           ) : null}
         </Section>

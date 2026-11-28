@@ -294,8 +294,10 @@ it('after registering for pushes, the phone tells the server whether it can open
   let phone = loadNotifications();
   await phone.lib.registerForPush();
   await flush();
-  expect(phone.rpcs.map(([name]) => name)).toEqual(['register_push_token', 'set_push_capability']);
+  expect(phone.rpcs.map(([name]) => name)).toEqual(['register_push_token', 'set_push_capability', 'set_plans_push_ok']);
   expect(phone.rpcs[1][1]).toEqual({ push_token: 'ExponentPushToken[phone]', live_ok: true });
+  // Plans 📋: this app update can open a plan, so the server may send this phone "… posted a plan".
+  expect(phone.rpcs[2][1]).toEqual({ push_token: 'ExponentPushToken[phone]', plans_ok: true });
 
   // An older download says "no", so the server never sends it "… is live".
   phone = loadNotifications({ version: '1.1.0' });
@@ -335,7 +337,8 @@ it('"Friends going live" is on unless you turned it off – also on a server fro
   // A server without the `lives` setting yet: every column is asked for, and a missing one counts as on.
   let prefs = loadPrefs({ user_id: 'me', messages: true, friend_requests: false, likes: true, comments: true, drops: true });
   // (Pull up's `pull_ups` setting is missing on such a server too, and counts as on: tests/unit/pull-up-client.test.mjs.)
-  expect(await prefs.lib.fetchNotificationPrefs('me')).toEqual({ messages: true, friend_requests: false, likes: true, comments: true, drops: true, lives: true, pull_ups: true });
+  // (Plans' `plans` setting too: tests/unit/plans-client.test.mjs.)
+  expect(await prefs.lib.fetchNotificationPrefs('me')).toEqual({ messages: true, friend_requests: false, likes: true, comments: true, drops: true, lives: true, pull_ups: true, plans: true });
   expect(prefs.asked).toEqual(['*']);
   prefs = loadPrefs({ user_id: 'me', messages: true, friend_requests: true, likes: true, comments: true, drops: true, lives: false });
   expect((await prefs.lib.fetchNotificationPrefs('me')).lives).toBe(false);

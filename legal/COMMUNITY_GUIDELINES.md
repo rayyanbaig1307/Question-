@@ -16,6 +16,7 @@ Peekaboo is for sharing real moments with friends and having fun with dares. The
 - **Respect privacy.** No filming in bathrooms, changing rooms, bedrooms of others, or anywhere people expect privacy. No secret recordings.
 - **Don't keep tabs on people.** Don't use the friend map, Down now, profile views, story views or screenshot alerts to follow, pressure or scare someone.
 - **Pull ups are for real plans.** Only invite friends to things you're really doing. Don't use pull ups to pressure someone, send them somewhere unsafe, or spam them. If someone can't make it, leave it there. Never invite someone under 18 to anything with alcohol, drugs or other adult-only stuff. If a pull up worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.
+- **Plans are for real plans too.** Only post plans you're really up for. Don't use the Plans board to spam your friends, pressure anyone or plan something unsafe. Your plans go to all your friends. If any of them are under 18, never post plans with alcohol, drugs or other adult-only stuff. If a plan worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.
 
 ## Keep it clean
 
@@ -27,7 +28,7 @@ Peekaboo is for sharing real moments with friends and having fun with dares. The
 ## Public chat 📸 (18+ only)
 
 - **One room for everyone on Peekaboo who is 18 or over**, going by the birthday they saved. Most people there are strangers, and they all see your name, username and profile photo with everything you post. Giving a fake birthday to get in is a permanent ban.
-- **Your account and strangers:** **If your account is public** (the default), anyone who sees what you post can become your friend straight away, with no request (everyone in the public chat is an adult by their saved birthday) – then they can message you, see your stories, see when you're Down now and, while your location sharing is on, your place on the friend map. They can also send you pull up invites to meet somewhere – only go if you know and trust them. Turn on **Private account** (Settings → Privacy & safety) to approve people first.
+- **Your account and strangers:** **If your account is public** (the default), anyone who sees what you post can become your friend straight away, with no request (everyone in the public chat is an adult by their saved birthday) – then they can message you, see your stories, see when you're Down now and, while your location sharing is on, your place on the friend map. They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them. Turn on **Private account** (Settings → Privacy & safety) to approve people first.
 - **Photos, messages and stickers.** Slow mode is on: one photo every 30 seconds, and up to 40 a day; one message or sticker every 5 seconds, and up to 300 a day. A message can be up to 300 characters.
 - **No links and no phone numbers** in messages – not even written out, like "site dot com" – and not in your name or username either: change them in **Edit profile** before you post. Slurs aren't allowed either. Peekaboo+ stickers need Peekaboo+.
 - **What's allowed:** everyday photos and chat you're happy for strangers to see – your view, your food, your pet, your outfit, something funny you spotted. Don't share your address, your school or anything that says where to find you.
