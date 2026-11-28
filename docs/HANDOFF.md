@@ -637,9 +637,13 @@ and TestFlight builds 11 and 13.
   Peekaboo) is "Add me on Peekaboo 👀 My username is @name" with `APP_STORE_LINK` as the **last line, alone**
   (`src/lib/invite.ts` `inviteMessage` / `withAppLink`). No TestFlight link (removed from the app), no Android APK
   link, no `pages.dev` link, on every channel and phone. Nothing is loaded before the share sheet opens.
-- **Settings → Invite friends** shows your @username and the share button; it keeps **Got a code from a friend?**
-  and **Turn off my old invite link** (`reset_invite_code`) because invite links sent before 22 Nov keep working
-  (website `invite.html`, unchanged). No screen loads or shares your own code any more (`prefetchInviteCode` is unused).
+- **No "Invite friends" page any more (28 Nov, owner: "remove that second page"):** Settings → Invite friends, the
+  Friends button and the empty Plans board's button open the share sheet straight away (`inviteFriends`).
+  `src/app/(app)/invite/index.tsx` (your username, **Got a code from a friend?**, **Turn off my old invite link**) is
+  deleted. `src/app/(app)/invite/[code].tsx` stays, so invite links sent before 22 Nov still open; the website's
+  "Button not working?" line now says to search the friend's username. The Privacy Policy now says an old link is
+  turned off by emailing us (no new effective date: nothing new is collected). No screen loads or shares your own
+  code (`prefetchInviteCode` and `resetInviteCode` are unused in the app).
 - **Not done (owner said no):** the bigger plan with a personalised website page, preview card and a new
   `invite_card` database function was stopped. A custom domain is still optional.
 - Phone check: `docs/TESTING.md` Step 66 (rewritten).

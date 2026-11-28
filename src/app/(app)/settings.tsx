@@ -12,6 +12,7 @@ import { useMe } from '@/lib/auth';
 import { fetchMyBirthday } from '@/lib/birthday';
 import { friendlyError } from '@/lib/errors';
 import { fetchShowInProfileViews, setShowInProfileViews } from '@/lib/insights';
+import { inviteFriends } from '@/lib/invite';
 import { contactEmail, type LegalPage } from '@/lib/legal';
 import { LEGAL_DOCS } from '@/lib/legalDocs';
 import { liveMaybeAvailable } from '@/lib/liveAccess';
@@ -412,8 +413,8 @@ export default function Settings() {
             icon="paper-plane"
             color={colors.accent}
             title="Invite friends"
-            subtitle="Share your username, or add a friend with their code"
-            onPress={() => router.push('/invite')}
+            subtitle="Send your username and the App Store link"
+            onPress={() => void inviteFriends(profile?.username)}
           />
           <Row icon="people" color={colors.blue} title="My friends" onPress={() => router.push('/friends')} />
           <Row

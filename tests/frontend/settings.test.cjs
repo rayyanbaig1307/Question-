@@ -9,7 +9,7 @@ function settingsHarness({ delayWrite = false, delayLocation = false, signOut = 
   let release;
   const pending = new Promise(resolve => { release = resolve; });
   // `signedIn` is who the phone is logged in as right now (it can change while a request is still running).
-  const state = { profile: { id: 'alice', username: 'alice', display_name: 'Alice', is_private: true, location_sharing: false, hit_ups_from: 'everyone' }, options: [], writes: 0, deleted: [], signedIn: 'alice', refreshes: 0, routes: [], prefetched: [] };
+  const state = { profile: { id: 'alice', username: 'alice', display_name: 'Alice', is_private: true, location_sharing: false, hit_ups_from: 'everyone' }, options: [], writes: 0, deleted: [], signedIn: 'alice', refreshes: 0, routes: [], prefetched: [], shared: [] };
   const saved = { ...state.profile };
   const screen = loadScreen('src/app/(app)/settings.tsx', {
     expo: { reloadAppAsync: async () => {}, requireOptionalNativeModule: name => (name === 'ExpoApplication' ? app : null) },
@@ -19,8 +19,8 @@ function settingsHarness({ delayWrite = false, delayLocation = false, signOut = 
     '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions: value => state.options.push(value) }) },
     '@/lib/auth': { useMe: () => { const [profile, set] = React.useState(state.profile); return { userId: 'alice', profile, setProfile: value => { state.profile = value; set(value); }, signOut, currentUserId: () => state.signedIn, refreshProfile: refreshProfile ? () => refreshProfile(state, saved) : async () => { state.refreshes++; return { ...saved }; } }; } },
     '@/lib/birthday': { fetchMyBirthday: async () => null },
-    // "Invite friends" opens the invite screen. Settings no longer loads an invite code early.
-    '@/lib/invite': { prefetchInviteCode: me => state.prefetched.push(me) },
+    // "Invite friends" opens the share sheet straight away. Settings no longer loads an invite code early.
+    '@/lib/invite': { inviteFriends: async username => { state.shared.push(username); }, prefetchInviteCode: me => state.prefetched.push(me) },
     '@/lib/legal': { contactEmail: () => null }, '@/lib/legalDocs': { LEGAL_DOCS: { terms: '' } },
     '@/lib/location': { setLocationSharing: async (_id, share) => { if (share && delayLocation) await pending; return { ...saved, location_sharing: share }; } },
     '@/lib/notificationPrefs': { ALL_ON: {}, fetchNotificationPrefs: async () => ({ messages: true, drops: true }), saveNotificationPrefs: async () => {} },
@@ -42,14 +42,16 @@ function settingsHarness({ delayWrite = false, delayLocation = false, signOut = 
   return { screen, state, saved, release };
 }
 
-test('"Invite friends" opens the invite screen, and Settings no longer loads an invite code', async () => {
+test('"Invite friends" opens the share sheet straight away (no invite page, no code), and Settings loads no invite code', async () => {
   const fixture = settingsHarness();
   const tree = await renderScreen(fixture.screen);
   try {
     assert.deepEqual(fixture.state.prefetched, [], 'nothing to load: invites are just your username now');
-    assert.match(textOf(tree.root), /Share your username, or add a friend with their code/);
+    assert.match(textOf(tree.root), /Send your username and the App Store link/);
+    assert.doesNotMatch(textOf(tree.root), /code/i);
     await act(() => option(tree, 'Invite friends').props.onPress());
-    assert.deepEqual(fixture.state.routes, ['/invite']);
+    assert.deepEqual(fixture.state.shared, ['alice']);
+    assert.deepEqual(fixture.state.routes, []);
   } finally { await unmount(tree); }
 });
 

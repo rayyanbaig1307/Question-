@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -170,8 +170,8 @@ export default function Friends() {
             {friends.length > 0 ? <PullUpButton /> : null}
             {/* Plans 📋: the Plans board (hidden until the server has it). */}
             {friends.length > 0 ? <PlansRow /> : null}
-            {/* Invite friends: share your username, or type a friend's code. */}
-            <Button title="Invite friends" icon="paper-plane" onPress={() => router.push('/invite')} />
+            {/* Invite friends: opens the share sheet straight away (your username + the App Store link). */}
+            <Button title="Invite friends" icon="paper-plane" onPress={invite} />
             {received.length > 0 ? (
               <Section title={`Friend requests (${received.length})`}>{received.map((link) => renderLink(link))}</Section>
             ) : null}

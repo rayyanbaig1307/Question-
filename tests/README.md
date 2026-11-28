@@ -1039,8 +1039,9 @@ change).
 
 Re-run on 2026-11-22, after invites became just your username + the App Store link (no TestFlight, APK or
 website link; `tests/frontend/invite.test.cjs` checks every phone and channel, the link last and alone, no server
-call, a second tap and a failing share sheet; `tests/frontend/invite-screens.test.cjs` checks the new Invite friends
-screen, the real share from it, the who-can-add line, "Turn off my old invite link" and the friend-code box):
+call, a second tap and a failing share sheet; `tests/frontend/invite-screens.test.cjs` checked the Invite friends
+screen – since 28 Nov that page is gone, and the file checks that no screen opens it and every button shares straight
+away):
 `npm test` node part 1042 passed, 0 failed, 0 skipped, and the Vitest part 79 files, 1201 passed. Type check and
 lint: no errors. `node scripts/build-website.mjs` leaves `website/` unchanged.
 

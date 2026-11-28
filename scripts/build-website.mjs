@@ -167,7 +167,7 @@ ${androidLink ? `<a class="btn" href="${androidLink}">Get Peekaboo for Android</
 <ol class="steps">
 <li><b>Already have Peekaboo?</b> Tap <b>Open in Peekaboo</b>, then tap <b>Add</b>.</li>
 <li><b>New to Peekaboo?</b> Get the app and make your account. Then come back to this page and tap <b>Open in Peekaboo</b>.</li>
-<li><b>Button not working?</b> Open Peekaboo, go to your profile → ⚙️ <b>Settings</b> → <b>Invite friends</b>, and type the code under <b>Got a code from a friend?</b></li>
+<li><b>Button not working?</b> Open Peekaboo and ask your friend for their username – search it and add them.</li>
 <li>If Peekaboo says it can't find the page, close the app completely and open it again so it updates, then tap <b>Open in Peekaboo</b> again.</li>
 </ol>
 <p>Only add people you know in real life.</p></main>`;

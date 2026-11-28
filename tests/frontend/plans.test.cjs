@@ -204,10 +204,12 @@ test('the Home 📋: a ring and a dot only when friends posted plans you haven\'
 // The board
 // ---------------------------------------------------------------------------
 
-function boardScreen(lib, { components } = {}) {
+function boardScreen(lib, { components, shared = [] } = {}) {
   const routes = [];
   const screen = loadScreen('src/app/(app)/plans/index.tsx', {
     'expo-router': { router: routesRecorder(routes), useFocusEffect: focusEffect },
+    // Invite friends opens the share sheet straight away (your username + the App Store link).
+    '@/lib/invite': { inviteFriends: async (username) => { shared.push(username); } },
     '@/lib/plans': lib,
     ...(components ? { '@/components/Plans': components } : {}),
   });
@@ -255,7 +257,8 @@ test('the board: live while open, and friends\' plans count as seen when you ope
 });
 
 test('the board: no plans at all, only yours, and 3 of yours up (the card says so, and a tap explains)', async () => {
-  let { screen } = boardScreen(plansLib());
+  const shared = [];
+  let { screen, routes } = boardScreen(plansLib(), { shared });
   let tree = await renderScreen(screen);
   assert.equal(tree.root.findByType('EmptyState').props.title, 'No plans right now');
   // A way on for someone with few or no friends: invite some, so they see your plans.
@@ -263,6 +266,9 @@ test('the board: no plans at all, only yours, and 3 of yours up (the card says s
   const invite = button(tree, 'Invite friends');
   assert.equal(invite.props.variant, 'secondary');
   await act(() => invite.props.onPress());
+  // The share sheet opens straight away with your username – no page in between.
+  assert.deepEqual(shared, ['alice']);
+  assert.deepEqual(routes, []);
   assert.ok(!textOf(tree.toJSON()).includes("Friends' plans"));
   await unmount(tree);
 

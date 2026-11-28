@@ -1177,23 +1177,21 @@ You need a group chat with **at least 3 people** (you + 2 test accounts or frien
 
 ## Step 66 – Invite friends 🔗 (changed 22 Nov: just your username and the App Store link)
 
-1. Tap any **Invite friends** button (Home, Chat, Friends, Close friends, a new group, Dare a friend) → the share
+1. Tap any **Invite friends** button (Home, Chat, Friends, Close friends, a new group, Dare a friend, the empty Plans
+   board, Settings → Invite friends) → the share
    sheet opens straight away with exactly:
    "Add me on Peekaboo 👀 My username is @yourname" and, on its own last line,
    `https://apps.apple.com/app/id6829561855`. **No** TestFlight link, **no** Android download link and **no**
    `pages.dev` link – on the TestFlight build and on the App Store app alike.
 2. Send it to yourself in iMessage → the message shows your words, then an **App Store card** with the Peekaboo icon
    (it can take a second to appear).
-3. Settings → **Invite friends** (or the **Invite friends** button at the top of Friends when you have friends) →
-   the "Invite friends" screen: **Your username @yourname**, "Friends get the Peekaboo App Store link and your
-   username…", **Invite friends** (the same share as step 1), **Got a code from a friend?** and **Turn off my old
-   invite link**. Public adults see "Anyone who searches your username can add you…"; private or under-18 accounts
-   see "People who search your username send you a friend request." No website link or code is shown.
+3. There is **no "Invite friends" page** any more (28 Nov, owner): Settings → **Invite friends**, the button at the
+   top of Friends and the empty Plans board's button all open the same share sheet as step 1 straight away – no page
+   with your username, codes or "Turn off my old invite link" in between.
 4. On a second phone, search the username → **Add** works as usual.
 5. **Old invite links still work** (people sent them before 22 Nov): open one → the website page → **Open in
-   Peekaboo** → the invite screen with **Add**. Typing its code in **Got a code from a friend?** opens the same
-   screen. **Turn off my old invite link** (asks first) → "Done ✨ Your old invite link doesn't work any more", and
-   that old link now says "This invite link doesn't work any more".
+   Peekaboo** → the invite screen with **Add**. (Its "Button not working?" line now says to search your friend's
+   username. To turn an old link off, the person emails us – the owner runs `reset_invite_code` for them.)
 6. Dare chain → **Dare someone who isn't on Peekaboo** → the message has the dare, "Get Peekaboo and add me – my username
    is @yourname" and the App Store link as the last line.
 

@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { PlanCard } from '@/components/Plans';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
+import { inviteFriends } from '@/lib/invite';
 import { listenForPlans, markPlansSeen, PLANS_OPEN_MAX, refreshPlans, usePlans } from '@/lib/plans';
 import { colors, font, radius, space } from '@/theme';
 
@@ -16,7 +17,7 @@ import { colors, font, radius, space } from '@/theme';
 // 'use no memo' (the React Compiler would otherwise keep its first drawing – tests/unit/compiler-hooks.test.mjs).
 export default function PlansScreen() {
   'use no memo';
-  const { userId } = useMe();
+  const { userId, profile } = useMe();
   const plans = usePlans(userId);
   const [refreshing, setRefreshing] = useState(false);
   // The server hasn't answered yet for this account: asked once. 'failed': no answer (no signal).
@@ -114,7 +115,12 @@ export default function PlansScreen() {
         {empty ? (
           // Nobody's plans at all: post one, or get more friends to see it.
           <EmptyState emoji="🦗" title="No plans right now" message="Post one, or invite friends so they see your plans!">
-            <Button title="Invite friends" icon="paper-plane" variant="secondary" onPress={() => router.push('/invite')} />
+            <Button
+              title="Invite friends"
+              icon="paper-plane"
+              variant="secondary"
+              onPress={() => void inviteFriends(profile?.username)}
+            />
           </EmptyState>
         ) : (
           <>

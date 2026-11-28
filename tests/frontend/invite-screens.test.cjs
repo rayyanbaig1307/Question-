@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, loadScreen, renderScreen, act, textOf, button, unmount, host } = require('./harness.cjs');
 
-// Personal invite links in the app: "Your invite link" (/invite), opening someone's invite (/invite/<code>),
+// Invites in the app: no "Invite friends" page any more (the buttons share straight away), opening someone's old invite (/invite/<code>),
 // the invite saved before logging in (PendingInvite), the start-up link handler (+native-intent) and the
 // friendly "page doesn't exist" screen (+not-found).
 
@@ -286,120 +286,29 @@ test('the ⋯ menu reports or blocks the person, and a block ends the invite', a
 });
 
 // ---------------------------------------------------------------------------
-// /invite: Invite friends (your username + the App Store link; no link or code of your own any more)
+// There is no "Invite friends" page any more (the owner, 28 Nov): every Invite friends button opens the share sheet
+// straight away. Only /invite/<code> stays, for invite links people sent before 22 Nov.
 // ---------------------------------------------------------------------------
 
-function yourLink({ profile = { id: 'alice', username: 'alice', display_name: 'Alice', is_private: false }, birthday = async () => '1990-05-01', reset = async () => 'NPQRSTVWXZ', canGoBack = true, lib = null } = {}) {
-  const state = { shares: [], resets: [], toasts: [], loads: 0 };
-  const calls = { routes: [] };
-  const screen = loadScreen('src/app/(app)/invite/index.tsx', {
-    'expo-router': { router: routerMock(calls, { canGoBack }) },
-    '@/components/Overlays': { useOverlays: () => ({ showToast: message => state.toasts.push(message), showOptions() {} }) },
-    '@/lib/auth': { useMe: () => ({ userId: 'alice', profile }) },
-    '@/lib/birthday': { fetchMyBirthday: birthday },
-    // `lib`: the real lib/invite.ts (realInviteWithStore). Otherwise stand-ins.
-    '@/lib/invite': lib ?? {
-      inviteFriends: async username => { state.shares.push(username); },
-      isAdultBirthday: realInvite.isAdultBirthday,
-      normalizeInviteCode: inviteCode.normalizeInviteCode,
-      resetInviteCode: async me => { state.resets.push(me); return reset(); },
-    },
-  });
-  return { screen, state, calls };
-}
-
-test('"Invite friends" shows your username, never a website link or code, and the button shares your username', async () => {
-  const { screen, state } = yourLink();
-  const tree = await renderScreen(screen);
-  try {
-    const text = allText(tree);
-    assert.match(text, /@alice/);
-    assert.match(text, /App Store link and your username/);
-    assert.doesNotMatch(text, /pages\.dev|invite\?c=|testflight/i);
-    await act(() => button(tree, 'Invite friends').props.onPress());
-    assert.deepEqual(state.shares, ['alice']);
-  } finally { await unmount(tree); }
-});
-
-test('the real share from this screen: your username, then the App Store link last', async () => {
-  const lib = realInviteWithStore();
-  const { screen } = yourLink({ lib: lib.invite });
-  const tree = await renderScreen(screen);
-  try {
-    await act(() => button(tree, 'Invite friends').props.onPress());
-    assert.equal(lib.shared.length, 1);
-    assert.equal(lib.shared[0].message, 'Add me on Peekaboo 👀 My username is @alice\nhttps://apps.apple.com/app/id6829561855');
-    assert.deepEqual(lib.rpcCalls, [], 'nothing is loaded from the server');
-  } finally { await unmount(tree); }
-});
-
-test('the plain line about who can add you follows your own privacy and birthday', async () => {
-  const OPEN = 'Your account is public, so anyone on Peekaboo can add you as a friend straight away. Want to say yes first? Turn on Private account in Settings.';
-  const REQUEST = 'People who search your username send you a friend request.';
-  const cases = [
-    [{ is_private: false }, async () => '1990-05-01', OPEN],
-    [{ is_private: true }, async () => '1990-05-01', REQUEST],
-    [{ is_private: false }, async () => `${new Date().getUTCFullYear() - 15}-01-01`, REQUEST],
-    [{ is_private: false }, async () => null, REQUEST],
-  ];
-  for (const [extra, birthday, expected] of cases) {
-    const { screen } = yourLink({ profile: { id: 'alice', username: 'alice', display_name: 'Alice', ...extra }, birthday });
-    const tree = await renderScreen(screen);
-    try {
-      await act(flush);
-      assert.match(allText(tree), new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-    } finally { await unmount(tree); }
-  }
-});
-
-test('"Turn off my old invite link" asks first, then turns it off', async () => {
-  const { screen, state } = yourLink();
-  const tree = await renderScreen(screen);
-  try {
-    await act(() => button(tree, 'Turn off my old invite link').props.onPress());
-    const [title, , choices] = screen.calls.alerts[0];
-    assert.equal(title, 'Turn off your old invite link?');
-    assert.deepEqual(state.resets, [], 'nothing happens before you say yes');
-    await act(() => choices.find(choice => choice.text === 'Turn it off').onPress());
-    await act(flush);
-    assert.deepEqual(state.resets, ['alice']);
-    assert.deepEqual(state.toasts, ["Done ✨ Your old invite link doesn't work any more"]);
-  } finally { await unmount(tree); }
-});
-
-test('a failed "Turn off" explains', async () => {
-  const { screen } = yourLink({ reset: async () => { throw new Error('Network request failed'); } });
-  const tree = await renderScreen(screen);
-  try {
-    await act(() => button(tree, 'Turn off my old invite link').props.onPress());
-    await act(() => screen.calls.alerts[0][2].find(choice => choice.text === 'Turn it off').onPress());
-    await act(flush);
-    assert.equal(screen.calls.alerts[1][0], "Couldn't turn it off");
-  } finally { await unmount(tree); }
-});
-
-test('a code from a friend opens their invite; a wrong one is explained', async () => {
-  const { screen, calls } = yourLink();
-  const tree = await renderScreen(screen);
-  try {
-    const field = () => tree.root.findByType('TextField');
-    await act(() => field().props.onChangeText('bcdfg-hjklm'));
-    await act(() => button(tree, 'Open invite').props.onPress());
-    assert.deepEqual(calls.routes, [['push', '/invite/BCDFGHJKLM']]);
-    await act(() => field().props.onChangeText('nope'));
-    await act(() => button(tree, 'Open invite').props.onPress());
-    assert.match(field().props.error, /doesn't look like an invite code/);
-    assert.equal(calls.routes.length, 1);
-  } finally { await unmount(tree); }
-});
-
-test('the back button goes Home when there is nothing to go back to', async () => {
-  const { screen, calls } = yourLink({ canGoBack: false });
-  const tree = await renderScreen(screen);
-  try {
-    await act(() => tree.root.findByType('ScreenHeader').props.onBack());
-    assert.deepEqual(calls.routes, [['replace', '/']]);
-  } finally { await unmount(tree); }
+test('the old "Invite friends" page is gone, and no screen opens it', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..', '..');
+  assert.equal(fs.existsSync(path.join(root, 'src/app/(app)/invite/index.tsx')), false);
+  assert.equal(fs.existsSync(path.join(root, 'src/app/(app)/invite/[code].tsx')), true, 'old invite links still open');
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      // A trip to the plain page: router.push('/invite'), replace, navigate, or a link to it. (Checking the path
+      // starts with '/invite', as PendingInvite does for /invite/<code>, is fine.)
+      else if (/\.(ts|tsx)$/.test(entry.name)
+        && /(push|replace|navigate)\(\s*['"`]\/invite['"`]|href=\{?['"`]\/invite['"`]/.test(fs.readFileSync(full, 'utf8'))) found.push(full);
+    }
+  };
+  walk(path.join(root, 'src'));
+  assert.deepEqual(found, [], 'nothing goes to the plain /invite page');
 });
 
 // ---------------------------------------------------------------------------
@@ -497,7 +406,7 @@ test('a page that does not exist says so, with a Go home button', async () => {
 });
 
 // ---------------------------------------------------------------------------
-// Friends: the top "Invite friends" button opens your invite link; empty screens still share straight away
+// Friends: every "Invite friends" button shares straight away
 // ---------------------------------------------------------------------------
 
 function friendsScreen(links) {
@@ -519,15 +428,15 @@ function friendsScreen(links) {
   return { screen, state, calls };
 }
 
-test('Friends: the top "Invite friends" button opens the invite screen, and no invite code is loaded', async () => {
+test('Friends: the top "Invite friends" button opens the share sheet straight away, and no invite code is loaded', async () => {
   const link = { id: 'l1', status: 'accepted', requester_id: 'alice', addressee_id: 'bob', addressee: BOB, requester: { id: 'alice' } };
   const { screen, state, calls } = friendsScreen([link]);
   const tree = await renderScreen(screen);
   try {
     assert.deepEqual(state.prefetched, [], 'nothing to load: invites are just your username now');
     await act(() => button(tree, 'Invite friends').props.onPress());
-    assert.deepEqual(calls.routes, [['push', '/invite']]);
-    assert.deepEqual(state.shared, []);
+    assert.deepEqual(state.shared, ['alice']);
+    assert.deepEqual(calls.routes, []);
   } finally { await unmount(tree); }
 });
 
