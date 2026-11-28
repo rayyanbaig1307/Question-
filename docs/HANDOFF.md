@@ -63,6 +63,12 @@ and the owner's standing preferences.
   its changes are all on this branch (`5dd5b6f`, `add3160`, `e40284a`, `813a82b`), so nothing was lost.
 - **Owner to test next:** `docs/TESTING.md` Step 8 (comment count) and Steps 76–79.
 
+## Free Peekaboo+ given (28 Nov, owner's ask)
+
+- **Rami Terakgi (@maluminevatibilis)**: a `plus_members` row with `product_id = 'gift'` and `expires_at` 2099-12-31
+  (free for good). `private.is_plus` says yes. To take it back: set `expires_at = now()` on that row. The RevenueCat
+  webhook only touches the row if they ever buy or cancel through the App Store.
+
 ## My friends is simpler, and a drop card fix (28 Nov, owner: "Remove plans board, pull up and free right now from here")
 
 - **My friends** has no "Free right now?" (Down now), **Pull up** or **Plans board** rows any more – Home's 🙋 and 📋,
