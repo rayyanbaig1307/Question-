@@ -61,6 +61,21 @@ and the owner's standing preferences.
   its changes are all on this branch (`5dd5b6f`, `add3160`, `e40284a`, `813a82b`), so nothing was lost.
 - **Owner to test next:** `docs/TESTING.md` Step 8 (comment count) and Steps 76–79.
 
+## My friends is simpler, and a drop card fix (28 Nov, owner: "Remove plans board, pull up and free right now from here")
+
+- **My friends** has no "Free right now?" (Down now), **Pull up** or **Plans board** rows any more – Home's 🙋 and 📋,
+  the friend map and a friend's profile have them. Friends who are down still come first with the green line.
+  `DownNowRow` lost its `friendsDown` prop (only My friends used it); the web map keeps its Pull up and Plans rows.
+- **Drop card fix (from the release check):** `DropLockAction` (`src/components/FeedCard.tsx`, also on the full-screen
+  photo) has `'use no memo'` and a timer, so a card that says "⏰ Today's drop is at 5:13 PM" turns into **Open camera**
+  by itself when the drop goes off (the React Compiler used to keep the first answer until the app was closed).
+  Tests: `tests/frontend/drop-lock-action.test.cjs`, `tests/unit/compiler-hooks.test.mjs`.
+- **Release check (28 Nov, read-only, before an App Store update):** no blockers – builds 10 and 12 have every native
+  module this code uses (no package changes since `16f4227`), every server call matches live, REST 76/0 and
+  concurrency 55/0 on a live-like copy, the iOS/Android export works. Notes for the App Store push: check App Store
+  Connect first (nothing may be in review – not checked from here), publish with `--environment production` so the
+  RevenueCat key is in, and upload `website/` (the live invite page still mentions the removed code box).
+
 ## Comment count under every post (28 Nov, owner: "it should show number of comments under each post") – on `testing`
 
 - **What changed:** under every Home post the like number sits next to the ♡ and the comment number next to the 💬,

@@ -1695,9 +1695,9 @@ location (camera → 🗺️ map button → **Show me to my friends**).
    says "🟢 You're down for the next hour! Tap again to turn it off." and the 🙋 button gets a green ring and a small
    green pill with the time left ("59m", in black) that counts down.
 2. **Friends list**: on B, open Settings (profile → ⚙️) → **My friends** → A is at the top of "My friends" with
-   "🟢 Down now · 59m left" in green under their @username (a darker green in the Light theme, easy to read). At the
-   top of the list B sees "Free right now?" with a switch (that's B's own), and under it "1 friend is down right now –
-   you too?". (An account with no friends yet – only requests – has no "Free right now?" row at all.)
+   "🟢 Down now · 59m left" in green under their @username (a darker green in the Light theme, easy to read). Since
+   28 Nov there is **no** "Free right now?", Pull up or Plans board row at the top of My friends (the owner: Home's 🙋
+   and 📋 and the friend map have them) – just the search box, **Invite friends** and the lists.
 3. **Friend map**: on B, open the friend map (camera → 🗺️) → A's bubble has a green ring and "🟢 Down · 59m left"
    under the name, and the top says "1 friend sharing · 1 down now" (or "2 friends sharing · 1 down now" and so on,
    if more friends share). The card at the bottom has "Free right now?" with a switch above the sharing part (a plain
@@ -1707,11 +1707,11 @@ location (camera → 🗺️ map button → **Show me to my friends**).
 4. **Ghost mode**: on A, open the map → **Hide me**. On B's map, A is gone (no bubble anywhere), but B's friends list
    still shows A with "🟢 Down now · …". On A's map, the Down now row now says "Friends see it in their list, not on
    the map · …". Tap **Show me to my friends** again afterwards.
-5. **Turn it off**: on A, tap 🙋 on Home again (or flip the switch on the map or the friends list) → "👋 Down now is
+5. **Turn it off**: on A, tap 🙋 on Home again (or flip the switch on the map) → "👋 Down now is
    off". Keep B's friends list (or map) open while A does this → within a few seconds the green line (or ring) goes
    by itself, no pull-down needed.
 6. **It ends by itself**: on A, turn it on and leave it. The minutes left count down while you look, on A's own row
-   too (A: Settings → My friends → "Friends can see you're free · 59m left", then 58m, 57m…, and the last minute says
+   too (A: the friend map's card → "Friends can see you're free · 59m left", then 58m, 57m…, and the last minute says
    "1m left", never "0m left"). After 1 hour it's gone on both phones (the 🙋 button has no green ring or pill, B's
    list and map show nothing).
 7. **Strangers never see it**: with A down, on C open the friend map and Settings → My friends → nothing about A
@@ -1733,7 +1733,7 @@ location (camera → 🗺️ map button → **Show me to my friends**).
     still works. An hour after the first of those "on"s, it works again.
 11. **No notifications**: none of the steps above sends a notification to anyone.
 12. **Screen readers** (VoiceOver on iPhone, TalkBack on Android): on Home, the 🙋 button is read as "Down now, switch,
-    off" (on: "Down now, 59m left, switch, on"). In My friends, the "Free right now?" row is read as one switch that
+    off" (on: "Down now, 59m left, switch, on"). On the friend map, the "Free right now?" row is read as one switch that
     starts with "Free right now?" (the small switch inside isn't read again), and a friend who is down is read as
     "Open @their.name. Down now · 44m left". With iPhone Voice Control, saying "Tap Free right now" flips it.
 13. **Big text**: on the phone, turn text size up to the biggest (iPhone: Settings → Accessibility → Display & Text Size
@@ -1795,9 +1795,8 @@ A and B share their location (camera → 🗺️ map button → **Show me to my 
 7. **Friends see names**: make B and C friends (C adds B, B accepts), then open the pull up again on C (pull down to
    refresh) → C now sees B's name under "Coming".
 8. **Other ways in**: on A, open B's profile → a **📍 Pull up** button (where strangers have **👋 Hit up**). Open D's
-   profile (search for D's username) → **Hit up**, no Pull up. Settings → **My friends** → a **Pull up** row ("Invite
-   friends to hang out – a party, food, chilling") near the top, under "Free right now?" if Down now is on, in the same
-   style as the Plans board row under it. On the Chat page, press and hold B's chat → **📍 Pull
+   profile (search for D's username) → **Hit up**, no Pull up. Settings → **My friends** has **no** Pull up row any more
+   (28 Nov). On the Chat page, press and hold B's chat → **📍 Pull
    up** in the menu. Each one opens the invite screen (from B's profile and the Chat menu with B already ticked).
 9. **The setting**: on B, Settings → Notifications → turn off **Pull up invites 📍**. On A, send B another pull up →
    B gets no notification, but it is in B's Inbox. Turn the switch back on.
@@ -1869,8 +1868,8 @@ Good to know: only the first 3 plans each person posts in 24 hours send a notifi
 quietly) – the checks below are in an order that fits that.
 
 1. **Find it**: on A, tap the **📋** at the top left of Home → "Plans board 📋" opens, with "What's the plan?" at the
-   top. Go back. Open the friend map → the same **📋** in a dark round button at the top right opens it too. Settings →
-   **My friends** → a **Plans board** row (with one 📋 on the left) opens it too.
+   top. Go back. Open the friend map → the same **📋** in a dark round button at the top right opens it too. (My friends
+   has no Plans board row any more – 28 Nov.)
 2. **Post with no time** (A's 1st plan): on the board, tap **What's the plan?** → tap **🍕 Food** (it fills in the text
    box). (Typing your own words instead fades the ideas – a tap on one would do nothing – and clearing the box brings
    them back. The box grows to about 3 lines, and from 80 letters on shows "85/100".) Leave **No time** picked → under it: "No set time – it disappears in 24 hours." Tap **Post plan** → "📋 Plan

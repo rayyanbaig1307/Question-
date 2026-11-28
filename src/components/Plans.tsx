@@ -17,7 +17,7 @@ import { colors, font, radius, space } from '@/theme';
 // Plans board 📋: post a quick plan ("gym at 6", "anyone down for food?"), and friends tap "I'm in". The pieces other
 // screens use:
 // - PlansHomeButton: the 📋 at the top left of Home (a dot when friends posted plans you haven't seen yet).
-// - PlansRow: the "Plans board" row on My friends and the web map.
+// - PlansRow: the "Plans board" row on the web map.
 // - PlanCard: a plan on the board, with the "I'm in" button.
 // - PlanJoinButton and usePlanJoin: the "I'm in" button and its tap, shared with the plan's own screen.
 // Everything stays hidden until the server has Plans.

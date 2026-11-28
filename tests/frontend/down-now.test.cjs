@@ -97,10 +97,11 @@ test('Friends: a friend who is down now is first in My friends with the green li
       ['dan', null],
       ['fay', null], // Waiting for them
     ]);
-    // The toggle row is there (with its switch) and says how many friends in the list are down, and the list listens
-    // for changes while it's open.
-    assert.equal(tree.root.findAllByType('Switch').length, 1);
-    assert.ok(textOf(tree.toJSON()).includes('1 friend is down right now – you too?'));
+    // No Down now row on My friends any more (the owner, 28 Nov: Home's 🙋 and the map have it), and no Pull up or
+    // Plans rows either. The list still listens for changes while it's open.
+    assert.equal(tree.root.findAllByType('Switch').length, 0);
+    assert.ok(!textOf(tree.toJSON()).includes('Free right now?'));
+    for (const name of ['DownNowRow', 'PullUpButton', 'PlansRow']) assert.equal(tree.root.findAllByType(name).length, 0, name);
     assert.deepEqual(down.calls.listen, [ALICE]);
     assert.equal(down.calls.stops, 0);
   } finally { await unmount(tree); }
@@ -177,11 +178,11 @@ test('the row: off says "Free right now?"; tapping turns it on for alice and say
   } finally { await unmount(tree); }
 });
 
-test('the row on My friends says how many friends are down too (and the plain one on the map has no box)', async () => {
+test('the row says what it does (and the plain one on the map has no box)', async () => {
   const screen = realDownNow(downNowMock());
   const styles = screen.getBinding('styles');
-  for (const [friendsDown, words] of [[1, '1 friend is down right now – you too?'], [3, '3 friends are down right now – you too?'], [0, "Tell your friends you're free for the next hour."]]) {
-    const tree = await renderElement(React.createElement(screen.exports.DownNowRow, { friendsDown }));
+  for (const words of ["Tell your friends you're free for the next hour."]) {
+    const tree = await renderElement(React.createElement(screen.exports.DownNowRow));
     try {
       assert.ok(textOf(tree.toJSON()).includes(words), words);
       assert.equal(rowOf(tree).props.accessibilityLabel, `Free right now? ${words}`);

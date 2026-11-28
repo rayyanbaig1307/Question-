@@ -15,7 +15,7 @@ import { colors, font, radius, space } from '@/theme';
 
 // Pull up 📍: invite friends to a hangout (a short note, a place and a time), and they answer "I'm coming" or
 // "Can't make it". The pieces other screens use:
-// - PullUpButton: on a friend's profile ("📍 Pull up"), and on the friends list and the web map (a "Pull up" row).
+// - PullUpButton: on a friend's profile ("📍 Pull up"), and on the web map (a "Pull up" row).
 // - PullUpMapRow: the row in the friend map's bottom card (tap friends' bubbles to pick them, then "Pull up").
 // - PullUpCard: a pull up in the Inbox, with the two answer buttons (or, on your own, who answered what).
 // - usePullUpAnswer: the two answer buttons' tap, shared with the pull up's own screen.

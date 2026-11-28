@@ -10,8 +10,8 @@ import { useStartupDone } from '@/lib/startup';
 import { colors, font, radius, space } from '@/theme';
 
 // Down now 🟢: one tap tells your friends you're free to hang out right now. It turns off by itself after 1 hour.
-// Two ways to tap it: the 🙋 button at the top of Home (DownNowButton), and a row with a switch on the friends list
-// and the friend map (DownNowRow). Both stay hidden until the server has Down now.
+// Two ways to tap it: the 🙋 button at the top of Home (DownNowButton), and a row with a switch in the friend map's
+// card (DownNowRow). Both stay hidden until the server has Down now. (The friends list has no row: the owner, 28 Nov.)
 //
 // Both say how many minutes are left, which changes with the clock and not with anything React can see. So each
 // one has 'use no memo': otherwise the React Compiler (app.json) keeps its first drawing, and "59m left" would stay
@@ -51,15 +51,10 @@ function useDownNowToggle(load = true) {
   return { userId, available: down.available, checked: down.checked, mine: down.mine, on, busy, toggle };
 }
 
-// A row with a switch, for the friends list and the friend map. `hiddenOnMap`: your location sharing is off (ghost
-// mode), so friends only see it in their friends list. `friendsDown` (the friends list only): how many friends in the
-// list are down now, so the row says so even when they're further down the screen. `plain` (the friend map's card):
-// no box of its own, like the "Friends can see you" row under it, so the card stays small and the map shows.
-export function DownNowRow({ hiddenOnMap = false, friendsDown = 0, plain = false }: {
-  hiddenOnMap?: boolean;
-  friendsDown?: number;
-  plain?: boolean;
-}) {
+// A row with a switch, for the friend map. `hiddenOnMap`: your location sharing is off (ghost mode), so friends only
+// see it in their friends list. `plain` (the friend map's card): no box of its own, like the "Friends can see you" row
+// under it, so the card stays small and the map shows.
+export function DownNowRow({ hiddenOnMap = false, plain = false }: { hiddenOnMap?: boolean; plain?: boolean }) {
   'use no memo';
   const { available, mine, on, busy, toggle } = useDownNowToggle();
   if (!available) return null;
@@ -69,9 +64,7 @@ export function DownNowRow({ hiddenOnMap = false, friendsDown = 0, plain = false
   const leftTogether = left.replace(/ /g, '\u00a0');
   const title = on ? "You're down now" : 'Free right now?';
   const subtitle = !on
-    ? friendsDown > 0
-      ? `${friendsDown === 1 ? '1 friend is' : `${friendsDown} friends are`} down right now – you too?`
-      : "Tell your friends you're free for the next hour."
+    ? "Tell your friends you're free for the next hour."
     : hiddenOnMap
       ? `Friends see it in their list, not on the map · ${leftTogether}`
       : `Friends can see you're free · ${leftTogether}`;

@@ -1199,12 +1199,13 @@ test('the web map and My friends: the Plans row comes right after Pull up\'s', a
   });
   const tree = await renderScreen(web);
   try {
-    // (The real row hides itself before the server has Plans – see the first test.) The same two rows as My friends.
+    // (The real row hides itself before the server has Plans – see the first test.)
     assert.equal(tree.root.findAllByType('PullUpButton').length, 1);
     assert.equal(tree.root.findAllByType('PlansRow').length, 1);
   } finally { await unmount(tree); }
   assert.match(readSource('src/app/(app)/map.web.tsx'), /<PullUpButton \/>\s*<PlansRow \/>/);
-  assert.match(readSource('src/app/(app)/friends.tsx'), /\{friends\.length > 0 \? <PullUpButton \/> : null\}\s*\{\/\* Plans[^}]*\*\/\}\s*\{friends\.length > 0 \? <PlansRow \/> : null\}/);
+  // My friends has no Plans or Pull up row any more (the owner, 28 Nov: Home's 📋 is the way in).
+  assert.doesNotMatch(readSource('src/app/(app)/friends.tsx'), /PlansRow|PullUpButton|DownNowRow/);
 });
 
 function settingsScreen(lib, saves) {

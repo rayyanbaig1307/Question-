@@ -3,12 +3,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { DownNowRow } from '@/components/DownNow';
 import { EmptyState } from '@/components/EmptyState';
 import { FriendButton } from '@/components/FriendButton';
 import { PersonRow } from '@/components/PersonRow';
-import { PlansRow } from '@/components/Plans';
-import { PullUpButton } from '@/components/PullUp';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useMe } from '@/lib/auth';
@@ -163,13 +160,8 @@ export default function Friends() {
           </EmptyState>
         ) : (
           <>
-            {/* Down now 🟢: tell your friends you're free right now (once you have friends to tell). It says how many
-                friends in the list are down too. */}
-            {friends.length > 0 ? <DownNowRow friendsDown={downFriends.length} /> : null}
-            {/* Pull up 📍: invite friends to hang out (hidden until the server has it). */}
-            {friends.length > 0 ? <PullUpButton /> : null}
-            {/* Plans 📋: the Plans board (hidden until the server has it). */}
-            {friends.length > 0 ? <PlansRow /> : null}
+            {/* No Down now, Pull up or Plans rows here (the owner, 28 Nov: "there's already a place for it" – the 🙋
+                and 📋 at the top of Home, and the friend map). Friends who are down still come first in the list. */}
             {/* Invite friends: opens the share sheet straight away (your username + the App Store link). */}
             <Button title="Invite friends" icon="paper-plane" onPress={invite} />
             {received.length > 0 ? (

@@ -23,7 +23,7 @@ import { HypeRating } from '@/components/HypeRating';
 import { ScratchReveal } from '@/components/ScratchRevealSafe';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { StoryAvatar } from '@/components/StoryAvatar';
-import { dropNotYetAt, type DropLock } from '@/lib/drop';
+import { dropNotYetAt, dropStatus, type DropLock } from '@/lib/drop';
 import type { FeedPost } from '@/lib/feed';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
@@ -342,8 +342,24 @@ export function commentsLabel(count: number): string {
 // The bottom of a "Give a peek to get a peek" card: the camera button, or – before today's drop has gone off
 // (from midnight until the notification) – when it goes off. In that time a drop can't be posted (yesterday's is
 // over and today's hasn't happened), so the camera button only led to "Your drop didn't post".
+// It reads the clock, so the React Compiler must not keep an old answer ('use no memo'), and it redraws by itself when
+// today's drop goes off (and again after midnight): a card that said "Today's drop is at 5:13 PM" turns into Open camera
+// without leaving Home. (The wait is at most 30 minutes at a time, then it looks again.)
 export function DropLockAction({ text, waitingText, small = false }: { text: string; waitingText: string; small?: boolean }) {
+  'use no memo';
   const notYetAt = dropNotYetAt();
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const now = Date.now();
+    const status = dropStatus(new Date(now));
+    const today = new Date(now);
+    const nextChange =
+      status.kind === 'waiting'
+        ? status.at.getTime()
+        : new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
+    const timer = setTimeout(() => redraw((n) => n + 1), Math.min(Math.max(nextChange - now, 0) + 1000, 30 * 60_000));
+    return () => clearTimeout(timer);
+  });
   if (notYetAt) {
     return (
       <>

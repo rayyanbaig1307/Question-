@@ -1291,12 +1291,12 @@ test('Settings: "Pull up invites 📍" only once the server has Pull up; every s
   } finally { await unmount(tree); }
 });
 
-test('the other ways in: a friend\'s profile and the friends list use the Pull up button; the Chat menu opens it too', () => {
+test('the other ways in: a friend\'s profile uses the Pull up button (not the friends list any more); the Chat menu opens it too', () => {
   const { readSource } = require('./harness.cjs');
   // A friend's profile: "Pull up" instead of Hit up (strangers keep Hit up).
   assert.match(readSource('src/app/(app)/profile/[id].tsx'), /\{isFriend \? <PullUpButton person=\{profile\} \/> : <HitUpButton person=\{profile\} onConnected=\{load\} \/>\}/);
-  // My friends: right under Down now's row, once you have friends.
-  assert.match(readSource('src/app/(app)/friends.tsx'), /<DownNowRow friendsDown=\{downFriends\.length\} \/> : null\}\s*\{\/\* Pull up[^}]*\*\/\}\s*\{friends\.length > 0 \? <PullUpButton \/> : null\}/);
+  // My friends: no Pull up row (the owner, 28 Nov – the map and a friend's profile have it).
+  assert.doesNotMatch(readSource('src/app/(app)/friends.tsx'), /PullUpButton/);
   assert.match(readSource('src/app/(app)/map.web.tsx'), /<PullUpButton \/>/);
   // The Chat friend menu, only once the server has it.
   const chat = readSource('src/components/home/ChatPage.tsx');

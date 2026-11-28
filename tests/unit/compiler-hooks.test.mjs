@@ -215,3 +215,18 @@ it.each([
   expect(topLevel.has(name), `${name} is declared at the top level of ${file}`).toBe(true);
   expect(nested).toEqual([]);
 });
+
+// A locked drop card's bottom (DropLockAction) says "Today's drop is at 5:13 PM" until the drop goes off, then Open
+// camera. That changes with the clock, so it opts out with 'use no memo' (the release check on 28 Nov found the
+// compiler kept the first answer for as long as the card was on screen).
+it('src/components/FeedCard.tsx DropLockAction is not memoised by the React Compiler', () => {
+  const file = 'src/components/FeedCard.tsx';
+  expect(body(compiled(file), 'DropLockAction')).not.toMatch(/_compilerRuntime\.c\)\(/);
+  const source = readFileSync(file, 'utf8');
+  const start = source.indexOf('export function DropLockAction(');
+  expect(start).toBeGreaterThan(-1);
+  const firstLine = source.slice(source.indexOf(' {\n', start) + 3).split('\n').find((line) => !line.trim().startsWith('//'));
+  expect(firstLine.trim()).toBe("'use no memo';");
+  const withoutOptOut = source.replace(/^\s*['"]use no memo['"];?\s*$/gm, '');
+  expect(body(compiledText(withoutOptOut, file), 'DropLockAction')).toMatch(/_compilerRuntime\.c\)\(/);
+});
