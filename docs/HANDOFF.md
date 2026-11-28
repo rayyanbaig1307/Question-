@@ -39,9 +39,10 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **On `testing` (TestFlight builds 11 and 13):** update group `80b28daa-f7ae-44d7-98dc-80e3559da7a5` from commit
-  `58b9282` (iOS `01a223a8-8b38-736b-b59e-a8f3a65fd7e4`, Android `01a223a8-8b38-7c4a-96ab-ebce67c05316`;
-  https://expo.dev/accounts/rbaig18s-team/projects/peekaboo/updates/80b28daa-f7ae-44d7-98dc-80e3559da7a5). It has
+- **On `testing` (TestFlight builds 11 and 13):** update group `bb250aaa-f541-4713-8433-640494f96d5a` from commit
+  `12dc5d4` (iOS `01a223bb-6b90-7879-a9c6-d6528b0a3fae`, Android `01a223bb-6b90-7415-a66c-aae2fb59d949`) – the
+  invite page removed (every Invite friends button shares straight away). Before it: `80b28daa` from `58b9282`
+  (iOS `01a223a8-8b38-736b-b59e-a8f3a65fd7e4`). Together they have
   Down now, Pull up, Plans board, group polls, the look-and-feel and review fixes, the comment count, the instant
   sends + drop "not yet" fix and the sign-up screen without a form. Strings check: both bundles have the project URL
   (the "setup-needed" text is only the code's fallback); the iOS one has the RevenueCat key. Checked on
