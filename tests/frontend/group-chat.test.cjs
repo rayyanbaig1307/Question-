@@ -20,18 +20,34 @@ function realProofRules() {
     groupSnapUnshown: real.groupSnapUnshown, noteGroupSnapUnshown: real.noteGroupSnapUnshown,
   };
 }
+// 📊 The app's real poll helpers from src/lib/groupPolls.ts (pollOf, pollPreview, pollCountsOf…). The parts that
+// talk to the server are mocked in the fixture below.
+function realPollRules() {
+  const compiled = ts.transpileModule(readSource('src/lib/groupPolls.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const module = { exports: {} };
+  const stubs = {
+    './supabase': { supabase: {} },
+    './errors': { serverFailure: (error) => Object.assign(new Error(error.message), error) },
+    './cleanWords': { checkClean: () => null },
+  };
+  vm.runInNewContext(compiled, { module, exports: module.exports, require: id => stubs[id] });
+  return module.exports;
+}
 // joinedAt: when the person on screen (alice) joined the group – by default before every message here.
 // guesses: what fetchGroupGuesses returns (null = a server without group Guess Who); fetchGuesses(n) instead
 // answers the n-th load. card: a GroupGuessCard to use instead of the stand-in (e.g. the real one).
 // snapOpens: what fetchGroupSnapOpens returns (snap id → opens), or a function of the n-th load. saveSnap: what
 // setGroupSnapSaved answers. reads: when each member last read the chat (member id → time). unshown: snaps alice
 // opened on this phone that didn't load (snap ids).
-function fixture({ messages = [message()], send, search, missing = false, members = ['alice', 'bob'], myVotes = new Map(), vote, fetchVotes, fetchMessages, pinned = null, joinedAt = async () => '2026-11-01T00:00:00Z', plus = false, guesses = null, fetchGuesses, guessAnswer = async () => 'bob', card, snapOpens = new Map(), saveSnap = async () => true, reads = new Map(), unshown = [] } = {}) {
+// 📊 pollVotes: what fetchMyPollVotes answers (your votes; null = a server without polls), or a function of the n-th
+// load. pollVote / pollClose: what voteGroupPoll / closeGroupPoll answer. pollsKnown: the last answer on this phone
+// about polls (pollsLastKnown: null = not asked yet).
+function fixture({ pollVotes = null, pollVote, pollClose, pollsKnown = null, messages = [message()], send, search, missing = false, members = ['alice', 'bob'], myVotes = new Map(), vote, fetchVotes, fetchMessages, pinned = null, joinedAt = async () => '2026-11-01T00:00:00Z', plus = false, guesses = null, fetchGuesses, guessAnswer = async () => 'bob', card, snapOpens = new Map(), saveSnap = async () => true, reads = new Map(), unshown = [] } = {}) {
   const rules = realProofRules();
   for (const id of unshown) rules.noteGroupSnapUnshown('alice', id, 'first');
   const calls = { pushed: [], reports: [], pinned: [], deleted: [], options: [], reacted: [], stopped: 0, toasts: [], votes: [], voteFetches: [], joinFetches: [], loads: 0, onChange: null,
     reads: 0, guessFetches: [], guessListeners: [], guessStops: 0, guessed: [], mysteryReports: [], blocked: [], deletedGuesses: [], haptics: [], refocus: null, exitMenus: [],
-    opensFetches: [], snapSaves: [], mediaPaths: [], alerts: [] };
+    opensFetches: [], snapSaves: [], mediaPaths: [], alerts: [], pollFetches: [], pollVoteCalls: [], pollCloses: [] };
   const group = { id: 'squad', name: 'Squad', pinned_message_id: pinned, members: members.map(userId => ({ userId, profile: { id: userId, username: userId, display_name: userId } })) };
   const noop = () => {};
   const stop = () => { calls.stopped++; };
@@ -75,6 +91,18 @@ function fixture({ messages = [message()], send, search, missing = false, member
       setGroupSnapSaved: async (...args) => { calls.snapSaves.push(args); return saveSnap(...args); },
     },
     '@/lib/groups': { fetchGroup: async () => missing ? null : group },
+    // 📊 Polls: the real helpers, and the server calls recorded.
+    '@/lib/groupPolls': {
+      ...realPollRules(),
+      pollsLastKnown: () => pollsKnown,
+      fetchMyPollVotes: async (...args) => {
+        calls.pollFetches.push(JSON.parse(JSON.stringify(args)));
+        const answer = typeof pollVotes === 'function' ? await pollVotes(calls.pollFetches.length, ...args) : pollVotes;
+        return answer instanceof Map ? new Map(answer) : answer;
+      },
+      voteGroupPoll: async (...args) => { calls.pollVoteCalls.push(args); if (pollVote) return pollVote(...args); return { counts: args[2] === null ? [0, 0] : args[2] === 0 ? [1, 0] : [0, 1], mine: args[2], closedAt: null }; },
+      closeGroupPoll: async (...args) => { calls.pollCloses.push(args); if (pollClose) return pollClose(...args); return '2026-11-04T12:10:00Z'; },
+    },
     // 🕵️ Group Guess Who: the list, its live listener, and the Guess Who calls the chat uses.
     '@/lib/groupGuess': {
       fetchGroupGuesses: async (...args) => { calls.guessFetches.push(args); return fetchGuesses ? fetchGuesses(calls.guessFetches.length) : guesses; },
@@ -1287,5 +1315,315 @@ test('a snap you opened on this phone that didn\'t load says "Tap to view" (not 
     assert.ok(!texts(tree).includes('Tap to replay'));
     await act(() => snapPill(tree, 'Tap to view').props.onPress());
     assert.deepEqual(calls.pushed, ['/snap/s1?group=1']);
+  } finally { await unmount(tree); }
+});
+
+// ---------------------------------------------------------------------------
+// 📊 Quick polls: anyone in the group makes one, everyone taps to vote and sees the totals live.
+// ---------------------------------------------------------------------------
+const POLL_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nUpdate Peekaboo to vote';
+const pollMessage = (changes = {}) => message({ id: 'poll1', sender_id: 'bob', kind: 'text', body: POLL_TEXT, poll_question: 'Where should we eat?', poll_options: ['Pizza', 'Tacos'], poll_counts: [0, 0], poll_closed_at: null, ...changes });
+const pollCard = tree => tree.root.findAllByType('GroupPollCard')[0];
+const iconLabels = tree => tree.root.findAllByType('IconButton').map(node => node.props.label);
+const later = () => { let resolve; let reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
+
+test('polls: 📊 shows only once the server says it has polls, before 🚩 and 😊 (so they never move), and steps aside while typing', async () => {
+  const none = fixture();
+  const plain1 = await renderScreen(none.screen);
+  try {
+    assert.ok(!iconLabels(plain1).includes('Make a poll'), 'a server without polls: no button');
+    // It still asked once (with no polls in the chat) to find out.
+    assert.deepEqual(none.calls.pollFetches, [['alice', []]]);
+    assert.equal(plain1.root.findByType('TextInput').props.placeholder, 'Message…');
+  } finally { await unmount(plain1); }
+  const broken = fixture({ pollVotes: () => { throw new Error('no signal'); } });
+  const tree0 = await renderScreen(broken.screen);
+  try {
+    assert.ok(!iconLabels(tree0).includes('Make a poll'), 'no answer yet: no button');
+  } finally { await unmount(tree0); }
+  const { screen } = fixture({ pollVotes: new Map() });
+  const tree = await renderScreen(screen);
+  try {
+    const labels = iconLabels(tree);
+    assert.ok(labels.includes('Make a poll'));
+    assert.ok(labels.indexOf('Make a poll') < labels.indexOf('Dare the group') && labels.indexOf('Dare the group') < labels.indexOf('Send a sticker'), JSON.stringify(labels));
+    await act(() => tree.root.findByType('TextInput').props.onChangeText('hi'));
+    assert.ok(!iconLabels(tree).includes('Make a poll'));
+  } finally { await unmount(tree); }
+});
+
+test('polls: the sheet sends through the outbox, at once, with a success buzz and a toast', async () => {
+  const { screen, calls } = fixture({ pollVotes: new Map() });
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(tree.root.findAllByType('PollComposer')[0].props.visible, false);
+    await act(() => tree.root.findAllByType('IconButton').find(node => node.props.label === 'Make a poll').props.onPress());
+    const sheet = tree.root.findAllByType('PollComposer')[0];
+    assert.equal(sheet.props.visible, true);
+    let ok;
+    await act(async () => { ok = await sheet.props.onSend('Where should we eat?', ['Pizza', 'Tacos']); });
+    assert.equal(ok, true);
+    assert.deepEqual(plain(calls.store.calls.sendLater.map(call => call.slice(0, 3))), [['alice', 'group:squad', { kind: 'groupPoll', groupId: 'squad', question: 'Where should we eat?', options: ['Pizza', 'Tacos'] }]]);
+    assert.ok(calls.haptics.includes('success'));
+    assert.ok(calls.toasts.includes('Poll sent to the group 📊'));
+    // "Sending…" straight away.
+    const bubble = tree.root.findByType(screen.modules['@/components/chat/PendingBubble'].PendingBubble);
+    assert.ok(bubble.findAllByType('Text').map(textOf).includes('📊 Where should we eat?'));
+    await act(() => tree.root.findAllByType('PollComposer')[0].props.onClose());
+    assert.equal(tree.root.findAllByType('PollComposer')[0].props.visible, false);
+  } finally { await unmount(tree); }
+});
+
+test('polls: a poll row is drawn as a poll card (never its text for older apps); a normal text stays a text', async () => {
+  const { screen, calls } = fixture({ messages: [pollMessage({ poll_counts: [2, 1] }), message({ id: 't1', body: 'just text' })], pollVotes: new Map([['poll1', 1]]) });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(calls.pollFetches, [['alice', ['poll1']]]);
+    const cards = tree.root.findAllByType('GroupPollCard');
+    assert.equal(cards.length, 1);
+    assert.deepEqual(plain(cards[0].props.poll), { question: 'Where should we eat?', options: ['Pizza', 'Tacos'], counts: [2, 1], closedAt: null });
+    assert.equal(cards[0].props.myChoice, 1);
+    assert.equal(cards[0].props.busy, null);
+    const shown = texts(tree);
+    assert.ok(!shown.includes(POLL_TEXT), 'the text for older apps is not shown');
+    assert.ok(shown.includes('just text'));
+    // Holding the card (or an option on it) opens the message menu.
+    assert.equal(typeof cards[0].props.onHold, 'function');
+  } finally { await unmount(tree); }
+  // A server without polls: the same message has no poll parts, so it is just its text.
+  const old = fixture({ messages: [message({ id: 'poll1', body: POLL_TEXT })] });
+  const tree2 = await renderScreen(old.screen);
+  try {
+    assert.equal(tree2.root.findAllByType('GroupPollCard').length, 0);
+    assert.ok(texts(tree2).includes(POLL_TEXT));
+  } finally { await unmount(tree2); }
+});
+
+test('polls: tapping votes, tapping your vote again takes it back, a second tap waits, and a "no" says why', async () => {
+  let answer = null;
+  const { screen, calls } = fixture({ messages: [pollMessage()], pollVotes: new Map(), pollVote: (...args) => (answer ? answer.promise : { counts: args[2] === null ? [0, 0] : [0, 1], mine: args[2], closedAt: null }) });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => pollCard(tree).props.onVote(1));
+    assert.deepEqual(calls.pollVoteCalls, [['alice', 'poll1', 1]]);
+    assert.equal(pollCard(tree).props.myChoice, 1);
+    assert.deepEqual(plain(pollCard(tree).props.poll.counts), [0, 1]);
+    assert.equal(calls.loads, 1, 'no reload after a vote');
+    // Your own vote again: taken back.
+    await act(() => pollCard(tree).props.onVote(1));
+    assert.deepEqual(calls.pollVoteCalls.at(-1), ['alice', 'poll1', null]);
+    assert.equal(pollCard(tree).props.myChoice, null);
+    // A second tap while the first is on its way does nothing (the card shows it's busy).
+    answer = later();
+    await act(async () => { pollCard(tree).props.onVote(0); });
+    assert.equal(pollCard(tree).props.busy, 0);
+    await act(async () => { pollCard(tree).props.onVote(1); });
+    assert.equal(calls.pollVoteCalls.length, 3);
+    await act(async () => { answer.resolve({ counts: [1, 0], mine: 0, closedAt: null }); await answer.promise; });
+    assert.equal(pollCard(tree).props.busy, null);
+    assert.equal(pollCard(tree).props.myChoice, 0);
+    // A "no" from the server (here: too many changes): a toast, nothing changes, no reload.
+    answer = later();
+    await act(async () => { pollCard(tree).props.onVote(1); });
+    await act(async () => { answer.reject(new Error('Slow down – try again in a few minutes.')); await answer.promise.catch(() => {}); });
+    assert.ok(calls.toasts.includes('Vote not saved – Slow down – try again in a few minutes.'), JSON.stringify(calls.toasts));
+    assert.equal(pollCard(tree).props.myChoice, 0);
+    assert.equal(pollCard(tree).props.busy, null);
+    assert.equal(calls.loads, 1);
+  } finally { await unmount(tree); }
+});
+
+test('polls: a vote refused because the poll is closed or gone (a missed live update) loads the chat again', async () => {
+  for (const words of ['This poll is closed', 'This poll is gone', 'Only people in this group can vote']) {
+    const { screen, calls } = fixture({
+      messages: [pollMessage()], pollVotes: new Map(),
+      pollVote: async () => { throw Object.assign(new Error(words), { code: 'P0001' }); },
+      // The second load brings the poll as it really is now.
+      fetchMessages: n => [pollMessage(n > 1 && words === 'This poll is closed' ? { poll_closed_at: '2026-11-04T12:20:00Z' } : {})],
+    });
+    const tree = await renderScreen(screen);
+    try {
+      assert.equal(calls.loads, 1);
+      await act(async () => { await pollCard(tree).props.onVote(0); });
+      assert.ok(calls.toasts.includes(`Vote not saved – ${words}`), JSON.stringify(calls.toasts));
+      assert.equal(calls.loads, 2, `${words}: the chat loads again`);
+      if (words === 'This poll is closed') assert.equal(pollCard(tree).props.poll.closedAt, '2026-11-04T12:20:00Z', 'the card shows it closed');
+    } finally { await unmount(tree); }
+  }
+});
+
+test('polls: an answer about your votes that set off before your vote is dropped (it would take your ✓ away)', async () => {
+  const slow = later();
+  const { screen, calls } = fixture({ messages: [pollMessage()], pollVotes: n => (n === 1 ? slow.promise : new Map()) });
+  const tree = await renderScreen(screen);
+  try {
+    // The first "your votes" answer is still on its way when you vote.
+    await act(() => pollCard(tree).props.onVote(0));
+    assert.equal(pollCard(tree).props.myChoice, 0);
+    // Then the old answer (from before the vote: no votes) lands. It is dropped.
+    await act(async () => { slow.resolve(new Map()); await slow.promise; });
+    assert.equal(pollCard(tree).props.myChoice, 0);
+    assert.equal(calls.pollFetches.length, 1);
+    // So tapping Pizza again really takes the vote back.
+    await act(() => pollCard(tree).props.onVote(0));
+    assert.deepEqual(calls.pollVoteCalls.at(-1), ['alice', 'poll1', null]);
+  } finally { await unmount(tree); }
+});
+
+test('polls: a reload already on its way when you close your poll can\'t show it open again', async () => {
+  let held = null;
+  const { screen, calls } = fixture({
+    messages: [pollMessage({ sender_id: 'alice' })], pollVotes: new Map(),
+    fetchMessages: n => (n === 2 ? held.promise : [pollMessage({ sender_id: 'alice' })]),
+  });
+  const tree = await renderScreen(screen);
+  try {
+    // Something else changed in the chat: a reload sets off (and is slow).
+    held = later();
+    await act(async () => { calls.onChange({ event: 'INSERT', message: { id: 'new' } }); await Promise.resolve(); });
+    assert.equal(calls.loads, 2);
+    // Meanwhile you close the poll.
+    await act(() => messageMenu(tree));
+    await act(() => tree.root.findByType('MessageActions').props.actions.find(action => action.label === '📊 Close poll').onPress());
+    await act(async () => { screen.calls.alerts.at(-1)[2][1].onPress(); await Promise.resolve(); });
+    assert.equal(pollCard(tree).props.poll.closedAt, '2026-11-04T12:10:00Z');
+    // The reload lands with the poll as it was before you closed it: it stays closed on screen.
+    await act(async () => { held.resolve([pollMessage({ sender_id: 'alice', poll_closed_at: null })]); await held.promise; });
+    assert.equal(pollCard(tree).props.poll.closedAt, '2026-11-04T12:10:00Z');
+  } finally { await unmount(tree); }
+});
+
+test('polls: the 📊 button is there from the first moment when this phone already knows the server has polls', async () => {
+  // The "your votes" answer never comes in this test: only what the phone remembers counts.
+  const known = fixture({ pollsKnown: true, pollVotes: () => new Promise(() => {}) });
+  const tree = await renderScreen(known.screen);
+  try {
+    assert.ok(iconLabels(tree).includes('Make a poll'));
+  } finally { await unmount(tree); }
+  // Known to have no polls (or never asked): hidden until the server says so.
+  for (const pollsKnown of [false, null]) {
+    const other = fixture({ pollsKnown, pollVotes: () => new Promise(() => {}) });
+    const tree2 = await renderScreen(other.screen);
+    try {
+      assert.ok(!iconLabels(tree2).includes('Make a poll'), String(pollsKnown));
+    } finally { await unmount(tree2); }
+  }
+  // Remembered "yes", but the server now says no polls (switched off): the button goes.
+  const off = fixture({ pollsKnown: true, pollVotes: null });
+  const tree3 = await renderScreen(off.screen);
+  try {
+    assert.ok(!iconLabels(tree3).includes('Make a poll'));
+  } finally { await unmount(tree3); }
+});
+
+test('polls: screen readers reach each option on its own (the bubble around a poll is not one big button)', async () => {
+  const { screen } = fixture({ messages: [pollMessage(), message({ id: 't1', body: 'just text' })], pollVotes: new Map() });
+  const tree = await renderScreen(screen);
+  try {
+    const bubbles = tree.root.findAllByType('Pressable').filter(node => node.props.onLongPress);
+    const around = (type) => bubbles.find(node => node.findAllByType(type).length > 0 && (type !== 'Text' || node.findAllByType('GroupPollCard').length === 0));
+    assert.equal(around('GroupPollCard').props.accessible, false);
+    // Other bubbles are as before.
+    assert.equal(around('Text').props.accessible, undefined);
+  } finally { await unmount(tree); }
+});
+
+test('polls: totals go live with no reload, and an older answer never covers a newer live update', async () => {
+  let vote = null;
+  let second = null;
+  const { screen, calls } = fixture({
+    messages: [pollMessage()], pollVotes: new Map(),
+    pollVote: () => vote.promise,
+    fetchMessages: n => (n === 2 ? second.promise : [pollMessage()]),
+  });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => calls.onChange({ event: 'UPDATE', message: { id: 'poll1', kind: 'text', poll_counts: [2, 1], poll_closed_at: null } }));
+    assert.deepEqual(plain(pollCard(tree).props.poll.counts), [2, 1]);
+    assert.equal(calls.loads, 1, 'a live vote changes the card without loading the chat again');
+    // Your vote's answer set off before a newer live update: the live one stays.
+    vote = later();
+    await act(async () => { pollCard(tree).props.onVote(0); });
+    await act(() => calls.onChange({ event: 'UPDATE', message: { id: 'poll1', poll_counts: [5, 0], poll_closed_at: null } }));
+    await act(async () => { vote.resolve({ counts: [3, 1], mine: 0, closedAt: null }); await vote.promise; });
+    assert.deepEqual(plain(pollCard(tree).props.poll.counts), [5, 0]);
+    assert.equal(pollCard(tree).props.myChoice, 0);
+    // A reload that set off before a live update brings back older totals: the live ones stay.
+    second = later();
+    await act(async () => { calls.onChange({ event: 'INSERT', message: { id: 'new' } }); await Promise.resolve(); });
+    await act(() => calls.onChange({ event: 'UPDATE', message: { id: 'poll1', poll_counts: [6, 2], poll_closed_at: '2026-11-04T12:30:00Z' } }));
+    await act(async () => { second.resolve([pollMessage({ poll_counts: [0, 0] })]); await second.promise; });
+    assert.deepEqual(plain(pollCard(tree).props.poll.counts), [6, 2]);
+    assert.equal(pollCard(tree).props.poll.closedAt, '2026-11-04T12:30:00Z');
+  } finally { await unmount(tree); }
+});
+
+test('polls: your own open poll can be closed from its menu (after a check); not someone else\'s, not a closed one', async () => {
+  const { screen, calls } = fixture({ messages: [pollMessage({ sender_id: 'alice' })], pollVotes: new Map() });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => messageMenu(tree));
+    const labels = tree.root.findByType('MessageActions').props.actions.map(action => action.label);
+    assert.ok(labels.indexOf('📊 Close poll') !== -1 && labels.indexOf('📊 Close poll') < labels.indexOf('Delete for everyone'), JSON.stringify(labels));
+    await act(() => tree.root.findByType('MessageActions').props.actions.find(action => action.label === '📊 Close poll').onPress());
+    const [title, words, buttons] = screen.calls.alerts.at(-1);
+    assert.equal(title, 'Close this poll?');
+    assert.equal(words, 'Nobody can vote after this. The results stay in the chat.');
+    assert.deepEqual(plain(buttons.map(b => b.text)), ['Cancel', 'Close poll']);
+    assert.deepEqual(calls.pollCloses, [], 'nothing happens before the check');
+    await act(async () => { buttons[1].onPress(); await Promise.resolve(); });
+    assert.deepEqual(calls.pollCloses, [['alice', 'poll1']]);
+    assert.ok(calls.toasts.includes('Poll closed 📊'));
+    assert.ok(calls.haptics.includes('success'));
+    assert.equal(pollCard(tree).props.poll.closedAt, '2026-11-04T12:10:00Z');
+    // Closed now: no Close in the menu any more.
+    await act(() => messageMenu(tree));
+    assert.ok(!tree.root.findByType('MessageActions').props.actions.some(action => action.label === '📊 Close poll'));
+  } finally { await unmount(tree); }
+  // Someone else's poll: Report, never Close.
+  const theirs = fixture({ messages: [pollMessage()], pollVotes: new Map() });
+  const tree2 = await renderScreen(theirs.screen);
+  try {
+    await act(() => messageMenu(tree2));
+    const labels = tree2.root.findByType('MessageActions').props.actions.map(action => action.label);
+    assert.ok(!labels.includes('📊 Close poll'));
+    assert.ok(labels.includes('Report'));
+  } finally { await unmount(tree2); }
+  // A "no" from the server says why.
+  const refused = fixture({ messages: [pollMessage({ sender_id: 'alice' })], pollVotes: new Map(), pollClose: async () => { throw new Error('This poll is gone'); } });
+  const tree3 = await renderScreen(refused.screen);
+  try {
+    await act(() => messageMenu(tree3));
+    await act(() => tree3.root.findByType('MessageActions').props.actions.find(action => action.label === '📊 Close poll').onPress());
+    await act(async () => { refused.screen.calls.alerts.at(-1)[2][1].onPress(); await Promise.resolve(); });
+    assert.ok(refused.calls.toasts.includes("Couldn't close the poll – This poll is gone"), JSON.stringify(refused.calls.toasts));
+    assert.equal(pollCard(tree3).props.poll.closedAt, null);
+  } finally { await unmount(tree3); }
+});
+
+test('polls: a reply quote, the pinned banner and a search result say "📊 <question>"', async () => {
+  const reply = message({ id: 'r1', sender_id: 'alice', body: 'pizza!', reply_to: 'poll1', created_at: '2026-11-04T12:05:00Z' });
+  const { screen, calls } = fixture({ messages: [reply, pollMessage()], pinned: 'poll1', pollVotes: new Map(), search: () => [pollMessage()] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(tree.root.findByType('ReplyQuote').props.text, '📊 Where should we eat?');
+    const banner = tree.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === 'Go to the pinned message');
+    assert.equal(textOf(banner), '📌bob: 📊 Where should we eat?');
+    await act(() => tree.root.findByType('ScreenHeader').props.right.props.onPress());
+    await act(() => calls.options[0].options.find(item => item.label.includes('Search')).onPress());
+    const input = tree.root.findAllByType('TextInput').find(node => node.props.placeholder === 'Search this chat');
+    await act(() => input.props.onChangeText('eat'));
+    assert.ok(texts(tree).includes('📊 Where should we eat?'), JSON.stringify(texts(tree)));
+    assert.ok(!texts(tree).includes(POLL_TEXT));
+  } finally { await unmount(tree); }
+});
+
+test('polls: with polls on, the group ••• menu still ends with Leave group and Delete group', async () => {
+  const { screen, calls } = fixture({ pollVotes: new Map() });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => tree.root.findByType('ScreenHeader').props.right.props.onPress());
+    const labels = calls.options.at(-1).options.map(option => option.label);
+    assert.deepEqual(plain(labels.slice(-2)), ['🚪 Leave group', '🗑️ Delete group']);
   } finally { await unmount(tree); }
 });

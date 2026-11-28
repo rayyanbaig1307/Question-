@@ -132,3 +132,23 @@ test('the pill offers Try again when any failed send can still go, and talks abo
   assert.match(onlyDeadDrop.sheet.title, /earlier day – it can't be posted now/);
   assert.deepEqual(onlyDeadDrop.labels, ['Delete']);
 });
+
+// 📊 A poll in a group chat: "📊 <question>" on its "Sending…" bubble, "your poll" when it couldn't go, and no toast
+// when it's in (like a text – it just shows in the chat).
+test('a poll on its way: its bubble says the question, a failure says "your poll", and no toast when it is in', async () => {
+  const bubble = loadScreen('src/components/chat/PendingBubble.tsx').exports;
+  const job = { key: 'q', owner: 'alice', scope: 'group:squad', state: 'sending', what: { kind: 'groupPoll', groupId: 'squad', question: 'Where should we eat?', options: ['Pizza', 'Tacos'] } };
+  assert.equal(bubble.pendingWords(job), '📊 Where should we eat?');
+  const { screen } = banner();
+  assert.equal(screen.exports.sendName(job), 'your poll');
+  assert.equal(screen.exports.sentWords({ ...job, state: 'sent' }), null);
+  assert.equal(screen.exports.failureWords({ ...job, final: true, error: 'Slow down! You\'ve made lots of polls – try again in a few minutes. 🙏' }),
+    'Couldn\'t send your poll: Slow down! You\'ve made lots of polls – try again in a few minutes. 🙏');
+  // Drawn: the question and "Sending…".
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(bubble.PendingBubble, { job, onPress() {} })); });
+  try {
+    const words = tree.root.findAllByType('Text').map(textOf);
+    assert.ok(words.includes('📊 Where should we eat?') && words.includes('Sending…'), JSON.stringify(words));
+  } finally { await act(async () => tree.unmount()); }
+});

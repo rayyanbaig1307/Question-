@@ -51,6 +51,8 @@ export function sendName(job: Pick<Job, 'what'>): string {
       return 'your voice note';
     case 'comment':
       return 'your comment';
+    case 'groupPoll':
+      return 'your poll';
     default:
       return 'your message';
   }

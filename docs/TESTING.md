@@ -1902,3 +1902,91 @@ Things the phones can't easily show, so the automated tests check them instead:
 - Words someone sends straight into a report (only a made-up request can, not the app) start with "Written by the
   reporter:", so a "Plan …" copy in a report that doesn't start that way was written by the server
   (`tests/database/plans.test.mjs`).
+
+## Step 79 – Group chat polls 📊 (27 Nov)
+
+Only after the owner has OK'd and applied `20270107000000_group_polls.sql`, and with the `testing` update. Before the
+database change, the new update shows nothing new – check that first if you can: in a group chat, the message box has
+🚩 and 😊 but no 📊.
+
+Use four phones in a group chat called "Squad" that A made: A, B and C have the `testing` update. D is an App Store
+phone (build 10 or 12) WITHOUT the update, in the same group. E is a fifth account that is not in the group (or log
+out of C and log in as E for check 14).
+
+1. **Find it**: on A, open Squad → in the message box there are three small buttons: **📊**, then **🚩**, then **😊**. The
+   box says "Message…". Type a letter → the three buttons step aside. Delete the letter → they're back. Go back to the
+   Chat page and open Squad again → 📊 is there straight away (it doesn't pop in a moment later and push 🚩 aside).
+2. **Make one**:
+   - Tap **📊** → a sheet "📊 Make a poll" slides up. **Send poll** is grey.
+   - Question "Where should we eat?", options **Pizza** and **Tacos**. Tap **Add option** → a third box: type **Sushi**.
+     Tap **Add option** again → a fourth box, and the "Add option" row is gone (4 is the most). Tap the **✕** next to
+     the fourth box → it goes, and "Add option" is back.
+   - Tap **Send poll** → "Poll sent to the group 📊", the sheet closes, and the poll shows in the chat as a card with
+     "📊 POLL", the question, the three options and "No votes yet – tap to vote".
+3. **Notification**: B and C each get "👯 Squad" – "A: 📊 Poll: Where should we eat?". Tap it on B → the chat opens.
+4. **Vote**: on B, tap **Pizza** → a ✓ and a purple border on Pizza, its bar fills, and under the card "1 vote · Tap
+   your vote again to take it back". On A and C the count changes by itself (no pull-down needed). A gets no
+   notification for the vote.
+5. **Change and take back**: on B, tap **Tacos** → the vote moves (Pizza 0, Tacos 1). Tap **Tacos** again → it's
+   taken back and the card says "No votes yet – tap to vote" again.
+6. **Anonymous**: B and C each vote. On A, the card only shows numbers – never who voted for what (only your own ✓).
+7. **Old app**: on D, the poll is a normal message:
+   "📊 Poll: Where should we eat?" / "• Pizza" / "• Tacos" / "• Sushi" / "Update Peekaboo to vote". No empty bubble,
+   no crash, and votes from the others don't change it. On D's Chat page, Squad's line says "A: 📊 Poll: Where should
+   we eat?". D got the notification too.
+8. **Sheet checks** (on A, tap 📊 again):
+   - Options "Pizza" and "pizza" → Send poll → red "Two options are the same – change one." and nothing is sent.
+   - A slur in the question or an option → red "That word isn't allowed on Peekaboo." and nothing is sent (swearing is
+     fine).
+   - Only one option filled in → **Send poll** stays grey.
+   - The question stops at 120 characters (the counter says 120/120), and an option at 40.
+   - On the smallest phone you have: fill in all 4 options with two the same and tap **Send poll** while the keyboard
+     is up → the keyboard goes away and the red line shows just above **Send poll** (you don't have to scroll to see
+     it).
+   - Close the sheet by tapping the dark part above it → open it again → what you typed is still there.
+9. **Close**: on A, press and hold the poll card → **📊 Close poll** → "Close this poll?" – "Nobody can vote after this.
+   The results stay in the chat." → **Close poll** → "Poll closed 📊". The card now says "📊 POLL · CLOSED" and
+   "Closed · n votes", and the option with the most votes is in bold. On B, the options can't be tapped any more, and
+   B's press-and-hold menu has no "Close poll" (only the person who made it can close it).
+   - **Missed close**: before A closes a poll, B opens Squad and locks the phone. A closes it. B unlocks: if B's card
+     still looks open, tap an option → "Vote not saved – This poll is closed" and the card changes to "📊 POLL ·
+     CLOSED" by itself (tapping again doesn't keep giving the same message).
+10. **Reply and pin**: on B, press and hold the poll → **↩ Reply** → the reply box says "📊 Where should we eat?". Send
+    a reply → its quote says the same. Press and hold the poll → **📌 Pin to the top** → the banner at the top says
+    "A: 📊 Where should we eat?". Unpin it.
+11. **Mute**: on B, Squad's **•••** → **🔕 Mute group chat**. On A, make another poll → B gets no notification, but the
+    poll is in the chat. Unmute it again.
+12. **Block**: on C, block A (A's profile → **•••** → Block) → A's polls are gone from C's chat, and when A makes a new
+    poll C gets no notification. Undo it in Settings → Blocked accounts → Unblock, then add each other again.
+13. **Leave**: on C, vote on an open poll, then leave Squad (**•••** → **🚪 Leave group**) → on A, that poll's count
+    stays the same (C's vote still counts – on purpose, so nobody can tell what C voted from a number going down).
+    The closed poll from check 9 doesn't change either. Add C back afterwards in **✏️ Change name & people** → C's ✓
+    is still on their option, and C can move it or take it back again.
+14. **Not in the group**: on E, there's no Squad and nothing of its polls anywhere, and no notifications.
+15. **Weak signal**: on A, turn on airplane mode and make a poll → a faded "Sending…" bubble with "📊 …" shows at once.
+    Turn airplane mode off → it goes in once (on B there is exactly one new poll, and one notification).
+16. **Slow down** (near the end – after it, A has to wait 10 minutes): on A, make 5 polls quickly (the ones above
+    count if they were in the last 10 minutes). The 6th shows as a red "Couldn't send" bubble → tap it → "Slow down!
+    You've made lots of polls – try again in a few minutes. 🙏" with **Try again** and **Delete**. Tap **Delete**.
+17. **Report and delete**: on B, press and hold A's poll → **Report** → pick a reason → "Thanks…". On A, press and hold
+    it → **Delete for everyone** → it's gone for everyone (also on D). Delete the other test polls the same way.
+18. **VoiceOver** (an iPhone, if you can): Settings → Accessibility → VoiceOver on. In Squad, swipe through an open
+    poll → each option is read on its own (like "Pizza: 1 vote. Tap to vote"); double-tap one → it votes. Turn
+    VoiceOver off again.
+
+Things the phones can't easily show, so the automated tests check them instead:
+- Nobody can make a poll, change the totals or vote around the app (straight to the server), and the totals are always
+  counted again from the votes, never added up (`tests/database/group-polls.test.mjs`,
+  `tests/integration/postgrest.mjs`).
+- The votes themselves never go out as live updates (only the totals on the message do), so who voted is never sent
+  to anyone's phone (`tests/database/group-polls.test.mjs`).
+- The 30 vote changes in 10 minutes (taking a vote back always works), a poll sent twice after a lost answer staying
+  one poll with one notification, and deleting an account or leaving at the very moment someone votes
+  (`tests/database/group-polls.test.mjs`, `tests/database/concurrency.mjs`, `tests/unit/outbox.test.mjs`).
+- Being taken out of the group by its maker (and added back) doesn't change any total, a closed poll's totals stay
+  when a voter deletes their account, and someone who can't see a poll gets the same "This poll is gone" whether it
+  still exists or not (`tests/database/group-polls.test.mjs`).
+- The notes behind the limits are deleted by the hourly tidy-up once they're a day old, also for someone who never
+  makes a poll or votes again (`tests/database/group-polls.test.mjs`).
+- The migration works on the live database as it is now, without the other new features
+  (`tests/database/group-polls.test.mjs`).

@@ -218,6 +218,40 @@ Database (PGlite, part of `npm test`):
   `post_plan`, `join_plan`, `delete_plan`, `report_plan`, `set_plans_push_ok`, `private.can_see_plan` and
   `private.can_see_plan_join` for app users, and `word-filter.test.mjs` lists the note. The Down now and Pull up
   "safe on its own" checks now also apply the Plans file before their own.
+- `group-polls.test.mjs` (`20270107000000_group_polls.sql`, group chat polls 📊, 27 Nov): a poll is a `text` message
+  whose text the server writes for old app versions ("📊 Poll: …", one "• option" line each, "Update Peekaboo to
+  vote"), with the question and options tidied (spaces squeezed and trimmed), totals starting at 0 and the server's
+  time, and it still passes the normal text message rules; only people in the group see it – also people added later
+  – and not outsiders, blocks either way, people who left or visitors; the same id again gives back the same poll
+  with no second notification or count, and someone else's id (or a message that isn't that poll) is refused; each
+  refusal with its own words (logged out, another account's screen, no id, a banned account or no profile, not in
+  the group, an empty, blank or too-long question, a question over 2,000 characters refused before it is tidied,
+  1 or 5 options, a 2-D list, an empty, blank or 41-character option, two options the same in any capitals or
+  spaces); the word filter refuses slurs in the question or any option (nothing saved, counted or sent) and lets
+  swearing through, and normal group text is still not filtered; the guard trigger refuses poll parts written straight
+  into the table (a plain text still works, the poster's update changes nothing, and even an added update rule is
+  refused), the votes table can only be read, and the `group_messages_poll_shape` check refuses broken rows even
+  from the server; at most 5 polls in 10 minutes (hint `poll_spam`; deleting gives nothing back, a refused poll isn't
+  counted, others have their own limit) and 30 vote changes in 10 minutes (hint `poll_vote_spam`; picking the same
+  option isn't counted, taking a vote back always works); each person's lines older than a day go when they make a
+  poll or vote, and the hourly tidy-up (`private.group_poll_tidy`, job `peekaboo-group-polls-tidy`) deletes them for
+  everyone, also people who never act again; one vote each – move it, take it back, the same pick changes nothing
+  (no save, no live update), the poster can vote, the totals always equal a count of the votes; out-of-range picks
+  are refused; someone not in the group, blocked with the poster either way, on a message that isn't a poll, on a
+  deleted one or after leaving always gets the same "This poll is gone"; a banned account can't vote but can take its
+  vote back; each person reads only their own votes; only the poster closes it (a blocked member gets "gone"), then
+  nobody can vote or take a vote back, the results stay and closing again gives the same time; deleting a poll takes
+  its votes; leaving, the old app's direct leave and being taken out by the maker keep the vote in the totals with no
+  live update at all (they can't change it while out, and can again once added back), and deleting the group or the
+  last one leaving works; deleting an account deletes its votes (open polls counted again, a closed poll's totals
+  stay with no live update) and its polls; the new poll notification ("👯 Squad" / "QA 0: 📊 Poll: …", cut at 110
+  characters) goes to members only – not the poster, a muted chat, blocks either way or the Messages switch off –
+  voting and closing send nothing, and other messages read as before; `group_messages` is live and
+  `group_poll_votes` is not; the Chat list's first line; reporting as a normal `group_message`; the three emergency
+  off switches; the functions, rights, triggers (none on leaving a group) and the cron job; safe on its own without
+  20261231/20270102/20270104/20270105/20270106 (posting, voting, leaving, reporting, closing, account deletions and
+  the tidy-up all run there), and running it again changes nothing. `review-media.test.mjs` allows
+  `close_group_poll`, `post_group_poll` and `vote_group_poll` for app users.
 
 API and library (Vitest, part of `npm test`):
 
@@ -697,6 +731,16 @@ joins on two crossing plans (with Pull up rows too) racing an unfriend, a block,
 while tapping from a second phone and, in turn, the poster deleting the plan, the poster deleting their account while
 joining another plan, the other poster deleting theirs while deleting their own plan, or the hourly tidy-up – never a
 deadlock, the count always equals the "I'm in" rows, and the deleted account's private "is in" lines are gone.
+
+Group chat polls 📊 concurrency (3 cases): 11 people voting, moving and taking back votes at the same moment keep
+the totals exact; one person making 8 polls at once stops at exactly 5 in 10 minutes; 12 rounds of votes, new polls
+and closing on two crossing polls (with a group dare proof too) racing people leaving, being taken out, deleting
+their account while voting from a second phone, and, in turn, the maker closing the poll and deleting the group, the
+maker deleting their account, a poster deleting their poll and then their account, or the group being deleted while
+someone makes a poll – never a deadlock, the totals of open polls always equal the votes, and no deleted account
+still has a vote (people who left keep theirs). On 28 Nov: qa_fixed 53 passed, 0 failed. The lock-table check "A
+keeper waits for a big delete of the same file…" uses 399 of its 400 entries since polls (the poll tables add about
+16 to deleting an account): the next table that keeps rows for an account will probably need that limit looked at.
 
 ### On Linux: run as a normal user
 

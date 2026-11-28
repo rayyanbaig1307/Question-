@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { writeFile, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { asUser, friend } from '../database/local-db.mjs';
 import { startLocalRest } from './runtime.mjs';
@@ -1044,6 +1045,118 @@ try {
       assert.equal(kept.length, 1);
       assert.deepEqual([kept[0].content_type, kept[0].content_id], ['user', users[27]]);
       assert.match(kept[0].details, new RegExp(`^Plan ${id}: Gym at 6 🏋️ · at `));
+    });
+  }
+  // 📊 Quick polls in group chats (supabase/migrations/20270107000000_group_polls.sql) over real HTTP/JWT/RLS:
+  // users[16] makes a group with users[17] and users[18]; users[19] is not in it. A poll is a text message whose poll
+  // parts only the server writes; members vote through the function and read the live totals on the message; each
+  // person reads only their own vote.
+  if (!original) {
+    await check('Group chat polls over HTTP: make, read, vote, close; members only, own votes only, no forged totals', async () => {
+      for (const user of [17, 18]) await friend(db, users[16], users[user]);
+      const squad = (await own(16, "select create_peek_group('REST poll squad',$1::uuid[],current_date) as id", [[users[17], users[18]]])).rows[0].id;
+      const id = crypto.randomUUID();
+      const rpc = (name, user, body) => request(`rpc/${name}`, { user, method: 'POST', body });
+      const pollBody = { poll: id, grp: squad, question: '  Where   should we eat? ', options: ['Pizza', ' Tacos '], expected_user_id: users[16] };
+      const made = await rpc('post_group_poll', 16, pollBody);
+      assert.equal(made.status, 200, JSON.stringify(made.data));
+      assert.equal(Array.isArray(made.data), false, 'one message, not a list');
+      assert.equal(made.data.id, id);
+      assert.equal(made.data.kind, 'text');
+      assert.equal(made.data.body, '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nUpdate Peekaboo to vote');
+      assert.deepEqual([made.data.poll_question, made.data.poll_options, made.data.poll_counts, made.data.poll_closed_at],
+        ['Where should we eat?', ['Pizza', 'Tacos'], [0, 0], null]);
+      // The same id again (a lost answer): the same message, nothing new.
+      const again = await rpc('post_group_poll', 16, pollBody);
+      assert.equal(again.status, 200); assert.deepEqual(again.data, made.data);
+      assert.equal((await db.query('select count(*)::int as n from private.group_poll_log where user_id = $1', [users[16]])).rows[0].n, 1);
+      // Members read the poll parts; someone outside the group reads nothing; a visitor gets nothing.
+      const read = (user) => request(`group_messages?id=eq.${id}&select=poll_question,poll_options,poll_counts,poll_closed_at`, { user });
+      for (const user of [16, 17, 18]) {
+        const row = await read(user);
+        assert.equal(row.status, 200, JSON.stringify(row.data));
+        assert.deepEqual(row.data, [{ poll_question: 'Where should we eat?', poll_options: ['Pizza', 'Tacos'], poll_counts: [0, 0], poll_closed_at: null }]);
+      }
+      assert.deepEqual((await read(19)).data, []);
+      assert.ok([200, 401].includes((await read(null)).status));
+      if ((await read(null)).status === 200) assert.deepEqual((await read(null)).data, []);
+      // Refusals come back as 400 with the app's words.
+      for (const [user, body, words] of [
+        [19, { ...pollBody, poll: crypto.randomUUID(), expected_user_id: users[19] }, 'Only people in this group can make a poll'],
+        [17, { ...pollBody, poll: crypto.randomUUID(), expected_user_id: users[16] }, 'Your login has changed - please try again'],
+        [17, { ...pollBody, poll: crypto.randomUUID(), options: ['Pizza'], expected_user_id: users[17] }, 'A poll needs 2 to 4 options.'],
+        [17, { ...pollBody, poll: crypto.randomUUID(), options: ['Pizza', 'pizza'], expected_user_id: users[17] }, 'Two options are the same – change one.'],
+        [17, { ...pollBody, poll: id, expected_user_id: users[17] }, 'Something went wrong – please try again.'],
+      ]) {
+        const refused = await rpc('post_group_poll', user, body);
+        assert.equal(refused.status, 400, `${words}: ${refused.status} ${JSON.stringify(refused.data)}`); assert.equal(refused.data.message, words);
+      }
+      assert.equal((await rpc('post_group_poll', null, { ...pollBody, poll: crypto.randomUUID() })).status, 401);
+      // Nobody can write the poll parts or the votes around the functions.
+      const forged = await request('group_messages', { user: 17, method: 'POST', body: { group_id: squad, sender_id: users[17], body: 'fake', poll_question: 'Q?', poll_options: ['A', 'B'], poll_counts: [9, 0] } });
+      assert.equal(forged.status, 403, `${forged.status} ${JSON.stringify(forged.data)}`);
+      const plain = await request('group_messages', { user: 17, method: 'POST', body: { group_id: squad, sender_id: users[17], body: 'a normal text still works' } });
+      assert.equal(plain.status, 201, `${plain.status} ${JSON.stringify(plain.data)}`);
+      const patched = await request(`group_messages?id=eq.${id}`, { user: 16, method: 'PATCH', body: { poll_counts: [50, 0], poll_closed_at: new Date().toISOString() }, headers: { Prefer: 'return=representation' } });
+      assert.ok([200, 404].includes(patched.status), `PATCH ${patched.status}`); assert.deepEqual(patched.status === 200 ? patched.data : [], []);
+      for (const write of [
+        request('group_poll_votes', { user: 17, method: 'POST', body: { message_id: id, user_id: users[17], choice: 0 } }),
+        request(`group_poll_votes?message_id=eq.${id}`, { user: 17, method: 'PATCH', body: { choice: 1 } }),
+        request(`group_poll_votes?message_id=eq.${id}`, { user: 17, method: 'DELETE' }),
+      ]) {
+        const result = await write;
+        assert.ok([401, 403].includes(result.status), `${result.status} ${JSON.stringify(result.data)}`);
+      }
+      // Voting through the function.
+      const voteAs = (user, pick, expected = users[user]) => rpc('vote_group_poll', user, { poll: id, pick, expected_user_id: expected });
+      let voted = await voteAs(17, 0);
+      assert.equal(voted.status, 200, JSON.stringify(voted.data)); assert.deepEqual(voted.data, { counts: [1, 0], mine: 0, closed_at: null });
+      voted = await voteAs(18, 1);
+      assert.deepEqual(voted.data, { counts: [1, 1], mine: 1, closed_at: null });
+      for (const [user, pick, expected, words] of [
+        // Someone outside the group gets the same answer as for a poll that isn't there.
+        [19, 0, users[19], 'This poll is gone'],
+        [17, 5, users[17], 'Pick one of the options'],
+        [17, 1, users[18], 'Your login has changed - please try again'],
+      ]) {
+        const refused = await voteAs(user, pick, expected);
+        assert.equal(refused.status, 400, `${words}: ${refused.status} ${JSON.stringify(refused.data)}`); assert.equal(refused.data.message, words);
+      }
+      const visitor = await rpc('vote_group_poll', null, { poll: id, pick: 0, expected_user_id: users[17] });
+      assert.ok([401, 403, 404].includes(visitor.status), `visitor ${visitor.status}`);
+      // Everyone in the chat reads the same totals; each person reads only their own vote.
+      assert.deepEqual((await read(16)).data[0].poll_counts, [1, 1]);
+      assert.deepEqual((await request(`group_poll_votes?message_id=eq.${id}&select=user_id,choice`, { user: 17 })).data, [{ user_id: users[17], choice: 0 }]);
+      assert.deepEqual((await request(`group_poll_votes?message_id=eq.${id}`, { user: 16 })).data, []);
+      assert.deepEqual((await request(`group_poll_votes?message_id=eq.${id}`, { user: 19 })).data, []);
+      // Only the person who made it can close it; then nobody can vote.
+      const notMine = await rpc('close_group_poll', 17, { poll: id, expected_user_id: users[17] });
+      assert.equal(notMine.status, 400); assert.equal(notMine.data.message, 'Only the person who made this poll can close it');
+      const closed = await rpc('close_group_poll', 16, { poll: id, expected_user_id: users[16] });
+      assert.equal(closed.status, 200, JSON.stringify(closed.data)); assert.ok(Date.parse(closed.data) > 0);
+      const late = await voteAs(17, 1);
+      assert.equal(late.status, 400); assert.equal(late.data.message, 'This poll is closed');
+      assert.equal(Date.parse((await read(18)).data[0].poll_closed_at), Date.parse(closed.data));
+      // The app's own functions (src/lib/groupPolls.ts) through supabase-js, once the app's part is there.
+      if (existsSync(new URL('../../src/lib/groupPolls.ts', import.meta.url))) {
+        const supabase = createClient('http://local.invalid', 'local-test-key', {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          global: { headers: { Authorization: `Bearer ${token(17)}` }, fetch: (url, init) => fetch(String(url).replace('http://local.invalid/rest/v1', runtime.base), init) },
+        });
+        const { postGroupPoll, voteGroupPoll, fetchMyPollVotes, closeGroupPoll } = loadLibrary('groupPolls', { supabase });
+        const copy = (value) => JSON.parse(JSON.stringify(value));
+        const second = crypto.randomUUID();
+        const posted = copy(await postGroupPoll(users[17], { id: second, groupId: squad, question: 'Movie tonight?', options: ['Yes', 'No', 'Maybe'] }));
+        assert.deepEqual([posted.id, posted.kind, posted.poll_counts], [second, 'text', [0, 0, 0]]);
+        assert.deepEqual(copy(await voteGroupPoll(users[17], second, 2)), { counts: [0, 0, 1], mine: 2, closedAt: null });
+        assert.deepEqual(copy([...(await fetchMyPollVotes(users[17], [id, second]))].sort()), [[id, 0], [second, 2]].sort());
+        assert.ok(Date.parse(await closeGroupPoll(users[17], second)) > 0);
+        await assert.rejects(() => voteGroupPoll(users[17], second, 0), (error) => /closed/.test(error.message));
+      }
+      // Leaving keeps your vote in the totals (so nobody can tell what you voted from which total went down).
+      const left = await request(`peek_group_members?group_id=eq.${squad}&user_id=eq.${users[18]}`, { user: 18, method: 'DELETE' });
+      assert.ok([200, 204].includes(left.status), `leave ${left.status} ${JSON.stringify(left.data)}`);
+      assert.deepEqual((await read(16)).data[0].poll_counts, [1, 1]);
     });
   }
   // ⚡ Home's feed (src/lib/feed.ts): your friends' ids from a light request, then the posts with YOUR like inside

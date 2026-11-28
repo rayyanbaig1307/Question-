@@ -801,3 +801,74 @@ it('away for a short while: a text that waited behind another one still goes by 
   expect(b.db.messages.map((message) => message.body)).toEqual(['one', 'two']);
   b.becomeActive();
 });
+
+// ---------------------------------------------------------------------------
+// 📊 Polls in group chats: made by the server (post_group_poll) with the id from the phone – never twice.
+// ---------------------------------------------------------------------------
+// A pretend post_group_poll: saves the poll in the group chat (or gives the same one back for the same id), and
+// answers as told: 'ok', 'lost' (saved, but the answer never arrives), or a clear { error, status }.
+function pollServer(b, answers = []) {
+  const made = [];
+  b.rules.rpc.post_group_poll = (args) => {
+    made.push(args);
+    const answer = answers.shift() ?? 'ok';
+    if (answer && typeof answer === 'object') return { data: null, error: answer.error, status: answer.status ?? 400 };
+    let row = b.db.group_messages.find((m) => m.id === args.poll);
+    if (!row) {
+      row = {
+        id: args.poll, group_id: args.grp, sender_id: 'A', kind: 'text', created_at: '2026-11-22T22:01:00Z',
+        body: `📊 Poll: ${args.question}\n${args.options.map((o) => `• ${o}`).join('\n')}\nUpdate Peekaboo to vote`,
+        poll_question: args.question, poll_options: args.options, poll_counts: args.options.map(() => 0), poll_closed_at: null,
+      };
+      b.db.group_messages.push(row);
+    }
+    if (answer === 'lost') return { data: null, error: { message: 'AbortError: Aborted', code: '', details: '', hint: '' }, status: 0 };
+    return { data: row, error: null, status: 200 };
+  };
+  return made;
+}
+const pollWhat = { kind: 'groupPoll', groupId: 'g1', question: 'Where should we eat?', options: ['Pizza', 'Tacos'] };
+
+it('a poll goes to post_group_poll with the id made on the phone and the account that sent it – nothing uploaded', async () => {
+  const { b, outbox } = await setup();
+  const made = pollServer(b);
+  const key = outbox.sendLater('A', 'group:g1', pollWhat);
+  const job = await outbox.whenSent(key);
+  expect(job.state).toBe('sent');
+  expect(made).toEqual([{ poll: job.rowIds[0], grp: 'g1', question: 'Where should we eat?', options: ['Pizza', 'Tacos'], expected_user_id: 'A' }]);
+  expect(job.rows).toEqual([b.db.group_messages[0]]);
+  expect(b.uploads()).toEqual([]);
+  // The poll is never written straight into the chat.
+  expect(b.inserts('group_messages')).toEqual([]);
+});
+
+it('a poll whose answer got lost: the retry looks it up by its id first and never asks for a second poll', async () => {
+  const { b, outbox } = await setup();
+  const made = pollServer(b, ['lost']);
+  const key = outbox.sendLater('A', 'group:g1', pollWhat);
+  const done = outbox.whenSent(key);
+  await vi.advanceTimersByTimeAsync(1000);
+  const job = await done;
+  expect(job.state).toBe('sent');
+  expect(made).toHaveLength(1);
+  expect(b.db.group_messages).toHaveLength(1);
+  expect(b.log.some((entry) => entry[0] === 'select' && entry[1] === 'group_messages')).toBe(true);
+});
+
+it('a poll the server clearly refuses stops with the server\'s own words on its bubble (no second try by itself)', async () => {
+  const { b, outbox } = await setup();
+  const made = pollServer(b, [{ error: { code: '23514', message: "Slow down! You've made lots of polls – try again in a few minutes. 🙏", hint: 'poll_spam' }, status: 400 }]);
+  const key = outbox.sendLater('A', 'group:g1', pollWhat);
+  const job = await outbox.whenSent(key);
+  expect(job).toMatchObject({ state: 'failed', final: true, error: "Slow down! You've made lots of polls – try again in a few minutes. 🙏" });
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(made).toHaveLength(1);
+  expect(b.db.group_messages).toEqual([]);
+});
+
+it('a poll on a server without polls (or with them switched off) stops with plain words', async () => {
+  const { b, outbox } = await setup();
+  pollServer(b, [{ error: { code: 'PGRST202', message: 'Could not find the function public.post_group_poll' }, status: 404 }]);
+  const job = await outbox.whenSent(outbox.sendLater('A', 'group:g1', pollWhat));
+  expect(job).toMatchObject({ state: 'failed', final: true, error: "Polls aren't available right now – try again later." });
+});

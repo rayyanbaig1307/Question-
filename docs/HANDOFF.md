@@ -37,6 +37,87 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## Group chat polls 📊 (27 Nov – NOT live: the migration needs the owner's OK)
+
+- **What it does:** anyone in a group chat taps **📊** in the message box (left of 🚩 and 😊, shown while the box is empty
+  – the box now says "Message…" so the three buttons fit on small phones; it comes first so that when it shows up it
+  never pushes 🚩 or 😊 from under your finger, and the phone remembers the last answer so it's there from the start after
+  the first chat), writes a question (up to 120 characters) and 2 to 4 options (up to 40 each; **Add option** goes up to
+  4, the ✕ removes the 3rd or 4th), and taps **Send poll**. It shows in the chat as a poll card. Everyone taps an option
+  to vote, another to move their vote, or their own again to take it back, and everyone sees the totals change live (no
+  pull-down). The person who made it can close it (press and hold → **📊 Close poll**; for good: nobody can vote after
+  that and the totals stay exactly as they are, even if a voter later deletes their account) or delete it (**Delete for
+  everyone**). If a vote is refused because the poll was closed or deleted meanwhile (a live update missed while the
+  phone was asleep), the chat loads again so the card shows it. Holding anywhere on the card (also on an option) opens
+  the normal message menu: Reply, Pin, Close poll, Delete, See profile, Report. Reply quotes, the pinned banner and
+  search results say "📊 <question>". With VoiceOver each option is its own button.
+- **Who sees what:** only the people in that group, and not people blocked with whoever made it (either way) – exactly
+  the same as group chat messages. Votes are anonymous: everyone sees the totals, only you see your own vote (the votes
+  table is not live on purpose – a removed vote's live update would say who it was). Anyone in the group now can vote
+  (also people added later – they already see the whole chat), the maker too. **Leaving the group (or being taken out)
+  keeps that person's vote in the totals**, on purpose: if it came off, everyone would see which total went down when a
+  named person left, and the group's maker could take someone out and add them back to find out their vote. They can't
+  change it while they're out (if they're added back, they can again). Deleting an account deletes its votes, and the
+  totals of open polls are counted again (closed ones stay as they were). Someone who can't see a poll (not in the
+  group, blocked with the maker, or it's deleted) always gets the same "This poll is gone", so they can't check whether
+  a message still exists.
+- **Limits:** 5 polls in 10 minutes per person (deleting one doesn't give it back), 30 vote changes in 10 minutes
+  (taking a vote back always works), and the word filter (slurs only, like display names) on the question and every
+  option. Normal group chat text is still not filtered (the owner's choice). The notes for the limits
+  (`private.group_poll_log`) are deleted about a day later by an hourly tidy-up (`peekaboo-group-polls-tidy`, pg_cron,
+  47 minutes past each hour), and also whenever that person makes another poll or votes.
+- **Notifications:** a new poll sends the normal group message notification ("👯 Squad" / "A: 📊 Poll: Where should we
+  eat?"): it follows the Messages switch and the group mute, never goes to blocked people, and opens the chat. Voting
+  and closing send nothing, so there is no new kind of notification and no new switch in Settings.
+- **Old app versions:** a poll is stored as a normal text message (kind `text`) whose text, made by the server, reads "📊
+  Poll: <question>", one "• option" line per option, then "Update Peekaboo to vote". So App Store builds 10/12 and
+  TestFlight 11/13 without the update show that text (never an empty bubble); their Chat list shows "A: 📊 Poll:
+  <question>", and the live vote updates don't change anything there.
+- **Sending:** through the outbox (`groupPoll` job): the card's id is made on the phone, it shows at once as a
+  "Sending…" bubble ("📊 <question>"), a lost answer is looked up first and never makes a second poll (the server also
+  gives back the same poll for the same id). A clear "no" (slow down, a word that isn't allowed, not in the group) shows
+  as a red "Couldn't send" bubble with the server's words, Try again and Delete.
+- **Server:** `supabase/migrations/20270107000000_group_polls.sql` – four new columns on `group_messages`
+  (`poll_question`, `poll_options`, `poll_counts`, `poll_closed_at`) with the `group_messages_poll_shape` check,
+  `public.group_poll_votes` (you only read your own; no write rules; not live), `private.group_poll_log` with its hourly
+  tidy-up (`private.group_poll_tidy`, scheduled with pg_cron; skipped with a notice where pg_cron isn't there), the RPCs
+  `public.post_group_poll`, `vote_group_poll` and `close_group_poll`, the guard trigger `group_messages_poll_guard` (app
+  users can't write poll parts), the recount trigger (it stops for closed polls), `group_polls_lock_before_delete` (no
+  trigger on leaving a group), and `private.push_group_message` redefined (an exact copy of 20261211 plus the poll line
+  – any later file that changes it must keep that line). It is **NOT applied** and needs the owner's OK. It doesn't need
+  `20261231000000_main_character.sql`, `20270102000000_public_chat_text.sql`, `20270104000000_down_now.sql`,
+  `20270105000000_pull_up.sql` or `20270106000000_plans.sql`, doesn't change the reports list (a poll is reported as a
+  normal `group_message`), and is safe to run more than once. Emergency off switches are at the top of the file. To
+  switch polls off fully, run all three lines: the first hides 📊; the other two make sending a poll and voting say
+  "Polls aren't available right now" (a poll already waiting to send shows as a red "Couldn't send" bubble). Polls
+  already made still show (old app versions show them as text).
+- **App:** new `src/lib/groupPolls.ts` (the helpers and the three calls; hides everything quietly while the server
+  doesn't have polls, so an update that lands before the migration shows nothing new), `src/components/PollComposer.tsx`
+  (the sheet), `src/components/groups/GroupPollCard.tsx` (the card); changed `src/lib/groupChat.ts` (type only),
+  `src/lib/outbox.ts` (the `groupPoll` job), `src/components/chat/PendingBubble.tsx`, `src/components/OutboxBanner.tsx`
+  ("your poll") and `src/app/(app)/groups/chat/[id].tsx`. No new routes, no `notifications.ts` or Settings change. JS
+  only – works over the air on App Store builds 10 and 12 and TestFlight builds 11 and 13.
+- **Legal:** Privacy Policy (a "Group chat polls" row in what we collect, a section 3 bullet – including that in a very
+  small group people may work out a vote from the totals – and a retention row), Community Guidelines ("Polls are for
+  fun": no polls that rate or rank people, no bullying or spam, slurs aren't allowed), the App Store checklist (Other
+  User Content and the privacy row), legal/README. Synced (`scripts/sync-legal.mjs`) and the website rebuilt. No new
+  Terms (`TERMS_VERSION` stays). Upload the new `website/` with the release.
+- **Tests:** `tests/database/group-polls.test.mjs` (every server rule, also the file applied on its own after
+  20270103000000 without the features that aren't live), `tests/database/review-media.test.mjs` (the 3 new functions),
+  `tests/integration/postgrest.mjs` (over real HTTP, also the app's own `groupPolls.ts` through supabase-js),
+  `tests/database/concurrency.mjs` (votes, polls and leaving at the same moment; qa_fixed 53 passed, 0 failed on 28
+  Nov), `tests/unit/group-polls.test.mjs`, `tests/unit/outbox.test.mjs`, `tests/unit/legal-docs.test.mjs`,
+  `tests/frontend/group-chat.test.cjs`, `tests/frontend/group-poll-card.test.cjs`,
+  `tests/frontend/poll-composer.test.cjs`, `tests/frontend/keyboard-safe.test.cjs`,
+  `tests/frontend/outbox-banner.test.cjs`; what they cover is in `tests/README.md`. Phone checks: TESTING Step 79.
+- **Close to a limit:** the lock-table check in `tests/database/concurrency.mjs` ("A keeper waits for a big delete of
+  the same file…") was at 399 of its 400 entries after polls (counted again on 28 Nov: still 399). The poll tables add
+  about 16 fixed entries to deleting an account, so the next table that keeps rows for an account will probably need
+  that limit looked at (an extra index on a table tied to accounts counts too).
+- **Release order:** (1) the owner OKs and applies the migration; (2) publish a `testing` update (load `.env`, clear the
+  cache and check the bundle, as in CLAUDE.md); (3) TESTING Step 79 on phones; (4) `production` only from a commit
+  already tried on `testing`, and never while Apple is reviewing.
+
 ## Plans board 📋 (27 Nov – NOT live: the migration needs the owner's OK)
 
 - **What it does:** anyone can post a quick plan – "gym at 6", "anyone down for food?" – a short text (up to 100

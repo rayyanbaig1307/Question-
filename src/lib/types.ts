@@ -132,6 +132,24 @@ export type Plan = {
   joins: PlanJoin[];
 };
 
+// Quick polls in group chats 📊 (20270107000000_group_polls.sql). A poll is a group chat message of kind 'text': its
+// body is a readable version for older app versions, and these columns on the same row hold the poll itself. Only the
+// server writes them. All four are null on other messages, and missing on a server without polls.
+// poll_counts: the votes for each option, in the same order as poll_options. poll_closed_at: null while it's open.
+export type GroupPollColumns = {
+  poll_question: string | null;
+  poll_options: string[] | null;
+  poll_counts: number[] | null;
+  poll_closed_at: string | null;
+};
+
+// One row of group_poll_votes: your own vote on a poll (you can only ever read your own). choice: 0 = the first option.
+export type GroupPollVote = { message_id: string; user_id: string; choice: number; created_at: string };
+
+// What vote_group_poll sends back: the new totals, your vote (null = none) and when it was closed (always null here,
+// because a closed poll refuses votes).
+export type GroupPollVoteResult = { counts: number[]; mine: number | null; closed_at: string | null };
+
 export type ReportContentType =
   | 'user'
   | 'post'

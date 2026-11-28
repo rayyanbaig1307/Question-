@@ -29,6 +29,7 @@ import { MessageActions, ReactionChips, ReplyQuote, type MessageAction } from '@
 import { EmptyState } from '@/components/EmptyState';
 import { GroupFaces } from '@/components/GroupFaces';
 import { GroupGuessCard } from '@/components/groups/GroupGuessCard';
+import { GroupPollCard } from '@/components/groups/GroupPollCard';
 import { leaveOrDeleteOptions } from '@/components/groups/leaveOrDelete';
 import { IconButton } from '@/components/IconButton';
 import { useOverlays, type SheetOption } from '@/components/Overlays';
@@ -37,6 +38,7 @@ import { SafeEdge } from '@/components/SafeEdge';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { MicButton, VoiceBubble, type Recording } from '@/components/VoiceNote';
+import { PollComposer } from '@/components/PollComposer';
 import { KeyboardSafeView } from '@/components/KeyboardSafeView';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { useMe } from '@/lib/auth';
@@ -75,6 +77,7 @@ import {
 } from '@/lib/groupChat';
 import { fetchGroup, type PeekGroup } from '@/lib/groups';
 import { fetchGroupGuesses, subscribeToGroupGuesses, type GroupGuess, type GroupGuessFeed } from '@/lib/groupGuess';
+import { closeGroupPoll, fetchMyPollVotes, pollCountsOf, pollIsOver, pollOf, pollPreview, pollsLastKnown, voteGroupPoll } from '@/lib/groupPolls';
 import { blockMysteryPoster, deleteMystery, guessMystery, reportMystery } from '@/lib/guess';
 import { usePlus } from '@/lib/plus';
 import { useMediaUrls } from '@/lib/media';
@@ -133,7 +136,8 @@ type ViewerMedia = {
 // A group's chat 💬: texts, photos and videos (📷), voice notes (hold 🎤), and group dares (🚩) where everyone
 // posts their proof and the rest of the group votes on it: Legit 🔥 or Cap 🧢. "Typing…" and "Seen by" like a
 // one-on-one chat. 🔎 searches the chat. 🕵️ Group Guess Whos (a photo with no name on it – the group guesses who
-// sent it) sit in the middle of the chat between the messages.
+// sent it) sit in the middle of the chat between the messages. 📊 Polls: anyone in the group makes one (📊 in the
+// message box), everyone taps to vote and sees the totals live; only you see your own vote.
 // Tap the top to see the group (drops, members). Hold a message: yours → delete for everyone; theirs → report.
 export default function GroupChat() {
   const { id: groupId } = useLocalSearchParams<{ id: string }>();
@@ -174,6 +178,18 @@ export default function GroupChat() {
   const votesRequest = useRef(0);
   const voting = useRef(new Set<string>());
   const [busyVotes, setBusyVotes] = useState<Set<string>>(new Set());
+  // 📊 Polls: your own votes (poll id → the option, 0 = the first one – nobody else's), and the polls whose vote is
+  // being sent right now (poll id → the option being sent; a second tap waits for the first). An answer about your
+  // votes that set off before your latest vote is dropped.
+  const [myPollVotes, setMyPollVotes] = useState<Map<string, number>>(new Map());
+  const pollVotesRequest = useRef(0);
+  const pollVoting = useRef(new Set<string>());
+  const [busyPolls, setBusyPolls] = useState<Map<string, number>>(new Map());
+  // The server has polls (your votes could be read): only then does the 📊 button show. It starts from the last answer
+  // on this phone (so after the first chat it's there from the start and doesn't jump in later); before any answer it
+  // stays hidden, so a server without polls (or with them switched off) never shows it.
+  const [pollsReady, setPollsReady] = useState(() => pollsLastKnown() === true);
+  const [pollOpen, setPollOpen] = useState(false);
   // When you joined this group: only people who were in it when a proof was posted can vote on that proof.
   // null until it's loaded (or if it can't be): then the buttons show and the server decides. It is read again
   // with every reload of the chat and after a refused vote (you may have been removed and added back, which
@@ -189,8 +205,8 @@ export default function GroupChat() {
       })
       .catch(() => {});
   }, [groupId, userId]);
-  // How many times each proof's vote totals changed on screen (a live update, or the answer to your vote). An
-  // answer that set off before the latest change can be older than what's shown, so it doesn't replace it.
+  // How many times each proof's or poll's vote totals changed on screen (a live update, or the answer to your vote).
+  // An answer that set off before the latest change can be older than what's shown, so it doesn't replace it.
   const totalsChanges = useRef(new Map<string, number>());
   const { typing, onTextChange, clearTyping } = useGroupTyping(userId, groupId, group !== null);
 
@@ -260,7 +276,17 @@ export default function GroupChat() {
           list.map((m) => {
             if ((totalsChanges.current.get(m.id) ?? 0) === (changesBefore.get(m.id) ?? 0)) return m;
             const shown = current?.find((c) => c.id === m.id);
-            return shown ? { ...m, proof_legit: shown.proof_legit, proof_cap: shown.proof_cap, proof_legacy: shown.proof_legacy } : m;
+            return shown
+              ? {
+                  ...m,
+                  proof_legit: shown.proof_legit,
+                  proof_cap: shown.proof_cap,
+                  proof_legacy: shown.proof_legacy,
+                  // 📊 A poll's totals, and its closing (a poll never opens again).
+                  poll_counts: shown.poll_counts ?? m.poll_counts,
+                  poll_closed_at: shown.poll_closed_at ?? m.poll_closed_at,
+                }
+              : m;
           }),
         );
         fetchReactions(
@@ -282,6 +308,19 @@ export default function GroupChat() {
             if (request === votesRequest.current) setMyVotes(votes);
           })
           .catch(() => {});
+        // 📊 Your votes on the polls here. It always asks (even with no polls yet): no answer (null) means the server
+        // has no polls, so the 📊 button stays hidden. If it fails, what's shown stays.
+        const pollRequest = ++pollVotesRequest.current;
+        fetchMyPollVotes(
+          userId,
+          list.filter((m) => pollOf(m)).map((m) => m.id),
+        )
+          .then((votes) => {
+            if (pollRequest !== pollVotesRequest.current) return;
+            setPollsReady(votes !== null);
+            setMyPollVotes(votes ?? new Map());
+          })
+          .catch(() => {});
       })
       .catch((error) => {
         console.warn('Could not load the group chat', error);
@@ -292,7 +331,8 @@ export default function GroupChat() {
       .catch(() => {});
   }, [groupId, userId, clearTyping, refreshJoin, loadGuesses]);
 
-  // Live changes: a vote changed a proof's totals → just those numbers change; anything else → load again.
+  // Live changes: a vote changed a proof's or a poll's totals (or a poll was closed) → just those change; anything
+  // else → load again.
   const onChatChange = useCallback(
     (change: GroupChatChange) => {
       const row = change.message;
@@ -309,6 +349,10 @@ export default function GroupChat() {
                     proof_legacy: row.proof_legacy ?? m.proof_legacy,
                     // A snap was saved or unsaved in the chat.
                     ...('saved_at' in row ? { saved_at: row.saved_at ?? null, saved_by: row.saved_by ?? null } : {}),
+                    // 📊 A poll's totals changed, or it was closed (a poll never opens again).
+                    ...('poll_counts' in row
+                      ? { poll_counts: pollCountsOf(row.poll_counts) ?? m.poll_counts, poll_closed_at: row.poll_closed_at ?? m.poll_closed_at ?? null }
+                      : {}),
                   }
                 : m,
             ) ?? current,
@@ -491,6 +535,14 @@ export default function GroupChat() {
     return true;
   }
 
+  // 📊 A poll goes out like a text: it shows at once as "Sending…" and the outbox sends it (never twice).
+  async function sendPoll(question: string, options: string[]): Promise<boolean> {
+    sendLater(userId, scope, { kind: 'groupPoll', groupId, question, options });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    showToast('Poll sent to the group 📊');
+    return true;
+  }
+
   // A bubble that couldn't be sent: try again, or delete it. (Texts can also go back in the box to change them.)
   function pendingMenu(job: Job) {
     const words = job.what.kind === 'groupText' ? job.what.body : null;
@@ -556,6 +608,71 @@ export default function GroupChat() {
         next.delete(proof.id);
         return next;
       });
+    }
+  }
+
+  // 📊 Tap an option on a poll: your vote (or it moves there). Tapping your own vote again takes it back. The card
+  // waits for the server's answer (a spinner on that option).
+  async function votePoll(message: GroupMessage, index: number) {
+    if (pollVoting.current.has(message.id)) return;
+    pollVoting.current.add(message.id);
+    setBusyPolls((current) => new Map(current).set(message.id, index));
+    const pick = myPollVotes.get(message.id) === index ? null : index;
+    const changesBefore = totalsChanges.current.get(message.id) ?? 0;
+    try {
+      const result = await voteGroupPoll(userId, message.id, pick);
+      // Your vote as the server has it now. Older "your votes" answers still on the way are dropped.
+      pollVotesRequest.current++;
+      setPollsReady(true);
+      setMyPollVotes((current) => {
+        const next = new Map(current);
+        if (result.mine === null) next.delete(message.id);
+        else next.set(message.id, result.mine);
+        return next;
+      });
+      // The new totals – unless a live update came in while your vote was on its way (that one is newer).
+      if ((totalsChanges.current.get(message.id) ?? 0) === changesBefore && result.counts.length > 0) {
+        totalsChanges.current.set(message.id, changesBefore + 1);
+        setMessages(
+          (current) =>
+            current?.map((m) =>
+              m.id === message.id ? { ...m, poll_counts: result.counts, poll_closed_at: m.poll_closed_at ?? result.closedAt } : m,
+            ) ?? current,
+        );
+      }
+      Haptics.selectionAsync();
+    } catch (error) {
+      showToast(`Vote not saved – ${friendlyError(error)}`);
+      // Closed, deleted or not yours to see any more (a live update was missed, e.g. while the phone was asleep):
+      // load the chat again, so the card shows it's closed (or goes away) instead of asking again and again.
+      if (pollIsOver(error)) load();
+    } finally {
+      pollVoting.current.delete(message.id);
+      setBusyPolls((current) => {
+        const next = new Map(current);
+        next.delete(message.id);
+        return next;
+      });
+    }
+  }
+
+  // 📊 Close your own poll, for good: nobody can vote after this, and the results stay in the chat.
+  async function closePoll(message: GroupMessage) {
+    try {
+      const closedAt = await closeGroupPoll(userId, message.id);
+      // A reload still on its way may have the poll as open: this is newer.
+      totalsChanges.current.set(message.id, (totalsChanges.current.get(message.id) ?? 0) + 1);
+      setMessages(
+        (current) =>
+          current?.map((m) =>
+            m.id === message.id ? { ...m, poll_closed_at: m.poll_closed_at ?? (closedAt || new Date().toISOString()) } : m,
+          ) ?? current,
+      );
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast('Poll closed 📊');
+    } catch (error) {
+      showToast(`Couldn't close the poll – ${friendlyError(error)}`);
+      if (pollIsOver(error)) load();
     }
   }
 
@@ -798,6 +915,18 @@ export default function GroupChat() {
       actions.push({ label: 'Unsave', onPress: () => saveSnap(message, false) });
     }
     if (message.sender_id === userId) {
+      // 📊 Your own poll that's still open: close it (only the person who made it can).
+      const poll = pollOf(message);
+      if (poll && !poll.closedAt) {
+        actions.push({
+          label: '📊 Close poll',
+          onPress: () =>
+            Alert.alert('Close this poll?', 'Nobody can vote after this. The results stay in the chat.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Close poll', style: 'destructive', onPress: () => void closePoll(message) },
+            ]),
+        });
+      }
       actions.push({
         label: 'Delete for everyone',
         destructive: true,
@@ -866,23 +995,25 @@ export default function GroupChat() {
 
   // A short description of any group message, for reply quotes and the pinned banner.
   const previewOf = (m: GroupMessage) =>
-    m.kind === 'text'
-      ? (m.body ?? '')
-      : m.kind === 'photo'
-        ? '📷 Photo'
-        : m.kind === 'video'
-          ? '🎬 Video'
-          : m.kind === 'voice'
-            ? '🎤 Voice note'
-            : m.kind === 'dare'
-              ? `🎯 ${m.body ?? ''}`
-              : m.kind === 'sticker'
-                ? '🏷️ Sticker'
-                : m.kind === 'snap'
-                  ? m.saved_at
-                    ? '📌 Saved snap'
-                    : '👀 Snap'
-                  : '📸 Dare proof';
+    pollOf(m)
+      ? pollPreview(m)
+      : m.kind === 'text'
+        ? (m.body ?? '')
+        : m.kind === 'photo'
+          ? '📷 Photo'
+          : m.kind === 'video'
+            ? '🎬 Video'
+            : m.kind === 'voice'
+              ? '🎤 Voice note'
+              : m.kind === 'dare'
+                ? `🎯 ${m.body ?? ''}`
+                : m.kind === 'sticker'
+                  ? '🏷️ Sticker'
+                  : m.kind === 'snap'
+                    ? m.saved_at
+                      ? '📌 Saved snap'
+                      : '👀 Snap'
+                    : '📸 Dare proof';
 
   function openGroupMenu() {
     showOptions({
@@ -1046,7 +1177,7 @@ export default function GroupChat() {
                       {item.sender_id === userId ? 'You' : nameOf(item.sender_id)} · {timeAgo(item.created_at)}
                     </Text>
                     <Text style={styles.resultText} numberOfLines={2}>
-                      {item.body}
+                      {pollOf(item) ? pollPreview(item) : item.body}
                     </Text>
                   </Pressable>
                 )}
@@ -1093,6 +1224,8 @@ export default function GroupChat() {
                   }
                   const item = entry.message;
                   const mine = item.sender_id === userId;
+                  // 📊 A poll: drawn as a poll card (older app versions show its text instead).
+                  const poll = pollOf(item);
                   const sender = people.get(item.sender_id);
                   const name = nameOf(item.sender_id);
                   // The list is upside down: the row "after" this one on screen is the one before it in time.
@@ -1118,20 +1251,31 @@ export default function GroupChat() {
                           {firstOfRun ? <StoryAvatar person={sender} size={28} /> : null}
                         </View>
                       ) : null}
-                      <View style={[styles.bubbleWrap, item.kind === 'dare' && styles.dareWrap, mine ? styles.alignRight : styles.alignLeft]}>
+                      <View style={[styles.bubbleWrap, (item.kind === 'dare' || poll !== null) && styles.dareWrap, mine ? styles.alignRight : styles.alignLeft]}>
                         {!mine && firstOfRun ? <Text style={[styles.sender, ink]}>{name}</Text> : null}
                         {replied ? (
                           <ReplyQuote name={replied.sender_id === userId ? 'You' : nameOf(replied.sender_id)} text={previewOf(replied)} mine={mine} />
                         ) : null}
                         <Pressable
                           onLongPress={() => openMessageMenu(item)}
+                          // A poll's options are buttons of their own: if this were one button for screen readers
+                          // (VoiceOver groups everything inside it), they couldn't be reached to vote.
+                          accessible={poll ? false : undefined}
                           onPress={snapLook ? openSnap : showMedia ? () => setViewing({ key: item.id, media: item }) : undefined}
                           accessibilityRole={openSnap || showMedia ? 'button' : undefined}
                           accessibilityLabel={
                             snapLook ? SNAP_WORDS[snapLook] : showMedia ? `Open ${item.media_type === 'video' ? 'video' : 'photo'}` : undefined
                           }
                           style={styles.stretch}>
-                          {item.kind === 'sticker' && item.sticker && isKnownSticker(item.sticker) ? (
+                          {poll ? (
+                            <GroupPollCard
+                              poll={poll}
+                              myChoice={myPollVotes.get(item.id) ?? null}
+                              busy={busyPolls.get(item.id) ?? null}
+                              onVote={(choice) => void votePoll(item, choice)}
+                              onHold={() => openMessageMenu(item)}
+                            />
+                          ) : item.kind === 'sticker' && item.sticker && isKnownSticker(item.sticker) ? (
                             <ChatSticker id={item.sticker} />
                           ) : item.kind === 'text' || item.kind === 'sticker' ? (
                             <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
@@ -1277,7 +1421,7 @@ export default function GroupChat() {
                     setText(value);
                     onTextChange(value);
                   }}
-                  placeholder="Message the group"
+                  placeholder="Message…"
                   placeholderTextColor={colors.textFaint}
                   keyboardAppearance={keyboardAppearance}
                   selectionColor={colors.accent}
@@ -1288,6 +1432,11 @@ export default function GroupChat() {
                 {/* While you type they step aside, so the words have the whole box. */}
                 {text.trim() ? null : (
                   <>
+                    {/* 📊 Only once the server said it has polls. It comes first, so when it shows up it only
+                        makes the text box a little narrower – 🚩 and 😊 never move under your finger. */}
+                    {pollsReady ? (
+                      <IconButton icon="stats-chart" label="Make a poll" size={34} background="transparent" color={colors.purple} onPress={() => setPollOpen(true)} style={styles.fieldButton} />
+                    ) : null}
                     <IconButton icon="flag" label="Dare the group" size={34} background="transparent" color={colors.pink} onPress={() => setDareOpen(true)} style={styles.fieldButton} />
                     <IconButton icon="happy" label="Send a sticker" size={34} background="transparent" color={colors.yellow} onPress={() => setStickersOpen(true)} style={styles.fieldButton} />
                   </>
@@ -1317,6 +1466,7 @@ export default function GroupChat() {
         onPickSpecial={sendStickerMessage}
       />
       <DareComposer visible={dareOpen} friendName="the group" onClose={() => setDareOpen(false)} onSend={sendDare} />
+      <PollComposer visible={pollOpen} onClose={() => setPollOpen(false)} onSend={sendPoll} />
       <MessageActions
         visible={menuFor !== null}
         myReaction={menuFor ? (reactions.get(menuFor.message.id)?.find((r) => r.user_id === userId)?.emoji ?? null) : null}
@@ -1679,8 +1829,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  // The text box is one rounded pill. The dare and sticker buttons sit inside it on the right (like Instagram),
-  // so the box stays wide enough for the words to fit on one line.
+  // The text box is one rounded pill. The poll, dare and sticker buttons sit inside it on the right (like
+  // Instagram), so the box stays wide enough for the words to fit on one line.
   field: {
     flex: 1,
     minHeight: 44,

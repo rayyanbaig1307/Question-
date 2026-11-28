@@ -43,6 +43,8 @@ export function pendingWords(job: Pick<Job, 'what'>): string {
       return what.snap ? '👀 Sending snap…' : what.dareId ? '🎯 Sending proof…' : '📸 Sending…';
     case 'groupGuess':
       return '🕵️ Sending Guess Who…';
+    case 'groupPoll':
+      return `📊 ${what.question}`;
     case 'comment':
       return what.body;
     default:

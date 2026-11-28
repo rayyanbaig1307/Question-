@@ -210,7 +210,7 @@ function host(name) {
 let pendingBubble = null;
 
 function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
-  const calls = { alerts: [], toasts: [], routes: [], timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
+  const calls = { alerts: [], toasts: [], routes: [], keyboardDismissed: 0, timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
   const componentNames = ['Avatar', 'Button', 'DareRulesSheet', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar'];
   const modules = {
     react: React,
@@ -224,6 +224,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       StyleSheet: { create: value => value, absoluteFill: {} },
       Platform: { OS: 'android' },
       Alert: { alert: (...args) => calls.alerts.push(args) },
+      // Putting the keyboard away: counted in calls.keyboardDismissed.
+      Keyboard: { dismiss: () => { calls.keyboardDismissed += 1; } },
       // Coming back to the app: a test calls each listener in calls.appState with 'active'.
       AppState: { currentState: 'active', addEventListener: (event, listener) => { calls.appState.add(listener); return { remove: () => calls.appState.delete(listener) }; } },
       useWindowDimensions: () => ({ width: 320, height: 568 }),
@@ -365,6 +367,20 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // 🕵️ Guess Who in group chats: a server without it (nothing to show, nothing to listen to).
     '@/lib/groupGuess': { fetchGroupGuesses: async () => null, subscribeToGroupGuesses: () => () => {}, postGroupGuess: async () => {} },
     '@/components/groups/GroupGuessCard': { GroupGuessCard: host('GroupGuessCard') },
+    // 📊 Polls in group chats: a server without them (nothing shows as a poll, the 📊 button stays hidden), unless a
+    // test says so (tests/frontend/group-chat.test.cjs loads the real helpers).
+    '@/lib/groupPolls': {
+      POLL_QUESTION_MAX: 120, POLL_OPTION_MAX: 40, POLL_MIN_OPTIONS: 2, POLL_MAX_OPTIONS: 4,
+      POLLS_OFF: "Polls aren't available right now – try again later.",
+      pollOf: () => null, isGroupPoll: () => false, pollCountsOf: (value) => (Array.isArray(value) ? value : null),
+      pollPreview: (m) => m.body ?? '', cleanPollText: (text) => text.replace(/\s+/g, ' ').trim(), pollProblem: () => null,
+      pollTotal: (counts) => counts.reduce((sum, n) => sum + n, 0), pollShare: () => 0, votesWord: (n) => (n === 1 ? '1 vote' : `${n} votes`),
+      serverHasNoPolls: () => true, pollIsOver: () => false, pollsLastKnown: () => null,
+      fetchMyPollVotes: async () => null, postGroupPoll: async () => { throw new Error('no polls here'); },
+      voteGroupPoll: async () => { throw new Error('no polls here'); }, closeGroupPoll: async () => { throw new Error('no polls here'); },
+    },
+    '@/components/PollComposer': { PollComposer: host('PollComposer') },
+    '@/components/groups/GroupPollCard': { GroupPollCard: host('GroupPollCard') },
     // 🚪 Leave / 🗑️ Delete in a group's ⋯ menu: nothing by default (tests/frontend/group-delete.test.cjs loads the real one).
     '@/components/groups/leaveOrDelete': { leaveOrDeleteOptions: () => [] },
     '@/components/SocialSignIn': { SOCIAL_SIGN_IN_AVAILABLE: false, SocialSignInButtons: host('SocialSignInButtons') },

@@ -10,6 +10,8 @@ import { supabase } from './supabase';
 // 'text' · 'photo' / 'video' (stay in the chat) · 'voice' · 'dare' (a dare for the whole group) ·
 // 'sticker' (body is a short text version) · 'proof' (someone's photo/video for a group dare – dare_id says which) ·
 // 'snap' (a photo/video from the chat's camera: each person opens it once, then it's gone unless it's saved).
+// A poll 📊 is a 'text' message with poll parts (see lib/groupPolls.ts): its body is a readable version for older
+// app versions.
 export type GroupMessage = {
   id: string;
   group_id: string;
@@ -36,6 +38,13 @@ export type GroupMessage = {
   proof_legit?: number;
   proof_cap?: number;
   proof_legacy?: boolean;
+  // A poll 📊 (kind 'text' – body is a readable version for older app versions): the question, its 2 to 4 options,
+  // the votes for each option (same order) and when it was closed (null = open). Only the server writes these. All
+  // null on other messages, and missing on a server without polls.
+  poll_question?: string | null;
+  poll_options?: string[] | null;
+  poll_counts?: number[] | null;
+  poll_closed_at?: string | null;
   created_at: string;
 };
 
@@ -517,7 +526,8 @@ export async function fetchGroupChats(): Promise<Map<string, GroupChatSummary>> 
   return new Map(((data ?? []) as GroupChatSummary[]).map((row) => [row.group_id, row]));
 }
 
-// What changed in a group chat: a new message, a deleted one, or an 'UPDATE' (a proof's vote totals changed).
+// What changed in a group chat: a new message, a deleted one, or an 'UPDATE' (a proof's or a poll's vote totals
+// changed, a poll was closed, or a snap was saved).
 // `message` is the changed row as the server sent it (only its id for a deleted one).
 export type GroupChatChange = { event: 'INSERT' | 'UPDATE' | 'DELETE'; message: Partial<GroupMessage> };
 

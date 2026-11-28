@@ -12,6 +12,7 @@ import { friendlyError, isClearRefusal } from './errors';
 import { findComment, insertComment } from './feed';
 import { findGroupMessages, insertGroupMessage } from './groupChat';
 import { GROUP_GUESS_HEIGHT, GROUP_GUESS_PHOTOS_ONLY, GROUP_GUESS_WIDTH } from './groupGuess';
+import { postGroupPoll } from './groupPolls';
 import { findMystery, insertMystery } from './guess';
 import {
   fixedSizePhoto,
@@ -47,8 +48,8 @@ import { voiceLength } from './voice';
 // the missing ones. A second copy is impossible anyway: the server refuses a second row with the same id.
 //
 // Order and speed:
-// - Texts, stickers and dares go one at a time per chat, in the order you tapped them. A text never waits for a
-//   video to upload.
+// - Texts, stickers, dares and polls go one at a time per chat, in the order you tapped them. A text never waits
+//   for a video to upload.
 // - At most 2 photo/video sends upload at once; posts (your drop, dare or forfeit) always go first.
 // - In "Send to…" the drop, dare or forfeit post is saved FIRST (the server stamps On time / Late when the post
 //   is saved), and the rest waits for it.
@@ -80,6 +81,8 @@ export type What =
   | { kind: 'groupMedia'; groupId: string; snap: boolean; dareId?: string }
   | { kind: 'groupVoice'; groupId: string; uri: string; durationMs: number; waveform: number[] }
   | { kind: 'groupGuess'; groupId: string }
+  // 📊 A poll in a group chat (lib/groupPolls.ts): the server makes the message, with the id from the phone.
+  | { kind: 'groupPoll'; groupId: string; question: string; options: string[] }
   | { kind: 'publicPhoto' }
   | { kind: 'story'; audience: Audience }
   // `dropDay` / `dareDay`: the day a drop or dare post was made for (set when it's queued; see dayIsOver).
@@ -184,7 +187,7 @@ const DAY_OVER = 'DAY_OVER';
 // A retry timer that goes off this much later than planned: the phone was asleep (the app was closed).
 const ASLEEP_MS = 60 * 1000;
 
-const TEXT_KINDS = new Set<What['kind']>(['text', 'sticker', 'dare', 'groupText', 'groupSticker', 'groupDare', 'comment']);
+const TEXT_KINDS = new Set<What['kind']>(['text', 'sticker', 'dare', 'groupText', 'groupSticker', 'groupDare', 'groupPoll', 'comment']);
 const isText = (job: Job) => TEXT_KINDS.has(job.what.kind);
 const isPost = (job: Job) => job.what.kind === 'post';
 
@@ -854,6 +857,7 @@ async function lookUp(job: Job): Promise<unknown[]> {
     case 'groupText':
     case 'groupSticker':
     case 'groupDare':
+    case 'groupPoll':
     case 'groupMedia':
     case 'groupVoice':
       return findGroupMessages(ids);
@@ -922,6 +926,10 @@ async function insertRows(job: Job, ids: string[]): Promise<unknown[]> {
       ];
     case 'groupDare':
       return [await insertGroupMessage({ id, sender_id: owner, group_id: what.groupId, kind: 'dare', body: what.body })];
+    // 📊 Polls are made by the server (post_group_poll), never written straight into the chat. The same id again
+    // gives back the same poll, so a retry never makes a second one.
+    case 'groupPoll':
+      return [await postGroupPoll(owner, { id, groupId: what.groupId, question: what.question, options: what.options })];
     case 'groupMedia':
       return [
         await insertGroupMessage(

@@ -1140,6 +1140,102 @@ try {
         return {rounds};
       });
     }
+    // 📊 Group chat polls (20270107000000_group_polls.sql). Votes at the same moment all count and the totals stay
+    // equal to the votes table; one person's parallel polls stop at 5 in 10 minutes; votes, polls and closing racing
+    // people leaving, the group being deleted and accounts being deleted never wait for each other forever (leaving
+    // keeps a vote; deleting an account deletes it).
+    if(includeFixes){
+      const pollPeople=async(label,n)=>{
+        const [maker,...rest]=await invitePeople(label,n+1,{adult:false});
+        for(const g of rest)await friend(db,maker,g);
+        const grp=(await asUser(db,maker,tx=>tx.query("select create_peek_group('QA polls',$1::uuid[],current_date) as id",[rest]))).rows[0].id;
+        return {maker,rest,grp};
+      };
+      const makePoll=(who,grp,options=['Pizza','Tacos','Sushi'],id=crypto.randomUUID())=>
+        asUser(db,who,tx=>tx.query('select id from post_group_poll($1,$2,$3,$4::text[],$5)',[id,grp,'Where should we eat?',options,who])).then(()=>id);
+      const votePoll=(who,id,pick)=>asUser(db,who,tx=>tx.query('select vote_group_poll($1,$2,$3) as r',[id,pick,who])).then(r=>r.rows[0].r,e=>`ERR ${e.message}`);
+      const pollTotals=async id=>(await db.query(`select g.poll_counts,
+        (select array_agg(coalesce((select count(*)::int from group_poll_votes v where v.message_id=g.id and v.choice=s.i),0) order by s.i)
+           from generate_series(0,cardinality(g.poll_options)-1) s(i)) as real
+        from group_messages g where g.id=$1`,[id])).rows[0];
+      await check('Polls: 11 people voting, moving and taking back votes at the same moment keep the totals exact',async()=>{
+        const {maker,rest,grp}=await pollPeople('pollvote',11);
+        const id=await makePoll(maker,grp);
+        await pause('group_poll_votes',true);
+        const results=await Promise.all([maker,...rest].map((who,n)=>(async()=>{
+          const out=[];for(const pick of [0,1,null,n%3])out.push(await votePoll(who,id,pick));return out;
+        })()));
+        await pause('group_poll_votes',false);
+        const errors=results.flat().filter(r=>typeof r==='string');
+        assert.deepEqual(errors,[]);
+        const t=await pollTotals(id);
+        assert.deepEqual(t.poll_counts,t.real);
+        assert.deepEqual(t.poll_counts,[4,4,4]);
+        return {counts:t.poll_counts};
+      });
+      await check('Polls: one person making 8 polls at once stops at exactly 5 in 10 minutes',async()=>{
+        const {maker,grp}=await pollPeople('pollspam',1);
+        await pause('group_messages',true);
+        const all=await Promise.allSettled(Array.from({length:8},()=>makePoll(maker,grp)));
+        await pause('group_messages',false);
+        const refused=all.filter(x=>x.status==='rejected').map(x=>x.reason.message);
+        assert.deepEqual(refused,Array(3).fill('Slow down! You\'ve made lots of polls – try again in a few minutes. 🙏'));
+        assert.equal((await db.query('select count(*)::int as n from group_messages where sender_id=$1 and poll_question is not null',[maker])).rows[0].n,5);
+        assert.equal((await db.query("select count(*)::int as n from private.group_poll_log where user_id=$1 and kind='poll'",[maker])).rows[0].n,5);
+        return {saved:5,refused:refused.length};
+      });
+      const pollRaceOk=new Set(['ERR Only people in this group can vote','ERR This poll is gone','ERR This poll is closed','ERR Please log in again',
+        'ERR Only people in this group can make a poll','ERR Something went wrong – please try again.',
+        // (Leaving a group that was just deleted, and a proof vote on a proof that just went with it.)
+        'ERR This group is gone','ERR This proof is gone']);
+      await check('Polls: votes, new polls and closing racing leaving, removals, group and account deletions never deadlock',async()=>{
+        const errors=[];
+        const rounds=12;
+        for(let round=0;round<rounds;round++){
+          const {maker,rest,grp}=await pollPeople(`pollrace${round}`,8);
+          // Two polls, so the locks cross between them, and a group dare proof, so the proof locks run too.
+          const first=await makePoll(maker,grp);
+          const second=await makePoll(rest[0],grp,['Yes','No']);
+          const dare=(await asUser(db,maker,tx=>tx.query("insert into group_messages(group_id,sender_id,kind,body) values($1,$2,'dare','Jump') returning id",[grp,maker]))).rows[0].id;
+          const proof=(await asUser(db,rest[1],tx=>tx.query("insert into group_messages(group_id,sender_id,kind,dare_id,media_path,media_type) values($1,$2,'proof',$3,$4,'photo') returning id",[grp,rest[1],dare,`${rest[1]}/group/poll-race-${round}.jpg`]))).rows[0].id;
+          for(const who of rest.slice(2,6)){await votePoll(who,first,1);await votePoll(who,second,0);}
+          await asUser(db,rest[2],tx=>tx.query('select vote_group_proof($1,true,$2)',[proof,rest[2]]));
+          const done=p=>p.then(()=>'ok',e=>`ERR ${e.message}`);
+          const kind=round%4;
+          const jobs=[
+            ...rest.slice(2,8).map((who,k)=>votePoll(who,k%2?first:second,k%2)),
+            votePoll(maker,second,1),votePoll(rest[0],first,2),
+            // rest[3] leaves while voting again; rest[4] is taken out by the maker; rest[5] deletes their account while
+            // voting from a second phone; rest[6] makes a poll while leaving.
+            done(asUser(db,rest[3],tx=>tx.query('select leave_peek_group($1)',[grp]))),votePoll(rest[3],first,0),
+            done(asUser(db,maker,tx=>tx.query('delete from peek_group_members where group_id=$1 and user_id=$2',[grp,rest[4]]))),
+            done(db.query('delete from auth.users where id=$1',[rest[5]])),votePoll(rest[5],second,1),
+            done(makePoll(rest[6],grp)),done(asUser(db,rest[6],tx=>tx.query('select leave_peek_group($1)',[grp]))),
+            done(asUser(db,rest[2],tx=>tx.query('select vote_group_proof($1,false,$2)',[proof,rest[2]]))),
+          ];
+          // At the same moment: the maker closes their poll and deletes the group; or deletes their account; or rest[0]
+          // deletes their own poll and then their account; or the maker deletes the group while someone makes a poll.
+          if(kind===0)jobs.push(done(asUser(db,maker,tx=>tx.query('select close_group_poll($1,$2)',[first,maker]))),done(asUser(db,maker,tx=>tx.query('select delete_peek_group($1)',[grp]))));
+          if(kind===1)jobs.push(done(db.query('delete from auth.users where id=$1',[maker])));
+          if(kind===2)jobs.push(done(asUser(db,rest[0],tx=>tx.query('delete from group_messages where id=$1',[second]))),done(db.query('delete from auth.users where id=$1',[rest[0]])));
+          if(kind===3)jobs.push(done(makePoll(rest[7],grp)),done(asUser(db,maker,tx=>tx.query('select delete_peek_group($1)',[grp]))));
+          for(const r of await Promise.all(jobs))if(typeof r==='string'&&r.startsWith('ERR')&&!pollRaceOk.has(r))errors.push(`round ${round}: ${r}`);
+          for(const p of [first,second]){
+            const t=await pollTotals(p);
+            // (A closed poll keeps its totals even when a voter deletes their account, so only open ones are compared.)
+            if(t&&!(await db.query('select poll_closed_at from group_messages where id=$1',[p])).rows[0].poll_closed_at)assert.deepEqual(t.poll_counts,t.real,`round ${round}`);
+            if(kind===0||kind===3)assert.equal(t,undefined,`round ${round}: the group is gone`);
+            if(kind===1&&p===first)assert.equal(t,undefined,`round ${round}: the maker's poll is gone`);
+          }
+          // Nobody who deleted their account still has a vote (people who left or were taken out keep theirs).
+          const stray=(await db.query(`select count(*)::int as n from group_poll_votes v join group_messages g on g.id=v.message_id
+            where g.group_id=$1 and not exists (select 1 from profiles p where p.id=v.user_id)`,[grp])).rows[0].n;
+          assert.equal(stray,0,`round ${round}`);
+        }
+        assert.deepEqual(errors,[]);
+        return {rounds};
+      });
+    }
     await pool.end();pools=pools.filter(p=>p!==pool);
   }
   await admin.end();

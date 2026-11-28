@@ -17,6 +17,7 @@ Peekaboo is for sharing real moments with friends and having fun with dares. The
 - **Don't keep tabs on people.** Don't use the friend map, Down now, profile views, story views or screenshot alerts to follow, pressure or scare someone.
 - **Pull ups are for real plans.** Only invite friends to things you're really doing. Don't use pull ups to pressure someone, send them somewhere unsafe, or spam them. If someone can't make it, leave it there. Never invite someone under 18 to anything with alcohol, drugs or other adult-only stuff. If a pull up worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.
 - **Plans are for real plans too.** Only post plans you're really up for. Don't use the Plans board to spam your friends, pressure anyone or plan something unsafe. Your plans go to all your friends. If any of them are under 18, never post plans with alcohol, drugs or other adult-only stuff. If a plan worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.
+- **Polls are for fun.** Ask the group things like where to eat or what to do. Don't make polls that rate, rank or vote on people (like "who's the ugliest?"), and don't use polls to bully, pressure or spam anyone. Slurs aren't allowed in polls. If a poll is mean, press and hold it, then **Report**.
 
 ## Keep it clean
 

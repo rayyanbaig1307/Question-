@@ -573,6 +573,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.chat_dare_streak(friend uuid)',
   'public.claim_chat_dare(dare uuid)',
   'public.clear_chat(friend uuid)',
+  'public.close_group_poll(poll uuid, expected_user_id uuid)',
   'public.confirm_chat_dare(dare uuid, ok boolean)',
   'public.create_peek_group(group_name text, members uuid[], today date)',
   'public.dare_friends(targets uuid[], source_post uuid)',
@@ -627,6 +628,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.pick_daily_dare(for_day date)',
   'public.pin_group_message(grp uuid, message uuid)',
   'public.plus_allowances()',
+  'public.post_group_poll(poll uuid, grp uuid, question text, options text[], expected_user_id uuid)',
   'public.post_plan(plan uuid, note_text text, starts timestamp with time zone, expected_user_id uuid)',
   'public.post_screenshots(post uuid)',
   'public.public_chat_status()',
@@ -666,6 +668,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.unregister_push_token(push_token text)',
   'public.username_available(name text)',
   'public.vote_dare(post uuid, legit boolean)',
+  'public.vote_group_poll(poll uuid, pick integer, expected_user_id uuid)',
   'public.vote_group_proof(proof uuid, legit boolean, expected_user_id uuid)',
 ];
 const ANON_ALLOWED = [

@@ -438,8 +438,8 @@ describe('legal documents', () => {
     expect(privacy).toContain('and Pull up and Plans notifications say the time in your own clock');
     expect(guidelines).toContain("- **Pull ups are for real plans.** Only invite friends to things you're really doing. Don't use pull ups to pressure someone, send them somewhere unsafe, or spam them. If someone can't make it, leave it there. Never invite someone under 18 to anything with alcohol, drugs or other adult-only stuff. If a pull up worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.");
     expect(checklist).toContain('**Pull up invites** (note, place, time and answers, 27 Nov)');
-    expect(checklist).toContain('and **27 November 2026** for Down now 🟢, Pull ups 📍 and Plans 📋.');
-    expect(readme).toContain('(Privacy Policy: Down now 🟢, Pull ups 📍 and Plans 📋;');
+    expect(checklist).toContain('and **27 November 2026** for Down now 🟢, Pull ups 📍, Plans 📋 and group chat polls 📊.');
+    expect(readme).toContain('(Privacy Policy: Down now 🟢, Pull ups 📍, Plans 📋 and group chat polls 📊;');
     expect(file('website/privacy.html')).toContain('<strong>Pull ups:</strong> only the friends you invite');
     expect(file('website/privacy.html')).toContain('Friends can also invite you to a pull up (a note, a place and a time) and see the plans you post.');
     expect(file('website/guidelines.html')).toContain('They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them.');
@@ -505,8 +505,8 @@ describe('legal documents', () => {
     expect(guidelines).toContain("- **Plans are for real plans too.** Only post plans you're really up for. Don't use the Plans board to spam your friends, pressure anyone or plan something unsafe. Your plans go to all your friends. If any of them are under 18, never post plans with alcohol, drugs or other adult-only stuff. If a plan worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.");
     expect(checklist).toContain("**Plans** (words, time and who's in, 27 Nov)");
     expect(checklist).toContain("and Plans 📋 (every friend sees them – also people who added a public account in one tap; other people's names only if they're friends too; gone when the time has passed or after 24 hours; a reported plan's words are kept with the report)");
-    expect(checklist).toContain('and **27 November 2026** for Down now 🟢, Pull ups 📍 and Plans 📋.');
-    expect(readme).toContain('(Privacy Policy: Down now 🟢, Pull ups 📍 and Plans 📋;');
+    expect(checklist).toContain('and **27 November 2026** for Down now 🟢, Pull ups 📍, Plans 📋 and group chat polls 📊.');
+    expect(readme).toContain('(Privacy Policy: Down now 🟢, Pull ups 📍, Plans 📋 and group chat polls 📊;');
     expect(file('website/privacy.html')).toContain('<strong>Plans:</strong> all your friends see');
     expect(file('website/guidelines.html')).toContain('<strong>Plans are for real plans too.</strong>');
     expect(file('src/lib/legalDocs.ts')).toContain('They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them.');
@@ -519,6 +519,71 @@ describe('legal documents', () => {
     expect(file('src/app/(app)/settings.tsx')).toContain('title="New plans 📋"');
     expect(file('src/app/(app)/plans/new.tsx')).toContain('Only your friends see it.');
     expect(file('src/app/(app)/plans/index.tsx')).toContain('Only your friends see plans. Each one disappears when its time has passed, or after 24 hours.');
+    // No new Terms to agree to.
+    expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
+  });
+
+  // 📊 Group chat polls (27 Nov): the documents must say what supabase/migrations/20270107000000_group_polls.sql
+  // really does – only the people in that group chat see a poll (and not people blocked with whoever made it), the
+  // totals change live but nobody sees who voted for what (the votes table is not live, and you can only read your own
+  // vote), one vote each that you can change or take back until it's closed (then the totals stay), leaving keeps your
+  // vote (so nobody can tell it from a total going down) and deleting your account deletes it, the limits and their
+  // notes (tidied every hour, so they're gone about a day later), the normal group chat notification (no new switch),
+  // the word filter, and the text that older app versions show. The reports list isn't touched. TERMS_VERSION stays.
+  it('Group chat polls: the documents match the server rules', () => {
+    const sql = file('supabase/migrations/20270107000000_group_polls.sql');
+    expect(sql).toContain('char_length(poll_question) between 1 and 120');
+    expect(sql).toContain('cardinality(options) not between 2 and 4');
+    expect(sql).toContain("char_length(o) > 40");
+    expect(sql).toContain("interval '10 minutes'");
+    expect(sql).toContain('if recent >= 5 then');
+    expect(sql).toContain('if recent >= 30 then');
+    expect(sql).toContain("delete from private.group_poll_log l where l.user_id = me and l.at < now() - interval '1 day';");
+    expect(sql).toContain("using (user_id = (select auth.uid()));");
+    expect(sql).toContain('not added to supabase_realtime');
+    expect(sql).not.toMatch(/alter publication supabase_realtime add table public\.group_poll_votes/);
+    expect(sql).toContain("perform private.send_push(member.user_id, 'messages',");
+    expect(sql).toContain("and not private.is_blocked(m.user_id, new.sender_id)");
+    expect(sql).toContain("private.blocked_word(clean_question, 'content')");
+    expect(sql).toContain("|| E'\\nUpdate Peekaboo to vote';");
+    expect(sql).toContain("raise exception 'This poll is closed';");
+    // Leaving keeps your vote: nothing about polls runs when someone leaves (only an old test version is removed).
+    expect(sql).not.toContain('create trigger group_poll_votes_leaver');
+    expect(sql).toContain('drop trigger if exists group_poll_votes_leaver on public.peek_group_members;');
+    expect(sql).not.toMatch(/after delete on public\.peek_group_members/);
+    // A closed poll's totals stay as they were (the recount stops for a closed poll).
+    expect(sql).toMatch(/if closed is not null then\n {4}return;\n {2}end if;\n {2}select array_agg/);
+    // The notes are tidied every hour: "deleted about a day later" even for someone who never acts again.
+    expect(sql).toContain("perform cron.schedule('peekaboo-group-polls-tidy', '47 * * * *', 'select private.group_poll_tidy()');");
+    expect(sql).toContain("where q.at < now() - interval '1 day' for update skip locked");
+    // No new kind of notification or switch, and the list of report kinds isn't touched.
+    expect(sql).not.toMatch(/reports_content_type_check|alter table public\.reports|notification_prefs|push_tokens/);
+
+    expect(effectiveDate(privacy)).toBe('2026-11-27');
+    expect(privacy).toContain('| **Group chat polls** | Polls you make in a group chat (the question, the 2 to 4 options, when you made it and when you closed it), which option you voted for in each poll and when, and a note of when you made each poll and changed a vote (kept for about a day, to stop spam). | To show the poll and its live results to the group, and to stop misuse. | Contract; legitimate interest (safety) |');
+    expect(privacy).toContain("- **Group chat polls:** everyone in the group chat sees a poll you make – the question, the options and how many votes each option has – and the totals change live as people vote. Nobody sees who voted for what: only you see your own vote (in a very small group, people may be able to work it out from the totals). Anyone in the group can vote once, and change or take back their vote, until the person who made the poll closes it; after that the totals stay as they are. If you leave the group (or are taken out of it), your vote stays in the totals – so nobody can tell what you voted from a total going down – but you can't change it unless you're added back. If you delete your account, your votes are deleted (the totals of polls that are still open go down). People you've blocked, or who blocked you, don't see your polls and can't vote on them. A new poll sends the same notification as a group chat message (you can turn these off in Settings → Notifications, or mute the group chat). Phones without the latest Peekaboo update see a poll as a normal message with its question and options.");
+    expect(privacy).toContain("| Group chat polls | Kept like other group chat messages: until the person who made it deletes it, the group is deleted, or that person's account is deleted. Votes go with the poll or with the voter's account (leaving the group doesn't delete them, and a closed poll's totals stay as they were). The notes of when you made a poll or changed a vote are deleted about a day later. |");
+    expect(guidelines).toContain('- **Polls are for fun.** Ask the group things like where to eat or what to do. Don\'t make polls that rate, rank or vote on people (like "who\'s the ugliest?"), and don\'t use polls to bully, pressure or spam anyone. Slurs aren\'t allowed in polls. If a poll is mean, press and hold it, then **Report**.');
+    expect(checklist).toContain('**Group chat polls** (question, options and votes, 27 Nov)');
+    expect(checklist).toContain('and group chat polls 📊 (only the people in that group chat see them; votes are anonymous totals – each person sees only their own vote; kept like other group chat messages)');
+    expect(checklist).toContain('and **27 November 2026** for Down now 🟢, Pull ups 📍, Plans 📋 and group chat polls 📊.');
+    expect(readme).toContain('(Privacy Policy: Down now 🟢, Pull ups 📍, Plans 📋 and group chat polls 📊;');
+    expect(file('website/privacy.html')).toContain('<strong>Group chat polls:</strong> everyone in the group chat sees a poll you make');
+    expect(file('website/privacy.html')).toContain('your vote stays in the totals – so nobody can tell what you voted from a total going down');
+    expect(file('src/lib/legalDocs.ts')).toContain('your vote stays in the totals – so nobody can tell what you voted from a total going down');
+    for (const old of ['your votes are taken off', 'when the voter leaves the group']) {
+      expect(privacy).not.toContain(old);
+      expect(file('website/privacy.html')).not.toContain(old);
+    }
+    expect(file('website/guidelines.html')).toContain('<strong>Polls are for fun.</strong>');
+    expect(file('src/lib/legalDocs.ts')).toContain('**Group chat polls:** everyone in the group chat sees a poll you make');
+    expect(file('src/lib/legalDocs.ts')).toContain('**Polls are for fun.**');
+    // The app says the same: its limits are the server's, and the sheet says votes are anonymous.
+    const app = file('src/lib/groupPolls.ts');
+    for (const constant of ['POLL_QUESTION_MAX = 120', 'POLL_OPTION_MAX = 40', 'POLL_MIN_OPTIONS = 2', 'POLL_MAX_OPTIONS = 4', 'POLLS_PER_10_MIN = 5', 'POLL_VOTE_CHANGES_PER_10_MIN = 30']) {
+      expect(app).toContain(`export const ${constant};`);
+    }
+    expect(file('src/components/PollComposer.tsx')).toContain('Everyone can vote once and see the results live – nobody sees who voted for what.');
     // No new Terms to agree to.
     expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
   });
