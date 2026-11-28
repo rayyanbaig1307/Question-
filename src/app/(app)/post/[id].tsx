@@ -15,7 +15,7 @@ import { DareBackButton } from '@/components/DareBackButton';
 import { DareTag, ForfeitTag } from '@/components/DareBanner';
 import { HypeRating } from '@/components/HypeRating';
 import { DropBadge } from '@/components/DropPill';
-import { DropLockAction } from '@/components/FeedCard';
+import { commentsLabel, DropLockAction } from '@/components/FeedCard';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { useOverlays } from '@/components/Overlays';
@@ -28,6 +28,7 @@ import { fetchRelation } from '@/lib/friends';
 import { fetchPostScreenshots, useContentScreenshots } from '@/lib/insights';
 import { postMedia, useMyDrops } from '@/lib/drop';
 import { useMediaUrls } from '@/lib/media';
+import { onOutboxDone } from '@/lib/outbox';
 import { noteDropSeen } from '@/lib/peeks';
 import { deletePost, fetchPost } from '@/lib/posts';
 import { timeAgo } from '@/lib/time';
@@ -88,6 +89,18 @@ export default function PostViewer() {
         .catch(() => {});
     }, [id, userId]),
   );
+
+  // A comment you wrote that finished sending after you closed the comments (a slow signal): the 💬 number catches up.
+  useEffect(() => {
+    return onOutboxDone((job) => {
+      if (job.owner !== userId || job.state !== 'sent' || job.what.kind !== 'comment' || job.what.postId !== id) return;
+      fetchPostStats(userId, id)
+        .then((fresh) => {
+          if (fresh) setStats((shown) => (shown ? { ...shown, commentCount: fresh.commentCount } : fresh));
+        })
+        .catch(() => {});
+    });
+  }, [id, userId]);
 
   async function toggleLike() {
     if (!stats) return;
@@ -269,7 +282,12 @@ export default function PostViewer() {
                 </Animated.View>
                 <Text style={styles.count}>{stats.likeCount}</Text>
               </Bouncy>
-              <Pressable style={styles.action} onPress={() => router.push(`/comments/${post.id}`)} accessibilityLabel="Comments">
+              <Pressable
+                style={styles.action}
+                onPress={() => router.push(`/comments/${post.id}`)}
+                accessibilityRole="button"
+                accessibilityLabel={commentsLabel(stats.commentCount)}
+                accessibilityHint="Opens the comments">
                 <Ionicons name="chatbubble-outline" size={26} color={colors.white} />
                 <Text style={styles.count}>{stats.commentCount}</Text>
               </Pressable>

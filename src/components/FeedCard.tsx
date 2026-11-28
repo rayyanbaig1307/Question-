@@ -273,8 +273,14 @@ export function FeedCard({
           style={styles.action}
           pressScale={0.85}
           onPress={() => router.push(`/comments/${post.id}`)}
-          accessibilityLabel="Comments">
+          accessibilityRole="button"
+          accessibilityLabel={commentsLabel(post.commentCount)}
+          accessibilityHint="Opens the comments">
           <Ionicons name="chatbubble-outline" size={26} color={colors.text} />
+          {/* How many comments, on every post (0 too), like on the full-screen photo. */}
+          <Text style={styles.actionCount} maxFontSizeMultiplier={1.6}>
+            {post.commentCount}
+          </Text>
         </Bouncy>
       </View>
 
@@ -321,6 +327,12 @@ export function FeedCard({
       ) : null}
     </View>
   );
+}
+
+// What a screen reader says for the 💬 button: "No comments yet", "1 comment" or "5 comments".
+export function commentsLabel(count: number): string {
+  if (count <= 0) return 'No comments yet';
+  return count === 1 ? '1 comment' : `${count} comments`;
 }
 
 // The bottom of a "Give a peek to get a peek" card: the camera button, or – before today's drop has gone off
@@ -477,6 +489,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  actionCount: {
+    ...font.body,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   likes: {
     ...font.body,

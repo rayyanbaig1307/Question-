@@ -12,13 +12,13 @@ import { PlansHomeButton } from '@/components/Plans';
 import { useMe } from '@/lib/auth';
 import { fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
-import { fetchDiscover, setLiked, type DiscoverCursor, type DiscoverPost } from '@/lib/feed';
+import { fetchDiscover, fetchPostStats, setLiked, type DiscoverCursor, type DiscoverPost } from '@/lib/feed';
 import { countUnguessed } from '@/lib/guess';
 import { inviteFriends } from '@/lib/invite';
 import { liveMaybeAvailable } from '@/lib/liveAccess';
 import { fetchFriendsLiveNow, type FriendLive } from '@/lib/lives';
 import { onNotificationArrived } from '@/lib/notifications';
-import { useDropSending } from '@/lib/outbox';
+import { onOutboxDone, useDropSending } from '@/lib/outbox';
 import { noteDropSeen } from '@/lib/peeks';
 import { useMediaUrls } from '@/lib/media';
 import { deletePost } from '@/lib/posts';
@@ -181,6 +181,21 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
       setLoadingMore(false);
     }
   }
+
+  // A comment you wrote that finished sending after you closed the comments (a slow signal): the 💬 number on its
+  // post catches up. (Coming back from the comments loads Home again anyway.)
+  useEffect(() => {
+    return onOutboxDone((job) => {
+      if (job.owner !== userId || job.state !== 'sent' || job.what.kind !== 'comment') return;
+      const postId = job.what.postId;
+      fetchPostStats(userId, postId)
+        .then((stats) => {
+          if (!stats) return;
+          setPosts((current) => current?.map((p) => (p.id === postId ? { ...p, commentCount: stats.commentCount } : p)) ?? null);
+        })
+        .catch(() => {});
+    });
+  }, [userId]);
 
   const updatePost = (id: string, change: (post: DiscoverPost) => DiscoverPost) =>
     setPosts((current) => current?.map((post) => (post.id === id ? change(post) : post)) ?? null);
