@@ -1,4 +1,4 @@
-# Handoff – where Peekaboo is right now (4 Nov 2026)
+# Handoff – where Peekaboo is right now (28 Nov 2026)
 
 Read this first in a new session, together with `CLAUDE.md`. It says what's done, what's open, how we work,
 and the owner's standing preferences.
@@ -37,7 +37,30 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
-## Comment count under every post (28 Nov, owner: "it should show number of comments under each post")
+## Status right now (28 Nov, owner: "Push to TestFlight")
+
+- **On `testing` (TestFlight builds 11 and 13):** update group `80b28daa-f7ae-44d7-98dc-80e3559da7a5` from commit
+  `58b9282` (iOS `01a223a8-8b38-736b-b59e-a8f3a65fd7e4`, Android `01a223a8-8b38-7c4a-96ab-ebce67c05316`;
+  https://expo.dev/accounts/rbaig18s-team/projects/peekaboo/updates/80b28daa-f7ae-44d7-98dc-80e3559da7a5). It has
+  Down now, Pull up, Plans board, group polls, the look-and-feel and review fixes, the comment count, the instant
+  sends + drop "not yet" fix and the sign-up screen without a form. Strings check: both bundles have the project URL
+  (the "setup-needed" text is only the code's fallback); the iOS one has the RevenueCat key. Checked on
+  u.expo.dev: `testing` serves `01a223a8…`, `production` still serves `01a20493…`.
+- **Database (LIVE, 28 Nov, owner tapped Allow):** `20270104000000_down_now.sql`, `20270105000000_pull_up.sql`,
+  `20270106000000_plans.sql`, `20270107000000_group_polls.sql`. All 4 tidy-up jobs are scheduled
+  (`peekaboo-down-now-tidy` :23, `-pull-up-tidy` :41, `-plans-tidy` :53, `-group-polls-tidy` :47), the 7 new
+  functions exist, and the new tables are on live updates. A read-only check against live first found no blockers.
+- **Still NOT live:** `20270102000000_public_chat_text.sql` (the room stays photos-only) and
+  `20261231000000_main_character.sql` (optional). Nothing on `production` changed: App Store users get nothing new
+  until the owner says "push it to the App Store" (only from a commit tried on `testing`, never during review).
+- **Known limits while only `testing` has it:** an App Store user invited to a pull up by a TestFlight friend gets
+  the notification but can't open or answer it; a poll shows to them as text ending in "Reopen or update Peekaboo to
+  vote". Test with friends who have TestFlight.
+- **History note:** the hotfix commit `f2dc7fb` (the older `testing` update `01a216cf`) was never pushed and is gone;
+  its changes are all on this branch (`5dd5b6f`, `add3160`, `e40284a`, `813a82b`), so nothing was lost.
+- **Owner to test next:** `docs/TESTING.md` Step 8 (comment count) and Steps 76–79.
+
+## Comment count under every post (28 Nov, owner: "it should show number of comments under each post") – on `testing`
 
 - **What changed:** under every Home post the like number sits next to the ♡ and the comment number next to the 💬,
   0 too – the same as the full-screen photo. The separate "N likes" and "View all N comments" lines are gone (they
@@ -51,7 +74,7 @@ and the owner's standing preferences.
 - **Files:** `src/components/FeedCard.tsx` (`likesLabel`, `commentsLabel`), `src/components/home/HomePage.tsx`,
   `src/app/(app)/post/[id].tsx`; tests in `tests/frontend/comment-count.test.cjs`. JS only. TESTING Step 8.
 
-## Look-and-feel fixes for Down now, Pull up, Plans and polls (28 Nov – NOT live, not committed or pushed)
+## Look-and-feel fixes for Down now, Pull up, Plans and polls (28 Nov – on `testing`, commit `6df8301`)
 
 A second review (screenshots of the web build and the map) found ~50 small things in how the four new features look
 and read. All are changed in the working copy, with tests. Nothing was committed, pushed, published or applied. JS and
@@ -100,14 +123,14 @@ works over the air on App Store builds 10 and 12 and TestFlight builds 11 and 13
 - **Checked:** `npm run typecheck`, `npm run lint` and `npm test` pass. Phone checks: TESTING Steps 76 (new checks 12
   and 13), 77, 78 and 79 (updated words).
 
-## Review fixes for Pull up, Plans and polls (28 Nov – NOT live, not committed or pushed)
+## Review fixes for Pull up, Plans and polls (28 Nov – on `testing`, commit `6df8301`; the SQL parts are LIVE)
 
 A review of the four new features found 14 problems; all are fixed in the working copy, each with a test that fails
 without its fix. Nothing was committed, pushed, published or applied (the owner said "don't push anything"). JS and the
 two not-yet-live migrations only – no new native part, so it still works over the air on App Store builds 10 and 12
 and TestFlight builds 11 and 13.
 
-- **Server** (`20270105000000_pull_up.sql` and `20270106000000_plans.sql`, both still NOT applied, still safe to run more
+- **Server** (`20270105000000_pull_up.sql` and `20270106000000_plans.sql`, both applied to live on 28 Nov, still safe to run more
   than once and on their own):
   - "Written by the reporter:" now goes in front of words sent with **any** report, not only reports about a person.
     Before, a made-up report about a chat message or a post with words like "Plan <id>: …" was saved about the real
@@ -134,7 +157,7 @@ and TestFlight builds 11 and 13.
 - Not done (separate small changes, if wanted): `groups/new.tsx` has the same "No friends yet on no signal" catch and
   the same keyboard code as the old invite screen.
 
-## Group chat polls 📊 (27 Nov – NOT live: the migration needs the owner's OK)
+## Group chat polls 📊 (27 Nov – migration LIVE 28 Nov; app on `testing` only)
 
 - **What it does:** anyone in a group chat taps **📊** in the message box (left of 🚩 and 😊, shown while the box is empty
   – the box now says "Message…" so the three buttons fit on small phones; it comes first so that when it shows up it
@@ -185,7 +208,7 @@ and TestFlight builds 11 and 13.
   `public.post_group_poll`, `vote_group_poll` and `close_group_poll`, the guard trigger `group_messages_poll_guard` (app
   users can't write poll parts), the recount trigger (it stops for closed polls), `group_polls_lock_before_delete` (no
   trigger on leaving a group), and `private.push_group_message` redefined (an exact copy of 20261211 plus the poll line
-  – any later file that changes it must keep that line). It is **NOT applied** and needs the owner's OK. It doesn't need
+  – any later file that changes it must keep that line). It was **applied to live on 28 Nov** (owner's Allow). It doesn't need
   `20261231000000_main_character.sql`, `20270102000000_public_chat_text.sql`, `20270104000000_down_now.sql`,
   `20270105000000_pull_up.sql` or `20270106000000_plans.sql`, doesn't change the reports list (a poll is reported as a
   normal `group_message`), and is safe to run more than once. Emergency off switches are at the top of the file. To
@@ -219,7 +242,7 @@ and TestFlight builds 11 and 13.
   cache and check the bundle, as in CLAUDE.md); (3) TESTING Step 79 on phones; (4) `production` only from a commit
   already tried on `testing`, and never while Apple is reviewing.
 
-## Plans board 📋 (27 Nov – NOT live: the migration needs the owner's OK)
+## Plans board 📋 (27 Nov – migration LIVE 28 Nov; app on `testing` only)
 
 - **What it does:** anyone can post a quick plan – "gym at 6", "anyone down for food?" – a short text (up to 100
   characters) and, if they want, a time (No time, In 30 min, In 1 hour, Tonight 9 PM until 8:30 PM, or Pick a time:
@@ -288,7 +311,7 @@ and TestFlight builds 11 and 13.
   count, word filter, unfriend/block and deleted-account triggers, the report mark (`private.mark_reporter_words` on
   `public.reports`, for reports about a person only – also in the Pull up file, identical, so whichever is applied
   last it's the same), live updates, `notification_prefs.plans`, `push_tokens.can_plans`, and an hourly tidy-up
-  (pg_cron `peekaboo-plans-tidy`, 53 past the hour). It is **NOT applied** and needs the owner's OK. It doesn't need
+  (pg_cron `peekaboo-plans-tidy`, 53 past the hour). It was **applied to live on 28 Nov** (owner's Allow). It doesn't need
   `20261231000000_main_character.sql`, `20270102000000_public_chat_text.sql`, `20270104000000_down_now.sql` or
   `20270105000000_pull_up.sql` – it has its own copies of the two Pull up helpers (`plan_friends`, `plan_when`) and
   uses only live things – it doesn't change the reports list, and it is safe to run more than once.
@@ -343,7 +366,7 @@ and TestFlight builds 11 and 13.
   map pin, picking which friends see it (that's Pull up), close-friends-only, an Inbox section, a notification when a
   plan is deleted, repeating plans, comments on a plan, a new report type.
 
-## Pull up 📍 (27 Nov – NOT live: the migration needs the owner's OK)
+## Pull up 📍 (27 Nov – migration LIVE 28 Nov; app on `testing` only)
 
 - **What it does:** invite one friend or a few (up to 12) to a hangout – a party, chilling at your place, a meetup –
   with a short note (up to 100 characters), a place (up to 60, just typed – nothing is taken from your location) and
@@ -402,7 +425,7 @@ and TestFlight builds 11 and 13.
   `cancel_pull_up` and `report_pull_up`; helpers `private.pull_up_friends`, `pull_up_when`, `pull_up_push` (calls the existing
   `private.send_push`, kind `pull_ups`), triggers for the totals, the word filter, unfriending/blocking and deleted
   accounts, the private send log (one line per send, tidied after a day), live updates, `notification_prefs.pull_ups`, and an hourly tidy-up (pg_cron
-  `peekaboo-pull-up-tidy`, 41 past the hour). It is **NOT applied** and needs the owner's OK. It doesn't need
+  `peekaboo-pull-up-tidy`, 41 past the hour). It was **applied to live on 28 Nov** (owner's Allow). It doesn't need
   `20261231000000_main_character.sql`, `20270102000000_public_chat_text.sql` or `20270104000000_down_now.sql` (it uses
   `live_friends` directly), it doesn't change the reports list (reports go in as type `user`), and it is safe to run more than once.
 - **App:** `src/lib/pullUp.ts` (one shared copy for every screen; hides everything quietly while the server doesn't
@@ -448,7 +471,7 @@ and TestFlight builds 11 and 13.
   this one". A banned sender can't see their own pull up but can still call it off. Someone flipping their answer
   back and forth causes live updates (but no notifications).
 
-## Down now 🟢 (27 Nov – NOT live: the migration needs the owner's OK)
+## Down now 🟢 (27 Nov – migration LIVE 28 Nov; app on `testing` only)
 
 - **What it does:** one tap tells your friends you're free to hang out right now. It turns off by itself after 1 hour,
   or when you tap it off. Friends see it in their friends list (down friends first, with "🟢 Down now · 45m left"
@@ -463,8 +486,8 @@ and TestFlight builds 11 and 13.
 - **Server:** `supabase/migrations/20270104000000_down_now.sql` – table `public.down_now` (app users can only read
   it; the read rule never returns one that has ended, and uses `private.can_see_down_now`, which calls the lives
   rule), `public.set_down_now(turn_on, expected_user_id)` (the only way to write; the server sets the times), a
-  private 10-an-hour count, live updates, and an hourly tidy-up (pg_cron `peekaboo-down-now-tidy`). It is **NOT
-  applied** and needs the owner's OK. It doesn't need `20270102000000_public_chat_text.sql` or
+  private 10-an-hour count, live updates, and an hourly tidy-up (pg_cron `peekaboo-down-now-tidy`). It was **applied to live
+  on 28 Nov** (owner's Allow). It doesn't need `20270102000000_public_chat_text.sql` or
   `20261231000000_main_character.sql` (both not live either); it only uses things that are live (the core tables,
   `20261223000000_invite_links.sql` and `20261226000000_livestreams.sql`), and it is safe to run more than once.
 - **App:** `src/lib/downNow.ts` (one shared copy for every screen; hides everything quietly while the server doesn't
@@ -500,7 +523,7 @@ and TestFlight builds 11 and 13.
   Down now on itself, so until then a phone with a badly wrong clock may show its friends' Down now ending early or
   late (the server still never sends an ended one). A banned person's status can stay up to its hour.
 
-## Username sign-up switched off (26 Nov – LIVE on the server: `username-auth` version 10, Verify JWT ON; the new sign-up screen rides the next OTA)
+## Username sign-up switched off (26 Nov – LIVE on the server: `username-auth` version 10, Verify JWT ON; the new sign-up screen is on `testing` since 28 Nov)
 
 - **Why:** the owner will pay people for each new account (affiliate codes), so every new account must come from
   Sign in with Apple / Google. The live `username-auth` function still made a username-only account for anyone who
@@ -542,7 +565,7 @@ and TestFlight builds 11 and 13.
   their name in the app, so the column was blank). A trigger keeps it up to date; it can never stop a profile from
   saving. The app doesn't read the copies. Applied live on 26 Nov: all 38 logins show a name.
 
-## Instant sends + faster loading (23 Nov – on `testing` only: update `01a20aca` from hotfix commits `c191239` + `50124d5` on top of `16f4227`; NOT on production yet)
+## Instant sends + faster loading (23 Nov – on `testing` only, now inside update `80b28daa` from `58b9282`; NOT on production yet)
 
 - **What was wrong:** on 22 Nov the owner's "Send to…" (drop camera, Ray ticked, 1 bar) spun forever, and peeks
   from a chat camera to their brother "kept saying send forever". The server logs showed the peek WAS saved – the
