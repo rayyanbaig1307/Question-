@@ -39,7 +39,9 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **On `testing` (TestFlight builds 11 and 13):** update group `bb250aaa-f541-4713-8433-640494f96d5a` from commit
+- **On `testing` (TestFlight builds 11 and 13):** update group `6f87c66e-69df-41e2-9061-e9ff8671ff38` from commit
+  `d35d516` (iOS `01a22418-b409-7c91-b66c-3e342484eb02`) – My friends without the three rows, and the drop card fix.
+  Before it: `bb250aaa-f541-4713-8433-640494f96d5a` from commit
   `12dc5d4` (iOS `01a223bb-6b90-7879-a9c6-d6528b0a3fae`, Android `01a223bb-6b90-7415-a66c-aae2fb59d949`) – the
   invite page removed (every Invite friends button shares straight away). Before it: `80b28daa` from `58b9282`
   (iOS `01a223a8-8b38-736b-b59e-a8f3a65fd7e4`). Together they have
