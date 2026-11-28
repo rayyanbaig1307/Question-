@@ -607,6 +607,32 @@ it('the time choices: "Tonight 9 PM" only until 8:30 PM; the picker starts an ho
   expect(lib.timePassed(null)).toBe(false);
 });
 
+// The invite screen opened at 11:40 PM: "Pick a time" starts on Tomorrow 1:00 AM. Send is tapped at 12:02 AM. The time
+// sent is still that 1:00 AM (about an hour away, "today" now) – never 1:00 AM the night after (25 hours away).
+it('"Pick a time" and "Tonight" count from the day they were picked on, so a screen open past midnight sends the time that was picked', () => {
+  const { lib } = setup();
+  const opened = new Date(2026, 10, 28, 23, 40);
+  const pick = lib.defaultPick(opened);
+  expect(plain(pick)).toEqual({ tomorrow: true, minutes: 60 });
+  const day = lib.startOfLocalDay(opened);
+  expect(day.getTime()).toBe(new Date(2026, 10, 28).getTime());
+  expect(lib.pickDaysAhead(pick, day, opened)).toBe(1); // Tomorrow, when it was picked
+  const sent = new Date(2026, 10, 29, 0, 2);
+  const at = lib.startsAtFor('pick', pick, sent, day);
+  expect(at.getTime()).toBe(new Date(2026, 10, 29, 1, 0).getTime());
+  expect((at.getTime() - sent.getTime()) / MINUTE).toBe(58);
+  expect(lib.pickDaysAhead(pick, day, sent)).toBe(0); // and Today now
+  // A "Today 11:55 PM" pick from last night has gone by (it shows as passed, it never moves to tonight).
+  const lateToday = { tomorrow: false, minutes: 23 * 60 + 55 };
+  expect(lib.startsAtFor('pick', lateToday, sent, day).getTime()).toBe(new Date(2026, 10, 28, 23, 55).getTime());
+  expect(lib.timePassed(lib.startsAtFor('pick', lateToday, sent, day), sent.getTime())).toBe(true);
+  expect(lib.pickDaysAhead(lateToday, day, sent)).toBe(-1);
+  // "Tonight 9 PM" picked yesterday is yesterday's 9 PM (passed), not tonight's.
+  expect(lib.startsAtFor('tonight', pick, sent, day).getTime()).toBe(new Date(2026, 10, 28, 21, 0).getTime());
+  // Without a day it's counted from `now`, as before.
+  expect(lib.startsAtFor('pick', pick, opened).getTime()).toBe(new Date(2026, 10, 29, 1, 0).getTime());
+});
+
 // ---------------------------------------------------------------------------
 // The "Pull up invites" setting and tapping a notification
 // ---------------------------------------------------------------------------

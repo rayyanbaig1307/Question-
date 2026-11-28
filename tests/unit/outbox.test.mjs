@@ -817,7 +817,7 @@ function pollServer(b, answers = []) {
     if (!row) {
       row = {
         id: args.poll, group_id: args.grp, sender_id: 'A', kind: 'text', created_at: '2026-11-22T22:01:00Z',
-        body: `📊 Poll: ${args.question}\n${args.options.map((o) => `• ${o}`).join('\n')}\nUpdate Peekaboo to vote`,
+        body: `📊 Poll: ${args.question}\n${args.options.map((o) => `• ${o}`).join('\n')}\nReopen or update Peekaboo to vote`,
         poll_question: args.question, poll_options: args.options, poll_counts: args.options.map(() => 0), poll_closed_at: null,
       };
       b.db.group_messages.push(row);

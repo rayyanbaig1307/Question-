@@ -104,9 +104,9 @@ export function isDownActive(until: string | null | undefined, now: number = ser
   return Date.parse(until) > now;
 }
 
-// "45m left" (by the server's clock).
+// "45m left" (by the server's clock). The last minute says "1m left", never "0m left".
 export function downTimeLeft(until: string): string {
-  const minutes = Math.max(0, Math.floor((Date.parse(until) - serverNow()) / 60000));
+  const minutes = Math.max(1, Math.floor((Date.parse(until) - serverNow()) / 60000));
   if (minutes < 60) return `${minutes}m left`;
   return `${Math.floor(minutes / 60)}h left`;
 }

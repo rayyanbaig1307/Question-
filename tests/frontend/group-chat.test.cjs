@@ -51,16 +51,20 @@ function fixture({ pollVotes = null, pollVote, pollClose, pollsKnown = null, mes
   const group = { id: 'squad', name: 'Squad', pinned_message_id: pinned, members: members.map(userId => ({ userId, profile: { id: userId, username: userId, display_name: userId } })) };
   const noop = () => {};
   const stop = () => { calls.stopped++; };
+  const focusEffects = new Set();
   // 📤 Texts, stickers, dares and voice notes go through the outbox now (lib/outbox.ts): a working stand-in.
   const store = outboxStore();
   calls.store = store;
   const screen = loadScreen('src/app/(app)/groups/chat/[id].tsx', {
     '@/lib/outbox': store,
-    // calls.refocus(): leave the chat and come back to it (the screen stays open underneath, like on a phone).
+    // calls.refocus(): leave the chat and come back to it (the screen stays open underneath, like on a phone). Every
+    // focus effect of the screen runs again.
     'expo-router': { router: { push: to => calls.pushed.push(to) }, useFocusEffect: callback => require('./harness.cjs').React.useEffect(() => {
       let cleanup = callback();
-      calls.refocus = () => { cleanup?.(); cleanup = callback(); };
-      return () => cleanup?.();
+      const again = () => { cleanup?.(); cleanup = callback(); };
+      focusEffects.add(again);
+      calls.refocus = () => [...focusEffects].forEach(run => run());
+      return () => { focusEffects.delete(again); cleanup?.(); };
     }, [callback]), useLocalSearchParams: () => ({ id: 'squad' }) },
     // Which "buzz" the phone gives (success or warning after a guess).
     'expo-haptics': { notificationAsync: async type => { calls.haptics.push(type); }, impactAsync: async () => {}, selectionAsync: async () => {}, NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' }, ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' } },
@@ -1321,7 +1325,7 @@ test('a snap you opened on this phone that didn\'t load says "Tap to view" (not 
 // ---------------------------------------------------------------------------
 // 📊 Quick polls: anyone in the group makes one, everyone taps to vote and sees the totals live.
 // ---------------------------------------------------------------------------
-const POLL_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nUpdate Peekaboo to vote';
+const POLL_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Peekaboo to vote';
 const pollMessage = (changes = {}) => message({ id: 'poll1', sender_id: 'bob', kind: 'text', body: POLL_TEXT, poll_question: 'Where should we eat?', poll_options: ['Pizza', 'Tacos'], poll_counts: [0, 0], poll_closed_at: null, ...changes });
 const pollCard = tree => tree.root.findAllByType('GroupPollCard')[0];
 const iconLabels = tree => tree.root.findAllByType('IconButton').map(node => node.props.label);
@@ -1350,6 +1354,35 @@ test('polls: 📊 shows only once the server says it has polls, before 🚩 and 
     await act(() => tree.root.findByType('TextInput').props.onChangeText('hi'));
     assert.ok(!iconLabels(tree).includes('Make a poll'));
   } finally { await unmount(tree); }
+});
+
+test('polls: on a narrow screen the 📊 🚩 😊 buttons are a little smaller, so "Message…" stays on one line', async () => {
+  // The test phone is 320 points wide (tests/frontend/harness.cjs), like an iPhone SE with bigger text.
+  const { screen } = fixture({ pollVotes: new Map() });
+  const tree = await renderScreen(screen);
+  try {
+    const inBox = tree.root.findAllByType('IconButton').filter(node => ['Make a poll', 'Dare the group', 'Send a sticker'].includes(node.props.label));
+    assert.deepEqual(inBox.map(node => node.props.size), [30, 30, 30]);
+    const styles = screen.getBinding('styles');
+    const field = tree.root.findAll(node => node.type === 'View' && [].concat(node.props.style).includes(styles.field))[0];
+    assert.ok([].concat(field.props.style).includes(styles.fieldCompact), 'less room on the left');
+  } finally { await unmount(tree); }
+  // Wider phones keep the 34-point buttons.
+  assert.match(readSource('src/app/(app)/groups/chat/[id].tsx'), /const compact = useWindowDimensions\(\)\.width < 360;/);
+  assert.match(readSource('src/app/(app)/groups/chat/[id].tsx'), /size=\{compact \? 30 : 34\}/);
+});
+
+test('polls: an empty group chat mentions 📊 polls (only once the server has them)', async () => {
+  const withPolls = fixture({ messages: [], pollVotes: new Map() });
+  const tree = await renderScreen(withPolls.screen);
+  try {
+    assert.equal(tree.root.findByType('EmptyState').props.message, 'Text, send a photo 📷 or a voice note 🎤, make a poll 📊, or dare everyone 🚩.');
+  } finally { await unmount(tree); }
+  const without = fixture({ messages: [] });
+  const tree2 = await renderScreen(without.screen);
+  try {
+    assert.equal(tree2.root.findByType('EmptyState').props.message, 'Text, send a photo 📷, a voice note 🎤, or dare everyone 🚩.');
+  } finally { await unmount(tree2); }
 });
 
 test('polls: the sheet sends through the outbox, at once, with a success buzz and a toast', async () => {
@@ -1401,7 +1434,17 @@ test('polls: a poll row is drawn as a poll card (never its text for older apps);
 
 test('polls: tapping votes, tapping your vote again takes it back, a second tap waits, and a "no" says why', async () => {
   let answer = null;
-  const { screen, calls } = fixture({ messages: [pollMessage()], pollVotes: new Map(), pollVote: (...args) => (answer ? answer.promise : { counts: args[2] === null ? [0, 0] : [0, 1], mine: args[2], closedAt: null }) });
+  // The vote the server has (a refused vote checks it again).
+  let saved = null;
+  const { screen, calls } = fixture({
+    messages: [pollMessage()],
+    pollVotes: () => new Map(saved === null ? [] : [['poll1', saved]]),
+    pollVote: async (...args) => {
+      const result = await (answer ? answer.promise : { counts: args[2] === null ? [0, 0] : [0, 1], mine: args[2], closedAt: null });
+      saved = result.mine;
+      return result;
+    },
+  });
   const tree = await renderScreen(screen);
   try {
     await act(() => pollCard(tree).props.onVote(1));
@@ -1424,12 +1467,15 @@ test('polls: tapping votes, tapping your vote again takes it back, a second tap 
     assert.equal(pollCard(tree).props.myChoice, 0);
     // A "no" from the server (here: too many changes): a toast, nothing changes, no reload.
     answer = later();
+    const fetchesBefore = calls.pollFetches.length;
     await act(async () => { pollCard(tree).props.onVote(1); });
     await act(async () => { answer.reject(new Error('Slow down – try again in a few minutes.')); await answer.promise.catch(() => {}); });
     assert.ok(calls.toasts.includes('Vote not saved – Slow down – try again in a few minutes.'), JSON.stringify(calls.toasts));
     assert.equal(pollCard(tree).props.myChoice, 0);
     assert.equal(pollCard(tree).props.busy, null);
     assert.equal(calls.loads, 1);
+    // It checked which vote you really have on that poll (only yours, only that poll), without loading the chat.
+    assert.deepEqual(calls.pollFetches.slice(fetchesBefore), [['alice', ['poll1']]]);
   } finally { await unmount(tree); }
 });
 
@@ -1556,6 +1602,64 @@ test('polls: totals go live with no reload, and an older answer never covers a n
     assert.deepEqual(plain(pollCard(tree).props.poll.counts), [6, 2]);
     assert.equal(pollCard(tree).props.poll.closedAt, '2026-11-04T12:30:00Z');
   } finally { await unmount(tree); }
+});
+
+// The same account in the same group chat on an iPad and a phone: a vote moved on the phone comes to the iPad as a live
+// update with the new totals. The iPad then checks your own vote on that poll (only yours), so its ✓ moves too – an old
+// ✓ would make the next tap there take back the vote you really have.
+test('polls: a live update checks your own vote on that poll (once for a burst), so a vote moved on your other phone moves the ✓ here', async () => {
+  let server = new Map([['poll1', 1]]);
+  const { screen, calls } = fixture({ messages: [pollMessage({ poll_counts: [0, 1] })], pollVotes: () => new Map(server) });
+  const tree = await renderScreen(screen);
+  try {
+    await act(async () => {});
+    assert.equal(pollCard(tree).props.myChoice, 1, 'Tacos, from when the chat loaded');
+    const fetchesBefore = calls.pollFetches.length;
+    const timersBefore = screen.calls.timers.length;
+    // On the phone: Tacos → Pizza. Two live updates come in close together.
+    server = new Map([['poll1', 0]]);
+    await act(() => calls.onChange({ event: 'UPDATE', message: { id: 'poll1', kind: 'text', poll_counts: [1, 0], poll_closed_at: null } }));
+    await act(() => calls.onChange({ event: 'UPDATE', message: { id: 'poll1', kind: 'text', poll_counts: [1, 0], poll_closed_at: null } }));
+    assert.equal(calls.loads, 1, 'no reload of the chat');
+    assert.equal(screen.calls.timers.length, timersBefore + 1, 'one check for the burst, a moment later');
+    await act(async () => { screen.calls.timers.at(-1)(); });
+    assert.deepEqual(calls.pollFetches.slice(fetchesBefore), [['alice', ['poll1']]]);
+    assert.equal(pollCard(tree).props.myChoice, 0, 'the ✓ is on Pizza now');
+    // So tapping Tacos moves the vote there (it doesn't take back the Pizza vote).
+    await act(() => pollCard(tree).props.onVote(1));
+    assert.deepEqual(calls.pollVoteCalls.at(-1), ['alice', 'poll1', 1]);
+    // A proof's vote update (every message's live update has an empty poll_counts) doesn't ask about polls.
+    const fetches = calls.pollFetches.length;
+    const timers = screen.calls.timers.length;
+    await act(() => calls.onChange({ event: 'UPDATE', message: { id: 'message1', proof_legit: 1, proof_cap: 0, poll_counts: null, poll_closed_at: null } }));
+    assert.equal(screen.calls.timers.length, timers);
+    assert.equal(calls.pollFetches.length, fetches);
+  } finally { await unmount(tree); }
+});
+
+// The phone was locked with the chat open: live updates that came meanwhile are lost (the connection closes in the
+// background and missed updates aren't sent again). Coming back to the app loads the chat again, with the poll totals.
+test('polls: coming back to the app with the chat open loads it again, so totals and a poll closed meanwhile are right', async () => {
+  const { screen, calls } = fixture({
+    messages: [pollMessage()], pollVotes: new Map(),
+    fetchMessages: n => [pollMessage(n > 1 ? { poll_counts: [1, 4], poll_closed_at: '2026-11-04T12:20:00Z' } : {})],
+  });
+  const tree = await renderScreen(screen);
+  try {
+    await act(async () => {});
+    assert.equal(calls.loads, 1);
+    const fetches = calls.pollFetches.length;
+    // Locked, then back in the app.
+    for (const listener of [...screen.calls.appState]) await act(async () => { listener('background'); });
+    assert.equal(calls.loads, 1, 'nothing while it is in the background');
+    for (const listener of [...screen.calls.appState]) await act(async () => { listener('active'); });
+    assert.equal(calls.loads, 2);
+    assert.deepEqual(plain(pollCard(tree).props.poll.counts), [1, 4]);
+    assert.equal(pollCard(tree).props.poll.closedAt, '2026-11-04T12:20:00Z');
+    assert.equal(calls.pollFetches.length, fetches + 1, 'your votes are loaded again too');
+  } finally { await unmount(tree); }
+  // Leaving the chat stops listening.
+  assert.equal(screen.calls.appState.size, 0);
 });
 
 test('polls: your own open poll can be closed from its menu (after a check); not someone else\'s, not a closed one', async () => {

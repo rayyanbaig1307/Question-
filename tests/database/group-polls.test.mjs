@@ -35,7 +35,7 @@ const LOGIN_CHANGED = 'Your login has changed - please try again';
 const LOG_IN = 'Please log in again';
 const FORGED = 'Polls can only be made with the poll button';
 const WHERE = 'Where should we eat?';
-const OLD_APP_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nUpdate Peekaboo to vote';
+const OLD_APP_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Peekaboo to vote';
 
 let db;
 let users;
@@ -312,7 +312,7 @@ test('A poll is a text message: the server writes the readable text for old apps
   assert.deepEqual(made, await stored(id));
   // Four options, in the order they were typed. The text is well inside a text message's 2000 characters.
   const four = await poll(1, grp, { question: 'q'.repeat(120), options: ['a'.repeat(40), 'B', 'c', 'D'] });
-  assert.equal(four.body, `📊 Poll: ${'q'.repeat(120)}\n• ${'a'.repeat(40)}\n• B\n• c\n• D\nUpdate Peekaboo to vote`);
+  assert.equal(four.body, `📊 Poll: ${'q'.repeat(120)}\n• ${'a'.repeat(40)}\n• B\n• c\n• D\nReopen or update Peekaboo to vote`);
   assert.deepEqual(four.poll_counts, [0, 0, 0, 0]);
   assert.ok(four.body.length < 400);
   // It still follows the normal text message rules.

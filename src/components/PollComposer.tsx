@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -33,6 +33,13 @@ export function PollComposer({ visible, onClose, onSend }: {
   // that scrolls, so it can always be seen, even with the keyboard up on a small phone.
   const [problem, setProblem] = useState<string | null>(null);
   const inputs = useRef(new Map<number, TextInputInstance | null>());
+  // An option just added with "Add option": the cursor goes into it once it's on screen.
+  const focusKey = useRef<number | null>(null);
+  useEffect(() => {
+    if (focusKey.current === null) return;
+    inputs.current.get(focusKey.current)?.focus();
+    focusKey.current = null;
+  }, [options]);
 
   const filled = options.map((option) => cleanPollText(option.text)).filter((text) => text !== '');
   const ready = cleanPollText(question) !== '' && filled.length >= POLL_MIN_OPTIONS;
@@ -45,6 +52,7 @@ export function PollComposer({ visible, onClose, onSend }: {
   function addOption() {
     if (options.length >= POLL_MAX_OPTIONS) return;
     const key = nextKey.current++;
+    focusKey.current = key;
     setOptions((current) => (current.length >= POLL_MAX_OPTIONS ? current : [...current, { key, text: '' }]));
     setProblem(null);
   }
@@ -91,7 +99,7 @@ export function PollComposer({ visible, onClose, onSend }: {
           <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Text style={styles.title}>📊 Make a poll</Text>
             <Text style={styles.hint}>
-              Ask the group something. Everyone can vote once and see the results live – nobody sees who voted for what.
+              One vote each (you can change it). Everyone sees the totals live – nobody sees who voted for what.
             </Text>
             <TextInput
               value={question}
@@ -106,6 +114,10 @@ export function PollComposer({ visible, onClose, onSend }: {
               multiline
               maxLength={POLL_QUESTION_MAX}
               autoFocus
+              // Return goes on to Option 1 (a new line would only turn into a space anyway).
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => inputs.current.get(options[0].key)?.focus()}
               accessibilityLabel="Question"
               style={styles.question}
             />
@@ -125,7 +137,9 @@ export function PollComposer({ visible, onClose, onSend }: {
                   keyboardAppearance={keyboardAppearance}
                   selectionColor={colors.accent}
                   maxLength={POLL_OPTION_MAX}
-                  returnKeyType="next"
+                  // "Next" goes on to the next option (the keyboard stays up); the last one says "Done".
+                  returnKeyType={index === options.length - 1 ? 'done' : 'next'}
+                  submitBehavior={index === options.length - 1 ? 'blurAndSubmit' : 'submit'}
                   onSubmitEditing={() => {
                     const next = options[index + 1];
                     if (next) inputs.current.get(next.key)?.focus();

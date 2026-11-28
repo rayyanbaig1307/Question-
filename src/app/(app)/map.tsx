@@ -236,13 +236,28 @@ export default function FriendMap() {
         <IconButton icon="close" label="Close map" background={colors.overlayStrong} onPress={() => router.back()} />
         <View style={styles.titlePill}>
           <Text style={styles.title}>Friend Map</Text>
-          <Text style={styles.subtitle}>
-            {spots === null ? 'Loading…' : downOnMap > 0 ? `${sharingText} · ${downOnMap} down now` : sharingText}
-          </Text>
+          {/* Two pieces, so on a narrow phone the line breaks at the "·" ("5 friends sharing" / "· 3 down now"). */}
+          <View style={styles.subtitleRow}>
+            <Text style={styles.subtitle}>{spots === null ? 'Loading…' : sharingText}</Text>
+            {spots !== null && downOnMap > 0 ? <Text style={styles.subtitle}>{` · ${downOnMap} down now`}</Text> : null}
+          </View>
         </View>
-        {/* Plans 📋 (in the empty space on the right, so the card at the bottom and the zoom stay the same). */}
+        {/* Plans 📋 (in the empty space on the right, so the card at the bottom and the zoom stay the same). The same 📋
+            as on Home, so it's clear what it opens. */}
         {plans.available ? (
-          <IconButton icon="clipboard" label="Plans board" background={colors.overlayStrong} onPress={() => router.push('/plans')} />
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push('/plans');
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Plans board"
+            style={styles.plansButton}>
+            <Text style={styles.plansEmoji} allowFontScaling={false}>
+              📋
+            </Text>
+          </Pressable>
         ) : (
           <View style={styles.topSpacer} />
         )}
@@ -256,7 +271,7 @@ export default function FriendMap() {
             onGo={startPullUp}
             onProfile={() => pickedSpots[0] && router.push(`/profile/${pickedSpots[0].user_id}`)}
           />
-          <DownNowRow hiddenOnMap={!sharing} />
+          <DownNowRow hiddenOnMap={!sharing} plain />
           <Pressable style={styles.cardRow} onPress={toggleSharing} disabled={busy}>
             <Text style={styles.cardEmoji}>{sharing ? '👀' : '🙈'}</Text>
             <View style={styles.cardText}>
@@ -332,8 +347,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: 12,
   },
+  // The name tags are always dark, so their words are always white (also in Light).
   labelTime: {
-    color: colors.textMuted,
+    color: colors.white,
+    opacity: 0.7,
     fontSize: 10,
     fontWeight: '600',
   },
@@ -353,23 +370,48 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
   },
+  // It can get narrower on a small phone (its line then takes two rows), so it never runs into the buttons beside it.
   titlePill: {
+    flexShrink: 1,
+    marginHorizontal: space.sm,
     alignItems: 'center',
     backgroundColor: colors.overlayStrong,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
     borderRadius: radius.pill,
   },
+  // The pill is always dark (on a dark map), so its words are always white (also in Light).
   title: {
     ...font.body,
     fontWeight: '900',
+    color: colors.white,
+  },
+  subtitleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
   },
   subtitle: {
     ...font.small,
     fontSize: 12,
+    color: colors.white,
+    opacity: 0.75,
+    textAlign: 'center',
   },
   topSpacer: {
     width: 44,
+  },
+  // Like the close button on the left.
+  plansButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.overlayStrong,
+  },
+  plansEmoji: {
+    fontSize: 20,
   },
   bottom: {
     position: 'absolute',

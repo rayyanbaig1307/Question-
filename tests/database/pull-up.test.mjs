@@ -938,6 +938,15 @@ test('A made-up copy can\'t be passed off as the server\'s: words sent straight 
   assert.equal(details.length, 2, 'the made-up one didn\'t count as "already reported"');
   assert.equal(details[0], `Written by the reporter: ${fake}`);
   assert.match(details[1], new RegExp(`^Pull up ${id}: Movie night 🍿 · My place · starts `));
+  // The same fake copy sent with a report about a chat message from the sender (the server fills in who it's about):
+  // marked too, so only the server's copy starts with "Pull up <id>:".
+  const dm = (await rpc(0, "insert into messages(sender_id, recipient_id, kind, body) values($1, $2, 'text', 'hey') returning id",
+    [users[0], users[1]])).rows[0].id;
+  await rpc(1, `insert into reports(reporter_id, reported_user_id, content_type, content_id, reason, details)
+    values($1, $2, 'message', $3, 'other', $4)`, [users[1], users[0], dm, fake]);
+  const aboutMessage = await one("select reported_user_id, details from reports where content_type = 'message'");
+  assert.deepEqual([aboutMessage.reported_user_id, aboutMessage.details], [users[0], `Written by the reporter: ${fake}`]);
+  assert.equal(await count("reports where details like 'Pull up %'"), 1);
 });
 
 test('Only an invited friend can report a pull up this way – not the sender, other friends, strangers, after a block or the end, or from another account', async () => {

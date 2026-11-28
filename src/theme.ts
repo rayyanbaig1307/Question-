@@ -69,6 +69,8 @@ const dark = {
   purple: '#9B5CFF',
   blue: '#38B6FF',
   green: '#3DDC97',
+  // Green for words (like "🟢 Down now · 45m left"): darker in Light, so it's easy to read on the pale cards.
+  greenText: '#3DDC97',
   orange: '#FF8A3D',
   red: '#FF4D5E',
   // Lives 🔴: the live pink (rings, the LIVE pill, the Go live bubble). Red stays for recording.
@@ -96,6 +98,7 @@ const light: typeof dark = {
   purple: '#8A4DFF',
   blue: '#1E9BEA',
   green: '#1DB97F',
+  greenText: '#0B7A53',
   orange: '#FF7A1F',
   red: '#F0384A',
   live: '#FF3D7F',

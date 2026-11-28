@@ -49,7 +49,7 @@ test('it starts with a question and two options; Send poll stays grey until the 
   try {
     const shown = tree.root.findAllByType('Text').map(textOf);
     assert.ok(shown.includes('📊 Make a poll'));
-    assert.ok(shown.includes('Ask the group something. Everyone can vote once and see the results live – nobody sees who voted for what.'));
+    assert.ok(shown.includes('One vote each (you can change it). Everyone sees the totals live – nobody sees who voted for what.'));
     assert.equal(question(tree).props.placeholder, 'Ask the group something…');
     assert.deepEqual(options(tree).map((input) => input.props.placeholder), ['Option 1', 'Option 2']);
     assert.equal(sendButton(tree).props.disabled, true);
@@ -193,5 +193,35 @@ test('closing without sending (or a send that did not go) keeps what you typed',
     assert.equal(calls.closed, 1);
     assert.equal(question(tree).props.value, 'Movie tonight?');
     assert.deepEqual(options(tree).map((input) => input.props.value), ['Yes', 'No']);
+  } finally { await unmount(tree); }
+});
+
+test('typing a poll: Return in the question goes to Option 1, "Next" goes down the options, the last says Done, and Add option puts the cursor in the new box', async () => {
+  // Each text box knows when the cursor is put in it.
+  const focused = [];
+  let tree;
+  await act(async () => {
+    tree = renderer.create(
+      React.createElement(PollComposer, { visible: true, onClose() {}, onSend: async () => true }),
+      { createNodeMock: (element) => ({ focus: () => focused.push(element.props.placeholder) }) },
+    );
+  });
+  try {
+    // The question: no new line (it would only turn into a space) – Return goes on to Option 1.
+    assert.equal(question(tree).props.returnKeyType, 'next');
+    assert.equal(question(tree).props.submitBehavior, 'submit');
+    await act(() => question(tree).props.onSubmitEditing());
+    assert.deepEqual(focused, ['Option 1']);
+    // Option 1 → Option 2 with the keyboard staying up; the last one says "Done" and puts the keyboard away.
+    assert.deepEqual(options(tree).map((input) => [input.props.returnKeyType, input.props.submitBehavior]), [['next', 'submit'], ['done', 'blurAndSubmit']]);
+    await act(() => options(tree)[0].props.onSubmitEditing());
+    assert.deepEqual(focused, ['Option 1', 'Option 2']);
+    // Add option: the new box gets the cursor, and it's now the last one (so Option 2 says "Next").
+    await act(() => addRow(tree).props.onPress());
+    assert.deepEqual(focused, ['Option 1', 'Option 2', 'Option 3']);
+    assert.deepEqual(options(tree).map((input) => input.props.returnKeyType), ['next', 'next', 'done']);
+    // Typing never moves the cursor by itself.
+    await type(options(tree)[2], 'Sushi');
+    assert.equal(focused.length, 3);
   } finally { await unmount(tree); }
 });

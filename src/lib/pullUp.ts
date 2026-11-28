@@ -543,20 +543,27 @@ export function timeChoices(now: Date = new Date()): { key: TimeChoice; label: s
   return choices;
 }
 
-// When a choice starts (null: now – the server's own clock).
-export function startsAtFor(choice: TimeChoice, pick: TimePick, now: Date = new Date()): Date | null {
+// Midnight at the start of that day, by the phone's clock.
+export function startOfLocalDay(at: Date = new Date()): Date {
+  return new Date(at.getFullYear(), at.getMonth(), at.getDate());
+}
+
+// When a choice starts (null: now – the server's own clock). "Tonight" and "Pick a time" are counted from `day`: the
+// day they were picked on. The screens keep that day, so a screen left open past midnight still sends the time that
+// was picked (yesterday's "Tomorrow 1:00 AM" is 1:00 AM today, not tomorrow night).
+export function startsAtFor(choice: TimeChoice, pick: TimePick, now: Date = new Date(), day: Date = now): Date | null {
   switch (choice) {
     case '30m':
       return new Date(now.getTime() + 30 * MINUTE_MS);
     case '1h':
       return new Date(now.getTime() + 60 * MINUTE_MS);
     case 'tonight':
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 21, 0, 0, 0);
+      return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 21, 0, 0, 0);
     case 'pick':
       return new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + (pick.tomorrow ? 1 : 0),
+        day.getFullYear(),
+        day.getMonth(),
+        day.getDate() + (pick.tomorrow ? 1 : 0),
         Math.floor(pick.minutes / 60),
         pick.minutes % 60,
         0,
@@ -565,6 +572,14 @@ export function startsAtFor(choice: TimeChoice, pick: TimePick, now: Date = new 
     default:
       return null;
   }
+}
+
+// How many days from today a "Pick a time" picked on `day` is: 0 is today, 1 is tomorrow, and less than 0 is a day
+// that has gone (a "Today" pick from before midnight – it shows as passed). The screens use it to tick the Today or
+// Tomorrow chip for the real day.
+export function pickDaysAhead(pick: TimePick, day: Date, now: Date = new Date()): number {
+  const days = Math.round((startOfLocalDay(day).getTime() - startOfLocalDay(now).getTime()) / (DAY_MINUTES * MINUTE_MS));
+  return days + (pick.tomorrow ? 1 : 0);
 }
 
 // Where "Pick a time" starts: the next whole hour, plus one (6:20 PM → 8:00 PM). Late at night that's tomorrow.

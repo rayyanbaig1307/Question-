@@ -1031,6 +1031,25 @@ try {
       const pushOk = await rpc('set_plans_push_ok', 28, { push_token: 'qa-rest-plans', plans_ok: true });
       assert.equal(pushOk.status, 204, `${pushOk.status} ${JSON.stringify(pushOk.data)}`);
       assert.equal((await db.query("select can_plans from push_tokens where token = 'qa-rest-plans'")).rows[0].can_plans, true);
+      // The app's own loading (src/lib/plans.ts) through supabase-js: friends' plans (`neq` you, the newest first), your
+      // own (`eq` you) and a plan asked for by its id (`in`, for a plan's own screen) – all three asks work over HTTP.
+      {
+        const appAs = (user) => loadLibrary('plans', {
+          supabase: createClient('http://local.invalid', 'local-test-key', {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+            global: { headers: { Authorization: `Bearer ${token(user)}` }, fetch: (url, init) => fetch(String(url).replace('http://local.invalid/rest/v1', runtime.base), init) },
+          }),
+          mocks: { './notifications': { onNotificationArrived: () => () => {} } },
+        });
+        // (A copy, because the app's lists come from the library's own sandbox.)
+        const ids = async (rows) => JSON.parse(JSON.stringify((await rows).map((p) => [p.id, p.user_id])));
+        const friendApp = appAs(28);
+        assert.deepEqual(await ids(friendApp.fetchPlans(users[28])), [[id, users[27]]]);
+        assert.deepEqual(await ids(friendApp.fetchPlans(users[28], [id])), [[id, users[27]]], 'asked for by id too: still once');
+        assert.equal(await friendApp.findPlan(users[28], id), true);
+        assert.deepEqual(await ids(appAs(27).fetchPlans(users[27])), [[id, users[27]]], 'your own plan comes back from its own ask');
+        assert.deepEqual(await ids(appAs(31).fetchPlans(users[31], [id])), [], 'a stranger gets nothing, also by id');
+      }
       // Reporting it: saved with the server's copy of what it said; the stranger is refused with the usual words.
       const reported = await rpc('report_plan', 28, { plan: id, reason: 'spam', expected_user_id: users[28] });
       assert.ok([200, 204].includes(reported.status), `${reported.status} ${JSON.stringify(reported.data)}`);
@@ -1063,7 +1082,7 @@ try {
       assert.equal(Array.isArray(made.data), false, 'one message, not a list');
       assert.equal(made.data.id, id);
       assert.equal(made.data.kind, 'text');
-      assert.equal(made.data.body, '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nUpdate Peekaboo to vote');
+      assert.equal(made.data.body, '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Peekaboo to vote');
       assert.deepEqual([made.data.poll_question, made.data.poll_options, made.data.poll_counts, made.data.poll_closed_at],
         ['Where should we eat?', ['Pizza', 'Tacos'], [0, 0], null]);
       // The same id again (a lost answer): the same message, nothing new.

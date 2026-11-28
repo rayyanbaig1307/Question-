@@ -1,4 +1,5 @@
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import type { Ref } from 'react';
+import { StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
 import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
@@ -7,6 +8,8 @@ type Props = TextInputProps & {
   error?: string | null;
   hint?: string | null;
   prefix?: string;
+  // The text box itself (to put the cursor in it from another box's "Next" key).
+  ref?: Ref<TextInputInstance>;
 };
 
 // A labelled text box with room for a hint or an error underneath.

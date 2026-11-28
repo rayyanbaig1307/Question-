@@ -666,10 +666,12 @@ $$;
 revoke execute on function public.delete_plan(uuid, uuid) from public, anon;
 grant execute on function public.delete_plan(uuid, uuid) to authenticated;
 
--- Words in a report about a person that the reporter sent in themselves (the app never does – only a made-up
--- request can) start with "Written by the reporter: ". So the words in a report like that which don't start that way
--- were written by the server: the copy of a plan ("Plan <id>: …", from report_plan) or of a pull up ("Pull up
--- <id>: …", from report_pull_up), which the owner can trust. Exactly the same in 20270105000000_pull_up.sql, so either file is enough
+-- Words in any report that the reporter sent in themselves (the app never sends any – only a made-up request can)
+-- start with "Written by the reporter: ", whatever the report is about (a person, a message, a post…). So words that
+-- don't start that way were written by the server: the copy of a plan ("Plan <id>: …", from report_plan) or of a
+-- pull up ("Pull up <id>: …", from report_pull_up), which the owner can trust. (For a live comment or a public chat
+-- message the server puts its own copy first – "Comment: …" or "Message: …" – and any words the reporter sent in
+-- come after it, marked.) Exactly the same in 20270105000000_pull_up.sql, so either file is enough
 -- (tests/unit/plans-client.test.mjs checks they match).
 -- It does NOT run "as the server" on purpose: `current_user` is then whoever saves the report – an app user
 -- ('authenticated') when the report comes straight from the app, or the server when report_plan, report_pull_up or
@@ -687,7 +689,7 @@ $$;
 revoke all on function private.mark_reporter_words() from public, anon, authenticated;
 drop trigger if exists reports_mark_reporter_words on public.reports;
 create trigger reports_mark_reporter_words before insert on public.reports
-  for each row when (new.content_type = 'user' and new.details is not null)
+  for each row when (new.details is not null)
   execute function private.mark_reporter_words();
 
 -- A friend reports a plan (the ⋯ menu → Report). The report is about the person who posted it (content type 'user',

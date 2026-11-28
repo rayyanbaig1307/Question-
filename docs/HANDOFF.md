@@ -37,6 +37,89 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## Look-and-feel fixes for Down now, Pull up, Plans and polls (28 Nov – NOT live, not committed or pushed)
+
+A second review (screenshots of the web build and the map) found ~50 small things in how the four new features look
+and read. All are changed in the working copy, with tests. Nothing was committed, pushed, published or applied. JS and
+copy only (plus the poll text in the not-yet-live polls migration) – no new native part, no package change, so it still
+works over the air on App Store builds 10 and 12 and TestFlight builds 11 and 13.
+
+- **Down now:** the toast says how to undo it ("🟢 You're down for the next hour! Tap again to turn it off."); Home's
+  🙋 shows a small green pill with the time left ("51m") instead of a dot that looked like 📋's "something new"; the
+  green words are darker in Light (new `colors.greenText`, `#0B7A53` in Light, the same bright green elsewhere – only
+  used for the status lines on My friends, the web map and the Pull up list); the map's title pill, its line and the
+  "2m" under each bubble are white in every theme (they were dark on dark in Light – this was there before Down now);
+  My friends says "2 friends are down right now – you too?" and has no Down now row for someone with no friends yet;
+  on the map card it's a plain row (no box), like the row under it; shorter on/ghost lines; the last minute says
+  "1m left"; "Could not turn on/off Down now"; the web map puts friends who are down first and counts them; screen
+  readers: the row and 🙋 are switches that start with the words on screen, and a friend's row says they're down.
+- **Pull up:** the two answers are outlined pills (no icon) until one is picked; the Inbox card's title can take two
+  lines; "Tap again to leave them out" and "Tap friends on the map, or pick from a list" on the map row; My friends and
+  the web map get a "Pull up" row like Down now's and Plans' (it says what Pull up is), and a friend's profile says
+  "📍 Pull up" like "👋 Hit up"; on the invite screen an empty Note or Where says so in red under the box (no more two
+  pop-ups), the Note counts from 80 letters and its Next key goes to Where, quick picks fade once you type your own
+  words, Today/Tomorrow buzz, the friends heading lines up; answer times say "5m ago" / "just now"; "+ 2 more" is read
+  as "2 more people"; "You only see the names…" only shows when names are hidden.
+- **Plans:** "🙌 I'm in" is the pink button and "✓ You're in" the outlined one (like Add / ✓ Friends), big on the plan's
+  screen; the map's 📋 is the same emoji as Home's (the clipboard icon looked like a battery); "⌛ Disappears when it
+  starts" instead of the same clock time twice; ideas fade once you type; the plan box grows to 3 lines and counts
+  from 80; the locked form doesn't react to taps and says "tap Post plan"; your own plan has a "Delete plan" button
+  under the card (still in ⋯ too) and a full board says "open one to delete it"; "This plan is over" has **See other
+  plans**; better empty lines on the board (with **Invite friends**); "Plans board" everywhere (no double 📋); "Could
+  not join/leave the plan".
+- **Both new screens' time picker:** hold − or + to keep going (`IconButton`'s new `repeat`), and screen readers get one
+  "Time" control they swipe up or down, hearing the new time each step.
+- **Polls:** "· Tap again to undo" (one line); options always in full; a closed poll gets a grey border and label and
+  a 🏆 on the winner(s); the sheet's hint is "One vote each (you can change it)…"; Return in the question goes to
+  Option 1, Next goes down the options, the last says Done, and Add option puts the cursor in the new box; the message
+  box's 📊 🚩 😊 are a little smaller under 360 points wide so "Message…" fits; an empty group chat mentions polls;
+  screen readers hear "Pizza, 1 vote, your vote" with the tap in a hint, and "Poll" instead of "P-O-L-L".
+- **Old app versions** now read "Reopen or update Peekaboo to vote" at the end of a poll's text (App Store builds get
+  polls over the air, so "Update" sent people to an App Store page with nothing new). It's in the polls migration,
+  which isn't applied yet, so nothing changes on the server until the owner applies it.
+- **Last screenshot check** (all four features again, Light and Dark, normal and small phones) found three small
+  things, now fixed: the friend map's title pill ("5 friends sharing · 3 down now") ran into ✕ and 📋 on a 320-point
+  phone – it now gets narrower and breaks at the "·" (phone map and web map); on the Down now row "51m left" stays
+  together, so "left" never sits alone on a line; and the map's "Tap again to leave them out" may take three lines, so
+  it isn't cut off next to the Pull up button on a small phone. Still web only: the Plans box scrolls instead of
+  growing (phones grow it).
+- **Checked:** `npm run typecheck`, `npm run lint` and `npm test` pass. Phone checks: TESTING Steps 76 (new checks 12
+  and 13), 77, 78 and 79 (updated words).
+
+## Review fixes for Pull up, Plans and polls (28 Nov – NOT live, not committed or pushed)
+
+A review of the four new features found 14 problems; all are fixed in the working copy, each with a test that fails
+without its fix. Nothing was committed, pushed, published or applied (the owner said "don't push anything"). JS and the
+two not-yet-live migrations only – no new native part, so it still works over the air on App Store builds 10 and 12
+and TestFlight builds 11 and 13.
+
+- **Server** (`20270105000000_pull_up.sql` and `20270106000000_plans.sql`, both still NOT applied, still safe to run more
+  than once and on their own):
+  - "Written by the reporter:" now goes in front of words sent with **any** report, not only reports about a person.
+    Before, a made-up report about a chat message or a post with words like "Plan <id>: …" was saved about the real
+    sender with no mark, and looked like the server's own copy. (Live comment and public chat message reports now read
+    "Comment: …" / "Message: …" and then the marked words; the app never sends words, so real reports don't change.)
+  - `send_pull_up` holds your login, the profiles and the friendships first (the same order as deleting an account
+    and unfriending), so an unfriend or block at the very moment of a send never leaves that friend invited.
+  - `report_pull_up` takes a lock like `report_plan`, so two reports of the same pull up at once save one (one "🚩 New
+    report" push).
+- **App:** the Inbox keeps a pull up you just answered in its place (no wrong-invite second tap); the invite and post
+  screens no longer say "not sent" after a lost answer ("Not sure it went through 📶"), fade the locked form, switch
+  off − and +, and let Send / Post plan ask the server even after the picked time has gone by; the invite screen starts
+  from the friends this phone already has and says "📶 Couldn't load your friends" (with Try again) instead of "No
+  friends yet"; **Pick a time** keeps the day it was picked on, so a screen left open past midnight sends the time
+  that was picked; both screens use `KeyboardSafeView` (Send / Post plan just above the keyboard); the time line on
+  Pull up and Plans cards can take two lines on small phones; a red "Couldn't send" bubble's words use the normal
+  text colour (they were white on the light card – this was there in every chat before polls); the group chat loads
+  again when you come back to the app, and checks your own vote on a poll whose totals changed live; Plans loads your
+  own plans on their own and only caps friends' plans (the newest 200), and a plan's own screen asks for that plan by
+  id.
+- **Checked:** `npm run typecheck`, `npm run lint` and `npm test` pass; `npm run test:concurrency` (qa_fixed 55
+  passed, 0 failed – two new Pull up checks) and `npm run test:rest` (76 passed, 0 failed – the app's new Plans loading
+  over real HTTP) pass on this machine. Phone checks: TESTING Steps 77, 78 and 79 (updated).
+- Not done (separate small changes, if wanted): `groups/new.tsx` has the same "No friends yet on no signal" catch and
+  the same keyboard code as the old invite screen.
+
 ## Group chat polls 📊 (27 Nov – NOT live: the migration needs the owner's OK)
 
 - **What it does:** anyone in a group chat taps **📊** in the message box (left of 🚩 and 😊, shown while the box is empty
@@ -47,8 +130,11 @@ and the owner's standing preferences.
   to vote, another to move their vote, or their own again to take it back, and everyone sees the totals change live (no
   pull-down). The person who made it can close it (press and hold → **📊 Close poll**; for good: nobody can vote after
   that and the totals stay exactly as they are, even if a voter later deletes their account) or delete it (**Delete for
-  everyone**). If a vote is refused because the poll was closed or deleted meanwhile (a live update missed while the
-  phone was asleep), the chat loads again so the card shows it. Holding anywhere on the card (also on an option) opens
+  everyone**). Coming back to the app with the chat open loads it again (live updates are lost while the phone is
+  asleep), so the totals and a poll closed meanwhile are right; and if a vote is still refused because the poll was
+  closed or deleted, the chat loads again so the card shows it. When a poll's totals change live, the phone also checks
+  your own vote on that poll (once a second at most), so the same account on a second phone or tablet keeps the right
+  ✓ (an old ✓ there would have made the next tap take your real vote back). Holding anywhere on the card (also on an option) opens
   the normal message menu: Reply, Pin, Close poll, Delete, See profile, Report. Reply quotes, the pinned banner and
   search results say "📊 <question>". With VoiceOver each option is its own button.
 - **Who sees what:** only the people in that group, and not people blocked with whoever made it (either way) – exactly
@@ -70,9 +156,10 @@ and the owner's standing preferences.
   eat?"): it follows the Messages switch and the group mute, never goes to blocked people, and opens the chat. Voting
   and closing send nothing, so there is no new kind of notification and no new switch in Settings.
 - **Old app versions:** a poll is stored as a normal text message (kind `text`) whose text, made by the server, reads "📊
-  Poll: <question>", one "• option" line per option, then "Update Peekaboo to vote". So App Store builds 10/12 and
-  TestFlight 11/13 without the update show that text (never an empty bubble); their Chat list shows "A: 📊 Poll:
-  <question>", and the live vote updates don't change anything there.
+  Poll: <question>", one "• option" line per option, then "Reopen or update Peekaboo to vote" ("Reopen" first: App
+  Store builds 10/12 and TestFlight 11/13 get polls over the air the next time they open, and the App Store has nothing
+  new for them). So those builds without the update show that text (never an empty bubble); their Chat list shows "A:
+  📊 Poll: <question>", and the live vote updates don't change anything there.
 - **Sending:** through the outbox (`groupPoll` job): the card's id is made on the phone, it shows at once as a
   "Sending…" bubble ("📊 <question>"), a lost answer is looked up first and never makes a second poll (the server also
   gives back the same poll for the same id). A clear "no" (slow down, a word that isn't allowed, not in the group) shows
@@ -129,8 +216,8 @@ and the owner's standing preferences.
   sets the times and never sends one that is over). The poster can delete it (**⋯** → **🗑️ Delete plan**).
 - **Where to tap it:** a new **📋** at the top left of Home (where Chat has its 🔔; a ring and a dot when friends posted
   plans you haven't seen and aren't in – remembered while the app is open), a **📋** at the top right of the friend map
-  (in the empty space there, so the bottom card and the zoom are unchanged), a **Plans board 📋** row in My friends
-  (under Pull up's button), a **Plans board** button on the web map, and Plans notifications (they open
+  (in the empty space there, so the bottom card and the zoom are unchanged), a **Plans board** row in My friends
+  (under Pull up's row) and on the web map, and Plans notifications (they open
   `/plans/<id>`). Screens: `/plans` (the board, with a "What's the plan?" card at the top), `/plans/new`, `/plans/<id>`.
 - **Who sees what:** every friend of the poster (accepted friends, no block either way, checked both ways round with
   the lives rule `private.live_friends`, so an under-18's older one-tap adds from before 6 Nov are left out) – also
@@ -154,7 +241,7 @@ and the owner's standing preferences.
   to the poster, once per friend per plan (taking it back and joining again never sends it again) and at most once
   every 10 minutes per plan. Nothing is sent when a plan is deleted. "I'm in" and taking it back: at most 10 changes
   in 10 minutes per person and plan (each one makes everyone's open board load again); the 11th "I'm in" says
-  "Could not change it" – "Slow down – try again in a few minutes." Taking it back always works. While Home is on
+  "Could not join the plan" – "Slow down – try again in a few minutes." Taking it back always works. While Home is on
   screen it loads plans again every minute (like the lives check every 30 seconds), so the 📋 dot also shows quiet
   plans (a friend's 4th and later of the day, or with "New plans" off).
 - **Reporting:** a friend's **⋯** → **Report** goes through `public.report_plan`: a normal report about the poster (type
@@ -162,14 +249,23 @@ and the owner's standing preferences.
   🏋️ Gym at 6 · at 2026-11-27 23:00 UTC · posted 2026-11-27 22:10 UTC", or "· no time"), so the owner can still read it
   after the plan is gone. Reporting the same plan twice saves it once. When the server doesn't have it (or the plan
   just ended), the app files the plain report about the person instead. **Can the owner trust that copy?** Yes: words
-  that someone sends straight into a report about a person (the app never does this – only a made-up request can)
-  now always start with **"Written by the reporter:"** (trigger `reports_mark_reporter_words`, function
-  `private.mark_reporter_words`, exactly the same in the Pull up file). So in Supabase → reports, a `details` that
-  starts with "Plan <id>:" (or "Pull up <id>:") was written by the server; one that starts with "Written by the
-  reporter:" was typed by the reporter and proves nothing. A made-up one never stops the real copy being saved.
+  that someone sends straight into any report – about a person, a chat message, a post or anything else (the app never
+  sends words – only a made-up request can) – now always start with **"Written by the reporter:"** (trigger
+  `reports_mark_reporter_words`, function `private.mark_reporter_words`, exactly the same in the Pull up file; since
+  28 Nov it covers every kind of report, not only reports about a person, because the server fills in who a message or
+  post report is about). So in Supabase → reports, a `details` that starts with "Plan <id>:" (or "Pull up <id>:") was
+  written by the server, whatever its `content_type`; one that starts with "Written by the reporter:" was typed by the
+  reporter and proves nothing. (A live comment or public chat message report starts with the server's own "Comment:
+  …" or "Message: …"; any words the reporter sent come after it, marked.) A made-up one never stops the real copy being
+  saved.
 - **Posting with weak signal:** the plan's id is made on the phone. If the answer gets lost and the app can't ask the
-  server either, the post screen locks the text and time and says "We couldn't tell if it went through – tap Post to
-  check.", so the retry posts exactly the same plan (the server keeps one, with no second count or notification).
+  server either, the post screen says "Not sure it went through 📶" – "Your signal dropped. Tap Post plan again to
+  check – it won't be posted twice." (never "not posted", so nobody makes a second one), fades and locks the text and
+  time and says "📶 Not sure it went through – tap Post plan to check. It won't post twice.", so the retry posts exactly the same plan
+  (the server keeps one, with no second count or notification).
+- **Pick a time past midnight:** the screen remembers the day a time was picked on, so a "Tomorrow 1:00 AM" picked at
+  11:40 PM and posted at 12:02 AM is still that 1:00 AM (the chips then say "Today") – never the night after. The same
+  on the Pull up invite screen. **Post plan** sits just above the keyboard (`KeyboardSafeView`, like the chats).
 - **Server:** `supabase/migrations/20270106000000_plans.sql` – tables `public.plans` and `public.plan_joins` (app users
   can only read them, through `private.can_see_plan` and `private.can_see_plan_join`), private `plan_post_log` and
   `plan_join_pushes`, the RPCs `public.post_plan` (returns when it disappears), `join_plan`, `delete_plan`,
@@ -225,7 +321,9 @@ and the owner's standing preferences.
   (an OTA rollback would leave it on). The notification's time uses the time zone the friend's phone last told the
   server. A phone clock more than about 5 minutes off can get "too soon" for a picked time ("No time" always works).
   The Home dot is only remembered while the app is open. The friend checks run for each row (like Down now and Pull
-  up) – fine today; at a much bigger size they'd need a faster friends join (the app loads at most 200 plans). Joining
+  up) – fine today; at a much bigger size they'd need a faster friends join (the app loads your own plans on their own,
+  the newest 200 of your friends' plans, and a plan opened on its own screen by its id – so with more than 200 friends'
+  plans up, older ones further down can be left off the board, but never yours or a new one). Joining
   and taking it back causes live updates (but no notifications), at most 10 per person and plan in 10 minutes. Home
   loads plans every minute while it's on screen (only once the server has Plans). Not built: editing a plan, a place or
   map pin, picking which friends see it (that's Pull up), close-friends-only, an Inbox section, a notification when a
@@ -244,9 +342,10 @@ and the owner's standing preferences.
   still (`moveOnMarkerPress={false}`, so Android doesn't slide to each bubble) – then **Pull up (n)** in the bottom
   card, which shows their names; with one picked, **See profile** on its own line opens theirs; the card's row also
   opens the invite with nobody ticked; on small phones the zoom always keeps at least 160 points of map free of the
-  card), **Pull up** on a friend's profile (strangers keep Hit up), **Pull up with friends** in My friends (and on
+  card), **📍 Pull up** on a friend's profile (strangers keep 👋 Hit up), a **Pull up** row in My friends (and on
   the web map), **📍 Pull up** in the Chat page's friend menu (press and hold a chat), and the Inbox: a "Pull ups 📍"
-  section at the top (invites you haven't answered first), counted on the 🔔 and the Chat tab. Tapping a Pull up
+  section at the top (invites you haven't answered first – one you just answered keeps its place until you leave the
+  Inbox, so the next invite's buttons never slide under your finger), counted on the 🔔 and the Chat tab. Tapping a Pull up
   notification opens the pull up (`/pull-up/<id>`). Friends hidden on the map (ghost mode) can be ticked from the
   list on the invite screen. While Pull up is on the server, tapping a bubble on the map picks it instead of opening
   the profile.
@@ -254,7 +353,8 @@ and the owner's standing preferences.
   (`private.live_friends`: accepted friends, no block either way, and an under-18's older one-tap adds from before
   6 Nov are left out). Invited friends see each other's names and answers only if they are friends too; otherwise just
   the totals ("1 coming", "+ 1 more"). Unfriending or blocking takes the person off the sender's pull ups (and theirs
-  off yours) at once. Adults and teens who are friends can invite each other (the same as Down now, chat and the map)
+  off yours) at once – also at the very moment of a send: `send_pull_up` holds the friendship rows first (like
+  `join_plan`), so the unfriend waits and then takes them off, or the send waits and leaves them out. Adults and teens who are friends can invite each other (the same as Down now, chat and the map)
   – if the owner wants same-age only, it's a one-line change in `private.pull_up_friends` plus a test.
 - **Limits and notifications:** 12 friends per pull up, 10 pull ups and 60 people in any 24 hours (counted from the
   real send times in `private.pull_up_send_log`, so sending just before and after a day's end can't double it;
@@ -269,13 +369,19 @@ and the owner's standing preferences.
   copy of the note, place and start time in `details` ("Pull up <id>: 🎉 Party · My place · starts 2026-11-27 21:00
   UTC"), so the owner can still read what was sent after it's called off or tidied away. Reporting the same one
   twice saves it once. When the server doesn't have it (or the pull up just ended), the app files the plain report
-  about the person instead. Words that someone sends straight into a report about a person (only a made-up request
-  can) start with "Written by the reporter:" (added on 27 Nov with Plans – the same trigger is in both files), so a
-  "Pull up <id>:" copy that doesn't start that way was written by the server, and a made-up one can't stop the real
-  copy being saved.
+  about the person instead. Words that someone sends straight into any report (only a made-up request can – about a
+  person, a chat message, a post…) start with "Written by the reporter:" (added on 27 Nov with Plans, for every kind of
+  report since 28 Nov – the same trigger is in both files), so a "Pull up <id>:" copy that doesn't start that way was
+  written by the server, and a made-up one can't stop the real copy being saved. Two reports of the same pull up at the
+  very same moment (two phones) save one (`report_pull_up` takes a lock, like `report_plan`).
 - **Sending with weak signal:** if the answer gets lost and the app can't ask the server either, the invite screen
-  locks the note, place, time and friends and says "We couldn't tell if it went through – tap Send to check.", so the
-  retry sends exactly the same pull up (the server keeps one). A clear "no" unlocks it.
+  says "Not sure it went through 📶" – "Your signal dropped. Tap Send again to check – it won't be sent twice." (never
+  "not sent"), fades and locks the note, place, time and friends (the − and + are switched off too) and says "📶 Not
+  sure it went through – tap Send to check. It won't send twice.", so the retry sends exactly the same pull up (the
+  server keeps one). Send keeps working even after the picked time has gone by: the server answers "already sent" for
+  the same id, or "That time has already passed", which unlocks the screen. A clear "no" unlocks it. If loading your
+  friends fails, the screen shows the list this phone already has, or "📶 Couldn't load your friends" with **Try
+  again** – never "No friends yet".
 - **Server:** `supabase/migrations/20270105000000_pull_up.sql` – tables `public.pull_ups` and `public.pull_up_invitees`
   (app users can only read them, through `private.can_see_pull_up` and `private.can_see_pull_up_invitee`), the four
   actions: `public.send_pull_up` (the id is made on the phone, so a retry never sends twice), `answer_pull_up`,
@@ -337,8 +443,9 @@ and the owner's standing preferences.
   Only friends see it: accepted friendships, nobody blocked either way, and – for under-18s – not the older one-tap
   adds from before 6 Nov that the teen never said yes to (the same rule as who may watch a live:
   `private.live_friends`). You can turn it on at most 10 times an hour. No notifications.
-- **Where to tap it:** 🙋 at the top right of Home (green ring and dot while it's on), and a "Free right now?" row
-  with a switch at the top of My friends and in the friend map's bottom card.
+- **Where to tap it:** 🙋 at the top right of Home (green ring and a pill with the time left while it's on), and a
+  "Free right now?" row with a switch at the top of My friends (once you have friends) and in the friend map's bottom
+  card.
 - **Server:** `supabase/migrations/20270104000000_down_now.sql` – table `public.down_now` (app users can only read
   it; the read rule never returns one that has ended, and uses `private.can_see_down_now`, which calls the lives
   rule), `public.set_down_now(turn_on, expected_user_id)` (the only way to write; the server sets the times), a

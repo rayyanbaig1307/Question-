@@ -15,7 +15,7 @@ import { colors, font, radius, space } from '@/theme';
 
 // Pull up 📍: invite friends to a hangout (a short note, a place and a time), and they answer "I'm coming" or
 // "Can't make it". The pieces other screens use:
-// - PullUpButton: on a friend's profile ("Pull up"), and on the friends list and the web map ("Pull up with friends").
+// - PullUpButton: on a friend's profile ("📍 Pull up"), and on the friends list and the web map (a "Pull up" row).
 // - PullUpMapRow: the row in the friend map's bottom card (tap friends' bubbles to pick them, then "Pull up").
 // - PullUpCard: a pull up in the Inbox, with the two answer buttons (or, on your own, who answered what).
 // - usePullUpAnswer: the two answer buttons' tap, shared with the pull up's own screen.
@@ -26,22 +26,36 @@ import { colors, font, radius, space } from '@/theme';
 
 const personName = (person: Profile | null | undefined, fallback = 'A friend') => person?.display_name || person?.username || fallback;
 
-// A button that starts a pull up. With `person` (a friend's profile): "Pull up" with that friend ticked.
-// Without: "Pull up with friends" (pick them on the next screen).
+// Starts a pull up. With `person` (a friend's profile): a "📍 Pull up" button (like "👋 Hit up") with that friend
+// ticked. Without (the friends list and the web map): a "Pull up" row that says what it is, the same shape as the
+// Down now and Plans board rows next to it (pick friends on the next screen).
 export function PullUpButton({ person }: { person?: Profile }) {
   const { userId } = useMe();
   const pull = usePullUps(userId);
   if (!pull.available) return null;
   if (person) {
     return (
-      <Button
-        title="Pull up"
-        icon="location"
-        onPress={() => router.push({ pathname: '/pull-up/new', params: { friends: person.id } })}
-      />
+      <Button title="📍 Pull up" onPress={() => router.push({ pathname: '/pull-up/new', params: { friends: person.id } })} />
     );
   }
-  return <Button title="Pull up with friends" icon="location" variant="secondary" onPress={() => router.push('/pull-up/new')} />;
+  return (
+    <Pressable
+      style={styles.row}
+      onPress={() => router.push('/pull-up/new')}
+      accessibilityRole="button"
+      accessibilityLabel="Pull up. Invite friends to hang out.">
+      <Text style={styles.emoji}>📍</Text>
+      <View style={styles.text}>
+        <Text style={styles.title} numberOfLines={1}>
+          Pull up
+        </Text>
+        <Text style={styles.subtitle} numberOfLines={2}>
+          Invite friends to hang out – a party, food, chilling
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+    </Pressable>
+  );
 }
 
 // Who's picked on the map: "Sam", "Sam and Alex", "Sam and 2 more" (short, so it fits next to the button).
@@ -73,7 +87,7 @@ export function PullUpMapRow({ picked, onGo, onProfile }: { picked: FriendLocati
             Pull up
           </Text>
           <Text style={styles.subtitle} numberOfLines={2}>
-            Tap friends on the map to invite them, or pick from your list
+            Tap friends on the map, or pick from a list
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
@@ -94,8 +108,9 @@ export function PullUpMapRow({ picked, onGo, onProfile }: { picked: FriendLocati
             <Text style={styles.link}>See profile</Text>
           </Pressable>
         ) : null}
-        <Text style={styles.subtitle} numberOfLines={2}>
-          Tap again to take off
+        {/* Up to three lines: next to the button on a small phone it needs them all ("Tap again / to leave / them out"). */}
+        <Text style={styles.subtitle} numberOfLines={3}>
+          Tap again to leave them out
         </Text>
       </View>
       <Button small title={`Pull up (${picked.length})`} onPress={onGo} />
@@ -132,7 +147,8 @@ export function usePullUpAnswer(pullUp: PullUp | null) {
   return { busy, answer };
 }
 
-// "I'm coming" and "Can't make it". The one you picked is filled in, with a ✓.
+// "I'm coming" and "Can't make it". The one you picked is filled in, with a ✓. The others are outlined pills, so they
+// look like buttons on the card (a plain card-coloured button would be just words there).
 export function PullUpAnswerButtons({ current, busy, onAnswer }: {
   current: PullUpAnswer | null;
   busy: PullUpAnswer | null;
@@ -144,10 +160,9 @@ export function PullUpAnswerButtons({ current, busy, onAnswer }: {
     <View style={styles.buttons}>
       <Button
         title={going ? "✓ I'm coming" : "I'm coming"}
-        icon={going ? undefined : 'checkmark-circle'}
         small
         variant={going ? 'primary' : 'secondary'}
-        style={styles.button}
+        style={[styles.button, !going && styles.answerIdle]}
         loading={busy === 'going'}
         disabled={busy !== null}
         onPress={() => onAnswer(true)}
@@ -156,7 +171,7 @@ export function PullUpAnswerButtons({ current, busy, onAnswer }: {
         title={cant ? "✓ Can't make it" : "Can't make it"}
         small
         variant={cant ? 'primary' : 'secondary'}
-        style={styles.button}
+        style={[styles.button, !cant && styles.answerIdle]}
         loading={busy === 'cant'}
         disabled={busy !== null}
         onPress={() => onAnswer(false)}
@@ -179,8 +194,9 @@ export function answersSummary(pullUp: PullUp): string {
 
 // A pull up in the Inbox: who invited you (or "Your pull up"), when, the note and the place, and the answer buttons
 // (or, on your own, who answered what). Tap the top part to open the pull up. The answer buttons sit outside that
-// tap area, so screen readers (VoiceOver, TalkBack) can reach each of them.
-export function PullUpCard({ pullUp, me }: { pullUp: PullUp; me: string }) {
+// tap area, so screen readers (VoiceOver, TalkBack) can reach each of them. `onAnswering` is told just before an
+// answer is saved, in the same tap (the Inbox uses it to keep the card where it is).
+export function PullUpCard({ pullUp, me, onAnswering }: { pullUp: PullUp; me: string; onAnswering?: () => void }) {
   'use no memo';
   const { busy, answer } = usePullUpAnswer(pullUp);
   const mine = pullUp.sender_id === me;
@@ -198,10 +214,12 @@ export function PullUpCard({ pullUp, me }: { pullUp: PullUp; me: string }) {
         <View style={styles.cardTop}>
           <Avatar path={pullUp.sender?.avatar_path} name={name} size={44} />
           <View style={styles.text}>
-            <Text style={styles.cardName} numberOfLines={1}>
+            {/* Two lines, so a long name never hides "invited you". */}
+            <Text style={styles.cardName} numberOfLines={2}>
               {mine ? 'Your pull up' : `${name} invited you`}
             </Text>
-            <Text style={styles.subtitle} numberOfLines={1}>
+            {/* Two lines, so the countdown ("in 25m") is never cut off on a small phone. */}
+            <Text style={styles.subtitle} numberOfLines={2}>
               {when}
             </Text>
           </View>
@@ -215,7 +233,14 @@ export function PullUpCard({ pullUp, me }: { pullUp: PullUp; me: string }) {
       </Pressable>
       {mine ? null : (
         <>
-          <PullUpAnswerButtons current={current} busy={busy} onAnswer={answer} />
+          <PullUpAnswerButtons
+            current={current}
+            busy={busy}
+            onAnswer={(coming) => {
+              onAnswering?.();
+              return answer(coming);
+            }}
+          />
           {pullUp.going_count > 0 ? <Text style={styles.summary}>{`${pullUp.going_count} coming`}</Text> : null}
         </>
       )}
@@ -224,7 +249,7 @@ export function PullUpCard({ pullUp, me }: { pullUp: PullUp; me: string }) {
 }
 
 const styles = StyleSheet.create({
-  // The same card as Down now's row in the map card (and a person in a list).
+  // The same card as the Down now and Plans board rows on My friends (and a person in a list).
   // The same height whether or not friends are picked (about two lines of words).
   row: {
     flexDirection: 'row',
@@ -292,5 +317,13 @@ const styles = StyleSheet.create({
   },
   button: {
     flex: 1,
+  },
+  // Not picked: an outlined pill (the same as a poll option and "✓ You're in" on a plan). Less room at the sides, so
+  // "Can't make it" stays on one line on a small phone.
+  answerIdle: {
+    backgroundColor: colors.bg,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    paddingHorizontal: space.md,
   },
 });

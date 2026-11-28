@@ -391,7 +391,7 @@ describe('legal documents', () => {
     expect(file('website/privacy.html')).toContain('<strong>Down now:</strong> only your friends see it');
     // The app says the same: 1 hour, and the server's limit.
     expect(file('src/components/DownNow.tsx')).toContain("Tell your friends you're free for the next hour.");
-    expect(file('src/components/DownNow.tsx')).toContain('Your friends can see it for 1 hour.');
+    expect(file('src/components/DownNow.tsx')).toContain("You're down for the next hour! Tap again to turn it off.");
     expect(file('src/lib/downNow.ts')).toContain('export const DOWN_NOW_LIMIT = 10;');
     // No new Terms to agree to.
     expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
@@ -545,7 +545,7 @@ describe('legal documents', () => {
     expect(sql).toContain("perform private.send_push(member.user_id, 'messages',");
     expect(sql).toContain("and not private.is_blocked(m.user_id, new.sender_id)");
     expect(sql).toContain("private.blocked_word(clean_question, 'content')");
-    expect(sql).toContain("|| E'\\nUpdate Peekaboo to vote';");
+    expect(sql).toContain("|| E'\\nReopen or update Peekaboo to vote';");
     expect(sql).toContain("raise exception 'This poll is closed';");
     // Leaving keeps your vote: nothing about polls runs when someone leaves (only an old test version is removed).
     expect(sql).not.toContain('create trigger group_poll_votes_leaver');
@@ -583,7 +583,7 @@ describe('legal documents', () => {
     for (const constant of ['POLL_QUESTION_MAX = 120', 'POLL_OPTION_MAX = 40', 'POLL_MIN_OPTIONS = 2', 'POLL_MAX_OPTIONS = 4', 'POLLS_PER_10_MIN = 5', 'POLL_VOTE_CHANGES_PER_10_MIN = 30']) {
       expect(app).toContain(`export const ${constant};`);
     }
-    expect(file('src/components/PollComposer.tsx')).toContain('Everyone can vote once and see the results live – nobody sees who voted for what.');
+    expect(file('src/components/PollComposer.tsx')).toContain('One vote each (you can change it). Everyone sees the totals live – nobody sees who voted for what.');
     // No new Terms to agree to.
     expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
   });

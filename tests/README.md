@@ -169,8 +169,9 @@ Database (PGlite, part of `npm test`):
   friends who said "I'm coming", and never one who was banned, blocked (friendship row kept) or put under the teen
   rule since; an invited friend's report keeps the server's copy of the note, place and time after a call-off or the
   tidy-up and is saved once, and the sender, other friends, strangers, a blocked guest, an ended one and another
-  account's screen are refused; words sent straight into a report about a person are marked "Written by the
-  reporter:" and never stop the real copy being saved (also with only this file – it has the same mark as Plans);
+  account's screen are refused; words sent straight into any report (about a person, or about a chat message whose
+  sender the server fills in) are marked "Written by the reporter:" and never stop the real copy being saved (also
+  with only this file – it has the same mark as Plans);
   unfriending, blocking and deleting accounts take people off and count the totals
   again; the hourly tidy-up; the helpers can't be run by app users; the emergency off switches; safe on its own
   without 20261231/20270102/20270104, and running it again changes nothing. `review-media.test.mjs` allows
@@ -206,8 +207,9 @@ Database (PGlite, part of `npm test`):
   or about banned people, non-friends, a switched-off or muted person; deleting removes it for everyone with no
   notification, someone else's changes nothing; a friend's report keeps the server's copy of the note and time
   after a delete or the tidy-up and is saved once, and the poster, strangers, blocks, a finished plan and another
-  account's screen are refused; words sent straight into a report about a person (a made-up "Plan <id>: …" copy,
-  with extra spaces or other letters too) are marked "Written by the reporter:" once (at most 1000 characters), never
+  account's screen are refused; words sent straight into any report (a made-up "Plan <id>: …" copy, with extra spaces
+  or other letters too, about a person, a chat message or a post) are marked "Written by the reporter:" once (at most
+  1000 characters), never
   count as "already reported", and the owner's own and the server's reports are not marked – and the marking
   function must not run as the server; unfriending, blocking and deleting accounts take people off and count again (and a
   deleted account's private "is in" lines go too); the hourly tidy-up; the helpers can't be run by app users;
@@ -219,8 +221,8 @@ Database (PGlite, part of `npm test`):
   `private.can_see_plan_join` for app users, and `word-filter.test.mjs` lists the note. The Down now and Pull up
   "safe on its own" checks now also apply the Plans file before their own.
 - `group-polls.test.mjs` (`20270107000000_group_polls.sql`, group chat polls 📊, 27 Nov): a poll is a `text` message
-  whose text the server writes for old app versions ("📊 Poll: …", one "• option" line each, "Update Peekaboo to
-  vote"), with the question and options tidied (spaces squeezed and trimmed), totals starting at 0 and the server's
+  whose text the server writes for old app versions ("📊 Poll: …", one "• option" line each, "Reopen or update
+  Peekaboo to vote"), with the question and options tidied (spaces squeezed and trimmed), totals starting at 0 and the server's
   time, and it still passes the normal text message rules; only people in the group see it – also people added later
   – and not outsiders, blocks either way, people who left or visitors; the same id again gives back the same poll
   with no second notification or count, and someone else's id (or a message that isn't that poll) is refused; each
@@ -336,12 +338,16 @@ API and library (Vitest, part of `npm test`):
   previous one's; who's coming (you first) and how many more you can't see; the times ("Today at 9:00 PM",
   Tomorrow, the day's name, "in 25m", "started 10m ago", no "· in 26h" more than 12 hours ahead), "Tonight 9 PM"
   only until 8:30 PM, the picker's start and 15-minute steps (past midnight today goes on to tomorrow; only the two
-  ends go round); the "Pull up invites" setting counts as on and is only saved to a server that has it; tapping a
+  ends go round), and (28 Nov) "Pick a time" and "Tonight" counted from the day they were picked on (opened at 11:40
+  PM, sent at 12:02 AM: still that 1:00 AM, about an hour away, "Today" by then; a "Today" pick from last night has
+  passed); the "Pull up invites" setting counts as on and is only saved to a server that has it; tapping a
   Pull up notification opens `/pull-up/<id>`. `compiler-hooks.test.mjs`: the Inbox card, a pull up's screen, the
   invite screen and `usePullUps` opt out of the React Compiler; `legal-docs.test.mjs`: the Pull up policy lines
   match the server.
 - `tests/unit/plans-client.test.mjs` (Plans board 📋, `src/lib/plans.ts`): reads exactly the app's columns with all three
-  foreign-key hints, the soonest to disappear first and at most 200, and leaves out people it can't see; the four
+  foreign-key hints, the soonest to disappear first, and leaves out people it can't see; (28 Nov) your own plans are
+  loaded on their own and only friends' plans are capped (the newest 200), so a new plan is never left out, and a plan
+  opened on its own screen is asked for by its id with every load until it's over; the four
   functions' argument names match the migration, and the app's limits and words (3 up, 10 a day, 3 notifications a
   day, 100 characters, 5 minutes, 24 hours, "over or was deleted", "3 plans up", too soon / too far) are the
   server's; no time sends no time; every "the server doesn't have it" answer hides it quietly with no live channel,
@@ -467,21 +473,28 @@ Frontend (rendered screens, part of `npm test`):
   under the big camera button.
 - `down-now.test.cjs` (Down now 🟢): My friends puts friends who are down first with the green "🟢 Down now · 45m
   left" line (requests never get one) and listens while open; the real toggle row and Home 🙋 button (on/off
-  toasts, "Could not change it", one call for a double tap, the ghost-mode wording, the green ring and dot, the
+  toasts, "Could not turn on/off Down now", one call for a double tap, the ghost-mode wording, the green ring and the
+  time pill, the
   button waits for the app to finish opening, checks again when Home comes back on screen or you come back to the
   app, and tries again every 30 seconds while the server hasn't answered); nothing at all without the server part;
   the friend map gives a friend who is down a green ring and "🟢 Down · …", never shows a ghost friend, says "· 1
   down now", keeps its own locations channel exactly as before, and zooms so everyone stays above its bottom card
   (once more if Down now makes the card taller); the web map lists who is down; PersonRow's `status` and PageHeader's `right`.
+  Added with the 28 Nov look-and-feel round: the toast says how to turn it off; the row and the Home 🙋 are switches
+  for screen readers (the inner switch hidden), with labels that start with the words on screen; My friends says how
+  many friends are down and has no row without friends; the map's row is plain, and the map's title pill and name tags
+  use white words; the web map puts down friends first, counts them and says so to screen readers; PersonRow's label
+  says the status and its line uses `colors.greenText` (darker in Light).
 - `pull-up.test.cjs` (Pull up 📍): on the friend map a tap picks a friend (orange ring and ✓) instead of opening their
   profile, again takes them off, "See profile" with one picked, "Pull up (2)" opens the invite with both ticked and
   clears the picks, a 13th is stopped, the map doesn't move to a tapped bubble (`moveOnMarkerPress={false}`), and on
   a small phone the zoom leaves at least 160 points of map above a tall card; without the server part a tap opens
-  the profile as before; the real map row (short names, "See profile" as its own tap target, "Tap again to take
-  off"), buttons and Inbox card (one tap area that opens it, with the answer buttons outside it for screen readers,
+  the profile as before; the real map row (short names, "See profile" as its own tap target, "Tap again to leave
+  them out"), buttons and Inbox card (one tap area that opens it, with the answer buttons outside it for screen readers,
   "1 hasn't answered"); the invite screen ticks the friends picked before (first, also ones hidden on the map,
-  strangers dropped), quick picks fill the note but never over your words, no note, no place or a slur says "Pull up
-  not sent", Send sends the friends, note, place and "In 1 hour" (or no time for "Now"), the 15-minute picker and a
+  strangers dropped), quick picks fill the note but never over your words (and fade once you type), an empty note or place says
+  so in red under the box and scrolls back up (a slur still says "Pull up not sent"), the Note counts from 80 and its
+  Next key goes to Where, the time picker is one adjustable "Time" for screen readers with −/+ that repeat when held, Send sends the friends, note, place and "In 1 hour" (or no time for "Now"), the 15-minute picker and a
   time that passed, "Sent to 1 of 2 friends", a "no" keeps the same id for the next try, after a lost answer the
   form is locked (and a clear "no" unlocks it) so a retry sends the same pull up, picked chips use the theme's
   `onAccent` colour (also on the posting screen), 12 at most, no friends and no server part; a pull up's screen: the
@@ -491,7 +504,16 @@ Frontend (rendered screens, part of `npm test`):
   feature's own report when given one, a gone one says it is over (or Try again with no signal); the Inbox's "Pull ups 📍"
   (invites you still owe first), its empty text, the Chat tab's number (after the app has finished opening), the
   Settings switch (only with the server part, and saves say whether the server has it), and the profile, friends
-  list, web map and Chat menu ways in.
+  list, web map and Chat menu ways in. Added with the 28 Nov review fixes (each fails without its fix): an Inbox card
+  you answer keeps its place until you leave and come back (the next invite never slides under your finger); after a
+  lost answer the alert says "Not sure it went through 📶" (never "not sent"), the form and friend rows are faded, −
+  and + are switched off, and once the picked time has gone by Send still asks the server with the same id (a clear
+  "no" unlocks it); a "Pick a time" made at 11:40 PM and sent at 12:02 AM is still that 1:00 AM (the chips say "Today"
+  by then); the friends this phone already has show at once, and a failed load says "📶 Couldn't load your friends"
+  with Try again (never "No friends yet") or keeps the list; the card's time line may take two lines. (28 Nov look and
+  feel) The answers are outlined pills with no icon until one is picked; the Inbox card's title can take two lines;
+  "📍 Pull up" on a profile and a "Pull up" row elsewhere; "5m ago" / "just now"; "+ 2 more" is read as "2 more people";
+  the names note only when names are hidden.
 - `plans.test.cjs` (Plans board 📋): without the server part there's no Home 📋, friends row, web map button, map 📋
   (its empty space stays) or Settings switch; the Home 📋 waits for the app to finish opening and for Home to be on
   screen, tries again every 30 seconds while the server hasn't answered and then loads every minute while Home stays
@@ -501,7 +523,8 @@ Frontend (rendered screens, part of `npm test`):
   opens and when you leave, pulls down to load again, and shows a spinner, "Couldn't load plans" with Try again, or
   "Plans aren't here yet"; the real card (one tap area, the "I'm in" button outside it, who's in with up to 3 little
   pictures, "Your plan" with an accent border and no button), "🙌 I'm in" / "✓ You're in" with their messages,
-  "Could not change it" (also "Slow down – try again in a few minutes."), and one call for a double tap; the friends row and the web map button; a plan's screen: the
+  "Could not join the plan" / "Could not leave the plan" (also "Slow down – try again in a few minutes."), and one call
+  for a double tap; the friends (and web map) row; a plan's screen: the
   plan, its time and when it disappears, names only of your friends with "+ 2 more", "Nobody's in yet", you as "You",
   ⋯ → Delete plan (asks first, then a message and back, and the plan stays on screen meanwhile – no "over" flash),
   See profile / Report (through the plan's own report) / Block, a gone one says it is over (or Try again with no
@@ -510,7 +533,15 @@ Frontend (rendered screens, part of `npm test`):
   in red, a slur or a "no" with the same id each try, a lost answer locks it so a retry posts the same plan (with
   "Pick a time" the day chips and −/+ buttons are locked and say so too), a picked time that became too soon after a
   lost answer still lets Post ask the server (and a clear "no" unlocks it), the screen draws again every 30 seconds
-  by itself so its time words follow the clock, 3 up already, no server part; the friend map's 📋, the web map and My friends; the Settings switch (only with the
+  by itself so its time words follow the clock, 3 up already, no server part; (28 Nov) the lost-answer alert says "Not
+  sure it went through 📶" and the form is faded, a "Pick a time" made before midnight still posts that time after
+  midnight, the card's time line may take two lines, and a plan's own screen looks the plan up by its id; (28 Nov look
+  and feel) "🙌 I'm in" is the gradient and "✓ You're in" the outlined pill (big on the plan's screen), "⌛ Disappears
+  when it starts", Delete plan under your own plan, **See other plans** on a plan that is over, the new empty lines,
+  "Plans board 📋" titles, ideas that fade once you type, the growing plan box with its count, the locked form that
+  ignores taps, one adjustable "Time" for screen readers, Today/Tomorrow buzz, and `IconButton`'s `repeat` (every 120
+  ms while held, stops on letting go, when disabled and when it goes away); the friend map's 📋 (the same emoji as
+  Home's), the web map and My friends; the Settings switch (only with the
   server part, and saves say whether the server has it); PageHeader's `left`. `down-now.test.cjs`: Home's header now
   has the 📋 on the left.
 - `zoomable-image.test.cjs`: pinch-zoom on photos (posts, public chat, group chat). Fingers lifting a moment
@@ -541,7 +572,17 @@ Frontend (rendered screens, part of `npm test`):
   answer to your vote that arrives after a newer live update, a chat reload that set off before a live update
   or before your vote was answered, and an older "your votes" answer all leave the newer totals and your vote
   on screen (a failed "your votes" read too); a reply quote and the pinned banner say "📸 Dare proof"; a
-  server without votes yet keeps the old rule.
+  server without votes yet keeps the old rule. 📊 Polls (28 Nov review fixes, each fails without its fix): coming
+  back to the app with the chat open loads it again (totals and a poll closed meanwhile); a live update for a poll
+  checks your own vote on that poll once for a burst (so a vote moved on your other phone moves the ✓), and a refused
+  vote checks it too. `outbox-banner.test.cjs`: a bubble that couldn't be sent shows its words in the normal text
+  colour (they were the accent's colour on the card). `keyboard-safe.test.cjs`: the Pull up invite and New plan
+  screens use `KeyboardSafeView`. (28 Nov look and feel) The message box's 📊 🚩 😊 are 30 points under 360 points wide
+  (the test phone is 320) so "Message…" fits, and an empty group chat mentions polls once the server has them;
+  `group-poll-card.test.cjs`: options read as "Pizza, 1 vote, your vote" with the tap in a hint, the busy option is
+  marked busy, "Poll" / "Poll, closed" for the label, options never cut off, "· Tap again to undo", and a closed poll's
+  grey border and label with a 🏆 on the winner(s); `poll-composer.test.cjs`: the new hint, and the keyboard flow
+  (question → Option 1, Next down the options, Done on the last, the cursor in a new option).
 - `chat-list.test.cjs` (added to): a vote (a message `UPDATE`) doesn't reload the Chat list; a new message
   does.
 - Changed: `terms.test.cjs` (one pop-up only: a plain cover while checking, the Terms page only when agreeing
@@ -703,7 +744,9 @@ changed" message; the app's own select with its three foreign-key hints and `ord
 app's keys, a friend only their own "I'm in" row (never the other joiner's id, as they aren't friends), the poster
 both rows with profiles, a stranger `[]` and a visitor 401; direct POST, PATCH and DELETE on both tables are refused
 and the count can't be forged; taking it back counts down; the notification settings upsert saves `plans: false`;
-`/rpc/set_plans_push_ok` answers 204 and marks the phone; `/rpc/report_plan` saves the server's copy (a stranger gets
+`/rpc/set_plans_push_ok` answers 204 and marks the phone; the app's own loading (`fetchPlans` and `findPlan` in
+`src/lib/plans.ts`, through supabase-js: friends' plans, your own, and a plan by its id) gives the friend and the poster
+the plan once and a stranger nothing; `/rpc/report_plan` saves the server's copy (a stranger gets
 "This plan is over or was deleted."); `/rpc/delete_plan` removes it for everyone, and the report keeps its copy.
 
 Newer concurrency scenarios: ten people voting on one proof at once while changing and taking back votes, and
@@ -718,7 +761,10 @@ wrong-password allowance; wrong ones stop at 8 per name and address and 40 per n
 deletion and other heavy deletes racing posts, reports, file deletes and uploads, and a daily cleanup that
 stays fast with 20,000 old peeks.
 Pull up 📍 concurrency: 12 invited friends answering twice at the same moment keep the totals exact and the sender
-hears "is coming" once; 15 parallel sends by one person stop at exactly 10; 12 rounds of answers on two crossing
+hears "is coming" once; 15 parallel sends by one person stop at exactly 10; a send held open while an unfriend or block
+runs (the unfriend waits, then takes the friend off) and an unfriend or block held open while a send runs (the send
+waits, then leaves that friend out) never leave an invite between non-friends, and the total matches (both fail before
+the 28 Nov fix); 4 reports of the same pull up at the same moment save one; 12 rounds of answers on two crossing
 pull ups racing an unfriend, a block, a guest's account deletion and, in turn, the sender calling it off, the
 sender deleting their account while answering another pull up, a guest deleting theirs while calling off their
 own, or the hourly tidy-up – never a deadlock, and the totals always equal the answers. (A block at the very moment
@@ -738,7 +784,8 @@ and closing on two crossing polls (with a group dare proof too) racing people le
 their account while voting from a second phone, and, in turn, the maker closing the poll and deleting the group, the
 maker deleting their account, a poster deleting their poll and then their account, or the group being deleted while
 someone makes a poll – never a deadlock, the totals of open polls always equal the votes, and no deleted account
-still has a vote (people who left keep theirs). On 28 Nov: qa_fixed 53 passed, 0 failed. The lock-table check "A
+still has a vote (people who left keep theirs). On 28 Nov: qa_fixed 53 passed, 0 failed; after the review fixes the
+same day (two new Pull up checks) qa_fixed 55 passed, 0 failed. The lock-table check "A
 keeper waits for a big delete of the same file…" uses 399 of its 400 entries since polls (the poll tables add about
 16 to deleting an account): the next table that keeps rows for an account will probably need that limit looked at.
 

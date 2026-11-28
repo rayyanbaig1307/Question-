@@ -163,8 +163,9 @@ export default function Friends() {
           </EmptyState>
         ) : (
           <>
-            {/* Down now 🟢: tell your friends you're free right now. */}
-            <DownNowRow />
+            {/* Down now 🟢: tell your friends you're free right now (once you have friends to tell). It says how many
+                friends in the list are down too. */}
+            {friends.length > 0 ? <DownNowRow friendsDown={downFriends.length} /> : null}
             {/* Pull up 📍: invite friends to hang out (hidden until the server has it). */}
             {friends.length > 0 ? <PullUpButton /> : null}
             {/* Plans 📋: the Plans board (hidden until the server has it). */}

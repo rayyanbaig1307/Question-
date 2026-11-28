@@ -5,7 +5,7 @@
 --   (up to 40 characters each, no two the same). The word filter checks the question and every option (slurs
 --   aren't allowed; swearing is, the same as display names). Normal group chat text stays unfiltered.
 -- * A poll is a normal group chat message (kind 'text'). Its text (body) is a readable version made by the server
---   for older app versions: "📊 Poll: Where should we eat?" then "• Pizza", "• Tacos" and "Update Peekaboo to vote",
+--   for older app versions: "📊 Poll: Where should we eat?" then "• Pizza", "• Tacos" and "Reopen or update Peekaboo to vote",
 --   each on its own line. So App Store and TestFlight builds without the update show it as a normal message, never
 --   an empty bubble. The poll itself sits in four new columns on the same row: poll_question, poll_options,
 --   poll_counts (the votes for each option, in the same order) and poll_closed_at (empty = still open).
@@ -154,13 +154,13 @@ create trigger group_messages_poll_guard
 -- ---------------------------------------------------------------------
 -- 5. The readable text for older app versions
 -- ---------------------------------------------------------------------
--- "📊 Poll: Where should we eat?", then one "• option" line for each option, then "Update Peekaboo to vote".
+-- "📊 Poll: Where should we eat?", then one "• option" line for each option, then "Reopen or update Peekaboo to vote".
 -- At most about 330 characters, well inside a text message's 2000.
 create or replace function private.group_poll_text(question text, options text[])
 returns text language sql immutable set search_path = '' as $$
   select '📊 Poll: ' || question || E'\n'
       || (select string_agg('• ' || x.o, E'\n' order by x.n) from unnest(options) with ordinality as x(o, n))
-      || E'\nUpdate Peekaboo to vote';
+      || E'\nReopen or update Peekaboo to vote';
 $$;
 
 -- ---------------------------------------------------------------------

@@ -33,7 +33,7 @@ function setup(answers = []) {
 }
 
 const pollRow = (changes = {}) => ({
-  id: 'p1', kind: 'text', body: '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nUpdate Peekaboo to vote',
+  id: 'p1', kind: 'text', body: '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Peekaboo to vote',
   poll_question: 'Where should we eat?', poll_options: ['Pizza', 'Tacos'], poll_counts: [2, 1], poll_closed_at: null, ...changes,
 });
 

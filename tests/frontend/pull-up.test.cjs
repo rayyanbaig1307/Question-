@@ -26,6 +26,7 @@ const HELPERS = [
   'PULL_UP_MAX_FRIENDS', 'PULL_UP_NOTE_MAX', 'PULL_UP_PLACE_MAX', 'PULL_UPS_PER_DAY', 'PULL_UP_PEOPLE_PER_DAY', 'PULL_UP_HOURS',
   'PICK_STEP_MINUTES', 'myAnswer', 'pullUpPeople', 'clockTime', 'whenLabel', 'startsIn', 'timeLine', 'timeChoices',
   'startsAtFor', 'defaultPick', 'stepPick', 'timePassed', 'serverHasNoPullUps', 'maybeSent', 'PULL_UP_GONE',
+  'startOfLocalDay', 'pickDaysAhead',
 ];
 
 // A stand-in for src/lib/pullUp.ts: what usePullUps answers (`view`), and what was asked.
@@ -232,7 +233,8 @@ test('the real map row: nothing picked → "Pull up" opens the invite; picked �
   try {
     const text = textOf(tree.toJSON());
     assert.ok(text.includes('📍') && text.includes('Pull up'));
-    assert.ok(text.includes('Tap friends on the map to invite them, or pick from your list'));
+    // Short, so "or pick from a list" isn't cut off on a small phone.
+    assert.ok(text.includes('Tap friends on the map, or pick from a list'));
     await act(() => tree.root.findByProps({ accessibilityRole: 'button' }).props.onPress());
     assert.deepEqual(routes, [['push', '/pull-up/new']]);
     assert.equal(lib.calls.use.every(([, load]) => load === false), true, 'the map loads it, not the row');
@@ -244,9 +246,11 @@ test('the real map row: nothing picked → "Pull up" opens the invite; picked �
     // Short words, so they fit next to the button on a 375-point phone: the name, "See profile" on its own line (not
     // squeezed into a two-line hint where it gets cut off), and a short hint.
     const texts = tree.root.findAllByType('Text').map(textOf);
-    assert.deepEqual(texts, ['📍', 'BOB', 'See profile', 'Tap again to take off']);
+    assert.deepEqual(texts, ['📍', 'BOB', 'See profile', 'Tap again to leave them out']);
     const title = tree.root.findAllByType('Text')[1];
     assert.equal(title.props.numberOfLines, 2);
+    // The hint may take three lines, so it isn't cut off next to the button on a 320-point phone.
+    assert.equal(tree.root.findAllByType('Text')[3].props.numberOfLines, 3);
     const links = tree.root.findAll((node) => typeof node.type === 'string' && node.props.accessibilityRole === 'link');
     assert.deepEqual(links.map((node) => node.type), ['Pressable'], '"See profile" is its own tap target');
     const [link] = links;
@@ -257,7 +261,7 @@ test('the real map row: nothing picked → "Pull up" opens the invite; picked �
   } finally { await unmount(tree); }
 
   tree = await renderElement(React.createElement(exports.PullUpMapRow, { picked: [spot('bob'), spot('cara')], onGo() {}, onProfile() {} }));
-  assert.deepEqual(tree.root.findAllByType('Text').map(textOf), ['📍', 'BOB and CARA', 'Tap again to take off']);
+  assert.deepEqual(tree.root.findAllByType('Text').map(textOf), ['📍', 'BOB and CARA', 'Tap again to leave them out']);
   assert.ok(!textOf(tree.toJSON()).includes('See profile'), 'only with one friend picked');
   await unmount(tree);
   tree = await renderElement(React.createElement(exports.PullUpMapRow, { picked: [spot('bob'), spot('cara'), spot('dan')], onGo() {}, onProfile() {} }));
@@ -277,14 +281,23 @@ test('the real map row: nothing picked → "Pull up" opens the invite; picked �
   }
 });
 
-test('the buttons: "Pull up" on a friend\'s profile ticks them; "Pull up with friends" opens the invite', async () => {
+test('the buttons: "📍 Pull up" on a friend\'s profile ticks them; the "Pull up" row (My friends, web map) opens the invite', async () => {
   const routes = [];
   const { exports } = realComponents(pullUpLib(), { routes });
   let tree = await renderElement(React.createElement(exports.PullUpButton, { person: person('bob') }));
-  await act(() => button(tree, 'Pull up').props.onPress());
+  // Like "👋 Hit up" (the button it takes the place of) and the Chat menu's "📍 Pull up": an emoji, no icon.
+  const profileButton = button(tree, '📍 Pull up');
+  assert.equal(profileButton.props.icon, undefined);
+  await act(() => profileButton.props.onPress());
   await unmount(tree);
+  // Without a person: the same kind of row as Down now and Plans board next to it, saying what Pull up is.
   tree = await renderElement(React.createElement(exports.PullUpButton));
-  await act(() => button(tree, 'Pull up with friends').props.onPress());
+  assert.equal(tree.root.findAllByType('Button').length, 0);
+  assert.deepEqual(tree.root.findAllByType('Text').map(textOf), ['📍', 'Pull up', 'Invite friends to hang out – a party, food, chilling']);
+  const row = tree.root.findByProps({ accessibilityRole: 'button' });
+  assert.equal(row.props.accessibilityLabel, 'Pull up. Invite friends to hang out.');
+  assert.equal(tree.root.findAllByType('Ionicons').map((icon) => icon.props.name).join(), 'chevron-forward');
+  await act(() => row.props.onPress());
   await unmount(tree);
   assert.deepEqual(plain(routes), [['push', { pathname: '/pull-up/new', params: { friends: 'bob' } }], ['push', '/pull-up/new']]);
 });
@@ -293,18 +306,26 @@ test('the buttons: "Pull up" on a friend\'s profile ticks them; "Pull up with fr
 // The invite screen
 // ---------------------------------------------------------------------------
 
-function newScreen({ params = { friends: 'bob,zed' }, friends = ['ann', 'bob', 'cara', 'ghost'].map(person), lib = pullUpLib(), clean, down, theme } = {}) {
+// `fetchFriends`: how loading your friends answers (by default: `friends`). `cached`: the list this phone already has
+// from earlier (src/lib/friends.ts, cachedFriends), or null.
+function newScreen({ params = { friends: 'bob,zed' }, friends = ['ann', 'bob', 'cara', 'ghost'].map(person), fetchFriends, cached = null, lib = pullUpLib(), clean, down, theme, haptics } = {}) {
   const routes = [];
   const overrides = {
     'expo-router': { router: routesRecorder(routes), useLocalSearchParams: () => params },
     '@/components/IconButton': { IconButton: host('IconButton') },
-    '@/lib/friends': { fetchFriends: async () => friends },
+    '@/lib/friends': { fetchFriends: fetchFriends ?? (async () => friends), cachedFriends: () => cached },
     '@/lib/invite': { inviteFriends() {} },
     '@/lib/pullUp': lib,
   };
   if (clean) overrides['@/lib/cleanWords'] = { checkClean: clean };
   if (down) overrides['@/lib/downNow'] = down;
   if (theme) overrides['@/theme'] = theme;
+  if (haptics) {
+    overrides['expo-haptics'] = {
+      selectionAsync: async () => { haptics.push('selection'); }, notificationAsync: async () => { haptics.push('notification'); },
+      impactAsync: async () => {}, NotificationFeedbackType: { Success: 'success' }, ImpactFeedbackStyle: { Light: 'light' },
+    };
+  }
   const screen = loadScreen('src/app/(app)/pull-up/new.tsx', overrides);
   return { screen, routes, lib };
 }
@@ -340,29 +361,74 @@ test('the invite screen: a quick pick fills the note (never over words you typed
     assert.equal(field(tree, 'Note').props.value, '🎉 Party');
     await act(() => chip(tree, '🍕 Food').props.onPress());
     assert.equal(field(tree, 'Note').props.value, '🍕 Food');
+    assert.deepEqual(plain(chip(tree, '🍕 Food').props.accessibilityState), { selected: true, disabled: false });
     await act(() => field(tree, 'Note').props.onChangeText('Movie night'));
     await act(() => chip(tree, '🛋️ Chill at mine').props.onPress());
     assert.equal(field(tree, 'Note').props.value, 'Movie night');
+    // Your own words: the quick picks fade and can't be tapped (they would do nothing); empty again brings them back.
+    const styles = screen.getBinding('styles');
+    for (const plan of ['🎉 Party', '🛋️ Chill at mine', '📍 Meet up', '🍕 Food']) {
+      assert.equal(chip(tree, plan).props.disabled, true, plan);
+      assert.deepEqual(plain(chip(tree, plan).props.accessibilityState), { selected: false, disabled: true }, plan);
+      assert.ok([chip(tree, plan).props.style].flat(Infinity).includes(styles.off), plan);
+    }
+    await act(() => field(tree, 'Note').props.onChangeText(''));
+    assert.equal(chip(tree, '🎉 Party').props.disabled, false);
   } finally { await unmount(tree); }
 });
 
-test('the invite screen: no note, no place, or a slur says "Pull up not sent" and sends nothing', async () => {
-  const lib = pullUpLib();
-  const { screen } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Peekaboo." : null) });
-  const tree = await renderScreen(screen);
+test('the invite screen: the Note counts its letters from 80 on, and its "Next" key goes on to Where', async () => {
+  const { screen } = newScreen();
+  const focused = [];
+  let tree;
+  await renderer.act(async () => {
+    tree = renderer.create(React.createElement(screen.Component), {
+      createNodeMock: (element) => ({ focus: () => focused.push(element.props.label), scrollToOffset() {} }),
+    });
+  });
   try {
     await act(async () => {});
+    assert.equal(field(tree, 'Note').props.hint, null);
+    await act(() => field(tree, 'Note').props.onChangeText('x'.repeat(80)));
+    assert.equal(field(tree, 'Note').props.hint, '80/100');
+    // "Next" puts the cursor in Where, with the keyboard still up.
+    assert.equal(field(tree, 'Note').props.returnKeyType, 'next');
+    assert.equal(field(tree, 'Note').props.submitBehavior, 'submit');
+    await act(() => field(tree, 'Note').props.onSubmitEditing());
+    assert.deepEqual(focused, ['Where']);
+    assert.equal(field(tree, 'Where').props.returnKeyType, 'done');
+  } finally { await unmount(tree); }
+});
+
+test('the invite screen: no note or no place says so in red under each box (and goes back up to them); a slur says "Pull up not sent"', async () => {
+  const lib = pullUpLib();
+  const { screen } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Peekaboo." : null) });
+  const scrolled = [];
+  let tree;
+  await renderer.act(async () => {
+    tree = renderer.create(React.createElement(screen.Component), {
+      createNodeMock: (element) => ({ focus() {}, scrollToOffset: (where) => scrolled.push([element.type, plain(where)]) }),
+    });
+  });
+  try {
+    await act(async () => {});
+    const errors = () => [field(tree, 'Note').props.error, field(tree, 'Where').props.error];
+    // Nothing red before Send is tapped.
+    assert.deepEqual(errors(), [null, null]);
     const send = () => act(() => button(tree, 'Send to 1 friend').props.onPress());
     await send();
+    // Both at once (never two pop-ups one after the other), and the list goes back up to the boxes.
+    assert.deepEqual(errors(), ['Add a short note about the plan', 'Add where it is']);
+    assert.deepEqual(scrolled, [['FlatList', { offset: 0, animated: true }]]);
     await act(() => field(tree, 'Note').props.onChangeText('Movie night'));
+    assert.deepEqual(errors(), [null, 'Add where it is']);
     await send();
+    assert.equal(scrolled.length, 2);
     await act(() => field(tree, 'Where').props.onChangeText('the slur place'));
+    assert.deepEqual(errors(), [null, null]);
     await send();
-    assert.deepEqual(screen.calls.alerts, [
-      ['Pull up not sent', 'Add a short note about the plan.'],
-      ['Pull up not sent', 'Add where it is.'],
-      ['Pull up not sent', "That word isn't allowed on Peekaboo."],
-    ]);
+    // The word filter still pops up (it says which words aren't allowed).
+    assert.deepEqual(screen.calls.alerts, [['Pull up not sent', "That word isn't allowed on Peekaboo."]]);
     assert.deepEqual(lib.calls.send, []);
   } finally { await unmount(tree); }
 });
@@ -428,6 +494,41 @@ test('the invite screen: "Now" sends no time (the server\'s now); "Pick a time" 
   } finally { await unmount(tree); }
 });
 
+test('the invite screen: "Pick a time" is one "Time" control for screen readers, −/+ keep going when held, and Today/Tomorrow buzz', async () => {
+  const haptics = [];
+  const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+  const { screen } = newScreen({ haptics, theme: { colors: {}, font: {}, radius: {}, space } });
+  const tree = await renderScreen(screen);
+  try {
+    await act(async () => {});
+    // The friends heading lines up with "When" and the other labels.
+    const styles = screen.getBinding('styles');
+    assert.equal(styles.sectionTitle.marginLeft, 4);
+    assert.equal(styles.label.marginLeft, 4);
+    await act(() => chip(tree, 'Pick a time').props.onPress());
+    const time = () => tree.root.findAll((node) => node.type === 'View' && node.props.accessibilityRole === 'adjustable')[0];
+    assert.equal(time().props.accessible, true);
+    assert.equal(time().props.accessibilityLabel, 'Time');
+    assert.deepEqual(plain(time().props.accessibilityActions), [{ name: 'increment' }, { name: 'decrement' }]);
+    const first = time().props.accessibilityValue.text;
+    assert.match(first, /\d:\d\d/);
+    // Swipe up: 15 minutes later, and they hear the new time. Swipe down: back again.
+    await act(() => time().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    assert.notEqual(time().props.accessibilityValue.text, first);
+    await act(() => time().props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }));
+    assert.equal(time().props.accessibilityValue.text, first);
+    // Hold − or + to move faster (tests/frontend/plans.test.cjs has IconButton's timing).
+    for (const label of ['15 minutes earlier', '15 minutes later']) {
+      assert.equal(tree.root.findAllByType('IconButton').find((node) => node.props.label === label).props.repeat, true, label);
+    }
+    // Today and Tomorrow buzz like every other chip.
+    haptics.length = 0;
+    await act(() => chip(tree, 'Tomorrow').props.onPress());
+    await act(() => chip(tree, 'Today').props.onPress());
+    assert.deepEqual(haptics, ['selection', 'selection']);
+  } finally { await unmount(tree); }
+});
+
 test('the invite screen: "Sent to 1 of 2 friends" when the server left someone out; a "no" shows the reason and keeps the same id', async () => {
   let fail = false;
   const sends = [];
@@ -472,25 +573,190 @@ test('the invite screen: after a lost answer nothing can be changed until a try 
     await act(() => field(tree, 'Note').props.onChangeText('Movie night'));
     await act(() => field(tree, 'Where').props.onChangeText('My place'));
     await act(() => button(tree, 'Send to 2 friends').props.onPress());
-    assert.deepEqual(screen.calls.alerts.at(-1), ['Pull up not sent', "Can't reach the internet – check your connection."]);
-    // Locked: the words, the plan picks, the time and the friends.
-    const line = "We couldn't tell if it went through – tap Send to check.";
+    // It may have gone through, so the alert never says "not sent" (someone who believed it might send a second one).
+    assert.deepEqual(screen.calls.alerts.at(-1), ['Not sure it went through 📶', "Your signal dropped. Tap Send again to check – it won't be sent twice."]);
+    // Locked (and faded): the words, the plan picks, the time and the friends.
+    const line = "📶 Not sure it went through – tap Send to check. It won't send twice.";
     assert.ok(textOf(tree.toJSON()).includes(line));
     assert.equal(field(tree, 'Note').props.editable, false);
     assert.equal(field(tree, 'Where').props.editable, false);
     assert.equal(chip(tree, '🎉 Party').props.disabled, true);
     assert.equal(chip(tree, 'Now').props.disabled, true);
     assert.ok(boxes(tree).every((row) => row.props.disabled === true));
+    const styles = screen.getBinding('styles');
+    const faded = (node) => [node.props.style].flat(Infinity).includes(styles.locked);
+    assert.ok(boxes(tree).every(faded), 'the friend rows look locked');
+    const form = tree.root.findAll((node) => node.type === 'View' && faded(node));
+    assert.equal(form.length, 1, 'the form looks locked');
+    assert.equal(form[0].props.pointerEvents, 'none', 'and nothing in it reacts to a tap');
     await act(() => boxes(tree)[2].props.onPress()); // Cara: can't be ticked now
     assert.ok(button(tree, 'Send to 2 friends'));
     // The second try gets a clear "no": it wasn't sent, so it can be changed again.
     await act(() => button(tree, 'Send to 2 friends').props.onPress());
     assert.deepEqual(tries[1], tries[0], 'exactly the same pull up');
+    assert.deepEqual(screen.calls.alerts.at(-1), ['Pull up not sent', "You've sent a lot of pull ups today – try again tomorrow."]);
     assert.ok(!textOf(tree.toJSON()).includes(line));
     assert.equal(field(tree, 'Note').props.editable, true);
     assert.ok(boxes(tree).every((row) => row.props.disabled === false));
+    assert.ok(!boxes(tree).some(faded));
     await act(() => button(tree, 'Send to 2 friends').props.onPress());
     assert.deepEqual(routes, [['replace', '/pull-up/qa-pull-up']]);
+  } finally { await unmount(tree); }
+});
+
+// The invite screen's clock (the screen reads `new Date()`), and the clock of the time helpers it uses: set to `at` (ms),
+// so a test can move it on. `contexts` are what loadScreen gave back (each runs in its own sandbox).
+function setClock(contexts, at) {
+  for (const context of contexts) {
+    context.getBinding(`(() => {
+      if (!globalThis.qaRealDate) {
+        const Real = Date;
+        globalThis.qaRealDate = Real;
+        globalThis.Date = class extends Real {
+          constructor(...args) { if (args.length) super(...args); else super(globalThis.qaNow ?? Real.now()); }
+          static now() { return globalThis.qaNow ?? Real.now(); }
+        };
+      }
+      globalThis.qaNow = ${at};
+    })()`);
+  }
+}
+// The real time helpers in a sandbox of their own (so their clock can be set too), and a stand-in Pull up whose
+// `redraw()` makes the screen draw again (like the live updates and the clock do on a phone).
+function clockedLib(extra = {}) {
+  const helpers = loadScreen('src/lib/pullUp.ts', {
+    'expo-crypto': { randomUUID: () => 'uuid' },
+    './drop': { localDay: (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` },
+    './errors': { isClearRefusal: () => true },
+    './notifications': { onNotificationArrived: () => () => {} },
+    './safety': { reportContent: async () => {} },
+    './supabase': { supabase: {} },
+  });
+  const listeners = new Set();
+  let view = { available: true, checked: true, list: [], waiting: 0, callingOff: [] };
+  const lib = pullUpLib({}, {
+    ...Object.fromEntries(HELPERS.map((name) => [name, helpers.exports[name]])),
+    usePullUps: () => React.useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => view),
+    ...extra,
+  });
+  lib.redraw = () => { view = { ...view }; listeners.forEach((l) => l()); };
+  return { lib, helpers };
+}
+const at = (day, hours, minutes = 0) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes).getTime();
+
+// After a lost answer everything is locked, so the picked time can't be changed. If that time then goes by, Send must
+// still ask the server (it answers "already sent" for the same id, or a clear "that time has passed", which unlocks
+// the screen) – otherwise nothing on the screen works any more.
+test('the invite screen: after a lost answer, Send still asks the server once the picked time has gone by; a clear "no" unlocks it', async () => {
+  const tries = [];
+  const answers = [
+    () => { throw Object.assign(new Error("Can't reach the internet – check your connection."), { maybeSent: true }); },
+    () => { throw new Error('That time has already passed – pick a new time.'); },
+  ];
+  const { lib, helpers } = clockedLib({ sendPullUp: async (me, invite) => { tries.push(plain(invite)); return answers[tries.length - 1](); } });
+  const { screen } = newScreen({ lib });
+  const today = new Date();
+  setClock([screen, helpers], at(today, 12));
+  const tree = await renderScreen(screen);
+  const red = () => tree.root.findAll((node) => node.type === 'Text' && [node.props.style].flat(Infinity).includes(screen.getBinding('styles').passed)).length > 0;
+  const stepper = (label) => tree.root.findAllByType('IconButton').find((node) => node.props.label === label);
+  try {
+    await act(async () => {});
+    await act(() => field(tree, 'Note').props.onChangeText('Movie night'));
+    await act(() => field(tree, 'Where').props.onChangeText('My place'));
+    await act(() => chip(tree, 'Pick a time').props.onPress());
+    await act(() => chip(tree, 'Today').props.onPress());
+    // Step back until the time has passed, then one step on: 12:00 PM today, fine at 12:00 PM.
+    for (let n = 0; n < 192 && !red(); n++) await act(() => stepper('15 minutes earlier').props.onPress());
+    await act(() => stepper('15 minutes later').props.onPress());
+    assert.equal(red(), false);
+    await act(() => button(tree, 'Send to 1 friend').props.onPress());
+    assert.equal(tries.length, 1);
+    assert.equal(Date.parse(tries[0].startsAt), at(today, 12));
+    // Locked: the −/+ buttons too (no bounce or buzz).
+    assert.equal(stepper('15 minutes earlier').props.disabled, true);
+    assert.equal(stepper('15 minutes later').props.disabled, true);
+    // Half an hour later 12:00 PM has gone by. Send still works, and nothing asks for a time that can't be changed.
+    setClock([screen, helpers], at(today, 12, 30));
+    await act(() => lib.redraw());
+    assert.equal(red(), false);
+    assert.equal(button(tree, 'Send to 1 friend').props.disabled, false);
+    await act(() => button(tree, 'Send to 1 friend').props.onPress());
+    assert.equal(tries.length, 2);
+    assert.deepEqual(tries[1], tries[0], 'the same pull up, the same id');
+    // It wasn't saved: the server says why, the time can be changed again, and Send waits for a good one.
+    assert.deepEqual(screen.calls.alerts.at(-1), ['Pull up not sent', 'That time has already passed – pick a new time.']);
+    assert.equal(stepper('15 minutes later').props.disabled, false);
+    assert.equal(red(), true);
+    assert.equal(button(tree, 'Send to 1 friend').props.disabled, true);
+  } finally { await unmount(tree); }
+});
+
+// "Pick a time" opened at 11:40 PM starts on Tomorrow 1:00 AM. Sent at 12:02 AM it must still be that 1:00 AM (now
+// "today", in about an hour) – never 1:00 AM the next night, which the screen would still call "tomorrow".
+test('the invite screen: a "Pick a time" made before midnight still sends that time after midnight (Today/Tomorrow follow the real day)', async () => {
+  const { lib, helpers } = clockedLib();
+  const { screen } = newScreen({ lib });
+  const day = new Date();
+  setClock([screen, helpers], at(day, 23, 40));
+  const tree = await renderScreen(screen);
+  try {
+    await act(async () => {});
+    await act(() => field(tree, 'Note').props.onChangeText('Late snack'));
+    await act(() => field(tree, 'Where').props.onChangeText('The diner'));
+    await act(() => chip(tree, 'Pick a time').props.onPress());
+    assert.equal(chip(tree, 'Tomorrow').props.accessibilityState.selected, true);
+    assert.ok(textOf(tree.toJSON()).includes('Starts tomorrow at'), textOf(tree.toJSON()));
+    const oneAm = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 1, 0).getTime();
+    // 22 minutes later it's the next day.
+    setClock([screen, helpers], oneAm - 58 * 60_000);
+    await act(() => lib.redraw());
+    assert.equal(chip(tree, 'Today').props.accessibilityState.selected, true, 'it is today now');
+    assert.ok(textOf(tree.toJSON()).includes('Starts today at'), textOf(tree.toJSON()));
+    await act(() => button(tree, 'Send to 1 friend').props.onPress());
+    assert.equal(lib.calls.send[0][1].startsAt.getTime(), oneAm, 'the 1:00 AM that was picked, about an hour away');
+    // A change after midnight counts from the new day: + gives 1:15 AM today.
+    await act(() => tree.root.findAllByType('IconButton').find((node) => node.props.label === '15 minutes later').props.onPress());
+    assert.equal(chip(tree, 'Today').props.accessibilityState.selected, true);
+    await act(() => button(tree, 'Send to 1 friend').props.onPress());
+    assert.equal(lib.calls.send[1][1].startsAt.getTime(), oneAm + 15 * 60_000);
+  } finally { await unmount(tree); }
+});
+
+// With weak signal (when people are out, and want to pull up), loading the friends can fail. That must never say "No
+// friends yet – add some friends first"; the list this phone already has shows straight away instead.
+test('the invite screen: the friends this phone already has show at once; a failed load never says "No friends yet" and offers Try again', async () => {
+  // The list from earlier shows straight away (the ones picked first), while the fresh one is still loading.
+  let { screen } = newScreen({ cached: ['ann', 'bob', 'cara'].map(person), fetchFriends: () => new Promise(() => {}) });
+  let tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(rowsOf(tree), [['BOB', true], ['ANN', false], ['CARA', false]]);
+    assert.equal(tree.root.findAllByType('ActivityIndicator').length, 0);
+  } finally { await unmount(tree); }
+
+  // No list from earlier and no signal: it says so, and Try again loads again.
+  let calls = 0;
+  ({ screen } = newScreen({ fetchFriends: async () => { calls += 1; if (calls === 1) throw new Error('Network request failed'); return ['ann', 'bob'].map(person); } }));
+  tree = await renderScreen(screen);
+  try {
+    await act(async () => {});
+    const empty = tree.root.findByType('EmptyState');
+    assert.deepEqual([empty.props.emoji, empty.props.title, empty.props.message], ['📶', "Couldn't load your friends", 'Check your connection and try again.']);
+    assert.ok(!textOf(tree.toJSON()).includes('No friends yet'));
+    await act(() => button(tree, 'Try again').props.onPress());
+    await act(async () => {});
+    assert.equal(calls, 2);
+    assert.deepEqual(rowsOf(tree), [['BOB', true], ['ANN', false]]);
+  } finally { await unmount(tree); }
+
+  // A failed load with a list from earlier keeps that list (and the friends picked stay picked).
+  ({ screen } = newScreen({ cached: ['ann', 'bob'].map(person), fetchFriends: async () => { throw new Error('Network request failed'); } }));
+  tree = await renderScreen(screen);
+  try {
+    await act(async () => {});
+    assert.deepEqual(rowsOf(tree), [['BOB', true], ['ANN', false]]);
+    assert.equal(tree.root.findAllByType('EmptyState').length, 0);
+    assert.ok(button(tree, 'Send to 2 friends'), 'zed (from the map) stays picked until a load says who your friends are');
   } finally { await unmount(tree); }
 });
 
@@ -550,7 +816,7 @@ test('the invite screen: friends who are down now say so', async () => {
 // A pull up's own screen
 // ---------------------------------------------------------------------------
 
-function detailScreen(lib, { canGoBack = true } = {}) {
+function detailScreen(lib, { canGoBack = true, ago = '5m' } = {}) {
   const routes = [];
   const sheets = [];
   const toasts = [];
@@ -564,11 +830,27 @@ function detailScreen(lib, { canGoBack = true } = {}) {
     '@/components/PullUp': components.exports,
     '@/components/ScreenHeader': { ScreenHeader: host('ScreenHeader'), RoundIconButton: host('RoundIconButton') },
     '@/lib/pullUp': lib,
-    '@/lib/time': { timeAgo: () => '5m' },
+    '@/lib/time': { timeAgo: () => ago },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report: (params) => safety.push(['report', params.user.id, params.contentType, params.send]), confirmBlock: (user) => safety.push(['block', user.id]) }) },
   });
   return { screen, components, routes, sheets, toasts, safety };
 }
+
+test('a pull up\'s screen: "just now" for an answer under a minute old; the note about names only when some are hidden', async () => {
+  const mine = pullUpRow({ sender: ALICE, invitees: [invitee('bob', 'going')] });
+  let tree = await renderScreen(detailScreen(pullUpLib({ list: [mine] }), { ago: 'now' }).screen);
+  try {
+    assert.ok(textOf(tree.toJSON()).includes('just now'));
+    assert.ok(!textOf(tree.toJSON()).includes('now ago'));
+  } finally { await unmount(tree); }
+  // Invited, and every name is shown (you're friends with everyone on it): nothing to explain.
+  const everyone = pullUpRow({ invitees: [invitee(ALICE), invitee('bob', 'going')], invited: 2, going: 1 });
+  tree = await renderScreen(detailScreen(pullUpLib({ list: [everyone] })).screen);
+  try {
+    assert.ok(!textOf(tree.toJSON()).includes('You only see the names'));
+    assert.ok(!textOf(tree.toJSON()).includes('more'));
+  } finally { await unmount(tree); }
+});
 
 test('a pull up you\'re invited to: the note, place and time, the answer buttons, and names only of your friends', async () => {
   // Sam invited Alice, Bob and two others. Alice is friends with nobody else on it: they see themselves, and totals.
@@ -583,6 +865,9 @@ test('a pull up you\'re invited to: the note, place and time, the answer buttons
     assert.match(text, /🕘 (Today|Tomorrow) at .* · in [12]h/);
     assert.deepEqual(lib.calls.listen, [ALICE], 'live while open');
     assert.ok(button(tree, "I'm coming") && button(tree, "Can't make it"));
+    // Screen readers hear "2 more people" / "1 more person", not the 👤 emoji's name.
+    const more = tree.root.findAll((node) => node.type === 'View' && node.props.accessible === true && /more/.test(node.props.accessibilityLabel ?? ''));
+    assert.deepEqual(more.map((node) => node.props.accessibilityLabel), ['2 more people', '1 more person']);
     await act(() => button(tree, "I'm coming").props.onPress());
     assert.deepEqual(lib.calls.answer, [[ALICE, 'p1', true]]);
     assert.deepEqual(toasts, ["✅ You're coming! SAM will see it."]);
@@ -602,6 +887,14 @@ test('a pull up you\'re invited to: your answer is filled in with a ✓; a "no" 
     const going = button(tree, "✓ I'm coming");
     assert.equal(going.props.variant, 'primary');
     assert.equal(button(tree, "Can't make it").props.variant, 'secondary');
+    // The one you picked is the gradient; the other is an outlined pill (a card-coloured button on the card would be
+    // just words). No icon on either – a filled ✓ icon looked as if it was already picked.
+    const styles = components.getBinding('styles');
+    const styleOf = (title) => [button(tree, title).props.style].flat(Infinity);
+    assert.ok(!styleOf("✓ I'm coming").includes(styles.answerIdle));
+    assert.ok(styleOf("Can't make it").includes(styles.answerIdle));
+    assert.equal(styles.answerIdle.borderWidth, 1.5);
+    assert.deepEqual([button(tree, "✓ I'm coming").props.icon, button(tree, "Can't make it").props.icon], [undefined, undefined]);
     // Tapping the answer you already gave asks nothing.
     await act(() => going.props.onPress());
     assert.deepEqual(components.calls.alerts, []);
@@ -621,7 +914,8 @@ test('your own pull up: everyone\'s names and answers in three lists, no answer 
     assert.ok(!text.includes('more'), 'the sender sees everyone');
     assert.ok(!text.includes('You only see the names'), 'only for invited friends');
     assert.equal(tree.root.findAllByType('Button').filter((b) => /coming|make it/.test(b.props.title)).length, 0);
-    assert.ok(text.includes('5m'), 'when they answered');
+    // When they answered: "5m ago" (a bare "5m" on a screen about a future time reads like "in 5 minutes").
+    assert.ok(text.includes('5m ago'), 'when they answered');
 
     await act(() => tree.root.findByType('ScreenHeader').props.right.props.onPress());
     assert.deepEqual(plain(sheets.map((sheet) => sheet.options.map((o) => o.label))), [['❌ Call it off']]);
@@ -756,11 +1050,25 @@ test('a pull up that is gone: it asks the server once, then says it is over (or,
 test('the Inbox card: an invite has the answer buttons; your own says who answered; tapping opens the pull up', async () => {
   const routes = [];
   const lib = pullUpLib();
-  const { exports } = realComponents(lib, { routes });
+  const loaded = realComponents(lib, { routes });
+  const { exports } = loaded;
+  const exportsStyles = () => loaded.getBinding('styles');
   let tree = await renderElement(React.createElement(exports.PullUpCard, { pullUp: pullUpRow({ invitees: [invitee(ALICE)], invited: 3, going: 2 }), me: ALICE }));
   try {
     const text = textOf(tree.toJSON());
     for (const part of ['SAM invited you', '🎉 Party', '📍 My place', '2 coming']) assert.ok(text.includes(part), part);
+    // The time line may take two lines, so "· in 2h" is never cut off on a small phone (320 points wide).
+    const when = tree.root.findAll((node) => node.type === 'Text' && / · in \d+[mh]$/.test(textOf(node)))[0];
+    assert.equal(when.props.numberOfLines, 2);
+    // The title too, so a long name never hides "invited you".
+    const title = tree.root.findAll((node) => node.type === 'Text' && textOf(node) === 'SAM invited you')[0];
+    assert.equal(title.props.numberOfLines, 2);
+    // Both answers look like buttons on the card before you answer (outlined pills, no icon).
+    const styles = exportsStyles();
+    for (const answer of ["I'm coming", "Can't make it"]) {
+      assert.ok([button(tree, answer).props.style].flat(Infinity).includes(styles.answerIdle), answer);
+      assert.equal(button(tree, answer).props.icon, undefined, answer);
+    }
     await act(() => button(tree, "I'm coming").props.onPress());
     assert.deepEqual(lib.calls.answer, [[ALICE, 'p1', true]]);
     // One tap area opens it, and the answer buttons are outside it, so a screen reader can reach each one.
@@ -790,10 +1098,17 @@ test('the Inbox card: an invite has the answer buttons; your own says who answer
   await unmount(tree);
 });
 
-function inboxScreen(lib) {
+// `focus.again()` leaves the Inbox and comes back to it (the screen stays open underneath, like on a phone).
+// `components`: the real src/components/PullUp.tsx to use (otherwise a stand-in card).
+function inboxScreen(lib, { focus = {}, components } = {}) {
   const noop = () => {};
   return loadScreen('src/app/(app)/inbox.tsx', {
-    'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
+    'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(() => {
+      let cleanup = callback();
+      focus.again = () => { cleanup?.(); cleanup = callback(); };
+      return () => cleanup?.();
+    }, [callback]) },
+    ...(components ? { '@/components/PullUp': components } : {}),
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showToast: noop, showOptions: noop }) },
     '@/lib/activity': { useActivity: () => ({ items: [], seenAt: null, markSeen: noop, clear: noop, reload: noop }), describeActivity: () => '' },
@@ -825,6 +1140,51 @@ test('the Inbox: "Pull ups 📍" first, invites you still have to answer before 
     assert.deepEqual(lib.calls.refresh.at(-1), [ALICE, true]);
   } finally { await unmount(tree); }
   assert.equal(lib.calls.stops, 1);
+});
+
+// Two invites you haven't answered, Jordan's (sooner) then Bartholomew's. Tapping "I'm coming" on Jordan's shows your
+// answer straight away (src/lib/pullUp.ts does that before the server answers). The card must stay where it is: if it
+// jumped down, Bartholomew's buttons would slide under your finger and a second tap would answer the wrong invite.
+test('the Inbox: a card you answer keeps its place, so the next invite never slides under your finger; the next visit sorts again', async () => {
+  const listeners = new Set();
+  let view = {
+    list: [
+      pullUpRow({ id: 'jordan', sender: 'jordan', invitees: [invitee(ALICE)], startsIn: HOUR }),
+      pullUpRow({ id: 'bart', sender: 'bart', invitees: [invitee(ALICE)], startsIn: 2 * HOUR }),
+    ],
+  };
+  let release = () => {};
+  const lib = pullUpLib({}, {
+    usePullUps: () => React.useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => view),
+    answerPullUp: (me, id, coming) => {
+      lib.calls.answer.push([me, id, coming]);
+      // Shown at once (the same tap), like the real shared copy; the server answers later.
+      const answer = coming ? 'going' : 'cant';
+      view = { ...view, list: view.list.map((p) => (p.id === id ? { ...p, invitees: p.invitees.map((i) => (i.user_id === me ? { ...i, answer } : i)) } : p)) };
+      listeners.forEach((l) => l());
+      return new Promise((resolve) => { release = () => resolve(answer); });
+    },
+  });
+  view = { available: true, checked: true, waiting: 2, callingOff: [], ...view };
+  const components = realComponents(lib).exports;
+  const focus = {};
+  const tree = await renderScreen(inboxScreen(lib, { focus, components }));
+  const order = () => tree.root.findAllByType(components.PullUpCard).map((card) => card.props.pullUp.id);
+  const buttonsOf = (id) => tree.root.findAllByType(components.PullUpCard).find((card) => card.props.pullUp.id === id).findAllByType('Button');
+  try {
+    await act(async () => {});
+    assert.deepEqual(order(), ['jordan', 'bart']);
+    await act(async () => { buttonsOf('jordan')[0].props.onPress(); });
+    assert.deepEqual(lib.calls.answer, [[ALICE, 'jordan', true]]);
+    // Still first, with the ✓ you just set (and still busy while the server answers).
+    assert.deepEqual(order(), ['jordan', 'bart']);
+    assert.equal(buttonsOf('jordan')[0].props.title, "✓ I'm coming");
+    await act(async () => { release(); });
+    assert.deepEqual(order(), ['jordan', 'bart']);
+    // Leave and come back: invites you still owe an answer go first again.
+    await act(() => focus.again());
+    assert.deepEqual(order(), ['bart', 'jordan']);
+  } finally { await unmount(tree); }
 });
 
 test('the Inbox: with nothing there, the empty text mentions pull ups only when the server has them', async () => {
@@ -936,7 +1296,7 @@ test('the other ways in: a friend\'s profile and the friends list use the Pull u
   // A friend's profile: "Pull up" instead of Hit up (strangers keep Hit up).
   assert.match(readSource('src/app/(app)/profile/[id].tsx'), /\{isFriend \? <PullUpButton person=\{profile\} \/> : <HitUpButton person=\{profile\} onConnected=\{load\} \/>\}/);
   // My friends: right under Down now's row, once you have friends.
-  assert.match(readSource('src/app/(app)/friends.tsx'), /<DownNowRow \/>\s*\{\/\* Pull up[^}]*\*\/\}\s*\{friends\.length > 0 \? <PullUpButton \/> : null\}/);
+  assert.match(readSource('src/app/(app)/friends.tsx'), /<DownNowRow friendsDown=\{downFriends\.length\} \/> : null\}\s*\{\/\* Pull up[^}]*\*\/\}\s*\{friends\.length > 0 \? <PullUpButton \/> : null\}/);
   assert.match(readSource('src/app/(app)/map.web.tsx'), /<PullUpButton \/>/);
   // The Chat friend menu, only once the server has it.
   const chat = readSource('src/components/home/ChatPage.tsx');
@@ -951,6 +1311,6 @@ test('a friend\'s profile shows "Pull up" only for friends', async () => {
   const routes = [];
   const { exports } = realComponents(pullUpLib(), { routes });
   const tree = await renderElement(React.createElement(exports.PullUpButton, { person: person('bob') }));
-  assert.equal(button(tree, 'Pull up').props.icon, 'location');
+  assert.equal(button(tree, '📍 Pull up').props.icon, undefined);
   await unmount(tree);
 });

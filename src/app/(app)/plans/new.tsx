@@ -1,12 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
+import { KeyboardSafeView } from '@/components/KeyboardSafeView';
 import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
@@ -18,6 +19,7 @@ import {
   defaultPick,
   maybePosted,
   newPlanId,
+  pickDaysAhead,
   PLAN_NOTE_MAX,
   PLAN_TIME_WORDS,
   PLANS_FULL,
@@ -26,6 +28,7 @@ import {
   planTimeChoices,
   planTimeProblem,
   postPlan,
+  startOfLocalDay,
   stepPick,
   usePlans,
   whenLabel,
@@ -38,6 +41,8 @@ import { colors, font, radius, space } from '@/theme';
 const PLAN_IDEAS = ['🏋️ Gym', '🍕 Food', '☕ Coffee', '🎮 Games', '🎬 Movie', '🛍️ Shopping'];
 // How often the screen draws again by itself, so "Today at 6:42 PM" and "too soon" follow the clock.
 const TICK_MS = 30_000;
+// From this many letters on, the plan box says how many are used ("85/100"), so the limit never comes as a surprise.
+const NOTE_COUNT_FROM = 80;
 
 // Post a plan 📋: what the plan is, and (if you want) when. All your friends see it on their Plans board, and the
 // server tells them with a notification. It disappears for everyone at its time, or after 24 hours.
@@ -55,6 +60,9 @@ export default function NewPlan() {
   const [note, setNote] = useState('');
   const [choice, setChoice] = useState<PlanTimeChoice>('none');
   const [pick, setPick] = useState<TimePick>(() => defaultPick());
+  // The day "Tonight" and "Pick a time" were picked on (midnight then). A screen left open past midnight still posts
+  // the time that was picked: yesterday's "Tomorrow 1:00 AM" is 1:00 AM today, never tomorrow night.
+  const [pickDay, setPickDay] = useState(() => startOfLocalDay());
   const [posting, setPosting] = useState(false);
   // The last try's answer got lost (no signal), so it may have been posted. Until a try gets a clear answer, nothing
   // can be changed: trying again posts the same plan (same id and words), and the server only keeps one.
@@ -68,17 +76,30 @@ export default function NewPlan() {
     return () => clearInterval(timer);
   }, []);
 
+  // The ideas fill in the plan when it's empty or still one of them (never over words you typed). Once you've typed
+  // your own words they fade, so they never look tappable when they would do nothing.
+  const ideasOff = unsure || (note.trim() !== '' && !PLAN_IDEAS.includes(note));
   function pickIdea(idea: string) {
-    // Fills in the plan when it's empty or still one of the ideas (never over words you typed).
-    if (unsure || (note.trim() && !PLAN_IDEAS.includes(note))) return;
+    if (ideasOff) return;
     Haptics.selectionAsync();
     setNote(idea);
   }
 
   const now = new Date();
   const choices = planTimeChoices(now);
-  const startsAt = planStartsAt(choice, pick, now);
+  const startsAt = planStartsAt(choice, pick, now, pickDay);
   const problem = planTimeProblem(startsAt, now.getTime());
+  // The picked day counted from today: 0 today, 1 tomorrow, less than 0 a day that has gone (after midnight,
+  // yesterday's "Tomorrow" is today).
+  const ahead = pickDaysAhead(pick, pickDay, now);
+  const shownPick: TimePick = { tomorrow: ahead >= 1, minutes: pick.minutes };
+
+  // A new time: counted from today from now on (the same moment as on screen, until it's changed).
+  function changeTime(nextChoice: PlanTimeChoice, nextPick: TimePick) {
+    setChoice(nextChoice);
+    setPick(nextPick);
+    setPickDay(startOfLocalDay(now));
+  }
   // This plan itself doesn't count (a try whose answer got lost may already be up).
   const full = plans.mine.filter((plan) => plan.id !== id).length >= PLANS_OPEN_MAX;
   const empty = note.trim() === '';
@@ -97,7 +118,7 @@ export default function NewPlan() {
     // Worked out again now (the screen may have been open a while). After a lost answer the time can't be changed,
     // so the server checks it: if the first try was saved, it says so; if not, it says why, and it can be changed.
     const clock = new Date();
-    const at = planStartsAt(choice, pick, clock);
+    const at = planStartsAt(choice, pick, clock, pickDay);
     const late = unsure ? null : planTimeProblem(at, clock.getTime());
     if (late) {
       Alert.alert('Plan not posted', PLAN_TIME_WORDS[late]);
@@ -112,9 +133,15 @@ export default function NewPlan() {
       // Straight to the plan (Back goes to the board, never back to this form).
       router.replace(`/plans/${id}`);
     } catch (error) {
-      // A clear "no" means it wasn't posted, so it can be changed again. A lost answer keeps it as it is.
-      setUnsure(maybePosted(error));
-      Alert.alert('Plan not posted', friendlyError(error));
+      // A clear "no" means it wasn't posted, so it can be changed again. A lost answer keeps it as it is (it may have
+      // gone through, so it doesn't say "not posted").
+      if (maybePosted(error)) {
+        setUnsure(true);
+        Alert.alert('Not sure it went through 📶', "Your signal dropped. Tap Post plan again to check – it won't be posted twice.");
+      } else {
+        setUnsure(false);
+        Alert.alert('Plan not posted', friendlyError(error));
+      }
     } finally {
       working.current = false;
       setPosting(false);
@@ -135,9 +162,14 @@ export default function NewPlan() {
   return (
     <View style={styles.fill}>
       <ScreenHeader title="New plan 📋" />
-      <KeyboardAvoidingView style={styles.fill} behavior="padding">
+      {/* Keeps Post above the keyboard (on an iPhone by the keyboard's own height, without the home-bar space the
+          footer already keeps). */}
+      <KeyboardSafeView style={styles.fill} bottomInset={insets.bottom} androidBehavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-          <View style={styles.group}>
+          {/* Faded (and nothing in it reacts) while it can't be changed (after a lost answer). */}
+          <View style={[styles.group, unsure && styles.locked]} pointerEvents={unsure ? 'none' : 'auto'}>
+            {/* The plan is the whole post, so the box grows to about 3 lines as you type (Return still closes the
+                keyboard – the server turns new lines into spaces anyway). */}
             <TextField
               label="What's the plan?"
               value={note}
@@ -145,6 +177,10 @@ export default function NewPlan() {
               editable={!unsure}
               placeholder="Gym at 6? Anyone down for food?"
               maxLength={PLAN_NOTE_MAX}
+              multiline
+              style={styles.noteInput}
+              submitBehavior="blurAndSubmit"
+              hint={note.length >= NOTE_COUNT_FROM ? `${note.length}/${PLAN_NOTE_MAX}` : null}
               returnKeyType="done"
             />
             <View style={styles.chips}>
@@ -152,9 +188,10 @@ export default function NewPlan() {
                 <Pressable
                   key={idea}
                   onPress={() => pickIdea(idea)}
-                  disabled={unsure}
+                  disabled={ideasOff}
                   accessibilityRole="button"
-                  style={[styles.chip, note === idea && styles.chipOn]}>
+                  accessibilityState={{ selected: note === idea, disabled: ideasOff }}
+                  style={[styles.chip, note === idea && styles.chipOn, ideasOff && styles.off]}>
                   <Text style={[styles.chipText, note === idea && styles.chipTextOn]}>{idea}</Text>
                 </Pressable>
               ))}
@@ -162,7 +199,7 @@ export default function NewPlan() {
             <Text style={styles.helper}>Only your friends see it.</Text>
           </View>
 
-          <View style={styles.group}>
+          <View style={[styles.group, unsure && styles.locked]} pointerEvents={unsure ? 'none' : 'auto'}>
             <Text style={styles.label}>When</Text>
             <View style={styles.chips}>
               {choices.map((option) => (
@@ -171,7 +208,7 @@ export default function NewPlan() {
                   disabled={unsure}
                   onPress={() => {
                     Haptics.selectionAsync();
-                    setChoice(option.key);
+                    changeTime(option.key, shownPick);
                   }}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: choice === option.key }}
@@ -183,26 +220,47 @@ export default function NewPlan() {
             {choice === 'pick' ? (
               <View style={styles.picker}>
                 <View style={styles.chips}>
-                  {[false, true].map((tomorrow) => (
-                    <Pressable
-                      key={tomorrow ? 'tomorrow' : 'today'}
-                      disabled={unsure}
-                      onPress={() => setPick({ ...pick, tomorrow })}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: pick.tomorrow === tomorrow }}
-                      style={[styles.chip, pick.tomorrow === tomorrow && styles.chipOn]}>
-                      <Text style={[styles.chipText, pick.tomorrow === tomorrow && styles.chipTextOn]}>{tomorrow ? 'Tomorrow' : 'Today'}</Text>
-                    </Pressable>
-                  ))}
+                  {[false, true].map((tomorrow) => {
+                    // Ticked for the real day (a day that has gone ticks neither).
+                    const on = ahead === (tomorrow ? 1 : 0);
+                    return (
+                      <Pressable
+                        key={tomorrow ? 'tomorrow' : 'today'}
+                        disabled={unsure}
+                        onPress={() => {
+                          Haptics.selectionAsync();
+                          changeTime('pick', { ...shownPick, tomorrow });
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: on }}
+                        style={[styles.chip, on && styles.chipOn]}>
+                        <Text style={[styles.chipText, on && styles.chipTextOn]}>{tomorrow ? 'Tomorrow' : 'Today'}</Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-                <View style={styles.stepper}>
+                {/* Hold − or + to move faster. For screen readers it's one "Time" control: swipe up or down to change
+                    it, and they hear the new time each step. */}
+                <View
+                  style={styles.stepper}
+                  accessible
+                  accessibilityRole="adjustable"
+                  accessibilityLabel="Time"
+                  accessibilityValue={{ text: startsAt ? clockTime(startsAt) : '' }}
+                  accessibilityState={{ disabled: unsure }}
+                  accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+                  onAccessibilityAction={(event) => {
+                    if (unsure) return;
+                    changeTime('pick', stepPick(shownPick, event.nativeEvent.actionName === 'increment' ? 1 : -1));
+                  }}>
                   <IconButton
                     icon="remove"
                     label="15 minutes earlier"
                     size={40}
                     background={colors.card}
                     disabled={unsure}
-                    onPress={() => !unsure && setPick(stepPick(pick, -1))}
+                    repeat
+                    onPress={() => changeTime('pick', stepPick(shownPick, -1))}
                   />
                   <Text style={styles.clock}>{startsAt ? clockTime(startsAt) : ''}</Text>
                   <IconButton
@@ -211,7 +269,8 @@ export default function NewPlan() {
                     size={40}
                     background={colors.card}
                     disabled={unsure}
-                    onPress={() => !unsure && setPick(stepPick(pick, 1))}
+                    repeat
+                    onPress={() => changeTime('pick', stepPick(shownPick, 1))}
                   />
                 </View>
               </View>
@@ -221,7 +280,9 @@ export default function NewPlan() {
           {full ? <Text style={[styles.helper, styles.problem]}>{PLANS_FULL}</Text> : null}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-          {unsure ? <Text style={styles.unsure}>We couldn&apos;t tell if it went through – tap Post to check.</Text> : null}
+          {unsure ? (
+            <Text style={styles.unsure}>📶 Not sure it went through – tap Post plan to check. It won&apos;t post twice.</Text>
+          ) : null}
           <Button
             title="Post plan"
             icon="add-circle"
@@ -230,7 +291,7 @@ export default function NewPlan() {
             onPress={post}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     </View>
   );
 }
@@ -247,6 +308,20 @@ const styles = StyleSheet.create({
   },
   group: {
     gap: space.sm,
+  },
+  // Can't be changed right now (after a lost answer).
+  locked: {
+    opacity: 0.5,
+  },
+  // An idea that would do nothing right now (you typed your own words).
+  off: {
+    opacity: 0.4,
+  },
+  // Starts as one line and grows to about 3 (TextField's own box for many lines is taller).
+  noteInput: {
+    minHeight: 52,
+    maxHeight: 100,
+    paddingTop: 14,
   },
   label: {
     ...font.label,

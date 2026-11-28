@@ -41,6 +41,9 @@ export default function Inbox() {
   const { markSeen, reload: reloadActivity } = activity;
   const [requests, setRequests] = useState<FriendLink[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Pull ups you answered on this visit stay where they are (otherwise the card would jump down the moment you tap,
+  // and the next invite's buttons would slide under your finger). The next visit sorts them as usual.
+  const [keepPlace, setKeepPlace] = useState<Set<string>>(() => new Set());
 
   // Each load gets a number, so an answer that comes in after a newer one is already on screen is left out (it may
   // be from before a change).
@@ -60,6 +63,7 @@ export default function Inbox() {
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
+      setKeepPlace(new Set());
       loadRequests();
       // Opening the Inbox clears Peekaboo's notifications off your lock screen and the number on the app icon.
       clearDeliveredNotifications();
@@ -106,8 +110,9 @@ export default function Inbox() {
     setRefreshing(false);
   }
 
-  // Pull ups you still have to answer first, then by when they start.
-  const owed = (pullUp: PullUp) => (pullUp.sender_id !== userId && myAnswer(pullUp, userId) === 'waiting' ? 0 : 1);
+  // Pull ups you still have to answer first, then by when they start. One you just answered here keeps its place.
+  const owed = (pullUp: PullUp) =>
+    keepPlace.has(pullUp.id) || (pullUp.sender_id !== userId && myAnswer(pullUp, userId) === 'waiting') ? 0 : 1;
   const pullUps = [...pull.list].sort((a, b) => owed(a) - owed(b) || Date.parse(a.starts_at) - Date.parse(b.starts_at));
   const nothing = pullUps.length === 0 && hitUps.length === 0 && (requests ?? []).length === 0 && activity.items.length === 0;
 
@@ -132,7 +137,12 @@ export default function Inbox() {
         {pullUps.length > 0 ? (
           <Section title="Pull ups 📍">
             {pullUps.map((pullUp) => (
-              <PullUpCard key={pullUp.id} pullUp={pullUp} me={userId} />
+              <PullUpCard
+                key={pullUp.id}
+                pullUp={pullUp}
+                me={userId}
+                onAnswering={() => setKeepPlace((current) => new Set(current).add(pullUp.id))}
+              />
             ))}
           </Section>
         ) : null}

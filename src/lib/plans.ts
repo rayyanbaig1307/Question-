@@ -11,7 +11,7 @@ import type { Plan, PlanJoin, Profile } from './types';
 
 // The time helpers this file shares with Pull up (only the phone's own clock – nothing from the Pull up server part),
 // so the Plans screens can take everything from this one file.
-export { clockTime, defaultPick, stepPick, whenLabel, startsIn, PICK_STEP_MINUTES } from './pullUp';
+export { clockTime, defaultPick, stepPick, whenLabel, startsIn, startOfLocalDay, pickDaysAhead, PICK_STEP_MINUTES } from './pullUp';
 export type { TimePick } from './pullUp';
 
 // ---------------------------------------------------------------------------
@@ -58,8 +58,11 @@ const LISTEN_REFRESH_MS = 60_000;
 const CHANGE_WAIT_MS = 800;
 // How often "in 25m" counts down, and plans that are over drop off.
 const TICK_MS = 30_000;
-// At most this many plans are loaded (soonest to disappear first).
+// At most this many of your friends' plans are loaded: the newest first, so a plan someone just posted is never the one
+// left out. Your own plans are loaded on their own (the server allows 3 up at once; a few more here just in case), so
+// a long list of friends' plans can never push yours out.
 const MOST_PLANS = 200;
+const MY_PLANS_MAX = 10;
 
 // Exactly what the app reads. The "who's in" table links plans and profiles, so every link is named (otherwise the
 // server can't tell which one is meant).
@@ -94,6 +97,9 @@ const tapping = new Map<string, { joining: boolean; at: string; person: Profile 
 const deleting = new Set<string>();
 // The Home 📋 dot: friends' plans posted after this one count as new. Only kept while the app is open.
 let seenAt = 0;
+// Plans opened on their own screen that weren't in the list (with more than 200 friends' plans up): every load asks
+// for them by id too, until they're over.
+const opened = new Set<string>();
 let loadedAt = 0;
 let loading: Promise<boolean> | null = null;
 // Live updates waiting to make their one load.
@@ -147,6 +153,7 @@ function startOver(me: string) {
   base = [];
   tapping.clear();
   deleting.clear();
+  opened.clear();
   seenAt = 0;
   loadedAt = 0;
   loading = null;
@@ -165,20 +172,30 @@ export function serverHasNoPlans(error: { code?: string } | null | undefined, st
 }
 
 // Every plan you may see right now (yours, and your friends'), the soonest to disappear first – or null when this
-// server has no Plans. The server never sends one that is over. Someone you can't see any more (for example they
-// blocked you) comes back without a profile, and is left out.
-export async function fetchPlans(): Promise<Plan[] | null> {
-  const { data, error, status } = await supabase
-    .from('plans')
-    .select(PLAN_COLUMNS)
-    .order('expires_at', { ascending: true })
-    .limit(MOST_PLANS);
-  if (error) {
+// server has no Plans. Three asks at once: your friends' plans (the newest 200), your own (always all of them), and
+// `extra` (plans asked for by id, see findPlan). The server never sends one that is over. Someone you can't see any
+// more (for example they blocked you) comes back without a profile, and is left out.
+export async function fetchPlans(me: string, extra: string[] = []): Promise<Plan[] | null> {
+  const asks = [
+    supabase.from('plans').select(PLAN_COLUMNS).neq('user_id', me).order('created_at', { ascending: false }).limit(MOST_PLANS),
+    supabase.from('plans').select(PLAN_COLUMNS).eq('user_id', me).order('expires_at', { ascending: true }).limit(MY_PLANS_MAX),
+  ];
+  if (extra.length > 0) asks.push(supabase.from('plans').select(PLAN_COLUMNS).in('id', extra).limit(extra.length));
+  const answers = await Promise.all(asks);
+  for (const { error, status } of answers) {
+    if (!error) continue;
     if (serverHasNoPlans(error, status)) return null;
     throw error;
   }
-  return ((data ?? []) as unknown as Plan[])
-    .filter((plan) => plan && plan.id && plan.poster)
+  // Each plan once (one of yours, or one asked for by id, can be in two of the answers).
+  const byId = new Map<string, Plan>();
+  for (const { data } of answers) {
+    for (const plan of (data ?? []) as unknown as Plan[]) {
+      if (plan && plan.id && plan.poster && !byId.has(plan.id)) byId.set(plan.id, plan);
+    }
+  }
+  return [...byId.values()]
+    .sort((a, b) => Date.parse(a.expires_at) - Date.parse(b.expires_at))
     .map((plan) => ({ ...plan, joins: (plan.joins ?? []).filter((join) => join && join.person) }));
 }
 
@@ -191,11 +208,16 @@ export function refreshPlans(me: string, force = false): Promise<boolean> {
   if (!force && Date.now() - loadedAt < REFRESH_EVERY_MS) return Promise.resolve(true);
   if (loading && !force) return loading;
   const ticket = ++requests;
-  const request: Promise<boolean> = fetchPlans()
+  const extra = [...opened];
+  const request: Promise<boolean> = fetchPlans(me, extra)
     .then((rows) => {
       // Dropped if the account changed meanwhile.
       if (state.owner !== me) return false;
       loadedAt = Date.now();
+      // A plan asked for by id that didn't come back is over (or not yours to see any more): no need to ask again.
+      for (const id of extra) {
+        if (!rows?.some((plan) => plan.id === id)) opened.delete(id);
+      }
       // An older answer than what's on screen (or than a change you just made): left out.
       if (ticket < shownTicket) return true;
       shownTicket = ticket;
@@ -212,6 +234,16 @@ export function refreshPlans(me: string, force = false): Promise<boolean> {
     });
   loading = request;
   return request;
+}
+
+// A plan's own screen, for a plan that isn't in the list (just opened from a notification, or more than 200 friends'
+// plans are up): loads again, this time asking for that plan by id too (and with every load after this, until it's
+// over). Gives back whether the server answered – then, if it still isn't in the list, it's over.
+export function findPlan(me: string, id: string): Promise<boolean> {
+  if (!me || !id) return Promise.resolve(false);
+  if (state.owner !== me) startOver(me);
+  opened.add(id);
+  return refreshPlans(me, true);
 }
 
 // A live update about a plan (posted, someone in or out, deleted). A removed row only carries its random id, so one
@@ -552,9 +584,10 @@ export function planTimeChoices(now: Date = new Date()): { key: PlanTimeChoice; 
   return choices;
 }
 
-// When a choice is (null: no set time).
-export function planStartsAt(choice: PlanTimeChoice, pick: TimePick, now: Date = new Date()): Date | null {
-  return choice === 'none' ? null : startsAtFor(choice, pick, now);
+// When a choice is (null: no set time). "Tonight" and "Pick a time" are counted from `day`, the day they were picked on
+// (see startsAtFor in src/lib/pullUp.ts).
+export function planStartsAt(choice: PlanTimeChoice, pick: TimePick, now: Date = new Date(), day: Date = now): Date | null {
+  return choice === 'none' ? null : startsAtFor(choice, pick, now, day);
 }
 
 // Why a time can't be posted: 'soon' (less than about 6 minutes away, or it has passed – the server needs 5), 'far'
@@ -586,14 +619,10 @@ export function planTimeLine(plan: Plan, now: Date = new Date()): string {
   return '⏰ Starting now';
 }
 
-// When it disappears: "⌛ Disappears today at 6:00 PM" or "tomorrow at 8:00 AM" (at its time, with the day, so a plan
-// for tomorrow morning doesn't look like it goes this morning), or "⌛ Disappears in 22h" / "in 40m" (no set time).
+// When it disappears: "⌛ Disappears when it starts" (a plan with a time goes at that time, and the line above already
+// says the time), or "⌛ Disappears in 22h" / "in 40m" (no set time).
 export function planGoneLine(plan: Plan, now: Date = new Date()): string {
-  if (plan.starts_at) {
-    const when = whenLabel(plan.expires_at, now);
-    if (when === 'Now') return '⌛ Disappears now';
-    return `⌛ Disappears ${when.replace(/^Today /, 'today ').replace(/^Tomorrow /, 'tomorrow ')}`;
-  }
+  if (plan.starts_at) return '⌛ Disappears when it starts';
   const minutes = Math.max(1, Math.ceil((Date.parse(plan.expires_at) - now.getTime()) / MINUTE_MS));
   return minutes < 60 ? `⌛ Disappears in ${minutes}m` : `⌛ Disappears in ${Math.floor(minutes / 60)}h`;
 }

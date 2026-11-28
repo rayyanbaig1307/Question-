@@ -97,12 +97,40 @@ test('Friends: a friend who is down now is first in My friends with the green li
       ['dan', null],
       ['fay', null], // Waiting for them
     ]);
-    // The toggle row is there (with its switch), and the list listens for changes while it's open.
+    // The toggle row is there (with its switch) and says how many friends in the list are down, and the list listens
+    // for changes while it's open.
     assert.equal(tree.root.findAllByType('Switch').length, 1);
+    assert.ok(textOf(tree.toJSON()).includes('1 friend is down right now – you too?'));
     assert.deepEqual(down.calls.listen, [ALICE]);
     assert.equal(down.calls.stops, 0);
   } finally { await unmount(tree); }
   assert.equal(down.calls.stops, 1, 'leaving the screen stops listening');
+});
+
+test('Friends: with no friends yet (only requests), there is no Down now row – nobody would see it', async () => {
+  const component = realDownNow(downNowMock());
+  const screen = loadScreen('src/app/(app)/friends.tsx', {
+    'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
+    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/DownNow': component.exports,
+    '@/lib/friends': {
+      fetchMyFriendLinks: async () => [link('l4', 'eve', ALICE, 'pending'), link('l5', ALICE, 'fay', 'pending')],
+      otherPerson: (l, me) => (l.requester_id === me ? l.addressee : l.requester),
+      relationFrom: () => ({ kind: 'friends' }),
+      searchUsers: async () => [],
+      friendsChanged() {},
+    },
+    '@/lib/invite': { inviteFriends() {} },
+    '@/lib/downNow': downNowMock(),
+    '@/lib/supabase': { supabase: { channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {} } },
+  });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(rows(tree), [['eve', null], ['fay', null]]);
+    assert.equal(tree.root.findAllByType('Switch').length, 0);
+    assert.ok(!textOf(tree.toJSON()).includes('Free right now?'));
+  } finally { await unmount(tree); }
 });
 
 test('Friends: a server without Down now shows no row and no green lines, in the same order as before', async () => {
@@ -119,7 +147,10 @@ test('Friends: a server without Down now shows no row and no green lines, in the
 // The toggle row and the Home button (the real DownNow.tsx)
 // ---------------------------------------------------------------------------
 
-test('the row: off says "Free right now?"; tapping turns it on for alice and says so', async () => {
+const ON_TOAST = "🟢 You're down for the next hour! Tap again to turn it off.";
+const rowOf = (tree) => tree.root.findAllByType('Pressable')[0];
+
+test('the row: off says "Free right now?"; tapping turns it on for alice and says how to turn it off', async () => {
   const down = downNowMock();
   const screen = realDownNow(down);
   const tree = await renderElement(React.createElement(screen.exports.DownNowRow));
@@ -130,12 +161,40 @@ test('the row: off says "Free right now?"; tapping turns it on for alice and say
     assert.ok(text.includes("Tell your friends you're free for the next hour."));
     const toggle = tree.root.findByType('Switch');
     assert.equal(toggle.props.value, false);
-    assert.equal(toggle.props.accessibilityLabel, 'Down now');
+    // For screen readers the whole row is the switch: it starts with the words on screen (so Voice Control's "Tap
+    // Free right now" works), and the little switch inside is hidden from them so it isn't read twice.
+    const row = rowOf(tree);
+    assert.equal(row.props.accessibilityRole, 'switch');
+    assert.deepEqual(plain(row.props.accessibilityState), { checked: false, disabled: false });
+    assert.equal(row.props.accessibilityLabel, "Free right now? Tell your friends you're free for the next hour.");
+    assert.equal(toggle.props.accessible, false);
+    assert.equal(toggle.props.importantForAccessibility, 'no-hide-descendants');
+    assert.equal(toggle.props.accessibilityElementsHidden, true);
     await act(() => toggle.props.onValueChange(true));
     assert.deepEqual(down.calls.set, [[ALICE, true]]);
-    assert.deepEqual(screen.calls.toasts, [["🟢 You're down now! Your friends can see it for 1 hour."]]);
+    assert.deepEqual(screen.calls.toasts, [[ON_TOAST]]);
     assert.deepEqual(screen.calls.alerts, []);
   } finally { await unmount(tree); }
+});
+
+test('the row on My friends says how many friends are down too (and the plain one on the map has no box)', async () => {
+  const screen = realDownNow(downNowMock());
+  const styles = screen.getBinding('styles');
+  for (const [friendsDown, words] of [[1, '1 friend is down right now – you too?'], [3, '3 friends are down right now – you too?'], [0, "Tell your friends you're free for the next hour."]]) {
+    const tree = await renderElement(React.createElement(screen.exports.DownNowRow, { friendsDown }));
+    try {
+      assert.ok(textOf(tree.toJSON()).includes(words), words);
+      assert.equal(rowOf(tree).props.accessibilityLabel, `Free right now? ${words}`);
+      assert.ok(!rowOf(tree).props.style.includes(styles.rowPlain));
+    } finally { await unmount(tree); }
+  }
+  const map = await renderElement(React.createElement(screen.exports.DownNowRow, { plain: true }));
+  try {
+    assert.ok(rowOf(map).props.style.includes(styles.rowPlain), 'no box of its own');
+    assert.deepEqual(plain(styles.rowPlain), { backgroundColor: 'transparent', padding: 0 });
+    const title = map.root.findAllByType('Text').find((node) => textOf(node) === 'Free right now?');
+    assert.equal(title.props.numberOfLines, 1, 'one line, so the card stays small');
+  } finally { await unmount(map); }
 });
 
 test('the row: on says how long is left; tapping the row turns it off', async () => {
@@ -146,34 +205,45 @@ test('the row: on says how long is left; tapping the row turns it off', async ()
     const text = textOf(tree.toJSON());
     assert.ok(text.includes('🟢'));
     assert.ok(text.includes("You're down now"));
-    assert.ok(text.includes('Your friends can see it · 45m left'));
+    // "45m left" is kept together with a no-break space, so "left" never wraps onto a line of its own.
+    assert.ok(text.includes("Friends can see you're free · 45m\u00a0left"));
     assert.equal(tree.root.findByType('Switch').props.value, true);
-    await act(() => tree.root.findAllByType('Pressable')[0].props.onPress());
+    assert.equal(rowOf(tree).props.accessibilityLabel, "You're down now, 45m left");
+    assert.deepEqual(plain(rowOf(tree).props.accessibilityState), { checked: true, disabled: false });
+    await act(() => rowOf(tree).props.onPress());
     assert.deepEqual(down.calls.set, [[ALICE, false]]);
     assert.deepEqual(screen.calls.toasts, [['👋 Down now is off']]);
   } finally { await unmount(tree); }
 });
 
-test('the row on the map in ghost mode says friends only see it in their friends list', async () => {
+test('the row on the map in ghost mode says friends only see it in their list', async () => {
   const down = downNowMock({ mine: new Date(Date.now() + 45 * 60_000 + 20_000).toISOString() });
   const screen = realDownNow(down);
   const tree = await renderElement(React.createElement(screen.exports.DownNowRow, { hiddenOnMap: true }));
   try {
-    assert.ok(textOf(tree.toJSON()).includes("You're hidden on the map, so friends see it in their friends list · 45m left"));
+    assert.ok(textOf(tree.toJSON()).includes('Friends see it in their list, not on the map · 45m\u00a0left'));
   } finally { await unmount(tree); }
 });
 
-test('a "no" from the server shows "Could not change it" with the reason, and no toast', async () => {
+test('a "no" from the server says what couldn\'t be done ("Could not turn on Down now") with the reason, and no toast', async () => {
   const limit = "You've turned on Down now a lot this hour – try again a bit later.";
   const down = downNowMock({ setDownNow: async () => { throw new Error(limit); } });
   const screen = realDownNow(down);
   const tree = await renderElement(React.createElement(screen.exports.DownNowRow));
   try {
     await act(() => tree.root.findByType('Switch').props.onValueChange(true));
-    assert.deepEqual(screen.calls.alerts, [['Could not change it', limit]]);
+    assert.deepEqual(screen.calls.alerts, [['Could not turn on Down now', limit]]);
     assert.deepEqual(screen.calls.toasts, []);
     assert.equal(tree.root.findByType('Switch').props.disabled, false, 'ready for another try');
   } finally { await unmount(tree); }
+  // Turning it off: "Could not turn off Down now".
+  const on = downNowMock({ mine: UNTIL, setDownNow: async () => { throw new Error('No signal'); } });
+  const onScreen = realDownNow(on);
+  const onTree = await renderElement(React.createElement(onScreen.exports.DownNowRow));
+  try {
+    await act(() => onTree.root.findByType('Switch').props.onValueChange(false));
+    assert.deepEqual(onScreen.calls.alerts, [['Could not turn off Down now', 'No signal']]);
+  } finally { await unmount(onTree); }
 });
 
 test('a quick double tap only asks once, and the switch waits while it works', async () => {
@@ -206,30 +276,40 @@ test('without Down now on the server, the row and the Home button show nothing',
   }
 });
 
-test('the Home button: 🙋, a green ring and dot when on, and one tap turns it on or off', async () => {
+test('the Home button: 🙋, a green ring and the time left when on, and one tap turns it on or off', async () => {
   const off = downNowMock();
   const offScreen = realDownNow(off);
   let tree = await renderElement(React.createElement(offScreen.exports.DownNowButton));
   try {
-    const button = tree.root.findByProps({ accessibilityRole: 'button' });
-    assert.equal(button.props.accessibilityLabel, "Down now. Tap to tell your friends you're free.");
+    const button = tree.root.findByProps({ accessibilityRole: 'switch' });
+    assert.equal(button.props.accessibilityLabel, 'Down now');
+    assert.equal(button.props.accessibilityHint, "Tells your friends you're free for the next hour");
     assert.deepEqual(plain(button.props.accessibilityState), { checked: false });
     assert.ok(textOf(tree.toJSON()).includes('🙋'));
+    // The emoji is an icon in a 40pt circle: it never grows with the phone's text size.
+    assert.equal(tree.root.findAllByType('Text').find((node) => textOf(node) === '🙋').props.allowFontScaling, false);
     await act(() => button.props.onPress());
     assert.deepEqual(off.calls.set, [[ALICE, true]]);
-    assert.deepEqual(offScreen.calls.toasts, [["🟢 You're down now! Your friends can see it for 1 hour."]]);
+    assert.deepEqual(offScreen.calls.toasts, [[ON_TOAST]]);
   } finally { await unmount(tree); }
 
   const on = downNowMock({ mine: new Date(Date.now() + 45 * 60_000 + 20_000).toISOString() });
   const onScreen = realDownNow(on);
   tree = await renderElement(React.createElement(onScreen.exports.DownNowButton));
   try {
-    const button = tree.root.findByProps({ accessibilityRole: 'button' });
-    assert.equal(button.props.accessibilityLabel, "You're down now, 45m left. Tap to turn it off.");
+    const button = tree.root.findByProps({ accessibilityRole: 'switch' });
+    assert.equal(button.props.accessibilityLabel, 'Down now, 45m left');
+    assert.equal(button.props.accessibilityHint, 'Turns it off');
     assert.deepEqual(plain(button.props.accessibilityState), { checked: true });
     const styles = onScreen.getBinding('styles');
     assert.ok(button.props.style.includes(styles.buttonOn), 'green ring');
-    assert.equal(tree.root.findAll((node) => node.type === 'View' && node.props.style === styles.dot).length, 1, 'green dot');
+    // A green pill with the time left ("45m", black words), not a dot like 📋's "something new".
+    const pill = tree.root.findAll((node) => node.type === 'View' && node.props.style === styles.timeBadge);
+    assert.equal(pill.length, 1, 'the time pill');
+    const pillText = pill[0].findByType('Text');
+    assert.equal(textOf(pillText), '45m');
+    assert.equal(pillText.props.allowFontScaling, false);
+    assert.equal(styles.timeBadgeText.color, onScreen.modules['@/theme'].colors.black);
     await act(() => button.props.onPress());
     assert.deepEqual(on.calls.set, [[ALICE, false]]);
     assert.deepEqual(onScreen.calls.toasts, [['👋 Down now is off']]);
@@ -367,8 +447,17 @@ test('the map: a friend who is down gets a green ring and "🟢 Down · …"; a 
       ['map-alice-n', [['postgres_changes', { event: '*', schema: 'public', table: 'locations' }]]],
     ]);
     assert.deepEqual(down.calls.listen, [ALICE]);
-    // The toggle row sits in the bottom card; sharing is on, so it isn't the ghost-mode wording.
-    assert.equal(tree.root.findByType('DownNowRow').props.hiddenOnMap, false);
+    // The toggle row sits in the bottom card, without a box of its own (like the row under it); sharing is on, so it
+    // isn't the ghost-mode wording. The map has no friends count for it (the title pill counts who's on the map).
+    const row = tree.root.findByType('DownNowRow');
+    assert.equal(row.props.hiddenOnMap, false);
+    assert.equal(row.props.plain, true);
+    assert.equal(row.props.friendsDown, undefined);
+    // The title pill and the name tags are always dark, so their words are white in every theme (also Light).
+    const styles = screen.getBinding('styles');
+    assert.equal(styles.title.color, 'white');
+    assert.equal(styles.subtitle.color, 'white');
+    assert.equal(styles.labelTime.color, 'white');
   } finally { await unmount(tree); }
   assert.equal(down.calls.stops, 1);
 });
@@ -435,20 +524,37 @@ test('the map: zooming to fit everyone leaves room for the card at the bottom (a
   } finally { await unmount(smallTree); }
 });
 
-test('the web map lists who is down (read only) and loads it each time it opens', async () => {
-  const down = downNowMock({ friends: { bob: UNTIL } });
+test('the web map lists who is down first (read only), counts them, and loads it each time it opens', async () => {
+  // Dan and Bob are down; Cara and Eve aren't. Down friends go first, each keeping its place otherwise.
+  const down = downNowMock({ friends: { bob: UNTIL, dan: UNTIL } });
   const screen = loadScreen('src/app/(app)/map.web.tsx', {
     'expo-router': { router: { back() {}, push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
     '@/components/IconButton': { IconButton: host('IconButton') },
     '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
     '@/lib/downNow': down,
-    '@/lib/location': { fetchMapLocations: async () => [spot('bob'), spot('cara')] },
+    '@/lib/location': { fetchMapLocations: async () => [spot('cara'), spot('bob'), spot('eve'), spot('dan')] },
     '@/lib/time': { timeAgo: () => '2m' },
+    '@/theme': namedTheme,
   });
   const tree = await renderScreen(screen);
   try {
-    const rowsShown = tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityRole === 'button').map((row) => row.findAllByType('Text').map((t) => textOf(t)));
-    assert.deepEqual(rowsShown, [['BOB', '2m', '🟢 Down now · 45m left'], ['CARA', '2m']]);
+    const friendRows = tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityRole === 'button');
+    const rowsShown = friendRows.map((row) => row.findAllByType('Text').map((t) => textOf(t)));
+    assert.deepEqual(rowsShown, [
+      ['BOB', '2m', '🟢 Down now · 45m left'],
+      ['DAN', '2m', '🟢 Down now · 45m left'],
+      ['CARA', '2m'],
+      ['EVE', '2m'],
+    ]);
+    // Screen readers hear it too.
+    assert.deepEqual(friendRows.map((row) => row.props.accessibilityLabel), [
+      'BOB, seen 2m, Down now · 45m left', 'DAN, seen 2m, Down now · 45m left', 'CARA, seen 2m', 'EVE, seen 2m',
+    ]);
+    assert.ok(textOf(tree.toJSON()).includes('4 friends sharing · 2 down now'));
+    const styles = screen.getBinding('styles');
+    assert.equal(styles.title.color, 'white');
+    assert.equal(styles.subtitle.color, 'white');
+    assert.equal(styles.rowDown.color, 'greenText');
     assert.deepEqual(down.calls.refresh, [[ALICE, true]]);
     assert.equal(tree.root.findAllByType('Switch').length, 0, 'no switch on the web');
   } finally { await unmount(tree); }
@@ -458,16 +564,32 @@ test('the web map lists who is down (read only) and loads it each time it opens'
 // PersonRow's status line and PageHeader's right side
 // ---------------------------------------------------------------------------
 
-test('PersonRow shows a status line only when given one', async () => {
-  const screen = loadScreen('src/components/PersonRow.tsx', { '@/components/PlusBadge': { PlusBadge: host('PlusBadge') } });
+test('PersonRow shows a status line only when given one, and screen readers hear it too', async () => {
+  const screen = loadScreen('src/components/PersonRow.tsx', { '@/components/PlusBadge': { PlusBadge: host('PlusBadge') }, '@/theme': namedTheme });
   const withStatus = await renderElement(React.createElement(screen.exports.PersonRow, { person: person('bob'), status: '🟢 Down now · 45m left' }));
   const line = withStatus.root.findAllByType('Text').find((node) => textOf(node) === '🟢 Down now · 45m left');
   assert.ok(line, 'the status line is there');
   assert.equal(line.props.numberOfLines, 1);
+  // The darker green for words (easy to read on the pale Light cards).
+  assert.equal(line.props.style.color, 'greenText');
+  // The label replaces the words inside for screen readers, so it says the status too.
+  const open = (tree) => tree.root.findAll((node) => node.type === 'Pressable')[0];
+  assert.equal(open(withStatus).props.accessibilityLabel, 'Open @bob. Down now · 45m left');
   await unmount(withStatus);
   const without = await renderElement(React.createElement(screen.exports.PersonRow, { person: person('bob') }));
   assert.deepEqual(without.root.findAllByType('Text').map((node) => textOf(node)), ['BOB', '@bob']);
+  assert.equal(open(without).props.accessibilityLabel, 'Open @bob');
   await unmount(without);
+});
+
+test('Light theme: the green for words is dark enough to read on the cards; Dark keeps its bright green', () => {
+  const source = readSource('src/theme.ts');
+  assert.match(source, /const dark = \{[\s\S]*?greenText: '#3DDC97'/);
+  assert.match(source, /const light: typeof dark = \{[\s\S]*?greenText: '#0B7A53'/);
+  // The status lines use it (My friends, the web map, the Pull up invite list).
+  for (const file of ['src/components/PersonRow.tsx', 'src/app/(app)/map.web.tsx', 'src/app/(app)/pull-up/new.tsx']) {
+    assert.match(readSource(file), /color: colors\.greenText/, file);
+  }
 });
 
 test('PageHeader shows what the page puts on the right', async () => {

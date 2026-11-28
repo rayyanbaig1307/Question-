@@ -54,7 +54,7 @@ export default function PlansScreen() {
   if (plans.checked && !plans.available) {
     return (
       <View style={styles.fill}>
-        <ScreenHeader title="Plans 📋" />
+        <ScreenHeader title="Plans board 📋" />
         <EmptyState emoji="📋" title="Plans aren't here yet" message="Check back soon!" />
       </View>
     );
@@ -63,7 +63,7 @@ export default function PlansScreen() {
   if (!plans.checked) {
     return (
       <View style={styles.fill}>
-        <ScreenHeader title="Plans 📋" />
+        <ScreenHeader title="Plans board 📋" />
         {lookup === 'failed' ? (
           <EmptyState emoji="📶" title="Couldn't load plans" message="Check your connection and try again.">
             <Button title="Try again" icon="refresh" onPress={() => setLookup('none')} />
@@ -88,7 +88,7 @@ export default function PlansScreen() {
 
   return (
     <View style={styles.fill}>
-      <ScreenHeader title="Plans 📋" />
+      <ScreenHeader title="Plans board 📋" />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}>
@@ -96,13 +96,13 @@ export default function PlansScreen() {
           style={styles.prompt}
           onPress={post}
           accessibilityRole="button"
-          accessibilityLabel={full ? `You have ${PLANS_OPEN_MAX} plans up. Delete one to post another.` : "What's the plan? Post a plan."}>
+          accessibilityLabel={full ? `You have ${PLANS_OPEN_MAX} plans up. Open one to delete it.` : "What's the plan? Post a plan."}>
           <Text style={styles.promptEmoji}>💭</Text>
           <View style={styles.promptText}>
             <Text style={styles.promptTitle}>What&apos;s the plan?</Text>
             <Text style={styles.promptSubtitle}>
               {full
-                ? `You have ${PLANS_OPEN_MAX} plans up – delete one to post another.`
+                ? `You have ${PLANS_OPEN_MAX} plans up – open one to delete it.`
                 : "Gym at 6? Anyone down for food? Post it and see who's in."}
             </Text>
           </View>
@@ -112,7 +112,10 @@ export default function PlansScreen() {
         </Pressable>
 
         {empty ? (
-          <EmptyState emoji="🦗" title="No plans right now" message="Post one and see who's in!" />
+          // Nobody's plans at all: post one, or get more friends to see it.
+          <EmptyState emoji="🦗" title="No plans right now" message="Post one, or invite friends so they see your plans!">
+            <Button title="Invite friends" icon="paper-plane" variant="secondary" onPress={() => router.push('/invite')} />
+          </EmptyState>
         ) : (
           <>
             {plans.mine.length > 0 ? (
@@ -128,7 +131,7 @@ export default function PlansScreen() {
               {plans.friends.length > 0 ? (
                 plans.friends.map((plan) => <PlanCard key={plan.id} plan={plan} me={userId} />)
               ) : (
-                <Text style={styles.none}>No plans from friends right now. Post one and see who&apos;s in!</Text>
+                <Text style={styles.none}>Nothing from your friends yet – their plans show up here.</Text>
               )}
             </View>
           </>

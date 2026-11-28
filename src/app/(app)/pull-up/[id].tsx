@@ -177,7 +177,10 @@ export default function PullUpScreen() {
         <Section title="Coming" total={current.going_count} people={people.going} hidden={people.hiddenGoing} me={userId} showTimes={mine} />
         <Section title="Can't make it" total={current.cant_count} people={people.cant} hidden={people.hiddenCant} me={userId} showTimes={mine} />
         <Section title="Haven't answered" total={waitingTotal} people={people.waiting} hidden={people.hiddenWaiting} me={userId} showTimes={false} />
-        {mine ? null : <Text style={styles.footnote}>You only see the names of people who are your friends.</Text>}
+        {/* Only when some names are hidden (it explains the "+ 2 more" rows). */}
+        {mine || people.hiddenGoing + people.hiddenCant + people.hiddenWaiting === 0 ? null : (
+          <Text style={styles.footnote}>You only see the names of people who are your friends.</Text>
+        )}
       </ScrollView>
     </View>
   );
@@ -199,6 +202,8 @@ function Section({ title, total, people, hidden, me, showTimes }: {
       {people.map((invitee) => {
         const isMe = invitee.user_id === me;
         const name = isMe ? 'You' : personName(invitee.person);
+        // "20m ago" (a bare "20m" here could read like "in 20 minutes").
+        const ago = invitee.answered_at ? timeAgo(invitee.answered_at) : null;
         return (
           <Pressable
             key={invitee.id}
@@ -211,12 +216,12 @@ function Section({ title, total, people, hidden, me, showTimes }: {
             <Text style={styles.personName} numberOfLines={1}>
               {name}
             </Text>
-            {showTimes && invitee.answered_at ? <Text style={styles.personTime}>{timeAgo(invitee.answered_at)}</Text> : null}
+            {showTimes && ago ? <Text style={styles.personTime}>{ago === 'now' ? 'just now' : `${ago} ago`}</Text> : null}
           </Pressable>
         );
       })}
       {hidden > 0 ? (
-        <View style={styles.person}>
+        <View style={styles.person} accessible accessibilityLabel={`${hidden} more ${hidden === 1 ? 'person' : 'people'}`}>
           <View style={styles.more}>
             <Text style={styles.moreText}>👤</Text>
           </View>

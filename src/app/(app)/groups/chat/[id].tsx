@@ -7,12 +7,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   FlatList,
   Modal,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -95,6 +97,8 @@ import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 // How often to check who has read the chat (for "Seen by …") while it's open. The group Guess Whos are checked
 // again at the same time (for the guess counts, and to hide ones that have ended).
 const READS_EVERY_MS = 15_000;
+// 📊 How long to wait after a live update for a poll before checking your own vote on it.
+const MY_POLL_VOTE_WAIT_MS = 1000;
 
 // One row of the chat: a message, or a group Guess Who 🕵️. A Guess Who is not a message: it has no sender on
 // it, so it never joins a run of someone's messages and has no reply, pin, reactions or "See profile".
@@ -189,6 +193,9 @@ export default function GroupChat() {
   // on this phone (so after the first chat it's there from the start and doesn't jump in later); before any answer it
   // stays hidden, so a server without polls (or with them switched off) never shows it.
   const [pollsReady, setPollsReady] = useState(() => pollsLastKnown() === true);
+  // A narrow screen (an iPhone SE or mini with bigger text, small Androids): the 📊 🚩 😊 buttons in the message box are
+  // a little smaller, so "Message…" still fits on one line.
+  const compact = useWindowDimensions().width < 360;
   const [pollOpen, setPollOpen] = useState(false);
   // When you joined this group: only people who were in it when a proof was posted can vote on that proof.
   // null until it's loaded (or if it can't be): then the buttons show and the server decides. It is read again
@@ -331,12 +338,54 @@ export default function GroupChat() {
       .catch(() => {});
   }, [groupId, userId, clearTyping, refreshJoin, loadGuesses]);
 
+  // 📊 Your own vote on one poll, asked again: only ever your own vote, never anyone else's. Used when a live update
+  // for that poll comes in (you may have voted on your other phone or tablet – otherwise the ✓ here would be old, and
+  // tapping it would take back the vote you really have) and when a vote is refused. An answer that set off before
+  // your latest vote (or before a reload of the chat) is dropped.
+  const askMyPollVote = useCallback(
+    (pollId: string) => {
+      const asked = pollVotesRequest.current;
+      fetchMyPollVotes(userId, [pollId])
+        .then((votes) => {
+          if (!votes || asked !== pollVotesRequest.current) return;
+          setMyPollVotes((current) => {
+            const next = new Map(current);
+            const choice = votes.get(pollId);
+            if (choice === undefined) next.delete(pollId);
+            else next.set(pollId, choice);
+            return next;
+          });
+        })
+        .catch(() => {});
+    },
+    [userId],
+  );
+  // After a live update it waits about a second, so a poll lots of people are voting on makes one ask, not one for
+  // every vote.
+  const pollChecks = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const checkMyPollVoteSoon = useCallback(
+    (pollId: string) => {
+      if (pollChecks.current.has(pollId)) return;
+      pollChecks.current.set(
+        pollId,
+        setTimeout(() => {
+          pollChecks.current.delete(pollId);
+          askMyPollVote(pollId);
+        }, MY_POLL_VOTE_WAIT_MS),
+      );
+    },
+    [askMyPollVote],
+  );
+
   // Live changes: a vote changed a proof's or a poll's totals (or a poll was closed) → just those change; anything
   // else → load again.
   const onChatChange = useCallback(
     (change: GroupChatChange) => {
       const row = change.message;
       if (change.event === 'UPDATE' && row.id) {
+        // 📊 A poll's totals changed: check your own vote on it too (in a moment). (Every message's live update has a
+        // poll_counts field; only a poll's has totals in it.)
+        if (pollCountsOf(row.poll_counts) !== null) checkMyPollVoteSoon(row.id);
         totalsChanges.current.set(row.id, (totalsChanges.current.get(row.id) ?? 0) + 1);
         setMessages(
           (current) =>
@@ -361,7 +410,7 @@ export default function GroupChat() {
       }
       load();
     },
-    [load],
+    [load, checkMyPollVoteSoon],
   );
 
   useFocusEffect(
@@ -404,10 +453,26 @@ export default function GroupChat() {
         stopGroup();
         stopGuesses();
         clearInterval(readsTimer);
+        pollChecks.current.forEach((timer) => clearTimeout(timer));
+        pollChecks.current.clear();
         // Only if another screen hasn't taken over already.
         if (getVisibleScope() === `group:${groupId}`) setVisibleScope(null);
       };
     }, [groupId, load, onChatChange, loadGuesses, moveClock]),
+  );
+
+  // Back in the app with this chat still open (after the phone was locked, or another app): load it again. Live
+  // updates that came while the phone was asleep are lost, so without this the messages, the poll totals and a poll
+  // that was closed meanwhile would stay old until something else changed.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = AppState.addEventListener('change', (next) => {
+        if (next !== 'active') return;
+        moveClock();
+        load();
+      });
+      return () => subscription.remove();
+    }, [load, moveClock]),
   );
 
   // A send that's in: its real message takes the bubble's place (no reload needed).
@@ -645,7 +710,9 @@ export default function GroupChat() {
       showToast(`Vote not saved – ${friendlyError(error)}`);
       // Closed, deleted or not yours to see any more (a live update was missed, e.g. while the phone was asleep):
       // load the chat again, so the card shows it's closed (or goes away) instead of asking again and again.
+      // Otherwise check which vote you really have (the ✓ here may be from before a vote on your other phone).
       if (pollIsOver(error)) load();
+      else askMyPollVote(message.id);
     } finally {
       pollVoting.current.delete(message.id);
       setBusyPolls((current) => {
@@ -1188,7 +1255,15 @@ export default function GroupChat() {
               <View style={[styles.fill, background.shown ? styles.clear : null]}>
                 {/* On a chat background the words sit on a soft card, so they're easy to read. */}
                 <View style={background.shown ? styles.emptyCard : null}>
-                  <EmptyState emoji="💬" title="Say hi to the group!" message="Text, send a photo 📷, a voice note 🎤, or dare everyone 🚩." />
+                  <EmptyState
+                  emoji="💬"
+                  title="Say hi to the group!"
+                  message={
+                    pollsReady
+                      ? 'Text, send a photo 📷 or a voice note 🎤, make a poll 📊, or dare everyone 🚩.'
+                      : 'Text, send a photo 📷, a voice note 🎤, or dare everyone 🚩.'
+                  }
+                />
                 </View>
               </View>
             ) : (
@@ -1413,7 +1488,7 @@ export default function GroupChat() {
             ) : null}
             <View style={[styles.inputBar, { paddingBottom: insets.bottom + space.sm }]}>
               <IconButton icon="camera" label="Send a photo or video" background={colors.accent} color={colors.onAccent} onPress={() => openCamera()} />
-              <View style={styles.field}>
+              <View style={[styles.field, compact && styles.fieldCompact]}>
                 <TextInput
                   value={text}
                   onChangeText={(value) => {
@@ -1435,10 +1510,10 @@ export default function GroupChat() {
                     {/* 📊 Only once the server said it has polls. It comes first, so when it shows up it only
                         makes the text box a little narrower – 🚩 and 😊 never move under your finger. */}
                     {pollsReady ? (
-                      <IconButton icon="stats-chart" label="Make a poll" size={34} background="transparent" color={colors.purple} onPress={() => setPollOpen(true)} style={styles.fieldButton} />
+                      <IconButton icon="stats-chart" label="Make a poll" size={compact ? 30 : 34} background="transparent" color={colors.purple} onPress={() => setPollOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
                     ) : null}
-                    <IconButton icon="flag" label="Dare the group" size={34} background="transparent" color={colors.pink} onPress={() => setDareOpen(true)} style={styles.fieldButton} />
-                    <IconButton icon="happy" label="Send a sticker" size={34} background="transparent" color={colors.yellow} onPress={() => setStickersOpen(true)} style={styles.fieldButton} />
+                    <IconButton icon="flag" label="Dare the group" size={compact ? 30 : 34} background="transparent" color={colors.pink} onPress={() => setDareOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
+                    <IconButton icon="happy" label="Send a sticker" size={compact ? 30 : 34} background="transparent" color={colors.yellow} onPress={() => setStickersOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
                   </>
                 )}
               </View>
@@ -1841,6 +1916,9 @@ const styles = StyleSheet.create({
     paddingLeft: space.lg,
     paddingRight: 4,
   },
+  fieldCompact: {
+    paddingLeft: space.md,
+  },
   input: {
     flex: 1,
     minHeight: 44,
@@ -1853,5 +1931,9 @@ const styles = StyleSheet.create({
   },
   fieldButton: {
     marginBottom: 5,
+  },
+  // Still in the middle of the 44pt box.
+  fieldButtonCompact: {
+    marginBottom: 7,
   },
 });

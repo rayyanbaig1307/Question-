@@ -10,7 +10,7 @@ import { PlanJoinButton } from '@/components/Plans';
 import { RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { deletePlan, listenForPlans, planGoneLine, planPeople, planTimeLine, refreshPlans, reportPlan, usePlans } from '@/lib/plans';
+import { deletePlan, findPlan, listenForPlans, planGoneLine, planPeople, planTimeLine, refreshPlans, reportPlan, usePlans } from '@/lib/plans';
 import type { Plan, Profile } from '@/lib/types';
 import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, radius, space } from '@/theme';
@@ -39,8 +39,9 @@ export default function PlanScreen() {
   const plan = found ?? goingAway ?? deleted;
   const leaving = !found && plan !== null;
   const [refreshing, setRefreshing] = useState(false);
-  // Not in the copy we have (just posted, opened from a notification, or gone): asked for once. 'done': the server
-  // answered (so it's over if it still isn't there); 'failed': no answer (no signal).
+  // Not in the copy we have (just posted, opened from a notification, or gone): asked for once, by its id (so a long list
+  // of friends' plans can't leave it out). 'done': the server answered (so it's over if it still isn't there);
+  // 'failed': no answer (no signal).
   const [lookup, setLookup] = useState<'none' | 'done' | 'failed'>('none');
   const asking = useRef(false);
 
@@ -50,7 +51,7 @@ export default function PlanScreen() {
   useEffect(() => {
     if (plan || asking.current || lookup !== 'none' || !userId || !id) return;
     asking.current = true;
-    void refreshPlans(userId, true).then((answered) => {
+    void findPlan(userId, id).then((answered) => {
       asking.current = false;
       setLookup(answered ? 'done' : 'failed');
     });
@@ -76,7 +77,10 @@ export default function PlanScreen() {
       <View style={styles.fill}>
         <ScreenHeader title="Plan 📋" />
         {lookup === 'done' ? (
-          <EmptyState emoji="⌛" title="This plan is over" message="Its time has passed, or it was deleted." />
+          <EmptyState emoji="⌛" title="This plan is over" message="Its time has passed, or it was deleted.">
+            {/* Back to the board (never a second board on top of one). */}
+            <Button title="See other plans" icon="arrow-forward" onPress={() => router.dismissTo('/plans')} />
+          </EmptyState>
         ) : lookup === 'failed' ? (
           <EmptyState emoji="📶" title="Couldn't load this plan" message="Check your connection and try again.">
             <Button title="Try again" icon="refresh" onPress={() => setLookup('none')} />
@@ -161,10 +165,12 @@ export default function PlanScreen() {
           <Text style={styles.detail}>{planGoneLine(current)}</Text>
           {mine || leaving ? null : (
             <View style={styles.join}>
-              <PlanJoinButton plan={current} me={userId} />
+              <PlanJoinButton big plan={current} me={userId} />
             </View>
           )}
         </View>
+        {/* Your own plan: deleting it is right here too (as well as in ⋯). */}
+        {mine && !leaving ? <Button title="Delete plan" icon="trash-outline" variant="plain" onPress={remove} /> : null}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{`Who's in (${total})`}</Text>
@@ -187,7 +193,10 @@ export default function PlanScreen() {
             );
           })}
           {people.hidden > 0 ? (
-            <View style={styles.person}>
+            <View
+              style={styles.person}
+              accessible
+              accessibilityLabel={`${people.hidden} more ${people.hidden === 1 ? 'person' : 'people'}`}>
               <View style={styles.more}>
                 <Text style={styles.moreText}>👤</Text>
               </View>
@@ -196,7 +205,10 @@ export default function PlanScreen() {
           ) : null}
           {total === 0 ? <Text style={styles.none}>{mine ? "Nobody's in yet." : "Nobody's in yet – be the first!"}</Text> : null}
         </View>
-        {mine ? null : <Text style={styles.footnote}>You only see the names of people who are your friends.</Text>}
+        {/* Only when some names are hidden (it explains the "+ 2 more" row right above). */}
+        {mine || people.hidden === 0 ? null : (
+          <Text style={styles.footnote}>You only see the names of people who are your friends.</Text>
+        )}
       </ScrollView>
     </View>
   );
@@ -245,7 +257,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   join: {
-    flexDirection: 'row',
     marginTop: space.xs,
   },
   section: {

@@ -1113,8 +1113,34 @@ test('A made-up copy can\'t be passed off as the server\'s: words sent straight 
   // The owner (in the dashboard) and the server's own reports are not marked.
   await db.query("insert into reports(reporter_id, reported_user_id, content_type, content_id, reason, details) values($1, $2, 'user', $2, 'other', 'Owner note')", [users[1], users[0]]);
   assert.equal(await count("reports where details = 'Owner note'"), 1);
-  // Reports about other things keep their words as before.
   assert.equal(await count('reports where content_type <> \'user\''), 0);
+});
+
+// A report about something else (a chat message, a post…) also gets "who it's about" filled in by the server, so a
+// made-up one with a fake copy in its words must be marked too – otherwise it would look like the server's copy of the
+// plan, about a real person.
+test('A made-up copy can\'t ride on a report about a message or a post either: its words are marked too', async () => {
+  await befriend(0, 1);
+  const { id } = await post(0);
+  // Person 0 sends person 1 a normal chat message and posts a photo; person 1 can see both.
+  const dm = (await rpc(0, "insert into messages(sender_id, recipient_id, kind, body) values($1, $2, 'text', 'see you at the gym') returning id",
+    [users[0], users[1]])).rows[0].id;
+  const photo = (await rpc(0, 'insert into posts(user_id, media_path) values($1, $2) returning id', [users[0], `${users[0]}/posts/qa-gym.jpg`])).rows[0].id;
+  const fake = `Plan ${id}: I will hurt you at the gym · no time · posted 2026-11-28 07:00 UTC`;
+  for (const [kind, thing] of [['message', dm], ['post', photo]]) {
+    await rpc(1, `insert into reports(reporter_id, reported_user_id, content_type, content_id, reason, details)
+      values($1, $2, $3, $4, 'other', $5)`, [users[1], users[0], kind, thing, fake]);
+  }
+  const saved = (await db.query('select content_type, reported_user_id, details from reports where reporter_id = $1 order by content_type',
+    [users[1]])).rows.map((r) => [r.content_type, r.reported_user_id, r.details]);
+  assert.deepEqual(saved, [['message', users[0], MARKED + fake], ['post', users[0], MARKED + fake]]);
+  // So the only report that starts with "Plan <id>:" is the one the server writes.
+  await report(1, id);
+  const copies = (await db.query("select content_type from reports where details like 'Plan %'")).rows.map((r) => r.content_type);
+  assert.deepEqual(copies, ['user']);
+  // Reports without words (the app's own) are left as they are.
+  await rpc(1, "insert into reports(reporter_id, content_type, content_id, reason) values($1, 'message', $2, 'spam')", [users[1], dm]);
+  assert.equal(await count("reports where content_type = 'message' and details is null"), 1);
 });
 
 // ---------------------------------------------------------------------------

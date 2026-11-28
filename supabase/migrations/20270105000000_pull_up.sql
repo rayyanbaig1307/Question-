@@ -439,6 +439,17 @@ begin
   if cardinality(wanted) > 12 then
     raise exception 'You can invite up to 12 friends at a time.';
   end if;
+  -- Hold the friendships first, so an unfriend or block at the same moment can't slip past this send: it waits until
+  -- this is saved and then takes the friend off it (or this waits for it, and then leaves that friend out). The
+  -- locks are taken in the same order as deleting an account and unfriending, so they never wait for each other
+  -- forever: your own login, then the profiles (yours and the friends', in id order – the invited rows below point at
+  -- them), then the friendships (in id order).
+  perform 1 from auth.users u where u.id = me for key share;
+  perform 1 from public.profiles x where x.id = me or x.id = any(wanted) order by x.id for key share;
+  perform 1 from public.friendships fr
+   where (fr.requester_id = me and fr.addressee_id = any(wanted)) or (fr.addressee_id = me and fr.requester_id = any(wanted))
+   order by fr.id
+     for key share;
   select coalesce(array_agg(x order by x), '{}') into invited
     from unnest(wanted) x
    where private.pull_up_friends(me, x) and private.invite_user_ok(x);
@@ -587,10 +598,12 @@ $$;
 revoke execute on function public.cancel_pull_up(uuid, uuid) from public, anon;
 grant execute on function public.cancel_pull_up(uuid, uuid) to authenticated;
 
--- Words in a report about a person that the reporter sent in themselves (the app never does – only a made-up
--- request can) start with "Written by the reporter: ". So the words in a report like that which don't start that way
--- were written by the server: the copy of a plan ("Plan <id>: …", from report_plan) or of a pull up ("Pull up
--- <id>: …", from report_pull_up), which the owner can trust. Exactly the same in 20270106000000_plans.sql, so either file is enough
+-- Words in any report that the reporter sent in themselves (the app never sends any – only a made-up request can)
+-- start with "Written by the reporter: ", whatever the report is about (a person, a message, a post…). So words that
+-- don't start that way were written by the server: the copy of a plan ("Plan <id>: …", from report_plan) or of a
+-- pull up ("Pull up <id>: …", from report_pull_up), which the owner can trust. (For a live comment or a public chat
+-- message the server puts its own copy first – "Comment: …" or "Message: …" – and any words the reporter sent in
+-- come after it, marked.) Exactly the same in 20270106000000_plans.sql, so either file is enough
 -- (tests/unit/plans-client.test.mjs checks they match).
 -- It does NOT run "as the server" on purpose: `current_user` is then whoever saves the report – an app user
 -- ('authenticated') when the report comes straight from the app, or the server when report_plan, report_pull_up or
@@ -608,7 +621,7 @@ $$;
 revoke all on function private.mark_reporter_words() from public, anon, authenticated;
 drop trigger if exists reports_mark_reporter_words on public.reports;
 create trigger reports_mark_reporter_words before insert on public.reports
-  for each row when (new.content_type = 'user' and new.details is not null)
+  for each row when (new.details is not null)
   execute function private.mark_reporter_words();
 
 -- An invited friend reports a pull up (the ⋯ menu → Report). The report is about the person who sent it (content
@@ -636,6 +649,8 @@ begin
      or not private.pull_up_friends(p.sender_id, me) then
     raise exception 'This pull up has ended or was called off.';
   end if;
+  -- One report at a time for each person and pull up (a second tap, or another phone, at the same moment).
+  perform pg_advisory_xact_lock(hashtextextended('pull_up_report:' || me::text || ':' || p.id::text, 0));
   evidence := left('Pull up ' || p.id || ': ' || p.note || ' · ' || p.place || ' · starts '
                || to_char(p.starts_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', 1000);
   -- Already reported by you (a second tap, or trying again after a lost answer): saved once.

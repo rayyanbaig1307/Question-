@@ -988,6 +988,82 @@ try {
         assert.deepEqual(errors,[]);
         return {rounds};
       });
+      // A send and an unfriend or block at the very same moment, in both orders, held open on purpose so the other one
+      // really runs in the middle (like "I'm in" on Plans below). send_pull_up holds the friendships first, so the
+      // unfriend waits for the send and then takes the friend off it, or the send waits for the unfriend and leaves
+      // that friend out. Afterwards nobody is invited by someone who isn't their friend, and the total matches.
+      await check('Pull up: a send and an unfriend or block at the same moment never leave an invite between non-friends',async()=>{
+        const open=async(user)=>{
+          const c=await pool.connect();
+          await c.query('begin');await c.query('set local role authenticated');
+          await c.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.role','authenticated',true)",[user]);
+          return c;
+        };
+        const settled=(p)=>Promise.race([p.then(()=>'done',()=>'done'),new Promise(r=>setTimeout(()=>r('waiting'),400))]);
+        const results=[];
+        for(const [order,how] of [['send first','unfriend'],['send first','block'],['unfriend first','unfriend'],['unfriend first','block']]){
+          const {sender,guests:[g,stays]}=await pullUpPeople(`pullcut-${order.split(' ')[0]}-${how}`,2);
+          const id=crypto.randomUUID();
+          const cut=()=>how==='block'
+            ?asUser(db,g,tx=>tx.query('select block_user($1,$2)',[sender,g]))
+            :asUser(db,g,tx=>tx.query('delete from friendships where $1 in (requester_id,addressee_id)',[sender]));
+          let outcome;
+          if(order==='send first'){
+            const c=await open(sender);
+            let other=null;
+            try{
+              await c.query("select send_pull_up($1,$2::uuid[],'Movie night','My place',null,$3)",[id,[g,stays],sender]);
+              other=cut();
+              // The unfriend waits for the send to be saved…
+              assert.equal(await settled(other),'waiting',`${order}/${how}: the unfriend waits`);
+              await c.query('commit');
+              await other;
+            }finally{
+              // Never hand a connection back still in this transaction (as an app user), even when a check failed.
+              await c.query('rollback').catch(()=>{});c.release();
+              await other?.catch(()=>{});
+            }
+            outcome='sent, then taken off';
+          }else{
+            const c=await open(g);
+            let send=Promise.resolve();
+            try{
+              if(how==='block')await c.query('select block_user($1,$2)',[sender,g]);
+              else await c.query('delete from friendships where $1 in (requester_id,addressee_id)',[sender]);
+              send=asUser(db,sender,tx=>tx.query("select send_pull_up($1,$2::uuid[],'Movie night','My place',null,$3) as n",[id,[g,stays],sender]))
+                .then(r=>`sent to ${r.rows[0].n}`,e=>`ERR ${e.message}`);
+              // … or the send waits for the unfriend, and then leaves that friend out.
+              assert.equal(await settled(send),'waiting',`${order}/${how}: the send waits`);
+              await c.query('commit');
+              outcome=await send;
+            }finally{
+              await c.query('rollback').catch(()=>{});c.release();
+              await send;
+            }
+            assert.equal(outcome,'sent to 1',`${order}/${how}`);
+          }
+          const r=(await db.query(`select p.invited_count,(select count(*)::int from pull_up_invitees i where i.pull_up_id=p.id) as invited,
+            (select array_agg(i.user_id::text) from pull_up_invitees i where i.pull_up_id=p.id) as who from pull_ups p where p.id=$1`,[id])).rows[0];
+          assert.deepEqual([r.invited_count,r.invited,r.who],[1,1,[stays]],`${order}/${how}: only the friend who stayed is invited`);
+          results.push(`${order}/${how}: ${outcome}`);
+        }
+        return results;
+      });
+      // Reporting the same pull up twice at the same moment (two phones, or a retry while the first is still on the
+      // server) saves it once, so the owner gets one "🚩 New report".
+      await check('Pull up: two reports of the same pull up at the same moment save it once',async()=>{
+        const {sender,guests:[g]}=await pullUpPeople('pullreport',1);
+        const {id}=await sendPullUp(sender,[g]);
+        await pause('reports',true);
+        let all;
+        try{
+          all=await Promise.allSettled(Array.from({length:4},()=>asUser(db,g,tx=>tx.query("select report_pull_up($1,'spam',$2)",[id,g]))));
+        }finally{await pause('reports',false);}
+        assert.deepEqual(all.filter(x=>x.status==='rejected').map(x=>x.reason.message),[]);
+        const saved=(await db.query("select count(*)::int as n from reports where reporter_id=$1 and details like 'Pull up %'",[g])).rows[0].n;
+        assert.equal(saved,1);
+        return {saved};
+      });
     }
     // Plans board 📋 (20270106000000_plans.sql). "I'm in" at the same moment keeps the count exact and the poster hears
     // once; one person's parallel posts stop at 3 up at once; joins racing an unfriend, a block, a delete, account

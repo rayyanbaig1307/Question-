@@ -1301,12 +1301,14 @@ test('Reports: only people who were there, for 24 hours; the co-host can be chos
   // A comment: the words go into the report while it is up. After a delete they don't (the reporter can read
   // their report back), but the owner still has them in the report's private copy.
   const c1 = (await say(2, id, 'mean words')).rows[0];
-  assert.equal((await report(1, 'live_comment', c1.id, null, 'please look')).rows[0].details, 'Comment: "mean words"\nplease look');
+  // (Words a reporter sends in themselves – the app never does – are marked "Written by the reporter: ", after the
+  // server's own copy of the comment: supabase/migrations/20270105000000_pull_up.sql and 20270106000000_plans.sql.)
+  assert.equal((await report(1, 'live_comment', c1.id, null, 'please look')).rows[0].details, 'Comment: "mean words"\nWritten by the reporter: please look');
   await as(2, 'select delete_live_comment($1)', [c1.id]);
   const after = (await report(4, 'live_comment', c1.id, null, 'it was mean')).rows[0];
-  assert.equal(after.details, 'it was mean');
+  assert.equal(after.details, 'Written by the reporter: it was mean');
   assert.equal(after.reported_user_id, users[2]);
-  assert.equal((await as(4, "select details from reports where reporter_id = $1 and content_type = 'live_comment'", [users[4]])).rows[0].details, 'it was mean');
+  assert.equal((await as(4, "select details from reports where reporter_id = $1 and content_type = 'live_comment'", [users[4]])).rows[0].details, 'Written by the reporter: it was mean');
   const kept = await one(`select x.snapshot from private.live_snapshots x join reports r on r.id = x.report_id
     where r.reporter_id = $1 and r.content_type = 'live_comment'`, [users[4]]);
   assert.equal(kept.snapshot.reported_comment.body, 'mean words');

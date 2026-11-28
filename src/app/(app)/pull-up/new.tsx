@@ -2,13 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
+import { KeyboardSafeView } from '@/components/KeyboardSafeView';
 import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
@@ -16,17 +17,19 @@ import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { downLabel, useDownNow } from '@/lib/downNow';
 import { friendlyError } from '@/lib/errors';
-import { fetchFriends } from '@/lib/friends';
+import { cachedFriends, fetchFriends } from '@/lib/friends';
 import { inviteFriends } from '@/lib/invite';
 import {
   clockTime,
   defaultPick,
   maybeSent,
   newPullUpId,
+  pickDaysAhead,
   PULL_UP_MAX_FRIENDS,
   PULL_UP_NOTE_MAX,
   PULL_UP_PLACE_MAX,
   sendPullUp,
+  startOfLocalDay,
   startsAtFor,
   stepPick,
   timeChoices,
@@ -41,6 +44,8 @@ import { colors, font, radius, space } from '@/theme';
 
 // Quick picks for "What's the plan?" – tapping one fills in the note.
 const PLANS = ['🎉 Party', '🛋️ Chill at mine', '📍 Meet up', '🍕 Food'];
+// From this many letters on, the Note says how many are used ("85/100"), so the limit never comes as a surprise.
+const NOTE_COUNT_FROM = 80;
 
 // The friends ticked when the screen opens (from the friend map, a profile or the Chat menu): "id1,id2".
 function idsFrom(value: string | string[] | undefined): string[] {
@@ -50,6 +55,11 @@ function idsFrom(value: string | string[] | undefined): string[] {
     .map((id) => id.trim())
     .filter(Boolean);
   return [...new Set(ids)].slice(0, PULL_UP_MAX_FRIENDS);
+}
+
+// The friends who were picked already go first.
+function pickedFirst(list: Profile[], wanted: Set<string>): Profile[] {
+  return [...list.filter((friend) => wanted.has(friend.id)), ...list.filter((friend) => !wanted.has(friend.id))];
 }
 
 // "Starts today at 9:00 PM"
@@ -76,13 +86,27 @@ export default function NewPullUp() {
 
   // The same id for every try on this screen, so trying again after a lost answer can't send it twice.
   const [id] = useState(() => newPullUpId());
-  const [friends, setFriends] = useState<Profile[] | null>(null);
+  // Your friends: the list from earlier straight away (if this phone has one), then a fresh one.
+  const [friends, setFriends] = useState<Profile[] | null>(() => {
+    const known = cachedFriends(userId);
+    return known ? pickedFirst(known, new Set(idsFrom(friendParam))) : null;
+  });
+  // Loading your friends didn't work (no signal). With no list from earlier, the screen says so and offers Try again.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(idsFrom(friendParam)));
   const [note, setNote] = useState('');
   const [place, setPlace] = useState('');
   const [choice, setChoice] = useState<TimeChoice>('1h');
   const [pick, setPick] = useState<TimePick>(() => defaultPick());
+  // The day "Tonight" and "Pick a time" were picked on (midnight then). A screen left open past midnight still sends
+  // the time that was picked: yesterday's "Tomorrow 1:00 AM" is 1:00 AM today, never tomorrow night.
+  const [pickDay, setPickDay] = useState(() => startOfLocalDay());
   const [sending, setSending] = useState(false);
+  // Send was tapped: an empty Note or Where now says so in red, right under the box.
+  const [tried, setTried] = useState(false);
+  const listRef = useRef<FlatList<Profile>>(null);
+  const whereRef = useRef<TextInputInstance>(null);
   // The last try's answer got lost (no signal), so it may have been sent. Until a try gets a clear answer, nothing can
   // be changed: trying again sends the same pull up (same id, friends and words), and the server only keeps one.
   const [unsure, setUnsure] = useState(false);
@@ -95,18 +119,19 @@ export default function NewPullUp() {
     fetchFriends(userId)
       .then((loaded) => {
         if (cancelled) return;
-        // The friends who were picked already go first.
-        setFriends([...loaded.filter((friend) => wanted.has(friend.id)), ...loaded.filter((friend) => !wanted.has(friend.id))]);
+        setFriends(pickedFirst(loaded, wanted));
+        setLoadFailed(false);
         // Only real friends stay ticked.
         setPicked((current) => new Set([...current].filter((friendId) => loaded.some((friend) => friend.id === friendId))));
       })
       .catch(() => {
-        if (!cancelled) setFriends([]);
+        // The list from earlier (if any) stays. Never "No friends yet" just because there was no signal.
+        if (!cancelled) setLoadFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [userId, friendParam]);
+  }, [userId, friendParam, tries]);
 
   function toggle(friend: Profile) {
     if (unsure) return;
@@ -124,27 +149,39 @@ export default function NewPullUp() {
     setPicked(next);
   }
 
+  // The quick picks fill in the note when it's empty or still one of them (never over words you typed). Once you've
+  // typed your own words they fade, so they never look tappable when they would do nothing.
+  const picksOff = unsure || (note.trim() !== '' && !PLANS.includes(note));
   function pickPlan(plan: string) {
-    // Fills in the note when it's empty or still one of the quick picks (never over words you typed).
-    if (unsure || (note.trim() && !PLANS.includes(note))) return;
+    if (picksOff) return;
     Haptics.selectionAsync();
     setNote(plan);
   }
 
   const now = new Date();
   const choices = timeChoices(now);
-  const startsAt = startsAtFor(choice, pick, now);
+  const startsAt = startsAtFor(choice, pick, now, pickDay);
   const passed = timePassed(startsAt, now.getTime());
   const count = picked.size;
+  // The picked day counted from today: 0 today, 1 tomorrow, less than 0 a day that has gone (after midnight,
+  // yesterday's "Tomorrow" is today).
+  const ahead = pickDaysAhead(pick, pickDay, now);
+  const shownPick: TimePick = { tomorrow: ahead >= 1, minutes: pick.minutes };
+
+  // A new time: counted from today from now on (the same moment as on screen, until it's changed).
+  function changeTime(nextChoice: TimeChoice, nextPick: TimePick) {
+    setChoice(nextChoice);
+    setPick(nextPick);
+    setPickDay(startOfLocalDay(now));
+  }
 
   async function send() {
     if (working.current || count === 0) return;
-    if (!note.trim()) {
-      Alert.alert('Pull up not sent', 'Add a short note about the plan.');
-      return;
-    }
-    if (!place.trim()) {
-      Alert.alert('Pull up not sent', 'Add where it is.');
+    // An empty Note or Where: both say so in red at once, and the list goes back up to them (you're often down at
+    // the friends by now).
+    setTried(true);
+    if (!note.trim() || !place.trim()) {
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
       return;
     }
     const notAllowed = checkClean(note, 'content') || checkClean(place, 'content');
@@ -152,9 +189,10 @@ export default function NewPullUp() {
       Alert.alert('Pull up not sent', notAllowed);
       return;
     }
-    // Worked out again now (the screen may have been open a while).
-    const at = startsAtFor(choice, pick, new Date());
-    if (timePassed(at)) {
+    // Worked out again now (the screen may have been open a while). After a lost answer the time can't be changed,
+    // so the server checks it: if the first try was saved, it says so; if not, it says why, and it can be changed.
+    const at = startsAtFor(choice, pick, new Date(), pickDay);
+    if (!unsure && timePassed(at)) {
       Alert.alert('Pull up not sent', 'That time has passed – pick a later one.');
       return;
     }
@@ -167,9 +205,15 @@ export default function NewPullUp() {
       // Straight to the pull up (Back goes to where you started, never back to this form).
       router.replace(`/pull-up/${id}`);
     } catch (error) {
-      // A clear "no" means it wasn't sent, so it can be changed again. A lost answer keeps it as it is.
-      setUnsure(maybeSent(error));
-      Alert.alert('Pull up not sent', friendlyError(error));
+      // A clear "no" means it wasn't sent, so it can be changed again. A lost answer keeps it as it is (it may have
+      // gone through, so it doesn't say "not sent").
+      if (maybeSent(error)) {
+        setUnsure(true);
+        Alert.alert('Not sure it went through 📶', "Your signal dropped. Tap Send again to check – it won't be sent twice.");
+      } else {
+        setUnsure(false);
+        Alert.alert('Pull up not sent', friendlyError(error));
+      }
     } finally {
       working.current = false;
       setSending(false);
@@ -187,97 +231,132 @@ export default function NewPullUp() {
 
   const header = (
     <View style={styles.header}>
-      <View style={styles.group}>
-        <Text style={styles.label}>What&apos;s the plan?</Text>
-        <View style={styles.chips}>
-          {PLANS.map((plan) => (
-            <Pressable
-              key={plan}
-              onPress={() => pickPlan(plan)}
-              disabled={unsure}
-              accessibilityRole="button"
-              style={[styles.chip, note === plan && styles.chipOn]}>
-              <Text style={[styles.chipText, note === plan && styles.chipTextOn]}>{plan}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-      <TextField
-        label="Note"
-        value={note}
-        onChangeText={setNote}
-        editable={!unsure}
-        placeholder="Movie night at mine 🍿"
-        maxLength={PULL_UP_NOTE_MAX}
-        returnKeyType="next"
-      />
-      <View style={styles.group}>
-        <TextField
-          label="Where"
-          value={place}
-          onChangeText={setPlace}
-          editable={!unsure}
-          placeholder="My place, the park, the mall…"
-          maxLength={PULL_UP_PLACE_MAX}
-          returnKeyType="done"
-        />
-        <Text style={styles.helper}>Only the friends you invite see this.</Text>
-      </View>
-      <View style={styles.group}>
-        <Text style={styles.label}>When</Text>
-        <View style={styles.chips}>
-          {choices.map((option) => (
-            <Pressable
-              key={option.key}
-              disabled={unsure}
-              onPress={() => {
-                Haptics.selectionAsync();
-                setChoice(option.key);
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: choice === option.key }}
-              style={[styles.chip, choice === option.key && styles.chipOn]}>
-              <Text style={[styles.chipText, choice === option.key && styles.chipTextOn]}>{option.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {choice === 'pick' ? (
-          <View style={styles.picker}>
-            <View style={styles.chips}>
-              {[false, true].map((tomorrow) => (
-                <Pressable
-                  key={tomorrow ? 'tomorrow' : 'today'}
-                  disabled={unsure}
-                  onPress={() => setPick({ ...pick, tomorrow })}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: pick.tomorrow === tomorrow }}
-                  style={[styles.chip, pick.tomorrow === tomorrow && styles.chipOn]}>
-                  <Text style={[styles.chipText, pick.tomorrow === tomorrow && styles.chipTextOn]}>{tomorrow ? 'Tomorrow' : 'Today'}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <View style={styles.stepper}>
-              <IconButton
-                icon="remove"
-                label="15 minutes earlier"
-                size={40}
-                background={colors.card}
-                onPress={() => !unsure && setPick(stepPick(pick, -1))}
-              />
-              <Text style={styles.clock}>{startsAt ? clockTime(startsAt) : ''}</Text>
-              <IconButton
-                icon="add"
-                label="15 minutes later"
-                size={40}
-                background={colors.card}
-                onPress={() => !unsure && setPick(stepPick(pick, 1))}
-              />
-            </View>
+      {/* Faded (and nothing in it reacts) while it can't be changed (after a lost answer). */}
+      <View style={[styles.form, unsure && styles.locked]} pointerEvents={unsure ? 'none' : 'auto'}>
+        <View style={styles.group}>
+          <Text style={styles.label}>What&apos;s the plan?</Text>
+          <View style={styles.chips}>
+            {PLANS.map((plan) => (
+              <Pressable
+                key={plan}
+                onPress={() => pickPlan(plan)}
+                disabled={picksOff}
+                accessibilityRole="button"
+                accessibilityState={{ selected: note === plan, disabled: picksOff }}
+                style={[styles.chip, note === plan && styles.chipOn, picksOff && styles.off]}>
+                <Text style={[styles.chipText, note === plan && styles.chipTextOn]}>{plan}</Text>
+              </Pressable>
+            ))}
           </View>
-        ) : null}
-        <Text style={[styles.helper, passed && styles.passed]}>
-          {passed ? 'That time has passed – pick a later one.' : startsLine(startsAt)}
-        </Text>
+        </View>
+        <TextField
+          label="Note"
+          value={note}
+          onChangeText={setNote}
+          editable={!unsure}
+          placeholder="Movie night at mine 🍿"
+          maxLength={PULL_UP_NOTE_MAX}
+          error={tried && !note.trim() ? 'Add a short note about the plan' : null}
+          hint={note.length >= NOTE_COUNT_FROM ? `${note.length}/${PULL_UP_NOTE_MAX}` : null}
+          // "Next" goes on to Where (the keyboard stays up).
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => whereRef.current?.focus()}
+        />
+        <View style={styles.group}>
+          <TextField
+            ref={whereRef}
+            label="Where"
+            value={place}
+            onChangeText={setPlace}
+            editable={!unsure}
+            placeholder="My place, the park, the mall…"
+            maxLength={PULL_UP_PLACE_MAX}
+            error={tried && !place.trim() ? 'Add where it is' : null}
+            returnKeyType="done"
+          />
+          <Text style={styles.helper}>Only the friends you invite see this.</Text>
+        </View>
+        <View style={styles.group}>
+          <Text style={styles.label}>When</Text>
+          <View style={styles.chips}>
+            {choices.map((option) => (
+              <Pressable
+                key={option.key}
+                disabled={unsure}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  changeTime(option.key, shownPick);
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: choice === option.key }}
+                style={[styles.chip, choice === option.key && styles.chipOn]}>
+                <Text style={[styles.chipText, choice === option.key && styles.chipTextOn]}>{option.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {choice === 'pick' ? (
+            <View style={styles.picker}>
+              <View style={styles.chips}>
+                {[false, true].map((tomorrow) => {
+                  // Ticked for the real day (a day that has gone ticks neither).
+                  const on = ahead === (tomorrow ? 1 : 0);
+                  return (
+                    <Pressable
+                      key={tomorrow ? 'tomorrow' : 'today'}
+                      disabled={unsure}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        changeTime('pick', { ...shownPick, tomorrow });
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      style={[styles.chip, on && styles.chipOn]}>
+                      <Text style={[styles.chipText, on && styles.chipTextOn]}>{tomorrow ? 'Tomorrow' : 'Today'}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {/* Hold − or + to move faster. For screen readers it's one "Time" control: swipe up or down to change it,
+                  and they hear the new time each step. */}
+              <View
+                style={styles.stepper}
+                accessible
+                accessibilityRole="adjustable"
+                accessibilityLabel="Time"
+                accessibilityValue={{ text: startsAt ? clockTime(startsAt) : '' }}
+                accessibilityState={{ disabled: unsure }}
+                accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+                onAccessibilityAction={(event) => {
+                  if (unsure) return;
+                  changeTime('pick', stepPick(shownPick, event.nativeEvent.actionName === 'increment' ? 1 : -1));
+                }}>
+                <IconButton
+                  icon="remove"
+                  label="15 minutes earlier"
+                  size={40}
+                  background={colors.card}
+                  disabled={unsure}
+                  repeat
+                  onPress={() => changeTime('pick', stepPick(shownPick, -1))}
+                />
+                <Text style={styles.clock}>{startsAt ? clockTime(startsAt) : ''}</Text>
+                <IconButton
+                  icon="add"
+                  label="15 minutes later"
+                  size={40}
+                  background={colors.card}
+                  disabled={unsure}
+                  repeat
+                  onPress={() => changeTime('pick', stepPick(shownPick, 1))}
+                />
+              </View>
+            </View>
+          ) : null}
+          <Text style={[styles.helper, passed && !unsure && styles.passed]}>
+            {passed && !unsure ? 'That time has passed – pick a later one.' : startsLine(startsAt)}
+          </Text>
+        </View>
       </View>
       <Text style={styles.sectionTitle}>
         Who&apos;s invited
@@ -289,11 +368,25 @@ export default function NewPullUp() {
   return (
     <View style={styles.fill}>
       <ScreenHeader title="Pull up 📍" />
-      <KeyboardAvoidingView style={styles.fill} behavior="padding">
-        {friends === null ? (
+      {/* Keeps Send above the keyboard (on an iPhone by the keyboard's own height, without the home-bar space the
+          footer already keeps). */}
+      <KeyboardSafeView style={styles.fill} bottomInset={insets.bottom} androidBehavior="padding">
+        {friends === null && loadFailed ? (
+          <EmptyState emoji="📶" title="Couldn't load your friends" message="Check your connection and try again.">
+            <Button
+              title="Try again"
+              icon="refresh"
+              onPress={() => {
+                setLoadFailed(false);
+                setTries((count) => count + 1);
+              }}
+            />
+          </EmptyState>
+        ) : friends === null ? (
           <ActivityIndicator style={styles.loading} color={colors.accent} />
         ) : (
           <FlatList
+            ref={listRef}
             data={friends}
             keyExtractor={(friend) => friend.id}
             contentContainerStyle={styles.content}
@@ -310,7 +403,7 @@ export default function NewPullUp() {
               const until = down.friends.get(item.id);
               return (
                 <Pressable
-                  style={[styles.row, on && styles.rowOn]}
+                  style={[styles.row, on && styles.rowOn, unsure && styles.locked]}
                   onPress={() => toggle(item)}
                   disabled={unsure}
                   accessibilityRole="checkbox"
@@ -340,18 +433,19 @@ export default function NewPullUp() {
         {friends && friends.length > 0 ? (
           <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
             {unsure ? (
-              <Text style={styles.unsure}>We couldn&apos;t tell if it went through – tap Send to check.</Text>
+              <Text style={styles.unsure}>📶 Not sure it went through – tap Send to check. It won&apos;t send twice.</Text>
             ) : null}
+            {/* After a lost answer Send always works: only the server can say whether the first try was saved. */}
             <Button
               title={count > 0 ? `Send to ${count} ${count === 1 ? 'friend' : 'friends'}` : 'Pick some friends'}
               icon="paper-plane"
               loading={sending}
-              disabled={count === 0 || passed}
+              disabled={count === 0 || (!unsure && passed)}
               onPress={send}
             />
           </View>
         ) : null}
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     </View>
   );
 }
@@ -372,6 +466,17 @@ const styles = StyleSheet.create({
   header: {
     gap: space.lg,
     marginBottom: space.xs,
+  },
+  form: {
+    gap: space.lg,
+  },
+  // Can't be changed right now (after a lost answer).
+  locked: {
+    opacity: 0.5,
+  },
+  // A quick pick that would do nothing right now (you typed your own words).
+  off: {
+    opacity: 0.4,
   },
   group: {
     gap: space.sm,
@@ -428,6 +533,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     ...font.label,
     textTransform: 'uppercase',
+    marginLeft: space.xs,
   },
   row: {
     flexDirection: 'row',
@@ -454,7 +560,7 @@ const styles = StyleSheet.create({
   },
   down: {
     ...font.small,
-    color: colors.green,
+    color: colors.greenText,
     fontWeight: '800',
   },
   check: {

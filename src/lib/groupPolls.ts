@@ -10,7 +10,9 @@ import { supabase } from './supabase';
 // Votes are anonymous: everyone sees the totals, only you see your own vote. The person who made it can close it.
 //
 // A poll is a normal group chat message (kind 'text'). Its text (body) is a readable version the server made for
-// older app versions ("📊 Poll: …", the options, "Update Peekaboo to vote"), so those show it as a normal message.
+// older app versions ("📊 Poll: …", the options, "Reopen or update Peekaboo to vote"), so those show it as a normal
+// message. ("Reopen" first: App Store builds get polls over the air the next time they open, with nothing new to
+// download from the App Store.)
 // The poll itself is in the poll_… parts of the same row, and only the server writes them. The totals sit on the
 // message, so they arrive through the group chat's own live updates – nothing extra to listen to.
 // On a server without polls (or with them switched off) the 📊 button stays hidden and nothing shows as a poll.

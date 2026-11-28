@@ -152,3 +152,24 @@ test('a poll on its way: its bubble says the question, a failure says "your poll
     assert.ok(words.includes('📊 Where should we eat?') && words.includes('Sending…'), JSON.stringify(words));
   } finally { await act(async () => tree.unmount()); }
 });
+
+// A bubble that couldn't be sent turns the card colour with a red edge. Its words must turn the normal text colour
+// too: white words (the accent's) on the light card were almost invisible, and dark ones on the dark gold and blue
+// Peekaboo+ cards too. While it's sending, the words stay the accent's.
+test('a bubble that could not be sent shows its words in the normal text colour, in every theme', async () => {
+  const named = { colors: new Proxy({}, { get: (_target, name) => String(name) }), font: {}, radius: {}, space: {} };
+  const bubble = loadScreen('src/components/chat/PendingBubble.tsx', { '@/theme': named }).exports;
+  const job = { key: 'q', owner: 'alice', scope: 'group:squad', state: 'sending', what: { kind: 'groupPoll', groupId: 'squad', question: "What should we do for Zoë's birthday?", options: ['Bowling', 'Pizza'] } };
+  const colourOf = async (state) => {
+    let tree;
+    await act(async () => { tree = renderer.create(React.createElement(bubble.PendingBubble, { job: { ...job, state, final: state === 'failed', error: 'Slow down!' }, onPress() {} })); });
+    try {
+      const words = tree.root.findAllByType('Text').find((node) => textOf(node) === "📊 What should we do for Zoë's birthday?");
+      const bubbleBox = tree.root.findByType('Pressable');
+      const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+      return [flat(words.props.style).color, flat(bubbleBox.props.style).backgroundColor];
+    } finally { await act(async () => tree.unmount()); }
+  };
+  assert.deepEqual(await colourOf('sending'), ['onAccent', 'accent']);
+  assert.deepEqual(await colourOf('failed'), ['text', 'card']);
+});

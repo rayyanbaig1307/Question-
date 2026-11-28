@@ -17,8 +17,7 @@ import { colors, font, radius, space } from '@/theme';
 // Plans board 📋: post a quick plan ("gym at 6", "anyone down for food?"), and friends tap "I'm in". The pieces other
 // screens use:
 // - PlansHomeButton: the 📋 at the top left of Home (a dot when friends posted plans you haven't seen yet).
-// - PlansRow: the "Plans board 📋" row on My friends.
-// - PlansBoardButton: the "Plans board" button on the web map.
+// - PlansRow: the "Plans board" row on My friends and the web map.
 // - PlanCard: a plan on the board, with the "I'm in" button.
 // - PlanJoinButton and usePlanJoin: the "I'm in" button and its tap, shared with the plan's own screen.
 // Everything stays hidden until the server has Plans.
@@ -68,13 +67,16 @@ export function PlansHomeButton({ visible = true }: { visible?: boolean }) {
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={fresh > 0 ? `Plans board, ${fresh} new from friends` : 'Plans board'}>
-      <Text style={styles.homeEmoji}>📋</Text>
+      {/* Doesn't grow with the phone's text size, so it always fits in the round button. */}
+      <Text style={styles.homeEmoji} allowFontScaling={false}>
+        📋
+      </Text>
       {fresh > 0 ? <View style={styles.dot} /> : null}
     </Pressable>
   );
 }
 
-// The "Plans board 📋" row on My friends: how many plans friends have up, and a tap opens the board.
+// The "Plans board" row on My friends and the web map: how many plans friends have up, and a tap opens the board.
 export function PlansRow() {
   'use no memo';
   const { userId } = useMe();
@@ -90,7 +92,7 @@ export function PlansRow() {
       <Text style={styles.emoji}>📋</Text>
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={1}>
-          Plans board 📋
+          Plans board
         </Text>
         <Text style={styles.subtitle} numberOfLines={2}>
           {subtitle}
@@ -101,16 +103,8 @@ export function PlansRow() {
   );
 }
 
-// The "Plans board" button on the web map (the phone's map has a 📋 at the top right instead).
-export function PlansBoardButton() {
-  const { userId } = useMe();
-  const plans = usePlans(userId);
-  if (!plans.available) return null;
-  return <Button title="Plans board" icon="clipboard" variant="secondary" onPress={() => router.push('/plans')} />;
-}
-
-// The "I'm in" button's tap (on the board and on the plan's own screen): saves it, says so, and shows "Could not
-// change it" with the reason when it didn't work. A quick double tap only counts once.
+// The "I'm in" button's tap (on the board and on the plan's own screen): saves it, says so, and shows "Could not join
+// the plan" (or "Could not leave the plan") with the reason when it didn't work. A quick double tap only counts once.
 export function usePlanJoin(plan: Plan | null) {
   const { userId, profile } = useMe();
   const { showToast } = useOverlays();
@@ -128,7 +122,7 @@ export function usePlanJoin(plan: Plan | null) {
       await joinPlan(userId, plan.id, joining, profile ?? null);
       showToast(joining ? `🙌 You're in! ${name} will see it.` : "👋 You're out of this plan.");
     } catch (error) {
-      Alert.alert('Could not change it', friendlyError(error));
+      Alert.alert(joining ? 'Could not join the plan' : 'Could not leave the plan', friendlyError(error));
     } finally {
       working.current = false;
       setBusy(false);
@@ -139,15 +133,18 @@ export function usePlanJoin(plan: Plan | null) {
 }
 
 // "🙌 I'm in", or "✓ You're in" once you are (tap it again to take it back). Nothing on your own plan.
-export function PlanJoinButton({ plan, me }: { plan: Plan; me: string }) {
+// Like the Add / ✓ Friends button: the thing to do is filled in, and "✓ You're in" is a quiet outlined pill (it still
+// looks like a button on the card). `big`: the full-width button on the plan's own screen.
+export function PlanJoinButton({ plan, me, big = false }: { plan: Plan; me: string; big?: boolean }) {
   const { busy, toggle } = usePlanJoin(plan);
   if (plan.user_id === me) return null;
   const joined = isIn(plan, me);
   return (
     <Button
-      small
+      small={!big}
       title={joined ? "✓ You're in" : "🙌 I'm in"}
-      variant={joined ? 'primary' : 'secondary'}
+      variant={joined ? 'secondary' : 'primary'}
+      style={[joined && styles.joinedButton, big && styles.bigButton]}
       loading={busy}
       disabled={busy}
       onPress={toggle}
@@ -180,7 +177,8 @@ export function PlanCard({ plan, me }: { plan: Plan; me: string }) {
             <Text style={styles.cardName} numberOfLines={1}>
               {owner}
             </Text>
-            <Text style={styles.subtitle} numberOfLines={1}>
+            {/* Two lines, so the countdown ("in 2h") is never cut off on a small phone. */}
+            <Text style={styles.subtitle} numberOfLines={2}>
               {when}
             </Text>
           </View>
@@ -310,5 +308,14 @@ const styles = StyleSheet.create({
     ...font.small,
     fontWeight: '700',
     flex: 1,
+  },
+  // The same outlined pill as a poll option (and Pull up's answer buttons).
+  joinedButton: {
+    backgroundColor: colors.bg,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+  },
+  bigButton: {
+    alignSelf: 'stretch',
   },
 });

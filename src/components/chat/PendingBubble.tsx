@@ -77,7 +77,7 @@ export function PendingBubble({ job, onPress, sticker }: { job: Job; onPress: ()
         accessibilityLabel={failed ? status : `${pendingWords(job)} – ${SENDING}`}
         style={[styles.bubble, failed ? styles.failed : styles.sending]}>
         {picture ? <Image source={{ uri: picture }} style={styles.picture} resizeMode="cover" /> : null}
-        {sticker ?? <Text style={styles.words}>{pendingWords(job)}</Text>}
+        {sticker ?? <Text style={[styles.words, failed && styles.wordsFailed]}>{pendingWords(job)}</Text>}
         <View style={styles.statusRow}>
           {failed ? null : <ActivityIndicator size="small" color={colors.onAccent} />}
           <Text style={[styles.status, failed && styles.statusFailed]}>{status}</Text>
@@ -118,6 +118,11 @@ const styles = StyleSheet.create({
   words: {
     ...font.body,
     color: colors.onAccent,
+  },
+  // A bubble that couldn't be sent is on the card colour, so its words use the normal text colour (white words on
+  // it were almost invisible in the light theme, and dark on dark in the gold and blue Peekaboo+ themes).
+  wordsFailed: {
+    color: colors.text,
   },
   statusRow: {
     flexDirection: 'row',

@@ -57,17 +57,42 @@ function setup() {
       // A plain report (src/lib/safety.ts), when the plan's own report can't be used.
       if (table === 'reports') return { insert: async (row) => { reports.push(row); return { error: null }; } };
       expect(table).toBe('plans');
+      // One load is three asks at once (src/lib/plans.ts, fetchPlans): your friends' plans (`neq` you, the newest
+      // first), your own (`eq` you), and plans asked for by id (`in`, only when there are some). They are kept
+      // together as one entry in `loads`, and `answer(rows)` gives each ask the rows it would get from the server.
       return {
         select(columns) {
-          return {
-            order(column, options) {
-              return {
-                limit(count) {
-                  return new Promise((resolve) => loads.push({ columns, column, options, count, answer: answerWith(resolve) }));
+          const ask = { columns, filters: [] };
+          const finish = (count) => new Promise((resolve) => {
+            ask.count = count;
+            ask.resolve = resolve;
+            const kind = ask.filters[0]?.[0];
+            if (kind === 'neq') {
+              loads.push({
+                columns, column: ask.column, options: ask.options, count, friends: ask, asks: [ask],
+                answer(rows, error = null, status = error ? 400 : 200) {
+                  for (const one of this.asks) {
+                    const [how, column, value] = one.filters[0];
+                    const mine = (row) => (how === 'in' ? value.includes(row[column]) : how === 'eq' ? row[column] === value : row[column] !== value);
+                    one.resolve({ data: error ? null : (rows ?? null)?.filter(mine) ?? null, error, status });
+                  }
                 },
-              };
-            },
+              });
+            } else {
+              const load = loads.at(-1);
+              expect(load, 'the friends ask comes first').toBeTruthy();
+              load.asks.push(ask);
+              load[kind === 'eq' ? 'mine' : 'byId'] = ask;
+            }
+          });
+          const chain = {
+            neq(column, value) { ask.filters.push(['neq', column, value]); return chain; },
+            eq(column, value) { ask.filters.push(['eq', column, value]); return chain; },
+            in(column, value) { ask.filters.push(['in', column, value]); return chain; },
+            order(column, options) { ask.column = column; ask.options = options; return chain; },
+            limit: finish,
           };
+          return chain;
         },
       };
     },
@@ -117,22 +142,65 @@ async function loaded(t, rows, me = 'me') {
 // Reading
 // ---------------------------------------------------------------------------
 
-it('reads exactly the app\'s columns with all three foreign-key hints, the soonest to disappear first (at most 200), and drops people it can\'t see', async () => {
+it('reads exactly the app\'s columns with all three foreign-key hints, the soonest to disappear first, and drops people it can\'t see', async () => {
   const t = setup();
-  const rows = t.lib.fetchPlans();
+  const rows = t.lib.fetchPlans('me');
   expect(t.loads[0].columns).toBe(
     'id,user_id,note,starts_at,expires_at,created_at,joined_count,'
     + 'poster:profiles!plans_user_id_fkey(*),'
     + 'joins:plan_joins!plan_joins_plan_id_fkey(id,user_id,created_at,person:profiles!plan_joins_user_id_fkey(*))',
   );
   expect(t.lib.PLAN_COLUMNS).toBe(t.loads[0].columns);
-  expect([t.loads[0].column, plain(t.loads[0].options), t.loads[0].count]).toEqual(['expires_at', { ascending: true }, 200]);
+  expect(t.loads[0].mine.columns).toBe(t.lib.PLAN_COLUMNS);
   const blockedMe = { ...plan({ id: 'gone' }), poster: null };
   const withHidden = plan({ joins: [joinRow('j-me', 'me'), { ...joinRow('j-x', 'x'), person: null }] });
-  t.loads[0].answer([blockedMe, withHidden]);
+  const mineToo = plan({ id: 'mine', poster: 'me', startsIn: 2 * HOUR });
+  t.loads[0].answer([blockedMe, withHidden, mineToo]);
   const answer = plain(await rows);
-  expect(answer.map((p) => p.id)).toEqual(['p1']);
-  expect(answer[0].joins.map((j) => j.user_id)).toEqual(['me']);
+  expect(answer.map((p) => p.id)).toEqual(['mine', 'p1']);
+  expect(answer[1].joins.map((j) => j.user_id)).toEqual(['me']);
+});
+
+// More than 200 friends' plans up (an adult with hundreds of one-tap friends): the cap is only on friends' plans, the
+// newest first, so a plan someone just posted is never the one left out, and your own plans are always loaded.
+it('loads your own plans on their own and caps only friends\' plans (the newest 200), so a new plan is never left out', async () => {
+  const t = setup();
+  const rows = t.lib.fetchPlans('me');
+  const [friends, mine] = [t.loads[0].friends, t.loads[0].mine];
+  expect(plain(friends.filters)).toEqual([['neq', 'user_id', 'me']]);
+  expect([friends.column, plain(friends.options), friends.count]).toEqual(['created_at', { ascending: false }, 200]);
+  expect(plain(mine.filters)).toEqual([['eq', 'user_id', 'me']]);
+  expect(mine.count).toBeGreaterThanOrEqual(t.lib.PLANS_OPEN_MAX);
+  expect(t.loads[0].byId).toBe(undefined);
+  // The server keeps the newest 200 friends' plans; yours comes back from its own ask.
+  t.loads[0].answer([plan({ id: 'f1', startsIn: 3 * HOUR }), plan({ id: 'new-food', poster: 'me', postedAt: START })]);
+  expect(plain(await rows).map((p) => p.id)).toEqual(['f1', 'new-food']);
+});
+
+it('a plan opened on its own screen that is not in the list is asked for by its id, with every load until it is over', async () => {
+  const t = setup();
+  await loaded(t, [plan({ id: 'f1' })]);
+  const find = t.lib.findPlan('me', 'old-friend-plan');
+  expect(t.loads).toHaveLength(2);
+  expect(plain(t.loads[1].byId.filters)).toEqual([['in', 'id', ['old-friend-plan']]]);
+  t.loads[1].answer([plan({ id: 'f1' }), plan({ id: 'old-friend-plan', poster: 'kim' })]);
+  expect(await find).toBe(true);
+  expect(seen(t.lib).ids).toEqual(['f1', 'old-friend-plan']);
+  // The next load asks for it again (it isn't in the newest 200), so it doesn't flash "This plan is over".
+  const again = t.lib.refreshPlans('me', true);
+  expect(plain(t.loads[2].byId.filters)).toEqual([['in', 'id', ['old-friend-plan']]]);
+  t.loads[2].answer([plan({ id: 'f1' }), plan({ id: 'old-friend-plan', poster: 'kim' })]);
+  await again;
+  expect(seen(t.lib).ids).toEqual(['f1', 'old-friend-plan']);
+  // Once it's over the server leaves it out, and it isn't asked for any more.
+  await loaded(t, [plan({ id: 'f1' })]);
+  expect(seen(t.lib).ids).toEqual(['f1']);
+  await loaded(t, [plan({ id: 'f1' })]);
+  expect(t.loads.at(-1).byId).toBe(undefined);
+  // Without a signal it says so (the screen offers Try again).
+  const offline = t.lib.findPlan('me', 'p9');
+  t.loads.at(-1).answer(null, { message: 'Network request failed' }, 0);
+  expect(await offline).toBe(false);
 });
 
 it('sends exactly the arguments the four server functions take, and the app\'s limits are the server\'s', async () => {
@@ -524,7 +592,7 @@ it('reporting: the server keeps a copy with the report; without that (older serv
   expect(t.reports).toHaveLength(2);
 });
 
-it('the mark on words a reporter sends in themselves is exactly the same in the Pull up and Plans files (either one is enough), and the app never sends any', () => {
+it('the mark on words a reporter sends in themselves is exactly the same in the Pull up and Plans files (either one is enough), covers every kind of report, and the app never sends any', () => {
   const guard = (file) => {
     const sql = readFileSync(file, 'utf8');
     const start = sql.indexOf('create or replace function private.mark_reporter_words()');
@@ -539,7 +607,10 @@ it('the mark on words a reporter sends in themselves is exactly the same in the 
   expect(plans).toContain("returns trigger language plpgsql set search_path = '' as $$");
   expect(plans).not.toContain('security definer');
   expect(plans).toContain("if current_user in ('authenticated', 'anon') and new.details is not null");
-  expect(plans).toContain("for each row when (new.content_type = 'user' and new.details is not null)");
+  // Every report with words, not only reports about a person: a made-up report about a message or a post (whose
+  // person the server fills in) with words like "Plan <id>: …" must be marked too (tests/database/plans.test.mjs).
+  expect(plans).toContain('for each row when (new.details is not null)');
+  expect(plans).not.toContain("new.content_type = 'user'");
   // The app's plain report has no words of its own (see the plain reports above), so it is never marked.
   expect(readFileSync('src/lib/safety.ts', 'utf8')).not.toMatch(/details/);
 });
@@ -711,10 +782,10 @@ it('the time lines: "⏰ Today at … · in 2h", only the day and time far ahead
   expect(lib.planTimeLine(untimed(t0 - 3 * HOUR - MINUTE), now)).toBe('🙌 Any time · posted 3h ago');
   expect(lib.planTimeLine(untimed(t0 - 20_000), now)).toBe('🙌 Any time · posted just now');
 
-  // With the day, so a plan for tomorrow morning doesn't look like it goes this morning.
-  expect(lib.planGoneLine(timed(t0 + HOUR), now)).toBe(`⌛ Disappears today at ${at(t0 + HOUR)}`);
-  expect(lib.planGoneLine(timed(tomorrowMorning), now)).toBe(`⌛ Disappears tomorrow at ${at(tomorrowMorning)}`);
-  expect(lib.planGoneLine(timed(t0 + 30_000), now)).toBe('⌛ Disappears now');
+  // A plan with a time goes at that time, and the line above already says it, so the clock time isn't said twice.
+  expect(lib.planGoneLine(timed(t0 + HOUR), now)).toBe('⌛ Disappears when it starts');
+  expect(lib.planGoneLine(timed(tomorrowMorning), now)).toBe('⌛ Disappears when it starts');
+  expect(lib.planGoneLine(timed(t0 + 30_000), now)).toBe('⌛ Disappears when it starts');
   expect(lib.planGoneLine(untimed(t0 - 2 * HOUR), now)).toBe('⌛ Disappears in 22h');
   expect(lib.planGoneLine(untimed(t0 - 24 * HOUR + 40 * MINUTE), now)).toBe('⌛ Disappears in 40m');
 });

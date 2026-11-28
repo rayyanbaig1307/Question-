@@ -226,7 +226,7 @@ test('Reports: the words are kept with the report, 3 different people hide it, t
   assert.match(await outcome(report(5, bad.id)), /can't be reported/);
   assert.equal(await outcome(report(1, bad.id, 'bullying', 'they keep doing this')), 'ok');
   const saved = (await db.query("select reported_user_id, details from reports where content_type = 'public_message'")).rows;
-  assert.deepEqual(saved, [{ reported_user_id: users[0], details: 'Message: "you are all losers"\nthey keep doing this' }]);
+  assert.deepEqual(saved, [{ reported_user_id: users[0], details: 'Message: "you are all losers"\nWritten by the reporter: they keep doing this' }]);
   // The reporter sees their own report (with the words they reported), nobody else does.
   assert.equal((await rpc(1, 'select count(*)::int as n from reports')).rows[0].n, 1);
   assert.equal((await rpc(0, 'select count(*)::int as n from reports')).rows[0].n, 0);
@@ -278,7 +278,9 @@ test('Deleting an account deletes its messages and the reports about them, but a
     ['public_photo', users[0], 'Creepy Carl', 'nudity', true],
   ]);
   assert.equal(copies[0].report_id, id, 'the same id as in the owner\'s push');
-  assert.equal(copies[0].details, 'Message: "meet me behind the school, I know where you live"\nscary');
+  // (The reporter's own words – the app never sends any – come after the server's copy, marked "Written by the
+  // reporter: ": supabase/migrations/20270105000000_pull_up.sql and 20270106000000_plans.sql.)
+  assert.equal(copies[0].details, 'Message: "meet me behind the school, I know where you live"\nWritten by the reporter: scary');
   assert.ok(copies[0].reported_username);
   // The app can't see the copies; the nightly tidy-up removes them after 90 days, and sends after a day.
   assert.match(await outcome(rpc(1, 'select * from private.public_chat_report_copies')), /permission denied/);

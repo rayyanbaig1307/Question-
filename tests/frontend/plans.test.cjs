@@ -38,7 +38,7 @@ const HELPERS = [
   'PLAN_NOTE_MAX', 'PLANS_OPEN_MAX', 'PLANS_PER_DAY', 'PLAN_PUSHES_PER_DAY', 'PLAN_HOURS', 'PLAN_MIN_LEAD_MINUTES',
   'PLAN_GONE', 'PLANS_FULL', 'PLAN_TIME_WORDS', 'PLAN_COLUMNS', 'PICK_STEP_MINUTES', 'isIn', 'planPeople', 'joinedLine',
   'sortPlans', 'planTimeChoices', 'planStartsAt', 'planTimeProblem', 'planTimeLine', 'planGoneLine', 'serverHasNoPlans',
-  'maybePosted', 'clockTime', 'defaultPick', 'stepPick', 'whenLabel', 'startsIn',
+  'maybePosted', 'clockTime', 'defaultPick', 'stepPick', 'whenLabel', 'startsIn', 'startOfLocalDay', 'pickDaysAhead',
 ];
 
 const SHOWN = { available: true, checked: true, list: [], mine: [], friends: [], fresh: 0, deleting: [] };
@@ -47,7 +47,7 @@ const HIDDEN = { available: false, checked: true, list: [], mine: [], friends: [
 // A stand-in for src/lib/plans.ts: what usePlans answers (`set` changes it, and every screen using it draws again),
 // and what was asked.
 function plansLib(initial = {}, extra = {}) {
-  const calls = { use: [], listen: [], stops: 0, refresh: [], seen: [], post: [], join: [], remove: [], report: [] };
+  const calls = { use: [], listen: [], stops: 0, refresh: [], find: [], seen: [], post: [], join: [], remove: [], report: [] };
   let view = { ...SHOWN, ...initial };
   const listeners = new Set();
   const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
@@ -61,6 +61,7 @@ function plansLib(initial = {}, extra = {}) {
     },
     listenForPlans: (me) => { calls.listen.push(me); return () => { calls.stops += 1; }; },
     refreshPlans: async (me, force) => { calls.refresh.push([me, force]); return true; },
+    findPlan: async (me, id) => { calls.find.push([me, id]); return true; },
     plansChanged() {},
     markPlansSeen: (me) => { calls.seen.push(me); },
     postPlan: async (me, plan) => { calls.post.push([me, plain({ ...plan, startsAt: plan.startsAt && plan.startsAt.toISOString() })]); return iso(Date.now() + 24 * HOUR); },
@@ -119,12 +120,11 @@ function realComponents(lib, { routes = [], toasts = [], extra = {} } = {}) {
 // Before the server has it
 // ---------------------------------------------------------------------------
 
-test('before the server has Plans, nothing shows: no Home 📋, no friends row, no web map button', async () => {
+test('before the server has Plans, nothing shows: no Home 📋, no friends (and web map) row', async () => {
   const { exports } = realComponents(plansLib(HIDDEN));
   for (const element of [
     React.createElement(exports.PlansHomeButton, { visible: true }),
     React.createElement(exports.PlansRow),
-    React.createElement(exports.PlansBoardButton),
   ]) {
     const tree = await renderElement(element);
     assert.equal(tree.toJSON(), null);
@@ -223,7 +223,8 @@ test('the board: your plans, then friends\' plans in the order given (with a tim
   const { screen, routes } = boardScreen(lib);
   const tree = await renderScreen(screen);
   try {
-    assert.equal(tree.root.findByType('ScreenHeader').props.title, 'Plans 📋');
+    // The same name as everywhere else (the row, Home's 📋 and the map's 📋).
+    assert.equal(tree.root.findByType('ScreenHeader').props.title, 'Plans board 📋');
     assert.deepEqual(tree.root.findAllByType('PlanCard').map((card) => card.props.plan.id), ['mine', 'soon', 'later', 'any']);
     assert.ok(tree.root.findAllByType('PlanCard').every((card) => card.props.me === ALICE));
     const text = textOf(tree.toJSON());
@@ -257,7 +258,11 @@ test('the board: no plans at all, only yours, and 3 of yours up (the card says s
   let { screen } = boardScreen(plansLib());
   let tree = await renderScreen(screen);
   assert.equal(tree.root.findByType('EmptyState').props.title, 'No plans right now');
-  assert.equal(tree.root.findByType('EmptyState').props.message, "Post one and see who's in!");
+  // A way on for someone with few or no friends: invite some, so they see your plans.
+  assert.equal(tree.root.findByType('EmptyState').props.message, 'Post one, or invite friends so they see your plans!');
+  const invite = button(tree, 'Invite friends');
+  assert.equal(invite.props.variant, 'secondary');
+  await act(() => invite.props.onPress());
   assert.ok(!textOf(tree.toJSON()).includes("Friends' plans"));
   await unmount(tree);
 
@@ -265,14 +270,16 @@ test('the board: no plans at all, only yours, and 3 of yours up (the card says s
   ({ screen } = boardScreen(plansLib({ list: [mine], mine: [mine] })));
   tree = await renderScreen(screen);
   assert.equal(tree.root.findAllByType('EmptyState').length, 0);
-  assert.ok(textOf(tree.toJSON()).includes("No plans from friends right now. Post one and see who's in!"));
+  // You already posted one, so it doesn't tell you to post.
+  assert.ok(textOf(tree.toJSON()).includes('Nothing from your friends yet – their plans show up here.'));
   await unmount(tree);
 
   const three = ['a', 'b', 'c'].map((id) => planRow({ id, poster: ALICE }));
   const full = boardScreen(plansLib({ list: three, mine: three }));
   tree = await renderScreen(full.screen);
   try {
-    assert.ok(textOf(tree.toJSON()).includes('You have 3 plans up – delete one to post another.'));
+    // It says how: open one to delete it (the plan's own screen has a Delete plan button).
+    assert.ok(textOf(tree.toJSON()).includes('You have 3 plans up – open one to delete it.'));
     const prompt = tree.root.findAll((node) => node.type === 'Pressable' && textOf(node).includes("What's the plan?"))[0];
     await act(() => prompt.props.onPress());
     assert.deepEqual(full.screen.calls.alerts, [['You have 3 plans up', 'Delete one first, or wait until one is over.']]);
@@ -314,13 +321,17 @@ test('a friend\'s plan on the board: who, when, the plan, who\'s in; "🙌 I\'m 
   const routes = [];
   const toasts = [];
   const lib = plansLib();
-  const { exports, calls } = realComponents(lib, { routes, toasts });
+  const components = realComponents(lib, { routes, toasts });
+  const { exports, calls } = components;
   const plan = planRow({ startsIn: 2 * HOUR + 5 * MINUTE, joins: [joinOf('bob')], joined: 3 });
   let tree = await renderElement(React.createElement(exports.PlanCard, { plan, me: ALICE }));
   try {
     const text = textOf(tree.toJSON());
     for (const part of ['SAM', '🏋️ Gym at 6', 'BOB and 2 more are in']) assert.ok(text.includes(part), part);
     assert.match(text, /⏰ (Today|Tomorrow) at .* · in 2h/);
+    // The time line may take two lines, so "· in 2h" is never cut off on a small phone (320 points wide).
+    const when = tree.root.findAll((node) => node.type === 'Text' && /^⏰ /.test(textOf(node)))[0];
+    assert.equal(when.props.numberOfLines, 2);
     // One tap area opens it, and the button is outside it, so a screen reader can reach each one.
     const openers = tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityRole === 'button');
     assert.equal(openers.length, 1);
@@ -331,8 +342,9 @@ test('a friend\'s plan on the board: who, when, the plan, who\'s in; "🙌 I\'m 
     // A little picture for each name you can see.
     assert.deepEqual(tree.root.findAllByType('Avatar').map((avatar) => avatar.props.size), [44, 24]);
 
+    // Like Add / ✓ Friends: the thing to do is filled in (the gradient), so it looks like a button on the card.
     const join = button(tree, "🙌 I'm in");
-    assert.equal(join.props.variant, 'secondary');
+    assert.equal(join.props.variant, 'primary');
     assert.equal(join.props.small, true);
     await act(() => join.props.onPress());
     assert.deepEqual(lib.calls.join, [[ALICE, 'p1', true, ALICE]]);
@@ -344,27 +356,34 @@ test('a friend\'s plan on the board: who, when, the plan, who\'s in; "🙌 I\'m 
   tree = await renderElement(React.createElement(exports.PlanCard, { plan: planRow({ joins: [joinOf(ALICE)] }), me: ALICE }));
   try {
     assert.ok(textOf(tree.toJSON()).includes("You're in"));
+    // Quiet, but still a pill on the card (outlined, like a poll option).
     const out = button(tree, "✓ You're in");
-    assert.equal(out.props.variant, 'primary');
+    assert.equal(out.props.variant, 'secondary');
+    assert.ok([out.props.style].flat(Infinity).includes(components.getBinding('styles').joinedButton));
     await act(() => out.props.onPress());
     assert.deepEqual(lib.calls.join.at(-1), [ALICE, 'p1', false, ALICE]);
     assert.deepEqual(toasts.at(-1), "👋 You're out of this plan.");
   } finally { await unmount(tree); }
 });
 
-test('"I\'m in": a "no" says "Could not change it" with the reason; a quick double tap counts once', async () => {
+test('"I\'m in": a "no" says "Could not join the plan" (or "leave") with the reason; a quick double tap counts once', async () => {
   const failing = plansLib({}, { joinPlan: async () => { throw new Error('This plan is over or was deleted.'); } });
   let screen = realComponents(failing);
   let tree = await renderElement(React.createElement(screen.exports.PlanCard, { plan: planRow(), me: ALICE }));
   await act(() => button(tree, "🙌 I'm in").props.onPress());
-  assert.deepEqual(screen.calls.alerts, [['Could not change it', 'This plan is over or was deleted.']]);
+  assert.deepEqual(screen.calls.alerts, [['Could not join the plan', 'This plan is over or was deleted.']]);
+  await unmount(tree);
+  // Taking it back: "Could not leave the plan".
+  tree = await renderElement(React.createElement(screen.exports.PlanCard, { plan: planRow({ joins: [joinOf(ALICE)] }), me: ALICE }));
+  await act(() => button(tree, "✓ You're in").props.onPress());
+  assert.deepEqual(screen.calls.alerts.at(-1), ['Could not leave the plan', 'This plan is over or was deleted.']);
   await unmount(tree);
   // Too many changes in a few minutes: the server's own words.
   const tooMany = plansLib({}, { joinPlan: async () => { throw new Error(real.PLAN_SLOW_DOWN); } });
   screen = realComponents(tooMany);
   tree = await renderElement(React.createElement(screen.exports.PlanCard, { plan: planRow(), me: ALICE }));
   await act(() => button(tree, "🙌 I'm in").props.onPress());
-  assert.deepEqual(screen.calls.alerts, [['Could not change it', 'Slow down – try again in a few minutes.']]);
+  assert.deepEqual(screen.calls.alerts, [['Could not join the plan', 'Slow down – try again in a few minutes.']]);
   await unmount(tree);
 
   let release;
@@ -407,14 +426,16 @@ test('your own plan on the board: "Your plan", an accent border, who\'s in, and 
   await unmount(tree);
 });
 
-test('the friends-list row: how many plans friends have up (or an idea), and a tap opens the board; the web map button too', async () => {
+test('the friends-list (and web map) row: how many plans friends have up (or an idea), and a tap opens the board', async () => {
   const routes = [];
   const lib = plansLib({ friends: [planRow(), planRow({ id: 'p2' })] });
   const { exports } = realComponents(lib, { routes });
   let tree = await renderElement(React.createElement(exports.PlansRow));
   try {
     const text = textOf(tree.toJSON());
-    assert.ok(text.includes('Plans board 📋'));
+    // The big 📋 on the left is enough: the title has no second one.
+    assert.ok(text.includes('Plans board'));
+    assert.ok(!text.includes('Plans board 📋'));
     assert.ok(text.includes('2 plans from friends right now'));
     await act(() => tree.root.findByType('Pressable').props.onPress());
     assert.deepEqual(routes, [['push', '/plans']]);
@@ -428,14 +449,8 @@ test('the friends-list row: how many plans friends have up (or an idea), and a t
   tree = await renderElement(React.createElement(exports.PlansRow));
   assert.ok(textOf(tree.toJSON()).includes('Post a plan, like “gym at 6” or “anyone down for food?”'));
   await unmount(tree);
-
-  tree = await renderElement(React.createElement(exports.PlansBoardButton));
-  const board = button(tree, 'Plans board');
-  assert.equal(board.props.icon, 'clipboard');
-  assert.equal(board.props.variant, 'secondary');
-  await act(() => board.props.onPress());
-  assert.deepEqual(routes.at(-1), ['push', '/plans']);
-  await unmount(tree);
+  // The web map uses this same row now (no separate button).
+  assert.equal(exports.PlansBoardButton, undefined);
 });
 
 // ---------------------------------------------------------------------------
@@ -472,8 +487,14 @@ test('a friend\'s plan: the plan, when, when it disappears, "I\'m in", and only 
     for (const part of ["SAM's plan", '🏋️ Gym at 6', "Who's in (3)", 'BOB', '+ 2 more',
       'You only see the names of people who are your friends.']) assert.ok(text.includes(part), part);
     assert.match(text, /⏰ (Today|Tomorrow) at .* · in 40m/);
-    assert.match(text, /⌛ Disappears (today|tomorrow) at /);
+    assert.ok(text.includes('⌛ Disappears when it starts'));
     assert.deepEqual(lib.calls.listen, [ALICE], 'live while open');
+    // The screen's main button: big and full width.
+    assert.equal(button(tree, "🙌 I'm in").props.small, false);
+    assert.ok([button(tree, "🙌 I'm in").props.style].flat(Infinity).includes(components.getBinding('styles').bigButton));
+    // Screen readers hear "2 more people", not the 👤 emoji's name.
+    const more = tree.root.findAll((node) => node.type === 'View' && node.props.accessible === true && /more/.test(node.props.accessibilityLabel ?? ''));
+    assert.deepEqual(more.map((node) => node.props.accessibilityLabel), ['2 more people']);
     await act(() => button(tree, "🙌 I'm in").props.onPress());
     assert.deepEqual(lib.calls.join, [[ALICE, 'p1', true, ALICE]]);
     assert.deepEqual(toasts, ["🙌 You're in! SAM will see it."]);
@@ -489,6 +510,8 @@ test('a plan nobody is in yet: "Nobody\'s in yet" (yours) or "be the first!" (a 
   let tree = await renderScreen(detailScreen(plansLib({ list: [planRow()] })).screen);
   assert.ok(textOf(tree.toJSON()).includes("Who's in (0)"));
   assert.ok(textOf(tree.toJSON()).includes("Nobody's in yet – be the first!"));
+  // No names are hidden, so there's nothing to explain.
+  assert.ok(!textOf(tree.toJSON()).includes('You only see the names'));
   await unmount(tree);
   tree = await renderScreen(detailScreen(plansLib({ list: [planRow({ poster: ALICE })] })).screen);
   assert.ok(textOf(tree.toJSON()).includes("Nobody's in yet."));
@@ -511,7 +534,11 @@ test('your own plan: everyone who is in, no "I\'m in" button; ⋯ → Delete pla
     const text = textOf(tree.toJSON());
     for (const part of ['Your plan', "Who's in (2)", 'BOB', 'CARA']) assert.ok(text.includes(part), part);
     assert.ok(!text.includes('more'), 'the poster sees everyone');
-    assert.equal(tree.root.findAllByType('Button').length, 0);
+    // No "I'm in" on your own plan – a quiet "Delete plan" right under the card instead (also in ⋯).
+    assert.deepEqual(tree.root.findAllByType('Button').map((node) => [node.props.title, node.props.variant, node.props.icon]), [['Delete plan', 'plain', 'trash-outline']]);
+    await act(() => button(tree, 'Delete plan').props.onPress());
+    assert.equal(screen.calls.alerts.at(-1)[0], 'Delete this plan?');
+    assert.deepEqual(lib.calls.remove, [], 'nothing until you say so');
 
     await act(() => tree.root.findByType('ScreenHeader').props.right.props.onPress());
     assert.deepEqual(plain(sheets.map((sheet) => [sheet.title, sheet.options.map((o) => o.label)])), [['Your plan', ['🗑️ Delete plan']]]);
@@ -572,6 +599,7 @@ test('deleting from its own screen: the plan stays on screen until it goes back 
     assert.deepEqual(toasts, ['🗑️ Plan deleted']);
     assert.deepEqual(routes, [['back']]);
     assert.deepEqual(lib.calls.refresh, [], 'it never looked for it as if it were gone');
+    assert.deepEqual(lib.calls.find, [], 'it never looked for it as if it were gone');
   } finally { await unmount(tree); }
 });
 
@@ -592,24 +620,30 @@ test('someone else\'s plan: ⋯ has See profile, Report (with a copy of the plan
   } finally { await unmount(tree); }
 });
 
-test('a plan that is gone: it asks the server once, then says it is over (or, with no signal, offers Try again)', async () => {
+test('a plan that is gone: it asks the server once (for that plan by its id), then says it is over (or, with no signal, offers Try again)', async () => {
   const lib = plansLib();
-  let tree = await renderScreen(detailScreen(lib).screen);
+  const gone = detailScreen(lib);
+  let tree = await renderScreen(gone.screen);
   try {
     await act(async () => {});
-    assert.deepEqual(lib.calls.refresh, [[ALICE, true]]);
+    // By its id, so a long list of friends' plans can't leave it out (src/lib/plans.ts, findPlan).
+    assert.deepEqual(lib.calls.find, [[ALICE, 'p1']]);
+    assert.deepEqual(lib.calls.refresh, []);
     assert.equal(tree.root.findByType('EmptyState').props.title, 'This plan is over');
     assert.equal(tree.root.findByType('EmptyState').props.message, 'Its time has passed, or it was deleted.');
+    // Never a dead end (it's often a notification tapped a bit late): back to the board, never a second one on top.
+    await act(() => button(tree, 'See other plans').props.onPress());
+    assert.deepEqual(gone.routes, [['dismissTo', '/plans']]);
   } finally { await unmount(tree); }
 
-  const offline = plansLib({}, { refreshPlans: async (me, force) => { offline.calls.refresh.push([me, force]); return false; } });
+  const offline = plansLib({}, { findPlan: async (me, id) => { offline.calls.find.push([me, id]); return false; } });
   tree = await renderScreen(detailScreen(offline).screen);
   try {
     await act(async () => {});
     assert.equal(tree.root.findByType('EmptyState').props.title, "Couldn't load this plan");
     await act(() => button(tree, 'Try again').props.onPress());
     await act(async () => {});
-    assert.equal(offline.calls.refresh.length, 2);
+    assert.equal(offline.calls.find.length, 2);
   } finally { await unmount(tree); }
 
   tree = await renderScreen(detailScreen(plansLib(HIDDEN)).screen);
@@ -621,7 +655,7 @@ test('a plan that is gone: it asks the server once, then says it is over (or, wi
 // Posting a plan
 // ---------------------------------------------------------------------------
 
-function newScreen({ lib = plansLib(), clean } = {}) {
+function newScreen({ lib = plansLib(), clean, haptics } = {}) {
   const routes = [];
   const overrides = {
     'expo-router': { router: routesRecorder(routes) },
@@ -629,6 +663,12 @@ function newScreen({ lib = plansLib(), clean } = {}) {
     '@/lib/plans': lib,
   };
   if (clean) overrides['@/lib/cleanWords'] = { checkClean: clean };
+  if (haptics) {
+    overrides['expo-haptics'] = {
+      selectionAsync: async () => { haptics.push('selection'); }, notificationAsync: async () => { haptics.push('notification'); },
+      impactAsync: async () => {}, NotificationFeedbackType: { Success: 'success' }, ImpactFeedbackStyle: { Light: 'light' },
+    };
+  }
   const screen = loadScreen('src/app/(app)/plans/new.tsx', overrides);
   return { screen, routes, lib };
 }
@@ -680,6 +720,125 @@ test('posting: the text box, the ideas (never over words you typed), "No time" p
     assert.equal(field(tree).props.value, 'Gym at 6');
     for (const idea of ['🏋️ Gym', '🍕 Food', '☕ Coffee', '🎮 Games', '🎬 Movie', '🛍️ Shopping']) assert.ok(chip(tree, idea), idea);
   } finally { await unmount(tree); }
+});
+
+test('posting: once you type your own words the ideas fade (a tap would do nothing); clearing the box brings them back', async () => {
+  const { screen } = newScreen();
+  const styles = screen.getBinding('styles');
+  const tree = await renderScreen(screen);
+  const faded = (idea) => [chip(tree, idea).props.style].flat(Infinity).includes(styles.off);
+  try {
+    // An idea: the others still work, and screen readers hear which one is in the box.
+    await act(() => chip(tree, '🍕 Food').props.onPress());
+    assert.deepEqual(plain(chip(tree, '🍕 Food').props.accessibilityState), { selected: true, disabled: false });
+    assert.deepEqual(plain(chip(tree, '☕ Coffee').props.accessibilityState), { selected: false, disabled: false });
+    assert.equal(faded('☕ Coffee'), false);
+    // Your own words: every idea fades and can't be tapped.
+    await act(() => field(tree).props.onChangeText('Gym at 6'));
+    for (const idea of ['🏋️ Gym', '🍕 Food', '☕ Coffee']) {
+      assert.equal(chip(tree, idea).props.disabled, true, idea);
+      assert.deepEqual(plain(chip(tree, idea).props.accessibilityState), { selected: false, disabled: true }, idea);
+      assert.equal(faded(idea), true, idea);
+    }
+    assert.deepEqual(plain(styles.off), { opacity: 0.4 });
+    // Empty again: they're back.
+    await act(() => field(tree).props.onChangeText(''));
+    assert.equal(chip(tree, '🏋️ Gym').props.disabled, false);
+    assert.equal(faded('🏋️ Gym'), false);
+  } finally { await unmount(tree); }
+});
+
+test('posting: the plan box grows to about 3 lines (Return closes the keyboard) and counts letters from 80 on', async () => {
+  const { screen } = newScreen();
+  const styles = screen.getBinding('styles');
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(field(tree).props.multiline, true);
+    assert.equal(field(tree).props.submitBehavior, 'blurAndSubmit');
+    assert.equal(field(tree).props.style, styles.noteInput);
+    assert.deepEqual(plain(styles.noteInput), { minHeight: 52, maxHeight: 100, paddingTop: 14 });
+    await act(() => field(tree).props.onChangeText('x'.repeat(79)));
+    assert.equal(field(tree).props.hint, null);
+    await act(() => field(tree).props.onChangeText('x'.repeat(85)));
+    assert.equal(field(tree).props.hint, '85/100');
+  } finally { await unmount(tree); }
+});
+
+test('posting: "Pick a time" is one "Time" control for screen readers, −/+ keep going when held, and Today/Tomorrow buzz', async () => {
+  const haptics = [];
+  const { screen } = newScreen({ haptics });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => field(tree).props.onChangeText('Gym'));
+    await act(() => chip(tree, 'Pick a time').props.onPress());
+    const time = tree.root.findAll((node) => node.type === 'View' && node.props.accessibilityRole === 'adjustable')[0];
+    assert.ok(time, 'one adjustable control');
+    assert.equal(time.props.accessible, true);
+    assert.equal(time.props.accessibilityLabel, 'Time');
+    assert.deepEqual(plain(time.props.accessibilityActions), [{ name: 'increment' }, { name: 'decrement' }]);
+    const value = () => tree.root.findAll((node) => node.type === 'View' && node.props.accessibilityRole === 'adjustable')[0].props.accessibilityValue.text;
+    const first = value();
+    assert.match(first, /\d/);
+    // Swipe up: 15 minutes later, and the new time is what they hear. Swipe down: back again.
+    await act(() => time.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    const later = value();
+    assert.notEqual(later, first);
+    await act(() => tree.root.findAll((node) => node.type === 'View' && node.props.accessibilityRole === 'adjustable')[0].props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }));
+    assert.equal(value(), first);
+    // Holding − or + keeps stepping (IconButton's `repeat` – the next test has the timing).
+    assert.equal(iconButton(tree, '15 minutes earlier').props.repeat, true);
+    assert.equal(iconButton(tree, '15 minutes later').props.repeat, true);
+    // Today and Tomorrow buzz like every other chip.
+    haptics.length = 0;
+    await act(() => chip(tree, 'Tomorrow').props.onPress());
+    await act(() => chip(tree, 'Today').props.onPress());
+    assert.deepEqual(haptics, ['selection', 'selection']);
+  } finally { await unmount(tree); }
+});
+
+test('IconButton `repeat`: holding it presses again every 120 ms with the newest onPress, and stops when you let go, when it can\'t be pressed and when it goes away', async () => {
+  const screen = loadScreen('src/components/IconButton.tsx', { '@/components/Bouncy': { Bouncy: host('Bouncy') } });
+  const presses = [];
+  const make = (props) => React.createElement(screen.exports.IconButton, { icon: 'add', label: 'Later', repeat: true, onPress: () => presses.push(props.which), ...props });
+  const tree = await renderElement(make({ which: 'a' }));
+  const bouncy = () => tree.root.findByType('Bouncy');
+  const tick = () => act(async () => { for (const step of screen.calls.intervals.values()) step(); });
+  try {
+    // A normal tap is one press.
+    await act(() => bouncy().props.onPress());
+    assert.deepEqual(presses, ['a']);
+    // Held: one press straight away, then one every 120 ms…
+    await act(() => bouncy().props.onLongPress());
+    assert.deepEqual(presses, ['a', 'a']);
+    assert.deepEqual([...screen.calls.intervalMs.values()], [120]);
+    await tick();
+    assert.deepEqual(presses, ['a', 'a', 'a']);
+    // …each with the newest onPress (so it steps on from the time on screen now).
+    await renderer.act(async () => tree.update(make({ which: 'b' })));
+    await tick();
+    assert.deepEqual(presses, ['a', 'a', 'a', 'b']);
+    // Let go: it stops.
+    await act(() => bouncy().props.onPressOut());
+    assert.equal(screen.calls.intervals.size, 0);
+    // Can't be pressed any more while held (a lost answer locks the time): it stops.
+    await act(() => bouncy().props.onLongPress());
+    assert.equal(screen.calls.intervals.size, 1);
+    await renderer.act(async () => tree.update(make({ which: 'b', disabled: true })));
+    assert.equal(screen.calls.intervals.size, 0);
+    presses.length = 0;
+    await act(() => bouncy().props.onLongPress?.());
+    assert.deepEqual(presses, []);
+    // Goes off screen while held: it stops.
+    await renderer.act(async () => tree.update(make({ which: 'c' })));
+    await act(() => bouncy().props.onLongPress());
+    assert.equal(screen.calls.intervals.size, 1);
+  } finally { await unmount(tree); }
+  assert.equal(screen.calls.intervals.size, 0);
+  // Without `repeat` (every other round button): no long press at all, as before.
+  const once = await renderElement(React.createElement(screen.exports.IconButton, { icon: 'send', label: 'Send', onPress() {} }));
+  assert.equal(once.root.findByType('Bouncy').props.onLongPress, undefined);
+  assert.equal(once.root.findByType('Bouncy').props.onPressOut, undefined);
+  await unmount(once);
 });
 
 test('posting: Post sends the words with no time, says so, and opens the plan', async () => {
@@ -781,10 +940,16 @@ test('posting: after a lost answer nothing can be changed until a try gets a cle
   try {
     await act(() => chip(tree, '🍕 Food').props.onPress());
     await act(() => post(tree).props.onPress());
-    assert.deepEqual(screen.calls.alerts.at(-1), ['Plan not posted', "Can't reach the internet – check your connection."]);
-    const line = "We couldn't tell if it went through – tap Post to check.";
+    // It may have gone through, so the alert never says "not posted" (someone who believed it might post it again).
+    assert.deepEqual(screen.calls.alerts.at(-1), ['Not sure it went through 📶', "Your signal dropped. Tap Post plan again to check – it won't be posted twice."]);
+    const line = "📶 Not sure it went through – tap Post plan to check. It won't post twice.";
     assert.ok(textOf(tree.toJSON()).includes(line));
-    // Locked: the words, the ideas and the time.
+    // Locked (and faded): the words, the ideas and the time.
+    const styles = screen.getBinding('styles');
+    const locked = tree.root.findAll((node) => node.type === 'View' && [node.props.style].flat(Infinity).includes(styles.locked));
+    assert.equal(locked.length, 2);
+    // Nothing in them reacts to a tap either.
+    assert.deepEqual(locked.map((node) => node.props.pointerEvents), ['none', 'none']);
     assert.equal(field(tree).props.editable, false);
     assert.equal(chip(tree, '☕ Coffee').props.disabled, true);
     assert.equal(chip(tree, 'In 1 hour').props.disabled, true);
@@ -842,7 +1007,9 @@ test('posting: after a lost answer the time can become too soon – Post still a
     await act(() => field(tree).props.onChangeText('Gym'));
     await act(() => chip(tree, 'Pick a time').props.onPress());
     await act(() => chip(tree, 'Today').props.onPress());
-    // Step to the first time that is fine at 12:00 PM (12:15 PM).
+    // Step to the first time that is fine at 12:00 PM (12:15 PM): back until it's too soon, then on until it's fine.
+    // (Where the picker starts depends on the real time of day, so the steps go both ways.)
+    for (let n = 0; n < 192 && red().length === 0; n++) await act(() => iconButton(tree, '15 minutes earlier').props.onPress());
     for (let n = 0; n < 192 && (red().length > 0 || post(tree).props.disabled); n++) await act(() => iconButton(tree, '15 minutes later').props.onPress());
     assert.deepEqual(red(), []);
     await act(() => post(tree).props.onPress());
@@ -861,6 +1028,52 @@ test('posting: after a lost answer the time can become too soon – Post still a
     assert.equal(iconButton(tree, '15 minutes later').props.disabled, false);
     assert.equal(field(tree).props.editable, true);
     assert.equal(post(tree).props.disabled, true);
+  } finally { await unmount(tree); }
+});
+
+// "Pick a time" opened at 11:40 PM starts on Tomorrow 1:00 AM. Posted at 12:02 AM it must still be that 1:00 AM (now
+// "today", in about an hour) – not 1:00 AM the next night, which would be refused as more than 24 hours away.
+test('posting: a "Pick a time" made before midnight still posts that time after midnight (Today/Tomorrow follow the real day)', async () => {
+  // The real helpers in sandboxes of their own, so their clock can be set too.
+  const pullUpCopy = loadScreen('src/lib/pullUp.ts', {
+    'expo-crypto': { randomUUID: () => 'uuid' },
+    './drop': { localDay: (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` },
+    './errors': { isClearRefusal: () => true },
+    './notifications': { onNotificationArrived: () => () => {} },
+    './safety': { reportContent: async () => {} },
+    './supabase': { supabase: {} },
+  });
+  const plansCopy = loadScreen('src/lib/plans.ts', {
+    'expo-crypto': { randomUUID: () => 'uuid' },
+    './errors': { isClearRefusal: () => true },
+    './notifications': { onNotificationArrived: () => () => {} },
+    './pullUp': pullUpCopy.exports,
+    './safety': { reportContent: async () => {} },
+    './supabase': { supabase: {} },
+  });
+  const lib = plansLib({}, Object.fromEntries(HELPERS.map((name) => [name, plansCopy.exports[name]])));
+  const { screen } = newScreen({ lib });
+  const styles = screen.getBinding('styles');
+  const clockAt = (at) => [screen, pullUpCopy, plansCopy].forEach((context) => setClock(context, at));
+  const day = new Date();
+  clockAt(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 40).getTime());
+  const tree = await renderScreen(screen);
+  const red = () => tree.root.findAll((node) => node.type === 'Text' && Array.isArray(node.props.style) && node.props.style.includes(styles.problem)).map(textOf);
+  try {
+    await act(() => field(tree).props.onChangeText('Late snack'));
+    await act(() => chip(tree, 'Pick a time').props.onPress());
+    assert.equal(chip(tree, 'Tomorrow').props.accessibilityState.selected, true);
+    assert.match(textOf(tree.toJSON()), /Tomorrow at .* – it disappears then\./);
+    const oneAm = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 1, 0).getTime();
+    // 22 minutes later it's the next day (the screen draws again by itself).
+    clockAt(oneAm - 58 * MINUTE);
+    await act(() => [...screen.calls.intervals.values()].forEach((tick) => tick()));
+    assert.deepEqual(red(), []);
+    assert.equal(chip(tree, 'Today').props.accessibilityState.selected, true, 'it is today now');
+    assert.match(textOf(tree.toJSON()), /Today at .* – it disappears then\./);
+    assert.equal(post(tree).props.disabled, false);
+    await act(() => post(tree).props.onPress());
+    assert.equal(lib.calls.post[0][1].startsAt, iso(oneAm), 'the 1:00 AM that was picked, about an hour away');
   } finally { await unmount(tree); }
 });
 
@@ -937,24 +1150,32 @@ function mapScreen(lib) {
   return { screen, routes };
 }
 
+const mapPlansButton = (tree) => tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'Plans board');
+
 test('the friend map: a 📋 at the top right opens the board; before the server has it, the empty space stays', async () => {
   const { screen, routes } = mapScreen(plansLib());
   let tree = await renderScreen(screen);
   try {
-    const board = tree.root.findAllByType('IconButton').find((node) => node.props.label === 'Plans board');
+    // The same 📋 as on Home (an icon of a clipboard looked like a battery), round and dark like the close button.
+    const [board] = mapPlansButton(tree);
     assert.ok(board);
-    assert.equal(board.props.icon, 'clipboard');
-    assert.equal(board.props.background, 'overlayStrong');
+    assert.equal(board.props.accessibilityRole, 'button');
+    const styles = screen.getBinding('styles');
+    assert.equal(board.props.style, styles.plansButton);
+    assert.equal(styles.plansButton.backgroundColor, 'overlayStrong');
+    assert.deepEqual([styles.plansButton.width, styles.plansButton.height], [44, 44]);
+    const emoji = board.findByType('Text');
+    assert.equal(textOf(emoji), '📋');
+    assert.equal(emoji.props.allowFontScaling, false, 'never grows out of its circle');
     await act(() => board.props.onPress());
     assert.deepEqual(routes, [['push', '/plans']]);
-    const styles = screen.getBinding('styles');
     assert.equal(tree.root.findAll((node) => node.type === 'View' && node.props.style === styles.topSpacer).length, 0);
   } finally { await unmount(tree); }
 
   const hidden = mapScreen(plansLib(HIDDEN));
   tree = await renderScreen(hidden.screen);
   try {
-    assert.equal(tree.root.findAllByType('IconButton').filter((node) => node.props.label === 'Plans board').length, 0);
+    assert.equal(mapPlansButton(tree).length, 0);
     const styles = hidden.screen.getBinding('styles');
     assert.equal(tree.root.findAll((node) => node.type === 'View' && node.props.style === styles.topSpacer).length, 1);
     // The close button is the only round button, as before.
@@ -962,7 +1183,7 @@ test('the friend map: a 📋 at the top right opens the board; before the server
   } finally { await unmount(tree); }
 });
 
-test('the web map and My friends: the Plans button and row come right after Pull up\'s', async () => {
+test('the web map and My friends: the Plans row comes right after Pull up\'s', async () => {
   const web = loadScreen('src/app/(app)/map.web.tsx', {
     'expo-router': { router: { push() {}, back() {} }, useFocusEffect: focusEffect },
     '@/components/IconButton': { IconButton: host('IconButton') },
@@ -972,11 +1193,11 @@ test('the web map and My friends: the Plans button and row come right after Pull
   });
   const tree = await renderScreen(web);
   try {
-    // (The real button hides itself before the server has Plans – see the first test.)
+    // (The real row hides itself before the server has Plans – see the first test.) The same two rows as My friends.
     assert.equal(tree.root.findAllByType('PullUpButton').length, 1);
-    assert.equal(tree.root.findAllByType('PlansBoardButton').length, 1);
+    assert.equal(tree.root.findAllByType('PlansRow').length, 1);
   } finally { await unmount(tree); }
-  assert.match(readSource('src/app/(app)/map.web.tsx'), /<PullUpButton \/>\s*<PlansBoardButton \/>/);
+  assert.match(readSource('src/app/(app)/map.web.tsx'), /<PullUpButton \/>\s*<PlansRow \/>/);
   assert.match(readSource('src/app/(app)/friends.tsx'), /\{friends\.length > 0 \? <PullUpButton \/> : null\}\s*\{\/\* Plans[^}]*\*\/\}\s*\{friends\.length > 0 \? <PlansRow \/> : null\}/);
 });
 

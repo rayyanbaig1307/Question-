@@ -6,7 +6,8 @@ import { colors, font, radius, space } from '@/theme';
 
 // 📊 A poll in a group chat: the question, and one row per option with a bar for its share of the votes and how
 // many votes it has. Tap an option to vote, another to move your vote, or yours again to take it back. Votes are
-// anonymous: the card only ever shows totals, and a ✓ on your own vote. A closed poll can't be tapped any more.
+// anonymous: the card only ever shows totals, and a ✓ on your own vote. A closed poll can't be tapped any more: it
+// gets a quiet grey border, and the option with the most votes gets a 🏆 (so it never looks like just your own pick).
 // Press and hold the card for the message menu (Reply, Pin, Close poll, Delete, Report…): the chat screen puts it on
 // the bubble around this card, and `onHold` puts it on the options too – so holding an option opens the menu
 // instead of voting when you let go.
@@ -27,12 +28,15 @@ export function GroupPollCard({ poll, myChoice, busy, onVote, onHold }: {
     : total === 0
       ? 'No votes yet – tap to vote'
       : myChoice !== null
-        ? `${votesWord(total)} · Tap your vote again to take it back`
+        ? `${votesWord(total)} · Tap again to undo`
         : `${votesWord(total)} · Tap to vote`;
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.label}>{closed ? '📊 POLL · CLOSED' : '📊 POLL'}</Text>
+    <View style={[styles.card, closed && styles.cardClosed]}>
+      {/* Read out as a word, never spelled letter by letter. */}
+      <Text style={[styles.label, closed && styles.labelClosed]} accessibilityLabel={closed ? 'Poll, closed' : 'Poll'}>
+        {closed ? '📊 POLL · CLOSED' : '📊 POLL'}
+      </Text>
       <Text style={styles.question}>{poll.question}</Text>
       {poll.options.map((option, index) => {
         const count = poll.counts[index] ?? 0;
@@ -49,12 +53,14 @@ export function GroupPollCard({ poll, myChoice, busy, onVote, onHold }: {
             disabled={disabled}
             style={({ pressed }) => [styles.option, mine && styles.optionMine, pressed && styles.pressed]}
             accessibilityRole="button"
-            accessibilityState={{ selected: mine, disabled }}
-            accessibilityLabel={`${option}: ${votesWord(count)}${closed ? '' : mine ? ' – your vote. Tap to take it back' : '. Tap to vote'}`}>
+            accessibilityState={{ selected: mine, disabled, busy: busy === index }}
+            // What it is in the label, what a tap does in the hint (people can turn hints off).
+            accessibilityLabel={`${option}, ${votesWord(count)}${mine ? ', your vote' : ''}${winner ? ', most votes' : ''}`}
+            accessibilityHint={closed ? undefined : mine ? 'Takes your vote back' : 'Votes for this option'}>
             <View style={[styles.fillBar, { width: `${Math.round(share * 100)}%` }]} />
-            <Text style={[styles.optionText, (mine || winner) && styles.optionTextStrong]} numberOfLines={2}>
-              {option}
-            </Text>
+            {/* All of it (at most 40 letters), so nobody votes for words they can't see. */}
+            <Text style={[styles.optionText, (mine || winner) && styles.optionTextStrong]}>{option}</Text>
+            {winner ? <Text style={styles.trophy}>🏆</Text> : null}
             {mine ? <Ionicons name="checkmark-circle" size={18} color={colors.purple} /> : null}
             {busy === index ? <ActivityIndicator size="small" color={colors.purple} /> : <Text style={styles.count}>{count}</Text>}
           </Pressable>
@@ -75,12 +81,19 @@ const styles = StyleSheet.create({
     padding: space.md,
     gap: space.sm,
   },
+  // Closed: a quiet border, so it doesn't look like a poll you can still vote in.
+  cardClosed: {
+    borderColor: colors.border,
+  },
   label: {
     ...font.label,
     color: colors.purple,
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.5,
+  },
+  labelClosed: {
+    color: colors.textMuted,
   },
   question: {
     ...font.body,
@@ -123,6 +136,9 @@ const styles = StyleSheet.create({
   },
   optionTextStrong: {
     fontWeight: '800',
+  },
+  trophy: {
+    fontSize: 15,
   },
   count: {
     ...font.label,

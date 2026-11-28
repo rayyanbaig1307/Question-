@@ -124,3 +124,16 @@ test('both chat screens, comments, and the dare, poll and hit-up boxes use it, w
     assert.doesNotMatch(readSource(file), /<KeyboardAvoidingView/, file);
   }
 });
+
+// 📍 The Pull up invite and 📋 the new plan screens: Send / Post plan sits at the bottom with the home-bar space under
+// it. With React Native's own KeyboardAvoidingView it stayed behind the keyboard on iPhones with "Prefer Cross-Fade
+// Transitions", and floated with a gap above it on the others.
+test('the Pull up invite and New plan screens keep Send / Post plan just above the keyboard', () => {
+  for (const file of ['src/app/(app)/pull-up/new.tsx', 'src/app/(app)/plans/new.tsx']) {
+    const source = readSource(file);
+    assert.match(source, /<KeyboardSafeView style=\{styles\.fill\} bottomInset=\{insets\.bottom\} androidBehavior="padding">/, file);
+    assert.doesNotMatch(source, /KeyboardAvoidingView/, file);
+    // The footer keeps the home-bar space itself (KeyboardSafeView takes it off the keyboard's height, so no gap).
+    assert.match(source, /paddingBottom: insets\.bottom \+ space\.md/, file);
+  }
+});

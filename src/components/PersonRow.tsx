@@ -22,7 +22,8 @@ export function PersonRow({ person, right, plain = false, status }: {
       <Pressable
         style={styles.person}
         onPress={() => router.push(`/profile/${person.id}`)}
-        accessibilityLabel={`Open @${person.username}`}>
+        // The label is all a screen reader hears here, so it says the status line too ("Down now · 44m left").
+        accessibilityLabel={status ? `Open @${person.username}. ${status.replace(/^🟢\s*/, '')}` : `Open @${person.username}`}>
         {plain ? (
           <Avatar path={person.avatar_path} name={person.display_name || person.username} size={48} />
         ) : (
@@ -83,7 +84,7 @@ const styles = StyleSheet.create({
   },
   status: {
     ...font.small,
-    color: colors.green,
+    color: colors.greenText,
     fontWeight: '800',
   },
 });

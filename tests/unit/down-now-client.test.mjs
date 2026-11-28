@@ -497,6 +497,9 @@ it('downLabel and isDownActive', () => {
   expect(lib.downLabel(iso(START + 45 * MINUTE + 10_000))).toBe('🟢 Down now · 45m left');
   expect(lib.downLabel(iso(START + 45 * MINUTE + 10_000), true)).toBe('🟢 Down · 45m left');
   expect(lib.downLabel(iso(START + 59 * MINUTE + 59_000))).toBe('🟢 Down now · 59m left');
+  // The last minute says "1m left", never "0m left" (which looks like a mistake).
+  expect(lib.downTimeLeft(iso(START + 40_000))).toBe('1m left');
+  expect(lib.downLabel(iso(START + 1000), true)).toBe('🟢 Down · 1m left');
   expect(lib.isDownActive(iso(START + 1000))).toBe(true);
   expect(lib.isDownActive(iso(START))).toBe(false);
   expect(lib.isDownActive(iso(START - 1))).toBe(false);

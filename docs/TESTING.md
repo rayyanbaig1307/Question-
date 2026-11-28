@@ -1690,23 +1690,28 @@ Use two phones that are friends (A and B), plus a third account C that is NOT a 
 location (camera → 🗺️ map button → **Show me to my friends**).
 
 1. **Turn it on**: on A, swipe to Home (the page with the Peekaboo logo) → tap **🙋** at the top right → a message
-   says "🟢 You're down now! Your friends can see it for 1 hour." and the 🙋 button gets a green ring and a green dot.
+   says "🟢 You're down for the next hour! Tap again to turn it off." and the 🙋 button gets a green ring and a small
+   green pill with the time left ("59m", in black) that counts down.
 2. **Friends list**: on B, open Settings (profile → ⚙️) → **My friends** → A is at the top of "My friends" with
-   "🟢 Down now · 59m left" in green under their @username. At the top of the list B sees "Free right now?" with a
-   switch (that's B's own).
+   "🟢 Down now · 59m left" in green under their @username (a darker green in the Light theme, easy to read). At the
+   top of the list B sees "Free right now?" with a switch (that's B's own), and under it "1 friend is down right now –
+   you too?". (An account with no friends yet – only requests – has no "Free right now?" row at all.)
 3. **Friend map**: on B, open the friend map (camera → 🗺️) → A's bubble has a green ring and "🟢 Down · 59m left"
    under the name, and the top says "1 friend sharing · 1 down now" (or "2 friends sharing · 1 down now" and so on,
-   if more friends share). The card at the bottom has "Free right now?" with a switch above the sharing part, and
-   every bubble is above the card (none hidden under it when the map first zooms in).
+   if more friends share). The card at the bottom has "Free right now?" with a switch above the sharing part (a plain
+   row like "Friends can see you" under it, no box of its own), and every bubble is above the card (none hidden under
+   it when the map first zooms in). In the Light theme too, "Friend Map" and the line under it are white and easy to
+   read on the dark pill, and so is the "2m" under each bubble.
 4. **Ghost mode**: on A, open the map → **Hide me**. On B's map, A is gone (no bubble anywhere), but B's friends list
-   still shows A with "🟢 Down now · …". On A's map, the Down now row now says "You're hidden on the map, so friends
-   see it in their friends list · …". Tap **Show me to my friends** again afterwards.
+   still shows A with "🟢 Down now · …". On A's map, the Down now row now says "Friends see it in their list, not on
+   the map · …". Tap **Show me to my friends** again afterwards.
 5. **Turn it off**: on A, tap 🙋 on Home again (or flip the switch on the map or the friends list) → "👋 Down now is
    off". Keep B's friends list (or map) open while A does this → within a few seconds the green line (or ring) goes
    by itself, no pull-down needed.
 6. **It ends by itself**: on A, turn it on and leave it. The minutes left count down while you look, on A's own row
-   too (A: Settings → My friends → "Your friends can see it · 59m left", then 58m, 57m…). After 1 hour it's gone on
-   both phones (the 🙋 button has no green ring, B's list and map show nothing).
+   too (A: Settings → My friends → "Friends can see you're free · 59m left", then 58m, 57m…, and the last minute says
+   "1m left", never "0m left"). After 1 hour it's gone on both phones (the 🙋 button has no green ring or pill, B's
+   list and map show nothing).
 7. **Strangers never see it**: with A down, on C open the friend map and Settings → My friends → nothing about A
    (C isn't A's friend). Now the request case: on A, turn on Settings → **Private account**. On C, find A and tap
    **Add** → it says "Requested". C still sees nothing about A: no green line, and A only shows under "Waiting for
@@ -1715,15 +1720,22 @@ location (camera → 🗺️ map button → **Show me to my friends**).
 8. **Blocking**: turn it on on both A and B. On B, block A (A's profile → **•••** at the top right → Block) → on B,
    A's green line and green ring are gone straight away (blocking also ends the friendship), and on A, B's green
    line is gone too. Undo it in Settings → Blocked accounts → Unblock, then add each other again.
-9. **No signal**: on A, turn on airplane mode and tap 🙋 → "Could not change it" with "Can't reach the internet…",
+9. **No signal**: on A, turn on airplane mode and tap 🙋 → "Could not turn on Down now" (or "…turn off…") with "Can't
+   reach the internet…",
    and it stays as it was. Turn airplane mode off, swipe to the camera and back to Home → the 🙋 button shows the
    truth (green ring only if it's really on). Then close Peekaboo, turn airplane mode on, open Peekaboo → no 🙋
    button. Turn airplane mode off and stay on Home → within about 30 seconds the 🙋 button appears by itself.
 10. **The limit**: on A, keep turning it off and on quickly. Every "on" in the last hour counts, including the ones
-    from the checks above. Once it has been turned on 10 times within an hour, the next "on" says "Could not change
-    it" – "You've turned on Down now a lot this hour – try again a bit later." – and it stays off. Turning it off
+    from the checks above. Once it has been turned on 10 times within an hour, the next "on" says "Could not turn on
+    Down now" – "You've turned on Down now a lot this hour – try again a bit later." – and it stays off. Turning it off
     still works. An hour after the first of those "on"s, it works again.
 11. **No notifications**: none of the steps above sends a notification to anyone.
+12. **Screen readers** (VoiceOver on iPhone, TalkBack on Android): on Home, the 🙋 button is read as "Down now, switch,
+    off" (on: "Down now, 59m left, switch, on"). In My friends, the "Free right now?" row is read as one switch that
+    starts with "Free right now?" (the small switch inside isn't read again), and a friend who is down is read as
+    "Open @their.name. Down now · 44m left". With iPhone Voice Control, saying "Tap Free right now" flips it.
+13. **Big text**: on the phone, turn text size up to the biggest (iPhone: Settings → Accessibility → Display & Text Size
+    → Larger Text) → the 🙋 and 📋 on Home and the 📋 on the friend map stay inside their round buttons.
 
 Two things the phones can't easily show, so the automated tests check them instead:
 - Under-18s: friends who added an under-18 in one tap before friend requests needed the teen's OK (6 Nov) never see
@@ -1746,32 +1758,44 @@ fourth account that is nobody's friend: use a fourth phone, or do step 15 by log
 A and B share their location (camera → 🗺️ map button → **Show me to my friends**); C can stay hidden.
 
 1. **Pick on the map**: on A, open the friend map. Tap B's bubble → it gets an orange ring with a ✓, the map stays
-   still (it doesn't slide to B), and the card at the bottom shows B's name, **See profile**, "Tap again to take
-   off" and a **Pull up (1)** button. Tap B's bubble again → the ring and ✓ go away. Tap it once more to pick B
+   still (it doesn't slide to B), and the card at the bottom shows B's name, **See profile**, "Tap again to leave
+   them out" and a **Pull up (1)** button. (With nobody picked the row says "Tap friends on the map, or pick from a
+   list".) Tap B's bubble again → the ring and ✓ go away. Tap it once more to pick B
    again. Tap **See profile** in the card → B's profile opens. Go back to the map.
 2. **Send**: tap **Pull up (1)** → the invite screen opens with B ticked at the top. Tick C in the list (C has no
-   bubble on the map, but is in the list). Tap **🎉 Party** (it fills in the note), type "My place" under Where,
+   bubble on the map, but is in the list). First tap **Send to 2 friends** with the boxes still empty → no pop-up:
+   "Add a short note about the plan" and "Add where it is" show in red under the two boxes, and the screen scrolls
+   back up to them. Tap **🎉 Party** (it fills in the note), type "My place" under Where,
    pick **In 1 hour** and tap **Send to 2 friends** → "📍 Sent to 2 friends!" and the pull up's page opens, with B and
-   C under "Haven't answered (2)". (Before sending, if you like: tap **Pick a time**, then **Today**, and tap **+**
-   until it goes past 11:45 PM → it moves on to **Tomorrow** at 12:00 AM by itself. Pick **In 1 hour** again.)
+   C under "Haven't answered (2)". (While you type, the Send button sits just above the keyboard – never hidden behind
+   it, and no big gap.) (Before sending, if you like: tap **Pick a time**, then **Today**, and hold **+**
+   down → it keeps going by itself, and past 11:45 PM it moves on to **Tomorrow** at 12:00 AM. Pick **In 1 hour**
+   again.) (Typing your own words in Note fades the 🎉 🛋️ 📍 🍕 quick picks; clearing it brings them back. In Note,
+   the keyboard's **Next** goes on to Where, and from 80 letters on it shows "85/100".)
 3. **The invite notification**: B gets "📍 A invited you to pull up" with "🎉 Party · My place · today at 8:15 PM"
    (the time in B's own clock). Tap it → the pull up's page opens on B.
-4. **I'm coming**: on B, tap **I'm coming** → "✅ You're coming! A will see it." and the button gets a ✓. A gets
+4. **I'm coming**: on B, both answers look like buttons before you answer (outlined pills, no ✓ icon on either). Tap
+   **I'm coming** → "✅ You're coming! A will see it." and the button turns pink with a ✓. A gets
    "✅ B is coming" with "🎉 Party · 1 coming so far". A's page moves B to "Coming (1)" by itself (no pull-down
-   needed). Note the time: the next check needs it.
+   needed), with "just now" (later "5m ago") next to B. Note the time: the next check needs it.
 5. **The Inbox**: on C, swipe to Chat → the 🔔 at the top has a number. Open it → a "Pull ups 📍" card at the top
    with "1 coming" under the buttons. Tap the card → "Coming (1)" shows "+ 1 more" (not B's name, because B and C
-   aren't friends), and at the bottom "You only see the names of people who are your friends." On C, tap
+   aren't friends), and at the bottom "You only see the names of people who are your friends." (That line only shows
+   when some names are hidden.) On C, tap
    **Can't make it** → A's page shows C under "Can't make it (1)". A gets NO notification for that. A's Inbox card
    says "1 coming · 1 can't make it".
+   Later, when B has two invites waiting (after check 9): on B, open the Inbox and tap **I'm coming** on the top card
+   → it stays on top with its ✓ (it doesn't jump below the other one, so a quick second tap can't answer the other
+   invite by mistake). Leave the Inbox and open it again → now the one still waiting for an answer is on top.
 6. **No spam**: within 10 minutes of B tapping **I'm coming** in check 4, on C tap **I'm coming** → A's page moves C
    to "Coming", but A gets no second notification. (If more than 10 minutes have passed, A does get one for C –
    that's expected.) On B, tap **Can't make it** and then **I'm coming** again → no notification either way.
 7. **Friends see names**: make B and C friends (C adds B, B accepts), then open the pull up again on C (pull down to
    refresh) → C now sees B's name under "Coming".
-8. **Other ways in**: on A, open B's profile → a **Pull up** button (where strangers have Hit up). Open D's profile
-   (search for D's username) → **Hit up**, no Pull up. Settings → **My friends** → a **Pull up with friends** button
-   near the top (under "Free right now?" if Down now is on). On the Chat page, press and hold B's chat → **📍 Pull
+8. **Other ways in**: on A, open B's profile → a **📍 Pull up** button (where strangers have **👋 Hit up**). Open D's
+   profile (search for D's username) → **Hit up**, no Pull up. Settings → **My friends** → a **Pull up** row ("Invite
+   friends to hang out – a party, food, chilling") near the top, under "Free right now?" if Down now is on, in the same
+   style as the Plans board row under it. On the Chat page, press and hold B's chat → **📍 Pull
    up** in the menu. Each one opens the invite screen (from B's profile and the Chat menu with B already ticked).
 9. **The setting**: on B, Settings → Notifications → turn off **Pull up invites 📍**. On A, send B another pull up →
    B gets no notification, but it is in B's Inbox. Turn the switch back on.
@@ -1789,10 +1813,16 @@ A and B share their location (camera → 🗺️ map button → **Show me to my 
     Inbox, and A's page no longer lists B. Undo it in Settings → Blocked accounts → Unblock, then add each other again.
 13. **It ends by itself**: send one with **Now**. About 6 hours later it is gone from everyone's Inbox (and its page
     says "This pull up is over").
-14. **No signal**: on A, fill in a pull up to B, turn on airplane mode and tap Send → "Pull up not sent" with "Can't
-    reach the internet…", the screen stays, and it says "We couldn't tell if it went through – tap Send to check."
-    The note, place, time and friends can't be changed now. Turn airplane mode off and tap Send again → it is sent,
-    and B gets exactly ONE invite.
+14. **No signal**: on A, fill in a pull up to B, turn on airplane mode and tap Send → "Not sure it went through 📶" with
+    "Your signal dropped. Tap Send again to check – it won't be sent twice.", the screen stays, and it says "📶 Not sure
+    it went through – tap Send to check. It won't send twice." The note, place, time and friends are faded and can't be
+    changed now (the − and + of **Pick a time** don't bounce or buzz either, and holding them does nothing). Turn airplane mode off and tap Send again
+    → it is sent, and B gets exactly ONE invite. (With **Pick a time** set a few minutes ahead, wait until that time
+    has gone by before tapping Send again: Send still works – it is either sent, or the server says "That time has
+    already passed" and the screen can be changed again.)
+    Also with airplane mode on: open the invite screen from a friend's profile (**📍 Pull up**). If the phone already
+    loaded your friends since the app opened, they show straight away; if not, it says "Couldn't load your friends –
+    Check your connection and try again." with **Try again** – never "No friends yet".
 15. **Strangers**: on D (see the top), look at the friend map, the Inbox and A's profile → nothing about A's pull ups
     anywhere.
 16. **Limits and words** (do this last – after it, A can't send pull ups for 24 hours): put a slur in the note → "Pull
@@ -1811,8 +1841,14 @@ Things the phones can't easily show, so the automated tests check them instead:
 - Deleting an account, and two people answering at the very same moment (`tests/database/pull-up.test.mjs`,
   `tests/database/concurrency.mjs`).
 - Words someone sends straight into a report (only a made-up request can, not the app) start with "Written by the
-  reporter:", so a "Pull up …" copy in a report that doesn't start that way was written by the server
-  (`tests/database/pull-up.test.mjs`).
+  reporter:" – whatever the report is about (a person, a chat message, a post…) – so a "Pull up …" copy in a report
+  that doesn't start that way was written by the server (`tests/database/pull-up.test.mjs`).
+- Sending at the very moment a friend unfriends or blocks: either way round, that friend is never left invited
+  (`tests/database/concurrency.mjs`). Two reports of the same pull up at the same moment (two phones) save one.
+- **Pick a time** on a screen left open past midnight: a "Tomorrow 1:00 AM" picked at 11:40 PM and sent at 12:02 AM is
+  still that 1:00 AM (and the screen calls it "Today" by then) – never the next night (`tests/frontend/pull-up.test.cjs`).
+- On a small phone (320 points wide) the time line on the Inbox card can take two lines, so "· in 25m" is never cut
+  off (`tests/frontend/pull-up.test.cjs`).
 
 ## Step 78 – Plans board 📋 (27 Nov)
 
@@ -1830,35 +1866,38 @@ After the database change, open the updated app once on A, B and C (so their pho
 Good to know: only the first 3 plans each person posts in 24 hours send a notification (later ones are posted
 quietly) – the checks below are in an order that fits that.
 
-1. **Find it**: on A, tap the **📋** at the top left of Home → "Plans 📋" opens, with "What's the plan?" at the top.
-   Go back. Open the friend map → a **📋** at the top right opens it too. Settings → **My friends** → a **Plans board
-   📋** row opens it too.
+1. **Find it**: on A, tap the **📋** at the top left of Home → "Plans board 📋" opens, with "What's the plan?" at the
+   top. Go back. Open the friend map → the same **📋** in a dark round button at the top right opens it too. Settings →
+   **My friends** → a **Plans board** row (with one 📋 on the left) opens it too.
 2. **Post with no time** (A's 1st plan): on the board, tap **What's the plan?** → tap **🍕 Food** (it fills in the text
-   box). Leave **No time** picked → under it: "No set time – it disappears in 24 hours." Tap **Post plan** → "📋 Plan
+   box). (Typing your own words instead fades the ideas – a tap on one would do nothing – and clearing the box brings
+   them back. The box grows to about 3 lines, and from 80 letters on shows "85/100".) Leave **No time** picked → under it: "No set time – it disappears in 24 hours." Tap **Post plan** → "📋 Plan
    posted! Your friends can see it." and the plan's page opens, with "Who's in (0)" and "Nobody's in yet."
 3. **The notification**: B and C each get "📋 A posted a plan" with "🍕 Food". Tap it on B → the plan's page opens.
-4. **I'm in**: on B, tap **🙌 I'm in** → "🙌 You're in! A will see it." and the button changes to **✓ You're in**. A gets
+4. **I'm in**: on B, the plan's page has a big pink **🙌 I'm in** button across the card (on the board it's a small pink
+   one). Tap it → "🙌 You're in! A will see it." and the button changes to an outlined **✓ You're in**. A gets
    "🙌 B is in" with "🍕 Food · 1 in so far", and A's page shows B under "Who's in (1)" by itself (no pull-down needed).
    Note the time: check 5 needs it.
 5. **Names only for friends**: on C, open the plan (from the board or the notification) → "Who's in (1)" shows "+ 1
    more" (not B's name, because B and C aren't friends), and at the bottom "You only see the names of people who are
-   your friends." Within 10 minutes of check 4, tap **🙌 I'm in** on C → A's page shows B and C, but A gets NO second
+   your friends." (that line only shows when some names are hidden). Within 10 minutes of check 4, tap **🙌 I'm in** on C → A's page shows B and C, but A gets NO second
    notification.
 6. **Take it back**: on B, tap **✓ You're in** → "👋 You're out of this plan." and the count goes down on A's page. Tap
    **🙌 I'm in** again → A gets no notification this time either.
 7. **A plan with a time** (A's 2nd plan): on A, post "Gym at 6" with **In 30 min** (under it: "Today at … – it
    disappears then.") → B's notification ends with "· today at …" (B's own clock). On B's board it comes first under
-   "FRIENDS' PLANS", with "⏰ Today at … · in 30m". Open it on B → "⌛ Disappears today at …" (the same time, with the
-   day). Back on A, start another plan and try **Pick a time**: tap **Today**,
-   then **−** until the time is before now → red "That time is too soon or has passed – pick a later one." and **Post
+   "FRIENDS' PLANS", with "⏰ Today at … · in 30m". Open it on B → "⌛ Disappears when it starts" (the time is only on
+   the ⏰ line above). Back on A, start another plan and try **Pick a time**: tap **Today**,
+   then hold **−** (it keeps going by itself) until the time is before now → red "That time is too soon or has passed – pick a later one." and **Post
    plan** is greyed out. Tap **Tomorrow** and **+** until it's later than now → red "Pick a time in the next 24 hours."
    and Post is greyed out. Go back without posting.
-8. **No signal** (A's 3rd plan): on A, write a plan, turn on airplane mode and tap **Post plan** → "Plan not posted"
-   with "Can't reach the internet…", and "We couldn't tell if it went through – tap Post to check." The text and the
-   time can't be changed now. Turn airplane mode off and tap **Post plan** again → it's posted once, and B and C each
-   get exactly ONE notification.
+8. **No signal** (A's 3rd plan): on A, write a plan, turn on airplane mode and tap **Post plan** → "Not sure it went
+   through 📶" with "Your signal dropped. Tap Post plan again to check – it won't be posted twice.", and "📶 Not sure it went
+   through – tap Post plan to check. It won't post twice." The text and the time are faded and can't be changed now (taps on them do nothing). Turn
+   airplane mode off and tap **Post plan** again → it's posted once, and B and C each get exactly ONE notification.
 9. **It disappears at its time**: after the 30 minutes of check 7, pull down on the board on A, B and C → "Gym at 6"
-   is gone everywhere, and its page (if it was open) says "This plan is over".
+   is gone everywhere, and its page (if it was open) says "This plan is over" with a **See other plans** button that
+   goes back to the board.
 10. **The Home dot, and the daily notifications** (A's 4th plan): on B, go to Home and stay there. On A, post one more
     plan → this time B and C get NO notification (A already posted 3 today). Wait up to a minute on B's Home (Home
     checks for new plans every minute while it's on screen) → a dot (and a ring) shows on B's **📋** by itself. On B,
@@ -1870,7 +1909,8 @@ quietly) – the checks below are in an order that fits that.
 13. **Report**: on B, open one of A's plans → **⋯** at the top right → **Report** → pick a reason → "Thanks for telling
     us 💛" → **Not now**. In Supabase → Table Editor → **reports**, the newest row is about A, with type `user`, and its
     details start with "Plan" and say the words and the time. (Afterwards, mark that test report as `dismissed`.)
-14. **Delete**: on A, open that plan → **⋯** → **🗑️ Delete plan** → "Delete this plan?" → **Delete** → "🗑️ Plan
+14. **Delete**: on A, open that plan → under the card there's a quiet **Delete plan** button (it's in **⋯** too) → tap
+    it → "Delete this plan?" → **Delete** → "🗑️ Plan
     deleted" and the page goes back (it doesn't flash "This plan is over" first). It's gone from B's and C's boards,
     and nobody gets a notification. Look at the reports row from check 13 again → its details are still there.
 15. **Strangers**: on D (see the top), open the board → nothing of A's plans anywhere (and no notifications).
@@ -1880,12 +1920,13 @@ quietly) – the checks below are in an order that fits that.
 17. **Limits and words** (do this last – after it, A can't post plans for 24 hours):
     - With room for one more plan, put a slur in the text → "Plan not posted" with "That word isn't allowed on
       Peekaboo." (swearing is fine). A refused plan doesn't count.
-    - Post until A has 3 plans up at once → the card at the top of the board says "You have 3 plans up – delete one to
-      post another.", and tapping it says "You have 3 plans up".
+    - Post until A has 3 plans up at once → the card at the top of the board says "You have 3 plans up – open one to
+      delete it.", and tapping it says "You have 3 plans up".
     - Delete plans to make room and keep posting → the 11th plan in 24 hours (counting the ones above, also the
       deleted ones) says "You've posted a lot of plans today – try again tomorrow."
     - On B, on one of A's plans B hasn't touched yet, tap **🙌 I'm in** and **✓ You're in** again and again → the 11th
-      change within 10 minutes says "Could not change it" with "Slow down – try again in a few minutes." Taking it
+      change within 10 minutes says "Could not join the plan" (or "Could not leave the plan") with "Slow down – try
+      again in a few minutes." Taking it
       back always works; after 10 minutes "I'm in" works again. A got only one "is in" notification for it.
 
 Things the phones can't easily show, so the automated tests check them instead:
@@ -1900,8 +1941,14 @@ Things the phones can't easily show, so the automated tests check them instead:
 - Deleting an account, many friends tapping "I'm in" at the very same moment, and "I'm in" at the very moment of an
   unfriend or block (it is always taken off) (`tests/database/plans.test.mjs`, `tests/database/concurrency.mjs`).
 - Words someone sends straight into a report (only a made-up request can, not the app) start with "Written by the
-  reporter:", so a "Plan …" copy in a report that doesn't start that way was written by the server
-  (`tests/database/plans.test.mjs`).
+  reporter:" – whatever the report is about (a person, a chat message, a post…) – so a "Plan …" copy in a report that
+  doesn't start that way was written by the server (`tests/database/plans.test.mjs`).
+- With more than 200 friends' plans up (an adult with hundreds of one-tap friends), your own plans and a plan someone
+  just posted are never the ones left out, and a plan opened from a notification is looked up by its id
+  (`tests/unit/plans-client.test.mjs`, `tests/integration/postgrest.mjs`).
+- **Pick a time** on a screen left open past midnight still posts the time that was picked
+  (`tests/frontend/plans.test.cjs`). On a small phone the card's time line can take two lines, so "· in 2h" is never
+  cut off. While typing, **Post plan** sits just above the keyboard (`tests/frontend/keyboard-safe.test.cjs`).
 
 ## Step 79 – Group chat polls 📊 (27 Nov)
 
@@ -1914,24 +1961,29 @@ phone (build 10 or 12) WITHOUT the update, in the same group. E is a fifth accou
 out of C and log in as E for check 14).
 
 1. **Find it**: on A, open Squad → in the message box there are three small buttons: **📊**, then **🚩**, then **😊**. The
-   box says "Message…". Type a letter → the three buttons step aside. Delete the letter → they're back. Go back to the
+   box says "Message…" on one line (also on the smallest phone you have – there the three buttons are a little smaller).
+   An empty Squad says "Text, send a photo 📷 or a voice note 🎤, make a poll 📊, or dare everyone 🚩." Type a letter →
+   the three buttons step aside. Delete the letter → they're back. Go back to the
    Chat page and open Squad again → 📊 is there straight away (it doesn't pop in a moment later and push 🚩 aside).
 2. **Make one**:
-   - Tap **📊** → a sheet "📊 Make a poll" slides up. **Send poll** is grey.
-   - Question "Where should we eat?", options **Pizza** and **Tacos**. Tap **Add option** → a third box: type **Sushi**.
+   - Tap **📊** → a sheet "📊 Make a poll" slides up, with "One vote each (you can change it). Everyone sees the totals
+     live – nobody sees who voted for what." **Send poll** is grey.
+   - Question "Where should we eat?" → tap the keyboard's **Next** → the cursor goes to Option 1 (no new line). Type
+     **Pizza**, **Next**, **Tacos** (on the last option the key says **Done**). Tap **Add option** → a third box, with
+     the cursor already in it: type **Sushi**.
      Tap **Add option** again → a fourth box, and the "Add option" row is gone (4 is the most). Tap the **✕** next to
      the fourth box → it goes, and "Add option" is back.
    - Tap **Send poll** → "Poll sent to the group 📊", the sheet closes, and the poll shows in the chat as a card with
      "📊 POLL", the question, the three options and "No votes yet – tap to vote".
 3. **Notification**: B and C each get "👯 Squad" – "A: 📊 Poll: Where should we eat?". Tap it on B → the chat opens.
 4. **Vote**: on B, tap **Pizza** → a ✓ and a purple border on Pizza, its bar fills, and under the card "1 vote · Tap
-   your vote again to take it back". On A and C the count changes by itself (no pull-down needed). A gets no
+   again to undo" (on one line). Options of up to 40 letters always show in full, never cut off with "…". On A and C the count changes by itself (no pull-down needed). A gets no
    notification for the vote.
 5. **Change and take back**: on B, tap **Tacos** → the vote moves (Pizza 0, Tacos 1). Tap **Tacos** again → it's
    taken back and the card says "No votes yet – tap to vote" again.
 6. **Anonymous**: B and C each vote. On A, the card only shows numbers – never who voted for what (only your own ✓).
 7. **Old app**: on D, the poll is a normal message:
-   "📊 Poll: Where should we eat?" / "• Pizza" / "• Tacos" / "• Sushi" / "Update Peekaboo to vote". No empty bubble,
+   "📊 Poll: Where should we eat?" / "• Pizza" / "• Tacos" / "• Sushi" / "Reopen or update Peekaboo to vote". No empty bubble,
    no crash, and votes from the others don't change it. On D's Chat page, Squad's line says "A: 📊 Poll: Where should
    we eat?". D got the notification too.
 8. **Sheet checks** (on A, tap 📊 again):
@@ -1945,12 +1997,14 @@ out of C and log in as E for check 14).
      it).
    - Close the sheet by tapping the dark part above it → open it again → what you typed is still there.
 9. **Close**: on A, press and hold the poll card → **📊 Close poll** → "Close this poll?" – "Nobody can vote after this.
-   The results stay in the chat." → **Close poll** → "Poll closed 📊". The card now says "📊 POLL · CLOSED" and
-   "Closed · n votes", and the option with the most votes is in bold. On B, the options can't be tapped any more, and
+   The results stay in the chat." → **Close poll** → "Poll closed 📊". The card now says "📊 POLL · CLOSED" (in grey) and
+   "Closed · n votes", its border turns from purple to grey, and the option with the most votes is in bold with a 🏆
+   (both on a tie) – also when it's your own pick. On B, the options can't be tapped any more, and
    B's press-and-hold menu has no "Close poll" (only the person who made it can close it).
-   - **Missed close**: before A closes a poll, B opens Squad and locks the phone. A closes it. B unlocks: if B's card
-     still looks open, tap an option → "Vote not saved – This poll is closed" and the card changes to "📊 POLL ·
-     CLOSED" by itself (tapping again doesn't keep giving the same message).
+   - **Missed close**: before A closes a poll, B opens Squad and locks the phone. A closes it, and C votes. B unlocks
+     with Squad still open → within a moment the card says "📊 POLL · CLOSED" with C's vote in the count, by itself
+     (the chat loads again when you come back to the app). If it ever still looks open, tap an option → "Vote not
+     saved – This poll is closed" and the card changes by itself (tapping again doesn't keep giving the same message).
 10. **Reply and pin**: on B, press and hold the poll → **↩ Reply** → the reply box says "📊 Where should we eat?". Send
     a reply → its quote says the same. Press and hold the poll → **📌 Pin to the top** → the banner at the top says
     "A: 📊 Where should we eat?". Unpin it.
@@ -1966,18 +2020,22 @@ out of C and log in as E for check 14).
 15. **Weak signal**: on A, turn on airplane mode and make a poll → a faded "Sending…" bubble with "📊 …" shows at once.
     Turn airplane mode off → it goes in once (on B there is exactly one new poll, and one notification).
 16. **Slow down** (near the end – after it, A has to wait 10 minutes): on A, make 5 polls quickly (the ones above
-    count if they were in the last 10 minutes). The 6th shows as a red "Couldn't send" bubble → tap it → "Slow down!
-    You've made lots of polls – try again in a few minutes. 🙏" with **Try again** and **Delete**. Tap **Delete**.
+    count if they were in the last 10 minutes). The 6th shows as a red "Couldn't send" bubble, with its question easy
+    to read (also in the light theme) → tap it → "Slow down! You've made lots of polls – try again in a few minutes. 🙏"
+    with **Try again** and **Delete**. Tap **Delete**.
 17. **Report and delete**: on B, press and hold A's poll → **Report** → pick a reason → "Thanks…". On A, press and hold
     it → **Delete for everyone** → it's gone for everyone (also on D). Delete the other test polls the same way.
 18. **VoiceOver** (an iPhone, if you can): Settings → Accessibility → VoiceOver on. In Squad, swipe through an open
-    poll → each option is read on its own (like "Pizza: 1 vote. Tap to vote"); double-tap one → it votes. Turn
-    VoiceOver off again.
+    poll → the label is read as "Poll" (not spelled out), and each option on its own, like "Pizza, 1 vote, your vote",
+    then a hint "Votes for this option" (or "Takes your vote back"); a closed poll's winner says ", most votes".
+    Double-tap one → it votes. Turn VoiceOver off again.
 
 Things the phones can't easily show, so the automated tests check them instead:
 - Nobody can make a poll, change the totals or vote around the app (straight to the server), and the totals are always
   counted again from the votes, never added up (`tests/database/group-polls.test.mjs`,
   `tests/integration/postgrest.mjs`).
+- The same account in Squad on two phones (or a phone and an iPad): moving a vote on one moves the ✓ on the other
+  within a second or so, so tapping there never takes back the vote by mistake (`tests/frontend/group-chat.test.cjs`).
 - The votes themselves never go out as live updates (only the totals on the message do), so who voted is never sent
   to anyone's phone (`tests/database/group-polls.test.mjs`).
 - The 30 vote changes in 10 minutes (taking a vote back always works), a poll sent twice after a lost answer staying

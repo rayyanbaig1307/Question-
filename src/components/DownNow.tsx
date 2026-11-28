@@ -38,9 +38,10 @@ function useDownNowToggle(load = true) {
     const turnOn = !on;
     try {
       await setDownNow(userId, turnOn);
-      showToast(turnOn ? "🟢 You're down now! Your friends can see it for 1 hour." : '👋 Down now is off');
+      // Says how to undo it too: one tap on 🙋 (or the row) tells every friend straight away.
+      showToast(turnOn ? "🟢 You're down for the next hour! Tap again to turn it off." : '👋 Down now is off');
     } catch (error) {
-      Alert.alert('Could not change it', friendlyError(error));
+      Alert.alert(turnOn ? 'Could not turn on Down now' : 'Could not turn off Down now', friendlyError(error));
     } finally {
       working.current = false;
       setBusy(false);
@@ -51,28 +52,45 @@ function useDownNowToggle(load = true) {
 }
 
 // A row with a switch, for the friends list and the friend map. `hiddenOnMap`: your location sharing is off (ghost
-// mode), so friends only see it in their friends list.
-export function DownNowRow({ hiddenOnMap = false }: { hiddenOnMap?: boolean }) {
+// mode), so friends only see it in their friends list. `friendsDown` (the friends list only): how many friends in the
+// list are down now, so the row says so even when they're further down the screen. `plain` (the friend map's card):
+// no box of its own, like the "Friends can see you" row under it, so the card stays small and the map shows.
+export function DownNowRow({ hiddenOnMap = false, friendsDown = 0, plain = false }: {
+  hiddenOnMap?: boolean;
+  friendsDown?: number;
+  plain?: boolean;
+}) {
   'use no memo';
   const { available, mine, on, busy, toggle } = useDownNowToggle();
   if (!available) return null;
 
   const left = mine ? downTimeLeft(mine) : '';
+  // On screen "51m left" stays together (a no-break space), so "left" never ends up alone on the next line.
+  const leftTogether = left.replace(/ /g, '\u00a0');
+  const title = on ? "You're down now" : 'Free right now?';
   const subtitle = !on
-    ? "Tell your friends you're free for the next hour."
+    ? friendsDown > 0
+      ? `${friendsDown === 1 ? '1 friend is' : `${friendsDown} friends are`} down right now – you too?`
+      : "Tell your friends you're free for the next hour."
     : hiddenOnMap
-      ? `You're hidden on the map, so friends see it in their friends list · ${left}`
-      : `Your friends can see it · ${left}`;
+      ? `Friends see it in their list, not on the map · ${leftTogether}`
+      : `Friends can see you're free · ${leftTogether}`;
 
+  // The whole row is one switch for screen readers (VoiceOver, TalkBack): it starts with the words on screen, so Voice
+  // Control's "Tap Free right now" works too. The little switch inside is hidden from them, so it isn't read twice.
   return (
     <Pressable
-      style={styles.row}
+      style={[styles.row, plain && styles.rowPlain]}
       onPress={toggle}
       disabled={busy}
-      accessibilityLabel={on ? `You're down now, ${left}. Tap to turn it off.` : "Down now. Tap to tell your friends you're free."}>
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on, disabled: busy }}
+      accessibilityLabel={on ? `You're down now, ${left}` : `Free right now? ${subtitle}`}>
       <Text style={styles.emoji}>{on ? '🟢' : '🙋'}</Text>
       <View style={styles.text}>
-        <Text style={styles.title}>{on ? "You're down now" : 'Free right now?'}</Text>
+        <Text style={styles.title} numberOfLines={plain ? 1 : undefined}>
+          {title}
+        </Text>
         <Text style={styles.subtitle}>{subtitle}</Text>
       </View>
       <Switch
@@ -81,7 +99,9 @@ export function DownNowRow({ hiddenOnMap = false }: { hiddenOnMap?: boolean }) {
         onValueChange={toggle}
         trackColor={{ true: colors.green, false: colors.border }}
         thumbColor={colors.white}
-        accessibilityLabel="Down now"
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
       />
     </Pressable>
   );
@@ -115,19 +135,29 @@ export function DownNowButton({ visible = true }: { visible?: boolean }) {
 
   if (!available) return null;
 
+  // On: a green ring, and a small green pill with the time left ("51m"), so it's clear you're showing as down and
+  // for how long. (A plain dot would look like 📋's "something new" dot.) The emoji and the pill don't grow with the
+  // phone's text size, so they always fit in the round button.
   return (
     <Pressable
       onPress={toggle}
       disabled={busy}
       style={[styles.button, on && styles.buttonOn]}
       hitSlop={6}
-      accessibilityRole="button"
+      accessibilityRole="switch"
       accessibilityState={{ checked: on }}
-      accessibilityLabel={
-        on && mine ? `You're down now, ${downTimeLeft(mine)}. Tap to turn it off.` : "Down now. Tap to tell your friends you're free."
-      }>
-      <Text style={styles.buttonEmoji}>🙋</Text>
-      {on ? <View style={styles.dot} /> : null}
+      accessibilityLabel={on && mine ? `Down now, ${downTimeLeft(mine)}` : 'Down now'}
+      accessibilityHint={on ? 'Turns it off' : "Tells your friends you're free for the next hour"}>
+      <Text style={styles.buttonEmoji} allowFontScaling={false}>
+        🙋
+      </Text>
+      {on && mine ? (
+        <View style={styles.timeBadge}>
+          <Text style={styles.timeBadgeText} allowFontScaling={false}>
+            {downTimeLeft(mine).replace(' left', '')}
+          </Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -141,6 +171,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     padding: space.md,
     borderRadius: radius.md,
+  },
+  // On the friend map's card: no box, like the row under it.
+  rowPlain: {
+    backgroundColor: 'transparent',
+    padding: 0,
   },
   emoji: {
     fontSize: 28,
@@ -165,7 +200,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.card,
   },
-  // On: a green ring, and a green dot like the bell's number.
+  // On: a green ring, and a green pill with the time left (shaped like the bell's number).
   buttonOn: {
     borderWidth: 2,
     borderColor: colors.green,
@@ -173,15 +208,24 @@ const styles = StyleSheet.create({
   buttonEmoji: {
     fontSize: 20,
   },
-  dot: {
+  timeBadge: {
     position: 'absolute',
-    top: -3,
-    right: -3,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    top: -4,
+    right: -6,
+    minWidth: 20,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: colors.green,
     borderWidth: 2,
     borderColor: colors.bg,
+  },
+  // Black words: white ones are too faint on this green.
+  timeBadgeText: {
+    color: colors.black,
+    fontSize: 10,
+    fontWeight: '900',
   },
 });
