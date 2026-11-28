@@ -860,6 +860,96 @@ try {
       assert.equal(map.status, 200, JSON.stringify(map.data));
     });
   }
+  // 📍 Pull up (supabase/migrations/20270105000000_pull_up.sql) over real HTTP/JWT/RLS: users[23] invites users[24]
+  // and users[25] (friends of 23, but not of each other); users[26] is a stranger and is left out quietly. The app's
+  // own select with its three foreign-key hints works, each person gets only what the rules allow, and nobody can
+  // write the tables directly.
+  if (!original) {
+    await check('Pull up over HTTP: send, read with the app\'s select, answer and call off; only the right people see it', async () => {
+      await friend(db, users[23], users[24]);
+      await friend(db, users[23], users[25]);
+      const id = crypto.randomUUID();
+      const rpc = (name, user, body) => request(`rpc/${name}`, { user, method: 'POST', body });
+      const sendBody = { invite_id: id, friend_ids: [users[24], users[25], users[26]], note_text: '  Movie   night 🍿 ', place_text: 'My place',
+        starts: new Date(Date.now() + 3_600_000).toISOString(), expected_user_id: users[23] };
+      const sent = await rpc('send_pull_up', 23, sendBody);
+      assert.equal(sent.status, 200, JSON.stringify(sent.data));
+      assert.equal(sent.data, 2);
+      // The same id again (a lost answer): the same number, nothing new.
+      assert.equal((await rpc('send_pull_up', 23, sendBody)).data, 2);
+      // The app's select (src/lib/pullUp.ts), with explicit foreign-key hints.
+      const select = 'id,sender_id,note,place,starts_at,ends_at,created_at,invited_count,going_count,cant_count,'
+        + 'sender:profiles!pull_ups_sender_id_fkey(*),'
+        + 'invitees:pull_up_invitees!pull_up_invitees_pull_up_id_fkey(id,user_id,answer,answered_at,person:profiles!pull_up_invitees_user_id_fkey(*))';
+      const read = (user) => request(`pull_ups?select=${encodeURIComponent(select)}&order=starts_at.asc`, { user });
+      const guest = await read(24);
+      assert.equal(guest.status, 200, JSON.stringify(guest.data));
+      assert.equal(guest.data.length, 1);
+      const [row] = guest.data;
+      assert.deepEqual(Object.keys(row).sort(), ['cant_count', 'created_at', 'ends_at', 'going_count', 'id', 'invited_count', 'invitees', 'note',
+        'place', 'sender', 'sender_id', 'starts_at'].sort());
+      assert.equal(row.id, id);
+      assert.equal(row.note, 'Movie night 🍿');
+      assert.equal(row.sender.id, users[23]);
+      assert.equal(Date.parse(row.ends_at) - Date.parse(row.starts_at), 6 * 3_600_000);
+      assert.equal(row.invited_count, 2);
+      // Person 24 isn't friends with 25: only their own row, never 25's id.
+      assert.deepEqual(row.invitees.map((i) => i.user_id), [users[24]]);
+      assert.equal(row.invitees[0].person.id, users[24]);
+      assert.equal(row.invitees[0].answer, 'waiting');
+      assert.doesNotMatch(JSON.stringify(guest.data), new RegExp(users[25]));
+      // The sender sees everyone.
+      const mine = await read(23);
+      assert.equal(mine.status, 200);
+      assert.deepEqual(mine.data[0].invitees.map((i) => i.user_id).sort(), [users[24], users[25]].sort());
+      assert.ok(mine.data[0].invitees.every((i) => i.person?.id === i.user_id));
+      // A stranger reads nothing; a visitor gets nothing at all.
+      const stranger = await read(26);
+      assert.equal(stranger.status, 200); assert.deepEqual(stranger.data, []);
+      assert.deepEqual((await request('pull_up_invitees?select=id', { user: 26 })).data, []);
+      assert.equal((await read(null)).status, 401);
+      assert.equal((await rpc('send_pull_up', null, { ...sendBody, invite_id: crypto.randomUUID() })).status, 401);
+      // Writing the tables directly is refused (only the functions write them).
+      const writes = [
+        request('pull_ups', { user: 23, method: 'POST', body: { sender_id: users[23], note: 'Hi', place: 'Here', starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 6 * 3_600_000).toISOString() } }),
+        request(`pull_ups?id=eq.${id}`, { user: 23, method: 'PATCH', body: { going_count: 99 } }),
+        request(`pull_ups?id=eq.${id}`, { user: 23, method: 'DELETE' }),
+        request('pull_up_invitees', { user: 23, method: 'POST', body: { pull_up_id: id, user_id: users[26] } }),
+        request(`pull_up_invitees?pull_up_id=eq.${id}`, { user: 24, method: 'PATCH', body: { answer: 'going' } }),
+        request(`pull_up_invitees?pull_up_id=eq.${id}`, { user: 23, method: 'DELETE' }),
+      ];
+      for (const result of await Promise.all(writes)) assert.ok([401, 403].includes(result.status), `${result.status} ${JSON.stringify(result.data)}`);
+      assert.equal((await db.query('select going_count from pull_ups where id = $1', [id])).rows[0].going_count, 0);
+      // Answering through the function.
+      const coming = await rpc('answer_pull_up', 24, { invite_id: id, coming: true, expected_user_id: users[24] });
+      assert.equal(coming.status, 200, JSON.stringify(coming.data)); assert.equal(coming.data, 'going');
+      const wrong = await rpc('answer_pull_up', 25, { invite_id: id, coming: true, expected_user_id: users[24] });
+      assert.equal(wrong.status, 400); assert.equal(wrong.data.message, 'Your login has changed - please try again');
+      const after = (await read(25)).data[0];
+      assert.equal(after.going_count, 1);
+      assert.deepEqual(after.invitees.map((i) => i.user_id), [users[25]]);
+      // The notification switch saves like the other switches (the app's upsert).
+      const prefs = await request('notification_prefs?on_conflict=user_id', { user: 24, method: 'POST', body: { user_id: users[24], pull_ups: false, messages: true },
+        headers: { Prefer: 'resolution=merge-duplicates,return=representation' } });
+      assert.ok([200, 201].includes(prefs.status), `${prefs.status} ${JSON.stringify(prefs.data)}`);
+      assert.equal(prefs.data[0].pull_ups, false);
+      // Reporting it (the app's own names for the arguments): saved with the server's copy of what was sent; the
+      // stranger is refused.
+      const reported = await rpc('report_pull_up', 24, { invite_id: id, reason: 'spam', expected_user_id: users[24] });
+      assert.ok([200, 204].includes(reported.status), `${reported.status} ${JSON.stringify(reported.data)}`);
+      const notInvited = await rpc('report_pull_up', 26, { invite_id: id, reason: 'spam', expected_user_id: users[26] });
+      assert.equal(notInvited.status, 400); assert.equal(notInvited.data.message, 'This pull up has ended or was called off.');
+      // Calling it off: gone for everyone (the report keeps its copy).
+      const off = await rpc('cancel_pull_up', 23, { invite_id: id, expected_user_id: users[23] });
+      assert.ok([200, 204].includes(off.status), `${off.status} ${JSON.stringify(off.data)}`);
+      assert.deepEqual((await read(24)).data, []);
+      assert.deepEqual((await read(23)).data, []);
+      const kept = (await db.query("select content_type, content_id, details from reports where reporter_id = $1", [users[24]])).rows;
+      assert.equal(kept.length, 1);
+      assert.deepEqual([kept[0].content_type, kept[0].content_id], ['user', users[23]]);
+      assert.match(kept[0].details, new RegExp(`^Pull up ${id}: `));
+    });
+  }
   // ⚡ Home's feed (src/lib/feed.ts): your friends' ids from a light request, then the posts with YOUR like inside
   // (`my_like:likes(user_id)` filtered with `my_like.user_id=eq.<you>`), so no separate likes request is needed.
   // Through the app's own fetchDiscover and supabase-js, over real HTTP/JWT/RLS.

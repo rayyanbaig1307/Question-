@@ -16,6 +16,7 @@ import { useUnreadCount } from '@/lib/chat';
 import { useIncomingRequestCount } from '@/lib/friends';
 import { useHitUps } from '@/lib/hitups';
 import { useClearNotificationsWhenOpen } from '@/lib/notifications';
+import { refreshPullUps, usePullUps } from '@/lib/pullUp';
 import { noteHomeDrawn, useStartupDone } from '@/lib/startup';
 import { colors, isDark, themeScene } from '@/theme';
 import { ThemeScene } from '@/components/ThemeScene';
@@ -50,13 +51,16 @@ export default function Home() {
   const requestCount = useIncomingRequestCount(userId, badges);
   // Activity (likes, comments, new friends…) lives in the Inbox; new ones count on the bell and the Chat tab.
   const activity = useActivity(userId, badges);
+  // Pull ups 📍 friends invited you to that you haven't answered yet (nothing until the server has them).
+  const pullUps = usePullUps(userId, badges);
   // Everything waiting in the Inbox 🔔 (the bell at the top of Chat).
-  const inboxCount = hitUps.length + requestCount + activity.unseen;
+  const inboxCount = hitUps.length + requestCount + activity.unseen + pullUps.waiting;
   const { reload: reloadActivity } = activity;
   const refreshInbox = useCallback(() => {
     reloadHitUps();
     reloadActivity();
-  }, [reloadHitUps, reloadActivity]);
+    void refreshPullUps(userId, true);
+  }, [reloadHitUps, reloadActivity, userId]);
   // Opening the app clears Peekaboo's old notifications off the lock screen and the app icon's number.
   useClearNotificationsWhenOpen(focused);
   // Other screens can send you back here with ?page=camera (or chat / home) to land on that page.

@@ -319,7 +319,9 @@ function mapScreen(down, { sharing = true, spots, locations }) {
   }
   const screen = loadScreen('src/app/(app)/map.tsx', {
     react: React,
-    'react-native': { ...baseNative, Linking: { openSettings() {} } },
+    // A big phone (932 points high), so the zoom's room for the card is never capped here (the cap for small phones
+    // is in tests/frontend/pull-up.test.cjs).
+    'react-native': { ...baseNative, Linking: { openSettings() {} }, Dimensions: { get: () => ({ width: 430, height: 932 }) } },
     'react-native-maps': { __esModule: true, default: MapView, Marker: host('Marker') },
     'expo-router': { router: { back() {}, push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
     '@/components/IconButton': { IconButton: host('IconButton') },

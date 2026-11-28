@@ -144,6 +144,36 @@ Database (PGlite, part of `npm test`):
   the status; deleting the account deletes both rows; the hourly tidy-up; live updates and the cron job are set up
   once; the emergency off switch; safe on its own without 20261231/20270102, and running it twice changes nothing.
   `review-media.test.mjs` allows `set_down_now` and `private.can_see_down_now` for app users.
+- `pull-up.test.mjs` (`20270105000000_pull_up.sql`, Pull up 📍, 27 Nov): sending returns how many friends got it, and it
+  ends exactly 6 hours after its time, set by the server (even a direct insert that breaks the 6 hours, the start
+  window or the text lengths is refused); empty means now, 2 minutes ago counts as now, 10 minutes ago or more than
+  3 days ahead is refused; the note and place are squeezed and trimmed, empty or too long is refused, and over 2,000
+  characters is refused before it is looked at; the word filter refuses slurs in the note or place (nothing saved,
+  counted or sent) and lets swearing through; yourself and repeats are dropped, and strangers, requests either way,
+  blocks either way, the teen one-tap rule (both ways round) and banned friends are left out quietly; 12 friends at
+  most; logged out, another account's screen, a banned account, no profile and visitors are refused; the same id
+  again returns the same number with no second notification or count, and someone else's id is refused; at most 10
+  pull ups and 60 people in any 24 hours, counted from the real send times (1 sent 23h58m ago and 9 a minute ago
+  still block the next one; only sends older than 24 hours are given back; calling off gives nothing back, the
+  messages avoid the words the app swaps); only
+  the sender and invited friends see it; invited friends see each other's names only if they are friends too (a
+  block or the teen rule between them hides the name), always the totals; a block or the teen rule added after
+  sending hides it both ways; an ended one is never returned or answerable; a banned sender's is hidden (they can
+  still call it off, with no notification); the app can't write either table; answers keep the totals right and can
+  be changed; answering is refused when not invited, for the sender, ended, called off, unfriended, banned or from
+  another account; one invite notification per friend with the exact words and the time in the friend's own clock
+  ("today at 9:00 PM", a day's name, "in about 2 hours" without a time zone, "right now"), none when the switch is
+  off, the friend muted the sender or has no phone; a failed notification never stops it; "is coming" once per
+  friend and at most once every 10 minutes per pull up (never for "Can't make it" or changing back and forth, the
+  sender's switch and mutes respected, a skipped one doesn't start the 10 minutes); calling it off tells only the
+  friends who said "I'm coming", and never one who was banned, blocked (friendship row kept) or put under the teen
+  rule since; an invited friend's report keeps the server's copy of the note, place and time after a call-off or the
+  tidy-up and is saved once, and the sender, other friends, strangers, a blocked guest, an ended one and another
+  account's screen are refused; unfriending, blocking and deleting accounts take people off and count the totals
+  again; the hourly tidy-up; the helpers can't be run by app users; the emergency off switches; safe on its own
+  without 20261231/20270102/20270104, and running it again changes nothing. `review-media.test.mjs` allows
+  `send_pull_up`, `answer_pull_up`, `cancel_pull_up`, `report_pull_up`, `private.can_see_pull_up` and `private.can_see_pull_up_invitee`
+  for app users, and `word-filter.test.mjs` lists the note and place.
 
 API and library (Vitest, part of `npm test`):
 
@@ -210,6 +240,28 @@ API and library (Vitest, part of `npm test`):
   each listener has its own channel (on `down_now` only) and a load every minute, and stop ends both.
   `compiler-hooks.test.mjs`: the Down now row and Home button opt out of the React Compiler (it would otherwise keep
   "59m left" on screen for the whole hour), and would be memoised without it.
+- `tests/unit/pull-up-client.test.mjs` (Pull up 📍, `src/lib/pullUp.ts`): reads exactly the app's columns with all three
+  foreign-key hints, soonest first, and leaves out people it can't see; the four functions' argument names match the
+  migration, and the app's limits (12 friends, 100/60 characters, 10 a day, 60 people a day, 6 hours) are the server's;
+  "Now" sends no time; every "the server doesn't have it" answer (no table, no function, the emergency off switch,
+  404) hides it quietly with no live channel, while a lost connection keeps what is shown; loads again after 30
+  seconds unless forced, and two screens share one load; ended ones drop off by the clock and the "waiting" number
+  counts only invites you haven't answered; a screen that loads does so when it opens, when you come back to the app
+  and once for a burst of Pull up notifications; sending gives back how many got it, a clear "no" throws the
+  server's words (also the word filter's), and a lost answer asks the server (there = sent, not there = the error,
+  marked "may have been sent"; someone else's id never counts) and the "not on this server" answer says so; answering shows at once with the
+  totals, a late older load can't undo it, a "no" or a lost answer puts it back and asks again, and a double tap
+  sends once; calling off is gone at once (kept as "being called off" for its own screen), comes back on a "no" or a
+  lost answer, and a late older load never brings it back; reporting keeps the server's copy, and falls back to the
+  plain report about the sender when the server doesn't have it or the pull up just ended; a removed row nobody knew is ignored and a burst of updates makes one load; each listener has its own
+  channel on the two Pull up tables and a load every minute, and stop ends both; another account never sees the
+  previous one's; who's coming (you first) and how many more you can't see; the times ("Today at 9:00 PM",
+  Tomorrow, the day's name, "in 25m", "started 10m ago", no "· in 26h" more than 12 hours ahead), "Tonight 9 PM"
+  only until 8:30 PM, the picker's start and 15-minute steps (past midnight today goes on to tomorrow; only the two
+  ends go round); the "Pull up invites" setting counts as on and is only saved to a server that has it; tapping a
+  Pull up notification opens `/pull-up/<id>`. `compiler-hooks.test.mjs`: the Inbox card, a pull up's screen, the
+  invite screen and `usePullUps` opt out of the React Compiler; `legal-docs.test.mjs`: the Pull up policy lines
+  match the server.
 - `tests/unit/legal-docs.test.mjs`: the app's copy (`src/lib/legalDocs.ts`) and every website page match
   `legal/*.md` (the operator-only part of the Dare Safety Rules never shows), and TERMS_VERSION is bumped when
   the Terms change. The Terms have the Peekaboo+ wording Apple checks. The documents say what the app and the
@@ -317,6 +369,25 @@ Frontend (rendered screens, part of `npm test`):
   the friend map gives a friend who is down a green ring and "🟢 Down · …", never shows a ghost friend, says "· 1
   down now", keeps its own locations channel exactly as before, and zooms so everyone stays above its bottom card
   (once more if Down now makes the card taller); the web map lists who is down; PersonRow's `status` and PageHeader's `right`.
+- `pull-up.test.cjs` (Pull up 📍): on the friend map a tap picks a friend (orange ring and ✓) instead of opening their
+  profile, again takes them off, "See profile" with one picked, "Pull up (2)" opens the invite with both ticked and
+  clears the picks, a 13th is stopped, the map doesn't move to a tapped bubble (`moveOnMarkerPress={false}`), and on
+  a small phone the zoom leaves at least 160 points of map above a tall card; without the server part a tap opens
+  the profile as before; the real map row (short names, "See profile" as its own tap target, "Tap again to take
+  off"), buttons and Inbox card (one tap area that opens it, with the answer buttons outside it for screen readers,
+  "1 hasn't answered"); the invite screen ticks the friends picked before (first, also ones hidden on the map,
+  strangers dropped), quick picks fill the note but never over your words, no note, no place or a slur says "Pull up
+  not sent", Send sends the friends, note, place and "In 1 hour" (or no time for "Now"), the 15-minute picker and a
+  time that passed, "Sent to 1 of 2 friends", a "no" keeps the same id for the next try, after a lost answer the
+  form is locked (and a clear "no" unlocks it) so a retry sends the same pull up, picked chips use the theme's
+  `onAccent` colour (also on the posting screen), 12 at most, no friends and no server part; a pull up's screen: the
+  answer buttons and their messages, your answer filled in, names only of your friends with "+ 2 more", the sender's
+  three lists, ⋯ → Call it off (asks first, then a message and back, and the pull up stays on screen meanwhile – no
+  "over" flash), See profile / Report (through the pull up's own report) / Block, the shared report sheet using a
+  feature's own report when given one, a gone one says it is over (or Try again with no signal); the Inbox's "Pull ups 📍"
+  (invites you still owe first), its empty text, the Chat tab's number (after the app has finished opening), the
+  Settings switch (only with the server part, and saves say whether the server has it), and the profile, friends
+  list, web map and Chat menu ways in.
 - `zoomable-image.test.cjs`: pinch-zoom on photos (posts, public chat, group chat). Fingers lifting a moment
   apart at the end of a pinch (looks like a double tap) no longer zoom out; a drag or pinch ending while the photo
   glides never leaves it at normal size but pushed off screen (the owner's screenshot, 21 Nov); a real double tap
@@ -493,6 +564,14 @@ a huge comment refused quickly, a 1:1 chat dare not filtered). Down now 🟢: `/
 about an hour; a friend reads exactly one row with only `id, user_id, until`, a stranger reads `[]`, a visitor gets
 401; a direct POST or PATCH is refused; another account's screen gets the "login has changed" message; off gives
 null and the friend then reads `[]`; the friend map's `locations` query with its profile embed still works.
+Pull up 📍: `/rpc/send_pull_up` invites two friends (a stranger in the list is left out) and the same id again
+returns the same number; the app's own select with its three foreign-key hints gives an invited friend the pull up
+with only their own row (never the other guest's id, as they aren't friends), the sender gets both rows with
+profiles, a stranger reads `[]` and a visitor gets 401; direct POST, PATCH and DELETE on both tables are refused;
+`/rpc/answer_pull_up` answers, and another account's screen gets the "login has changed" message; the app's
+notification settings upsert saves `pull_ups: false`; `/rpc/report_pull_up` saves a report with the server's copy
+of what was sent (someone not invited is refused); `/rpc/cancel_pull_up` removes it for everyone, and the report
+keeps its copy.
 
 Newer concurrency scenarios: ten people voting on one proof at once while changing and taking back votes, and
 the voter whose account is deleted at that moment voting too (the totals equal the votes table, no deadlock,
@@ -505,6 +584,12 @@ report that loses the race keeps nothing), parallel username logins (correct one
 wrong-password allowance; wrong ones stop at 8 per name and address and 40 per name), a 25,000-peek account
 deletion and other heavy deletes racing posts, reports, file deletes and uploads, and a daily cleanup that
 stays fast with 20,000 old peeks.
+Pull up 📍 concurrency: 12 invited friends answering twice at the same moment keep the totals exact and the sender
+hears "is coming" once; 15 parallel sends by one person stop at exactly 10; 12 rounds of answers on two crossing
+pull ups racing an unfriend, a block, a guest's account deletion and, in turn, the sender calling it off, the
+sender deleting their account while answering another pull up, a guest deleting theirs while calling off their
+own, or the hourly tidy-up – never a deadlock, and the totals always equal the answers. (A block at the very moment
+the blocked account is deleted is refused by the blocks table's own link to the account; that is older than Pull up.)
 
 ### On Linux: run as a normal user
 

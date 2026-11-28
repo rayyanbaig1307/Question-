@@ -37,6 +37,100 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## Pull up 📍 (27 Nov – NOT live: the migration needs the owner's OK)
+
+- **What it does:** invite one friend or a few (up to 12) to a hangout – a party, chilling at your place, a meetup –
+  with a short note (up to 100 characters), a place (up to 60, just typed – nothing is taken from your location) and
+  a time (Now, In 30 min, In 1 hour, Tonight 9 PM until 8:30 PM, or Pick a time: today or tomorrow, in 15-minute
+  steps – going past midnight moves from Today to Tomorrow by itself; always the phone's own clock, no new native
+  part). Plans more than 12 hours away show just the day and time ("Tomorrow at 8:00 PM"). Friends get a
+  notification and tap **I'm coming** or **Can't make it** (they can change it). The sender sees everyone's answers, live. It ends 6 hours after its time,
+  or when the sender calls it off; an ended one is never shown.
+- **Where to tap it:** the friend map (tap friends' bubbles to pick them – an orange ring and ✓, and the map stays
+  still (`moveOnMarkerPress={false}`, so Android doesn't slide to each bubble) – then **Pull up (n)** in the bottom
+  card, which shows their names; with one picked, **See profile** on its own line opens theirs; the card's row also
+  opens the invite with nobody ticked; on small phones the zoom always keeps at least 160 points of map free of the
+  card), **Pull up** on a friend's profile (strangers keep Hit up), **Pull up with friends** in My friends (and on
+  the web map), **📍 Pull up** in the Chat page's friend menu (press and hold a chat), and the Inbox: a "Pull ups 📍"
+  section at the top (invites you haven't answered first), counted on the 🔔 and the Chat tab. Tapping a Pull up
+  notification opens the pull up (`/pull-up/<id>`). Friends hidden on the map (ghost mode) can be ticked from the
+  list on the invite screen. While Pull up is on the server, tapping a bubble on the map picks it instead of opening
+  the profile.
+- **Who sees what:** only the sender and the friends invited, checked both ways round with the Down now/lives rule
+  (`private.live_friends`: accepted friends, no block either way, and an under-18's older one-tap adds from before
+  6 Nov are left out). Invited friends see each other's names and answers only if they are friends too; otherwise just
+  the totals ("1 coming", "+ 1 more"). Unfriending or blocking takes the person off the sender's pull ups (and theirs
+  off yours) at once. Adults and teens who are friends can invite each other (the same as Down now, chat and the map)
+  – if the owner wants same-age only, it's a one-line change in `private.pull_up_friends` plus a test.
+- **Limits and notifications:** 12 friends per pull up, 10 pull ups and 60 people in any 24 hours (counted from the
+  real send times in `private.pull_up_send_log`, so sending just before and after a day's end can't double it;
+  calling one off doesn't give it back), the word filter on the note and place. Three notifications, all under the
+  new **Pull up invites 📍** switch in Settings → Notifications (on unless turned off) and never to someone blocked or who muted that friend:
+  "📍 A invited you to pull up" (one per friend, with the time in their own clock), "✅ B is coming" to the sender (once
+  per friend, at most once every 10 minutes per pull up; never for "Can't make it"), and "❌ A called off the pull up"
+  (only to friends who said "I'm coming" – and, like the others, never to someone banned, blocked or under the teen
+  rule since).
+- **Reporting:** an invited friend's **⋯** → **Report** goes through `public.report_pull_up`: a normal report about the
+  sender (type `user`, like reporting a profile or a hit up – the reports list isn't changed), with the server's own
+  copy of the note, place and start time in `details` ("Pull up <id>: 🎉 Party · My place · starts 2026-11-27 21:00
+  UTC"), so the owner can still read what was sent after it's called off or tidied away. Reporting the same one
+  twice saves it once. When the server doesn't have it (or the pull up just ended), the app files the plain report
+  about the person instead.
+- **Sending with weak signal:** if the answer gets lost and the app can't ask the server either, the invite screen
+  locks the note, place, time and friends and says "We couldn't tell if it went through – tap Send to check.", so the
+  retry sends exactly the same pull up (the server keeps one). A clear "no" unlocks it.
+- **Server:** `supabase/migrations/20270105000000_pull_up.sql` – tables `public.pull_ups` and `public.pull_up_invitees`
+  (app users can only read them, through `private.can_see_pull_up` and `private.can_see_pull_up_invitee`), the four
+  actions: `public.send_pull_up` (the id is made on the phone, so a retry never sends twice), `answer_pull_up`,
+  `cancel_pull_up` and `report_pull_up`; helpers `private.pull_up_friends`, `pull_up_when`, `pull_up_push` (calls the existing
+  `private.send_push`, kind `pull_ups`), triggers for the totals, the word filter, unfriending/blocking and deleted
+  accounts, the private send log (one line per send, tidied after a day), live updates, `notification_prefs.pull_ups`, and an hourly tidy-up (pg_cron
+  `peekaboo-pull-up-tidy`, 41 past the hour). It is **NOT applied** and needs the owner's OK. It doesn't need
+  `20261231000000_main_character.sql`, `20270102000000_public_chat_text.sql` or `20270104000000_down_now.sql` (it uses
+  `live_friends` directly), it doesn't change the reports list (reports go in as type `user`), and it is safe to run more than once.
+- **App:** `src/lib/pullUp.ts` (one shared copy for every screen; hides everything quietly while the server doesn't
+  have it, so an update that lands before the migration shows nothing new and the map works as before),
+  `src/components/PullUp.tsx` (the buttons, the map row, the Inbox card and the answer buttons),
+  `src/app/(app)/pull-up/new.tsx` (the invite screen), `src/app/(app)/pull-up/[id].tsx` (one pull up),
+  `src/app/(app)/map.tsx`, `map.web.tsx`, `friends.tsx`, `profile/[id].tsx`, `inbox.tsx`, `index.tsx` (the number),
+  `settings.tsx` (the switch), `src/components/home/ChatPage.tsx`, `src/lib/notifications.ts` (opening a Pull up
+  notification), `src/lib/useSafetyActions.ts` (the shared report sheet can use a feature's own report),
+  `src/app/(app)/post-compose.tsx` (its picked chips use the theme's `onAccent` colour, like the invite screen's), `src/lib/notificationPrefs.ts` (only saves `pull_ups` to a server that has it, so the other switches
+  keep working before the migration), `src/lib/types.ts`. Pull up listens on a live channel of its own. JS only –
+  works over the air on App Store builds 10 and 12 and TestFlight builds 11 and 13.
+- **Legal:** Privacy Policy (what's kept – including when each friend answered and the copy kept with a report –
+  who sees it – including the friends-only names rule, the totals other guests see and the under-18 rule – how long,
+  and that the notification's time uses your time zone; the "Friends" and public chat bullets now say friends,
+  including strangers who add a public account in one tap, can send you pull up invites), Community Guidelines ("Pull ups are for real
+  plans", with how to report one, and the same pull up line in "Your account and strangers"), App Store checklist (Other User Content and the privacy line), legal README. `TERMS_VERSION` is unchanged
+  and the date stays 27 Nov. `src/lib/legalDocs.ts` and `website/` are regenerated: **upload the new `website/`**
+  (Cloudflare Pages) when this goes live.
+- **Tests:** `tests/database/pull-up.test.mjs`, `tests/unit/pull-up-client.test.mjs`, `tests/frontend/pull-up.test.cjs`,
+  plus additions to `review-media.test.mjs`, `word-filter.test.mjs`, `legal-docs.test.mjs`, `compiler-hooks.test.mjs`,
+  `live-app-hooks.test.mjs`, `tests/integration/postgrest.mjs`, `tests/database/concurrency.mjs` and the frontend
+  harness. Phone checks: `docs/TESTING.md` Step 77 (three phones, and a fourth account for the stranger check).
+- **Release order:** (1) the owner OKs the migration and it's applied (Down now's can go first or after – they don't
+  need each other); (2) a `testing` OTA right after, then Step 77 on three phones; (3) `production` later, from the
+  same commit, never while Apple is reviewing. Keep the gap between (1) and (2) short: phones without the update get
+  the invite notification but have no screen for it (tapping it just opens the app). Until the `production` update
+  (3) is out, App Store phones (builds 10 and 12) get the invite notification but can't open or answer it – only
+  invite friends who have the `testing` update, and they stay under "Haven't answered" until then.
+- **Emergency off switch** (Supabase → SQL Editor): `revoke select on public.pull_ups from authenticated;` – the app
+  then hides Pull up everywhere (the map's bubbles open profiles again). To only stop new invites:
+  `revoke execute on function public.send_pull_up(uuid, uuid[], text, text, timestamptz, uuid) from authenticated;`
+  (sending then says "Pull up isn't available right now."). Running the migration again brings both back.
+- **Known limits:** no editing an invite or adding friends after sending, no buttons on the notification, no map pin
+  for the place (it's typed), no repeating invites, no new report type (a report is about the person, like hit ups,
+  but keeps the pull up's words). A report made after the sender already called it off (or after it ended) is the
+  plain report about the person, without the words.
+  The notification's time uses the time zone the friend's phone last told the server (someone who just travelled
+  may see the old clock; with none it says "in about 2 hours"). A phone clock that is more than about 5 minutes off
+  can get "That time has already passed" for a picked time ("Now" always works). A friend picked on the map who
+  can't get one (the teen rule) is left out quietly – the toast then says "Sent to 1 of 2 friends". If everyone
+  invited is removed (unfriended, blocked, deleted), the sender still sees it until it ends, with "Nobody left on
+  this one". A banned sender can't see their own pull up but can still call it off. Someone flipping their answer
+  back and forth causes live updates (but no notifications).
+
 ## Down now 🟢 (27 Nov – NOT live: the migration needs the owner's OK)
 
 - **What it does:** one tap tells your friends you're free to hang out right now. It turns off by itself after 1 hour,

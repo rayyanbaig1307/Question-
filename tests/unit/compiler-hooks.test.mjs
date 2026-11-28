@@ -125,6 +125,30 @@ it.each(['DownNowRow', 'DownNowButton'])('src/components/DownNow.tsx %s is not m
   expect(body(compiledText(withoutOptOut, file), name)).toMatch(/_compilerRuntime\.c\)\(/);
 });
 
+// Pull up 📍: the Inbox card, a pull up's own screen and the invite screen say when it starts ("in 25m", "Starts
+// today at 8:15 PM"), which changes with the clock, and usePullUps drops ended ones by the clock. All opt out with
+// 'use no memo' (otherwise the compiler keeps "in 25m" and an ended invite on screen). The card and the pull up's
+// screen would be memoised without it (the compiler leaves the invite screen alone anyway; the line is there in case
+// that changes).
+it.each([
+  ['src/components/PullUp.tsx', 'PullUpCard', 'export function PullUpCard(', true],
+  ['src/app/(app)/pull-up/[id].tsx', 'PullUpScreen', 'export default function PullUpScreen(', true],
+  ['src/app/(app)/pull-up/new.tsx', 'NewPullUp', 'export default function NewPullUp(', false],
+  ['src/lib/pullUp.ts', 'usePullUps', 'export function usePullUps(', false],
+])('%s %s is not memoised by the React Compiler', (file, name, declaration, wouldBeMemoised) => {
+  expect(body(compiled(file), name)).not.toMatch(/_compilerRuntime\.c\)\(/);
+  const source = readFileSync(file, 'utf8');
+  const start = source.indexOf(declaration);
+  expect(start).toBeGreaterThan(-1);
+  // The first line inside it (after any comment lines).
+  const firstLine = source.slice(source.indexOf(' {\n', start) + 3).split('\n').find((line) => !line.trim().startsWith('//'));
+  expect(firstLine.trim(), `${name} starts with the 'use no memo' line`).toBe("'use no memo';");
+  if (wouldBeMemoised) {
+    const withoutOptOut = source.replace(/^\s*['"]use no memo['"];?\s*$/gm, '');
+    expect(body(compiledText(withoutOptOut, file), name)).toMatch(/_compilerRuntime\.c\)\(/);
+  }
+});
+
 // SoftGlowCamera draws a custom look's Overlay and CameraWrap (section "custom" in SoftGlowCamera.tsx). Each must be
 // made once, at the top of its file: a component made inside another component is a brand-new component on every
 // redraw, so React would throw its drawing away and start again each time (and the compiler can't help).

@@ -1731,3 +1731,82 @@ Two things the phones can't easily show, so the automated tests check them inste
 - A phone whose clock was set wrong by hand (an hour or more): it goes by the server's clock after you turn Down now
   on, so it still shows on, with the right minutes, and the next tap turns it off (`tests/unit/down-now-client.test.mjs`).
   Don't try this on a real phone: a wrong clock also upsets logging in.
+
+## Step 77 – Pull up 📍 (27 Nov)
+
+Only after the owner has OK'd and applied `20270105000000_pull_up.sql`, and with the `testing` update. Before the
+database change, the new update shows nothing new at all – check that first if you can: tapping a friend's bubble on
+the friend map still opens their profile, and there is no "Pull up" row, button or setting anywhere.
+
+Until the `production` update is out too, App Store phones (builds 10 and 12) get the invite notification but can't
+open or answer it – for these checks, only invite friends who have the `testing` update.
+
+Use three phones: A, B and C. A is friends with B and with C, but B and C are NOT friends with each other. D is a
+fourth account that is nobody's friend: use a fourth phone, or do step 15 by logging out of C and logging in as D.
+A and B share their location (camera → 🗺️ map button → **Show me to my friends**); C can stay hidden.
+
+1. **Pick on the map**: on A, open the friend map. Tap B's bubble → it gets an orange ring with a ✓, the map stays
+   still (it doesn't slide to B), and the card at the bottom shows B's name, **See profile**, "Tap again to take
+   off" and a **Pull up (1)** button. Tap B's bubble again → the ring and ✓ go away. Tap it once more to pick B
+   again. Tap **See profile** in the card → B's profile opens. Go back to the map.
+2. **Send**: tap **Pull up (1)** → the invite screen opens with B ticked at the top. Tick C in the list (C has no
+   bubble on the map, but is in the list). Tap **🎉 Party** (it fills in the note), type "My place" under Where,
+   pick **In 1 hour** and tap **Send to 2 friends** → "📍 Sent to 2 friends!" and the pull up's page opens, with B and
+   C under "Haven't answered (2)". (Before sending, if you like: tap **Pick a time**, then **Today**, and tap **+**
+   until it goes past 11:45 PM → it moves on to **Tomorrow** at 12:00 AM by itself. Pick **In 1 hour** again.)
+3. **The invite notification**: B gets "📍 A invited you to pull up" with "🎉 Party · My place · today at 8:15 PM"
+   (the time in B's own clock). Tap it → the pull up's page opens on B.
+4. **I'm coming**: on B, tap **I'm coming** → "✅ You're coming! A will see it." and the button gets a ✓. A gets
+   "✅ B is coming" with "🎉 Party · 1 coming so far". A's page moves B to "Coming (1)" by itself (no pull-down
+   needed). Note the time: the next check needs it.
+5. **The Inbox**: on C, swipe to Chat → the 🔔 at the top has a number. Open it → a "Pull ups 📍" card at the top
+   with "1 coming" under the buttons. Tap the card → "Coming (1)" shows "+ 1 more" (not B's name, because B and C
+   aren't friends), and at the bottom "You only see the names of people who are your friends." On C, tap
+   **Can't make it** → A's page shows C under "Can't make it (1)". A gets NO notification for that. A's Inbox card
+   says "1 coming · 1 can't make it".
+6. **No spam**: within 10 minutes of B tapping **I'm coming** in check 4, on C tap **I'm coming** → A's page moves C
+   to "Coming", but A gets no second notification. (If more than 10 minutes have passed, A does get one for C –
+   that's expected.) On B, tap **Can't make it** and then **I'm coming** again → no notification either way.
+7. **Friends see names**: make B and C friends (C adds B, B accepts), then open the pull up again on C (pull down to
+   refresh) → C now sees B's name under "Coming".
+8. **Other ways in**: on A, open B's profile → a **Pull up** button (where strangers have Hit up). Open D's profile
+   (search for D's username) → **Hit up**, no Pull up. Settings → **My friends** → a **Pull up with friends** button
+   near the top (under "Free right now?" if Down now is on). On the Chat page, press and hold B's chat → **📍 Pull
+   up** in the menu. Each one opens the invite screen (from B's profile and the Chat menu with B already ticked).
+9. **The setting**: on B, Settings → Notifications → turn off **Pull up invites 📍**. On A, send B another pull up →
+   B gets no notification, but it is in B's Inbox. Turn the switch back on.
+10. **Report**: on B, open that pull up → **⋯** at the top right → **Report** → pick a reason → "Thanks for telling
+    us 💛" → **Not now**. In Supabase → Table Editor → **reports**, the newest row is about A, with type `user`, and
+    its details start with "Pull up" and say the note, the place and the start time. (Afterwards, mark that test
+    report as `dismissed`.)
+11. **Call it off**: on A, open the first pull up → **⋯** at the top right → **❌ Call it off** → "Call off this pull
+    up?" → **Call it off** → "❌ Pull up called off" and A's page goes back (it doesn't flash "This pull up is over"
+    first). Everyone who said "I'm coming" (B and C now) gets "❌ A called off the pull up"; anyone who said "Can't
+    make it" or didn't answer gets nothing. It disappears from every Inbox, and B's or C's phone that still had it
+    open shows "This pull up is over". On A, call off the one from check 9 too, then look at the reports row from
+    check 10 again → its details are still there.
+12. **Blocking**: A sends B a new pull up. On B, block A (A's profile → **•••** → Block) → the pull up is gone from B's
+    Inbox, and A's page no longer lists B. Undo it in Settings → Blocked accounts → Unblock, then add each other again.
+13. **It ends by itself**: send one with **Now**. About 6 hours later it is gone from everyone's Inbox (and its page
+    says "This pull up is over").
+14. **No signal**: on A, fill in a pull up to B, turn on airplane mode and tap Send → "Pull up not sent" with "Can't
+    reach the internet…", the screen stays, and it says "We couldn't tell if it went through – tap Send to check."
+    The note, place, time and friends can't be changed now. Turn airplane mode off and tap Send again → it is sent,
+    and B gets exactly ONE invite.
+15. **Strangers**: on D (see the top), look at the friend map, the Inbox and A's profile → nothing about A's pull ups
+    anywhere.
+16. **Limits and words** (do this last – after it, A can't send pull ups for 24 hours): put a slur in the note → "Pull
+    up not sent" with "That word isn't allowed on Peekaboo." (swearing is fine). Only if A has 13 or more friends:
+    try to tick a 13th friend → "That's a lot of people" (otherwise skip it – the automated tests check it). Send
+    pull ups until A has sent 10 in the last 24 hours (counting the ones above) → the 11th says "You've sent a lot
+    of pull ups today – try again tomorrow."
+
+Things the phones can't easily show, so the automated tests check them instead:
+- Under-18s: friends who added an under-18 in one tap before friend requests needed the teen's OK (6 Nov) can't send
+  that teen a pull up or get one from them – the same rule as Down now and lives (`tests/database/pull-up.test.mjs`).
+- The time in the notification uses the time zone the friend's phone last told the server; without one it says
+  "in about 2 hours" (`tests/database/pull-up.test.mjs`).
+- The 10 pull ups and 60 people count the real send times of the last 24 hours, so sending just before and just after
+  midnight can't double them (`tests/database/pull-up.test.mjs`).
+- Deleting an account, and two people answering at the very same moment (`tests/database/pull-up.test.mjs`,
+  `tests/database/concurrency.mjs`).

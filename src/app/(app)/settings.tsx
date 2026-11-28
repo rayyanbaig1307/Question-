@@ -19,6 +19,7 @@ import { setLocationSharing } from '@/lib/location';
 import { ALL_ON, fetchNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
 import { scheduleDropNotifications } from '@/lib/notifications';
 import { openManageSubscription, usePlus, useStorePlus } from '@/lib/plus';
+import { usePullUps } from '@/lib/pullUp';
 import { useScratchToReveal } from '@/lib/preferences';
 import { deleteMyAccount, updateMyProfile } from '@/lib/profiles';
 import type { HitUpsFrom, Profile } from '@/lib/types';
@@ -50,6 +51,8 @@ export default function Settings() {
   // The App Store says you pay for Peekaboo+ (Delete account warns that deleting doesn't stop it).
   const storePlus = useStorePlus();
   const [notify, setNotify] = useState<NotificationPrefs | null>(null);
+  // Pull up 📍: its notification switch only shows once the server has it.
+  const pullUps = usePullUps(userId);
   // Your birthday: undefined while loading, null if you haven't added it yet.
   const [birthday, setBirthday] = useState<string | null | undefined>(undefined);
   // "Show me in Profile views" (null while loading, or if it can't be loaded yet).
@@ -129,7 +132,7 @@ export default function Settings() {
     const next = { ...notify, [key]: on };
     setNotify(next);
     try {
-      await saveNotificationPrefs(userId, next);
+      await saveNotificationPrefs(userId, next, pullUps.available);
       if (!active.current) return;
       if (key === 'drops') await scheduleDropNotifications(on);
     } catch (error) {
@@ -354,6 +357,16 @@ export default function Settings() {
           {/* Lives 🔴: only on downloads that can open a live. */}
           {liveMaybeAvailable() ? (
             <Row icon="radio" color={colors.live} title="Friends going live 🔴" right={notifySwitch('lives')} />
+          ) : null}
+          {/* Pull up 📍: only once the server has it. */}
+          {pullUps.available ? (
+            <Row
+              icon="location"
+              color={colors.orange}
+              title="Pull up invites 📍"
+              subtitle="Invites from friends, and who's coming to yours"
+              right={notifySwitch('pull_ups')}
+            />
           ) : null}
         </Section>
 

@@ -904,6 +904,91 @@ try {
         return {rounds:fans.length};
       });
     }
+    // Pull up 📍 (20270105000000_pull_up.sql). Answers at the same moment keep the totals exact and the sender hears
+    // once; one person's parallel sends stop at 10 a day; answers racing an unfriend, a block, an account deletion
+    // and the sender calling it off never wait for each other forever.
+    if(includeFixes){
+      const pullUpPeople=async(label,n)=>{
+        const [sender,...guests]=await invitePeople(label,n+1);
+        for(const g of guests)await friend(db,sender,g);
+        return {sender,guests};
+      };
+      const sendPullUp=(sender,guests,id=crypto.randomUUID())=>asUser(db,sender,tx=>tx.query("select send_pull_up($1,$2::uuid[],'Movie night','My place',null,$3) as n",[id,guests,sender])).then(r=>({id,n:r.rows[0].n}));
+      const answerPullUp=(g,id,coming)=>asUser(db,g,tx=>tx.query('select answer_pull_up($1,$2,$3) as a',[id,coming,g])).then(r=>r.rows[0].a,e=>`ERR ${e.message}`);
+      await check('Pull up: 12 friends answering at the same moment keep the totals exact, and the sender hears once',async()=>{
+        const {sender,guests}=await pullUpPeople('pullans',12);
+        const token=`ExponentPushToken[qa-pull-up-${sender}]`;
+        await db.query("insert into push_tokens(token,user_id,platform) values($1,$2,'ios')",[token,sender]);
+        const {id}=await sendPullUp(sender,guests);
+        const first=await Promise.all(guests.map((g,k)=>answerPullUp(g,id,k%3!==0)));
+        const second=await Promise.all(guests.map((g,k)=>answerPullUp(g,id,k%2===0)));
+        assert.deepEqual([...first,...second].filter(a=>a.startsWith('ERR')),[]);
+        const r=(await db.query(`select p.invited_count,p.going_count,p.cant_count,
+          (select count(*) filter (where i.answer='going')::int from pull_up_invitees i where i.pull_up_id=p.id) as going,
+          (select count(*) filter (where i.answer='cant')::int from pull_up_invitees i where i.pull_up_id=p.id) as cant
+          from pull_ups p where p.id=$1`,[id])).rows[0];
+        assert.deepEqual([r.invited_count,r.going_count,r.cant_count],[12,r.going,r.cant]);
+        assert.equal(r.going,6);
+        const heard=(await db.query("select count(*)::int as n from net.sent where body->0->>'to'=$1",[token])).rows[0].n;
+        assert.equal(heard,1);
+        return {going:r.going,cant:r.cant,pushes:heard};
+      });
+      await check('Pull up: one person\'s parallel sends stop at exactly 10 a day',async()=>{
+        const {sender,guests}=await pullUpPeople('pullsend',1);
+        const all=await Promise.allSettled(Array.from({length:15},()=>sendPullUp(sender,guests)));
+        const sent=all.filter(x=>x.status==='fulfilled').length;
+        const refused=all.filter(x=>x.status==='rejected').map(x=>x.reason.message);
+        assert.equal(sent,10);
+        assert.ok(refused.every(m=>m==='You\'ve sent a lot of pull ups today – try again tomorrow.'),refused.join(' | '));
+        assert.equal((await db.query('select count(*)::int as n from pull_ups where sender_id=$1',[sender])).rows[0].n,10);
+        assert.equal((await db.query('select count(*)::int as n from private.pull_up_send_log where user_id=$1',[sender])).rows[0].n,10);
+        return {sent,refused:refused.length};
+      });
+      // Blocking someone at the very moment their account is deleted is refused by the blocks table's own link to
+      // the account (that's older than Pull up and fine): the block has nothing left to block.
+      const raceOk=new Set(['ERR This pull up has ended or was called off.','ERR insert or update on table "blocks" violates foreign key constraint "blocks_blocked_id_fkey"']);
+      await check('Pull up: answers racing unfriends, blocks, account deletions, call-offs and the tidy-up never deadlock',async()=>{
+        const errors=[];
+        const rounds=12;
+        for(let round=0;round<rounds;round++){
+          const {sender,guests}=await pullUpPeople(`pullrace${round}`,8);
+          // A second pull up, from guest 0 to the sender and guest 1, so the locks cross between two pull ups.
+          await friend(db,guests[0],guests[1]);
+          const {id}=await sendPullUp(sender,guests);
+          const {id:other}=await sendPullUp(guests[0],[sender,guests[1]]);
+          const done=p=>p.then(()=>'ok',e=>`ERR ${e.message}`);
+          const kind=round%4;
+          const jobs=[
+            ...guests.slice(0,4).map((g,k)=>answerPullUp(g,id,k%2===0)),
+            answerPullUp(sender,other,true),answerPullUp(guests[1],other,true),
+            done(asUser(db,guests[4],tx=>tx.query('delete from friendships where $1 in (requester_id,addressee_id)',[sender]))),
+            done(asUser(db,guests[5],tx=>tx.query('select block_user($1,$2)',[sender,guests[5]]))),
+            done(db.query('delete from auth.users where id=$1',[guests[6]])),
+            answerPullUp(guests[7],id,false),
+          ];
+          // At the same moment: the sender calls it off; or deletes their account (while answering the other one);
+          // or guest 0 deletes theirs while calling off their own; or the tidy-up runs while two guests unfriend.
+          if(kind===0)jobs.push(done(asUser(db,sender,tx=>tx.query('select cancel_pull_up($1,$2)',[id,sender]))));
+          if(kind===1)jobs.push(done(db.query('delete from auth.users where id=$1',[sender])));
+          if(kind===2)jobs.push(done(db.query('delete from auth.users where id=$1',[guests[0]])),done(asUser(db,guests[0],tx=>tx.query('select cancel_pull_up($1,$2)',[other,guests[0]]))));
+          if(kind===3)jobs.push(done(db.query('select private.pull_up_tidy()')),done(asUser(db,guests[1],tx=>tx.query('delete from friendships where $1 in (requester_id,addressee_id)',[guests[0]]))));
+          for(const r of await Promise.all(jobs))if(r.startsWith('ERR')&&!raceOk.has(r))errors.push(`round ${round}: ${r}`);
+          for(const p of [id,other]){
+            const left=(await db.query(`select p.invited_count,p.going_count,p.cant_count,
+              (select count(*)::int from pull_up_invitees i where i.pull_up_id=p.id) as invited,
+              (select count(*) filter (where i.answer='going')::int from pull_up_invitees i where i.pull_up_id=p.id) as going,
+              (select count(*) filter (where i.answer='cant')::int from pull_up_invitees i where i.pull_up_id=p.id) as cant
+              from pull_ups p where p.id=$1`,[p])).rows[0];
+            if(left)assert.deepEqual([left.invited_count,left.going_count,left.cant_count],[left.invited,left.going,left.cant],`round ${round}`);
+            if(p===id&&kind<2)assert.equal(left,undefined,`round ${round}: called off or deleted`);
+            // The unfriended, blocked and deleted guests are taken off (in kind 2 guest 0's deleted account too).
+            if(p===id&&kind>=2)assert.equal(left.invited,kind===2?4:5,`round ${round}`);
+          }
+        }
+        assert.deepEqual(errors,[]);
+        return {rounds};
+      });
+    }
     await pool.end();pools=pools.filter(p=>p!==pool);
   }
   await admin.end();

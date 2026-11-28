@@ -395,13 +395,15 @@ test('Each public column is checked in the right place: only usernames block swe
     { table: 'profiles', column: 'username', place: 'name' },
     { table: 'profiles', column: 'display_name', place: 'content' },
     { table: 'profiles', column: 'bio', place: 'content' },
+    { table: 'pull_ups', column: 'note', place: 'content' },
+    { table: 'pull_ups', column: 'place', place: 'content' },
   ]);
 });
 
 test('Every filtered column refuses text over 2000 characters, even padded with spaces', async () => {
   // The filter skips texts over 2000 characters, so each filtered column must refuse them by itself.
   const columns = await filteredColumns();
-  assert.equal(columns.length, 9, JSON.stringify(columns));
+  assert.equal(columns.length, 11, JSON.stringify(columns));
   await adult(0); await adult(1);
   const id = await post(0);
   const ids = {
@@ -412,6 +414,9 @@ test('Every filtered column refuses text over 2000 characters, even padded with 
     hit_ups: (await rpc(0, 'select hit_up($1,$2)', [users[1], 'hey']), (await db.query('select id from hit_ups')).rows[0].id),
     dare_ideas: (await rpc(0, 'insert into dare_ideas(user_id,text) values($1,$2) returning id', [users[0], 'Wear a silly hat all day'])).rows[0].id,
     peek_groups: await group('The Besties', 0, 2),
+    // A Pull up 📍 (users 0 and 2 are friends from the group above).
+    pull_ups: (await rpc(0, "select send_pull_up($1, $2::uuid[], 'Movie night', 'My place', null, $3)", [randomUUID(), [users[2]], users[0]]),
+      (await db.query('select id from pull_ups')).rows[0].id),
   };
   for (const { table, column } of columns) {
     assert.ok(ids[table], `no test row for ${table}`);

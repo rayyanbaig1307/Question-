@@ -46,11 +46,14 @@ export function useSafetyActions() {
     );
   }
 
+  // `send`: for things with their own way of reporting (a pull up's report keeps a copy of what was sent). Without
+  // it, the report is saved straight into the reports table.
   function report(params: {
     user: { id: string; username: string };
     contentType: ReportContentType;
     contentId?: string;
     onBlocked?: () => void;
+    send?: (reason: string) => Promise<void>;
   }) {
     if (!active.current || !userId) return;
     showOptions({
@@ -61,13 +64,17 @@ export function useSafetyActions() {
         onPress: async () => {
           if (!active.current) return;
           try {
-            await reportContent({
-              reporterUserId: userId,
-              reportedUserId: params.user.id,
-              contentType: params.contentType,
-              contentId: params.contentId,
-              reason: reason.code,
-            });
+            if (params.send) {
+              await params.send(reason.code);
+            } else {
+              await reportContent({
+                reporterUserId: userId,
+                reportedUserId: params.user.id,
+                contentType: params.contentType,
+                contentId: params.contentId,
+                reason: reason.code,
+              });
+            }
             if (!active.current) return;
             Alert.alert('Thanks for telling us 💛', 'We will take a look. Do you also want to block them?', [
               { text: 'Not now', style: 'cancel' },

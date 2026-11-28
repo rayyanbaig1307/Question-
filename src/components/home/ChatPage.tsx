@@ -23,6 +23,7 @@ import { fetchGroupChats, subscribeToGroupChat, type GroupChatSummary } from '@/
 import { subscribeToGroupGuesses } from '@/lib/groupGuess';
 import { counting, fetchGroups, stillToPost, type PeekGroup } from '@/lib/groups';
 import { inviteFriends } from '@/lib/invite';
+import { usePullUps } from '@/lib/pullUp';
 import { timeAgo } from '@/lib/time';
 import type { Profile } from '@/lib/types';
 import { useSafetyActions } from '@/lib/useSafetyActions';
@@ -66,6 +67,8 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   const [links, setLinks] = useState<FriendLink[]>([]);
   // Your place in the public chat (18+): the row for it only shows for adults, or to ask for a birthday.
   const publicChat = usePublicChatStatus();
+  // Pull up 📍: the friend menu can start one (only once the server has it; loaded elsewhere).
+  const pullUps = usePullUps(userId, false);
   const [refreshing, setRefreshing] = useState(false);
   // Your pinned chats (Peekaboo+ ⭐, up to 3), kept on this phone.
   const { pins, plus, toggle: togglePinned } = useChatPins();
@@ -269,6 +272,9 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
             }
           },
         },
+        ...(pullUps.available
+          ? [{ label: '📍 Pull up', onPress: () => router.push({ pathname: '/pull-up/new', params: { friends: friend.id } }) }]
+          : []),
         { label: '👤 See profile', onPress: () => router.push(`/profile/${friend.id}`) },
         {
           label: '🧹 Clear chat',

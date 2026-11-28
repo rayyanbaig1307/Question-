@@ -7,6 +7,7 @@ import { DownNowRow } from '@/components/DownNow';
 import { EmptyState } from '@/components/EmptyState';
 import { FriendButton } from '@/components/FriendButton';
 import { PersonRow } from '@/components/PersonRow';
+import { PullUpButton } from '@/components/PullUp';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useMe } from '@/lib/auth';
@@ -163,6 +164,8 @@ export default function Friends() {
           <>
             {/* Down now 🟢: tell your friends you're free right now. */}
             <DownNowRow />
+            {/* Pull up 📍: invite friends to hang out (hidden until the server has it). */}
+            {friends.length > 0 ? <PullUpButton /> : null}
             {/* Invite friends: share your username, or type a friend's code. */}
             <Button title="Invite friends" icon="paper-plane" onPress={() => router.push('/invite')} />
             {received.length > 0 ? (

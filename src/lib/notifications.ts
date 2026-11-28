@@ -245,6 +245,10 @@ function openScreenFor(data: Record<string, unknown> | undefined) {
       // Hit ups are at the top of Chat.
       router.dismissTo({ pathname: '/', params: { page: 'chat' } });
       break;
+    case 'pull_up':
+      // "📍 Sam invited you to pull up", "✅ Sam is coming", "❌ Sam called off the pull up": open the pull up.
+      if (typeof data.pull_up === 'string') router.push(`/pull-up/${data.pull_up}`);
+      break;
   }
 }
 

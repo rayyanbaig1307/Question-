@@ -1,0 +1,589 @@
+import { randomUUID } from 'expo-crypto';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+
+import { localDay } from './drop';
+import { isClearRefusal } from './errors';
+import { onNotificationArrived } from './notifications';
+import { reportContent } from './safety';
+import { supabase } from './supabase';
+import type { Profile, PullUp, PullUpAnswer, PullUpInvitee } from './types';
+
+// ---------------------------------------------------------------------------
+// Pull up 📍: invite a friend (or a few friends) to a hangout – a short note, a place and a time. They get a
+// notification and tap "I'm coming" or "Can't make it", and you see who's coming.
+//
+// The server (supabase/migrations/20270105000000_pull_up.sql) does all the real work: only friends can be invited
+// (nobody blocked either way, and the same under-18 rule as Down now), it sets the times, a pull up ends 6 hours
+// after its start time and is never sent once it has ended, the names of other invited people are only sent to
+// people who are friends with them too, and it sends the notifications. This file keeps one shared copy for every
+// screen, loads it again now and then, and hides the whole feature quietly when the server doesn't have it yet (an
+// app update that arrives before the database change).
+// ---------------------------------------------------------------------------
+
+// The server's limits (it checks them too).
+export const PULL_UP_MAX_FRIENDS = 12;
+export const PULL_UP_NOTE_MAX = 100;
+export const PULL_UP_PLACE_MAX = 60;
+export const PULL_UPS_PER_DAY = 10;
+export const PULL_UP_PEOPLE_PER_DAY = 60;
+// A pull up ends this many hours after its start time.
+export const PULL_UP_HOURS = 6;
+
+const MINUTE_MS = 60_000;
+// A screen that opens loads it again only if the copy is older than this (unless it says "force").
+const REFRESH_EVERY_MS = 30_000;
+// While the Inbox or a pull up is open, it's loaded again this often anyway (in case a live update got lost).
+const LISTEN_REFRESH_MS = 60_000;
+// Live updates that arrive close together make one load, this long after the first one.
+const CHANGE_WAIT_MS = 800;
+// How often "in 25m" counts down, and ended ones drop off.
+const TICK_MS = 30_000;
+
+// Exactly what the app reads. The invited people table links pull ups and profiles, so every link is named
+// (otherwise the server can't tell which one is meant).
+export const PULL_UP_COLUMNS =
+  'id,sender_id,note,place,starts_at,ends_at,created_at,invited_count,going_count,cant_count,' +
+  'sender:profiles!pull_ups_sender_id_fkey(*),' +
+  'invitees:pull_up_invitees!pull_up_invitees_pull_up_id_fkey(id,user_id,answer,answered_at,person:profiles!pull_up_invitees_user_id_fkey(*))';
+
+// ---------------------------------------------------------------------------
+// The shared copy
+// ---------------------------------------------------------------------------
+
+type PullUpState = {
+  owner: string | null; // the account this copy belongs to
+  available: boolean | null; // does the server have Pull up? (null: not known yet)
+  list: PullUp[]; // what the screens show: the server's list, with your own taps on top
+  ids: Set<string>; // the pull up ids and invited-row ids we know about (a live "deleted" update only carries one)
+  leaving: PullUp[]; // your pull ups you're calling off right now (already taken out of `list`)
+};
+
+const EMPTY_IDS: Set<string> = new Set();
+let state: PullUpState = { owner: null, available: null, list: [], ids: EMPTY_IDS, leaving: [] };
+// The server's list as last loaded (without your taps that are still on their way).
+let base: PullUp[] = [];
+// Answers you just tapped that are still on their way (pull up id → the answer and when), and pull ups you are
+// calling off right now. They're shown straight away, on top of the server's list.
+const answering = new Map<string, { answer: PullUpAnswer; at: string }>();
+const cancelling = new Set<string>();
+let loadedAt = 0;
+let loading: Promise<boolean> | null = null;
+// Live updates waiting to make their one load.
+let changeTimer: ReturnType<typeof setTimeout> | null = null;
+// Every load gets the next number; an answer older than the one on screen is dropped, so a slow old answer never
+// brings back something a newer one (or a change you just made) took away.
+let requests = 0;
+let shownTicket = 0;
+// Each listener gets its own channel name – two listeners on the same name break the realtime library.
+let pullListener = 0;
+const listeners = new Set<() => void>();
+// The phone's clock (read fresh each time a screen draws – see usePullUps).
+const phoneNow = () => Date.now();
+
+// Your answer on someone's pull up, with its totals changed to match.
+function withAnswer(pullUp: PullUp, me: string, answer: PullUpAnswer, at: string): PullUp {
+  const mine = pullUp.invitees.find((invitee) => invitee.user_id === me);
+  if (!mine || mine.answer === answer) return pullUp;
+  const change = (kind: PullUpAnswer) => (answer === kind ? 1 : 0) - (mine.answer === kind ? 1 : 0);
+  return {
+    ...pullUp,
+    going_count: Math.max(0, pullUp.going_count + change('going')),
+    cant_count: Math.max(0, pullUp.cant_count + change('cant')),
+    invitees: pullUp.invitees.map((invitee) => (invitee === mine ? { ...invitee, answer, answered_at: at } : invitee)),
+  };
+}
+
+function publish(available: boolean | null = state.available) {
+  const me = state.owner;
+  const list = me
+    ? base
+        .filter((pullUp) => !cancelling.has(pullUp.id))
+        .map((pullUp) => {
+          const tapped = answering.get(pullUp.id);
+          return tapped ? withAnswer(pullUp, me, tapped.answer, tapped.at) : pullUp;
+        })
+    : [];
+  const ids = new Set<string>();
+  for (const pullUp of base) {
+    ids.add(pullUp.id);
+    for (const invitee of pullUp.invitees) ids.add(invitee.id);
+  }
+  const leaving = me ? base.filter((pullUp) => cancelling.has(pullUp.id)) : [];
+  state = { owner: me, available, list, ids, leaving };
+  listeners.forEach((listener) => listener());
+}
+
+// A different account: forget the old one's copy straight away.
+function startOver(me: string) {
+  base = [];
+  answering.clear();
+  cancelling.clear();
+  loadedAt = 0;
+  loading = null;
+  shownTicket = ++requests;
+  state = { owner: me, available: null, list: [], ids: EMPTY_IDS, leaving: [] };
+  publish(null);
+}
+
+// The answers that mean "this server has no Pull up": the tables or the functions aren't there yet (PGRST205 or
+// 42P01 for a table, PGRST202 or 42883 for a function, HTTP 404), or the owner switched it off by taking away
+// access (42501 – the emergency off switch at the top of the migration). Anything else (no signal, a time-out, a
+// server hiccup) is a real error, and the app keeps what it shows.
+const NO_PULL_UP = new Set(['PGRST205', '42P01', '42501', 'PGRST202', '42883']);
+export function serverHasNoPullUps(error: { code?: string } | null | undefined, status?: number): boolean {
+  return status === 404 || NO_PULL_UP.has(error?.code ?? '');
+}
+
+// Every pull up you may see right now (yours, and the ones friends invited you to), soonest first – or null when
+// this server has no Pull up. The server never sends one that has ended. Someone you can't see any more (for
+// example they blocked you) comes back without a profile, and is left out.
+export async function fetchPullUps(): Promise<PullUp[] | null> {
+  const { data, error, status } = await supabase.from('pull_ups').select(PULL_UP_COLUMNS).order('starts_at', { ascending: true });
+  if (error) {
+    if (serverHasNoPullUps(error, status)) return null;
+    throw error;
+  }
+  return ((data ?? []) as unknown as PullUp[])
+    .filter((pullUp) => pullUp && pullUp.id && pullUp.sender)
+    .map((pullUp) => ({ ...pullUp, invitees: (pullUp.invitees ?? []).filter((invitee) => invitee && invitee.person) }));
+}
+
+// Load it again (only if the copy is older than 30 seconds, unless `force`). Never throws: when the server doesn't
+// have Pull up, it's quietly hidden; on any other failure the screens keep what they show. Gives back whether the
+// server answered (false: no signal, or another failure).
+export function refreshPullUps(me: string, force = false): Promise<boolean> {
+  if (!me) return Promise.resolve(false);
+  if (state.owner !== me) startOver(me);
+  if (!force && Date.now() - loadedAt < REFRESH_EVERY_MS) return Promise.resolve(true);
+  if (loading && !force) return loading;
+  const ticket = ++requests;
+  const request: Promise<boolean> = fetchPullUps()
+    .then((rows) => {
+      // Dropped if the account changed meanwhile.
+      if (state.owner !== me) return false;
+      loadedAt = Date.now();
+      // An older answer than what's on screen (or than a change you just made): left out.
+      if (ticket < shownTicket) return true;
+      shownTicket = ticket;
+      base = rows ?? [];
+      publish(rows !== null);
+      return true;
+    })
+    .catch((error) => {
+      console.warn('Could not load pull ups', error);
+      return false;
+    })
+    .finally(() => {
+      if (loading === request) loading = null;
+    });
+  loading = request;
+  return request;
+}
+
+// A live update about a pull up (sent, answered, called off, someone removed). A removed row only carries its
+// random id, so one we never knew about (not yours, not one you're invited to) is ignored. Updates that come close
+// together make one load. Also used when a Pull up notification arrives while the app is open (payload null).
+export function pullUpsChanged(me: string, payload: { eventType?: string; old?: { id?: unknown } | null } | null): void {
+  if (!me || state.owner !== me) return;
+  if (payload?.eventType === 'DELETE') {
+    const id = payload.old?.id;
+    if (typeof id !== 'string' || !state.ids.has(id)) return;
+  }
+  if (changeTimer) return;
+  changeTimer = setTimeout(() => {
+    changeTimer = null;
+    if (state.owner === me) void refreshPullUps(me, true);
+  }, CHANGE_WAIT_MS);
+}
+
+// While the Inbox or a pull up is open: load now, listen for live changes (on a channel of its own – if the server
+// doesn't have the tables, a shared channel would stop the screen's other live updates too), and load again every
+// minute anyway. Gives back the way to stop.
+export function listenForPullUps(me: string): () => void {
+  if (!me) return () => {};
+  let stopped = false;
+  let channel: ReturnType<typeof supabase.channel> | null = null;
+  const openChannel = () => {
+    // Only once the server is known to have Pull up (no channel at all before the database change).
+    if (stopped || channel || state.owner !== me || state.available !== true) return;
+    channel = supabase
+      .channel(`pull-ups-${me}-${++pullListener}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pull_ups' }, (payload) => pullUpsChanged(me, payload))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pull_up_invitees' }, (payload) => pullUpsChanged(me, payload))
+      .subscribe();
+  };
+  // A load that's already on its way for this account (a screen that just opened) is shared, not asked twice.
+  const first = loading && state.owner === me ? loading : refreshPullUps(me, true);
+  void first.then(openChannel);
+  const timer = setInterval(() => {
+    void refreshPullUps(me, true).then(openChannel);
+  }, LISTEN_REFRESH_MS);
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+    if (channel) supabase.removeChannel(channel);
+    channel = null;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Sending, answering and calling off
+// ---------------------------------------------------------------------------
+
+// A new pull up's id, made on the phone. The invite screen keeps the same one for every try, so trying again
+// after a lost answer can never send it twice.
+export function newPullUpId(): string {
+  return randomUUID();
+}
+
+function notHere(code?: string) {
+  return Object.assign(new Error("Pull up isn't available right now."), { code });
+}
+
+// A send whose answer got lost (no signal, or it took too long) and the server couldn't be asked either: it may have
+// been saved. The invite screen then keeps everything as it is, so trying again sends exactly the same pull up.
+export function maybeSent(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { maybeSent?: unknown }).maybeSent === true;
+}
+
+// Sends a pull up to some friends. Gives back how many got it (the server quietly leaves out anyone who can't get
+// one from you right now). `startsAt` null means "now" (the server's own clock). On a clear "no" the server's own
+// words are thrown. When the answer got lost (no signal, or it took too long), the server may have saved it anyway,
+// so it asks the server: if the pull up is there, it was sent.
+export async function sendPullUp(
+  me: string,
+  invite: { id: string; friends: string[]; note: string; place: string; startsAt: Date | null },
+): Promise<number> {
+  if (state.owner !== me) startOver(me);
+  const lost = async (original: unknown): Promise<number> => {
+    await refreshPullUps(me, true);
+    const sent = state.owner === me ? state.list.find((pullUp) => pullUp.id === invite.id && pullUp.sender_id === me) : undefined;
+    if (sent) return sent.invited_count;
+    throw Object.assign(typeof original === 'object' && original !== null ? original : new Error(String(original)), { maybeSent: true });
+  };
+  let answer;
+  try {
+    answer = await supabase.rpc('send_pull_up', {
+      invite_id: invite.id,
+      friend_ids: invite.friends,
+      note_text: invite.note,
+      place_text: invite.place,
+      starts: invite.startsAt ? invite.startsAt.toISOString() : null,
+      expected_user_id: me,
+    });
+  } catch (thrown) {
+    // No answer at all.
+    return lost(thrown);
+  }
+  const { data, error, status } = answer;
+  if (error) {
+    if (serverHasNoPullUps(error, status)) {
+      // Not on this server (or switched off): the table itself says whether to hide Pull up everywhere.
+      void refreshPullUps(me, true);
+      throw notHere(error.code);
+    }
+    const failure = Object.assign(new Error(error.message), { code: error.code });
+    if (isClearRefusal(error, status)) throw failure;
+    return lost(failure);
+  }
+  void refreshPullUps(me, true);
+  const count = typeof data === 'number' ? data : Number(data);
+  return Number.isFinite(count) ? count : invite.friends.length;
+}
+
+// Answer a pull up you're invited to: "I'm coming" (coming = true) or "Can't make it". Shows straight away, totals
+// too. On a "no", or when the answer got lost, it goes back to how it was and asks the server what's true (the pull
+// up may have ended, or the answer may have been saved after all). A second tap while one is still on its way
+// does nothing.
+export async function answerPullUp(me: string, id: string, coming: boolean): Promise<PullUpAnswer> {
+  if (state.owner !== me) startOver(me);
+  const busy = answering.get(id);
+  if (busy) return busy.answer;
+  const answer: PullUpAnswer = coming ? 'going' : 'cant';
+  const at = new Date().toISOString();
+  answering.set(id, { answer, at });
+  publish();
+  const putBack = () => {
+    if (state.owner !== me) return;
+    answering.delete(id);
+    publish();
+    void refreshPullUps(me, true);
+  };
+  let result;
+  try {
+    result = await supabase.rpc('answer_pull_up', { invite_id: id, coming, expected_user_id: me });
+  } catch (thrown) {
+    putBack();
+    throw thrown;
+  }
+  const { data, error, status } = result;
+  if (error) {
+    putBack();
+    if (serverHasNoPullUps(error, status)) throw notHere(error.code);
+    throw Object.assign(new Error(error.message), { code: error.code });
+  }
+  const saved: PullUpAnswer = data === 'going' || data === 'cant' ? data : answer;
+  if (state.owner === me) {
+    base = base.map((pullUp) => (pullUp.id === id ? withAnswer(pullUp, me, saved, at) : pullUp));
+    answering.delete(id);
+    // A load that was asked before this may not have it: left out.
+    shownTicket = ++requests;
+    publish();
+  }
+  return saved;
+}
+
+// Call off your own pull up: it's gone for everyone (friends who said they're coming get a notification). It goes
+// away on screen straight away; on a "no", or when the answer got lost, it comes back and the server is asked
+// what's true.
+export async function cancelPullUp(me: string, id: string): Promise<void> {
+  if (state.owner !== me) startOver(me);
+  if (cancelling.has(id)) return;
+  cancelling.add(id);
+  publish();
+  const putBack = () => {
+    if (state.owner !== me) return;
+    cancelling.delete(id);
+    publish();
+    void refreshPullUps(me, true);
+  };
+  let result;
+  try {
+    result = await supabase.rpc('cancel_pull_up', { invite_id: id, expected_user_id: me });
+  } catch (thrown) {
+    putBack();
+    throw thrown;
+  }
+  const { error, status } = result;
+  if (error) {
+    putBack();
+    if (serverHasNoPullUps(error, status)) throw notHere(error.code);
+    throw Object.assign(new Error(error.message), { code: error.code });
+  }
+  if (state.owner === me) {
+    base = base.filter((pullUp) => pullUp.id !== id);
+    cancelling.delete(id);
+    shownTicket = ++requests;
+    publish();
+  }
+}
+
+// Report a pull up you're invited to (the ⋯ menu → Report). The server saves the report about the person who sent it,
+// with its own copy of the note, place and time, so the owner can still read what was sent after it's called off.
+// When the server doesn't have this yet, or the pull up has just ended or been called off, the report still goes in
+// as a plain report about that person (the same as reporting their profile).
+export const PULL_UP_GONE = 'This pull up has ended or was called off.';
+export async function reportPullUp(me: string, pullUp: { id: string; sender_id: string }, reason: string): Promise<void> {
+  const { error, status } = await supabase.rpc('report_pull_up', { invite_id: pullUp.id, reason, expected_user_id: me });
+  if (!error) return;
+  if (serverHasNoPullUps(error, status) || error.message === PULL_UP_GONE) {
+    await reportContent({ reporterUserId: me, reportedUserId: pullUp.sender_id, contentType: 'user', contentId: pullUp.sender_id, reason });
+    return;
+  }
+  throw Object.assign(new Error(error.message), { code: error.code });
+}
+
+// ---------------------------------------------------------------------------
+// For screens
+// ---------------------------------------------------------------------------
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+const read = () => state;
+
+type PullUpsView = {
+  available: boolean; // the server has Pull up (false while that isn't known yet)
+  checked: boolean; // the server has answered for this account (yes or no)
+  list: PullUp[]; // the ones still on, soonest first
+  waiting: number; // pull ups friends invited you to that you haven't answered yet
+  callingOff: PullUp[]; // your pull ups you're calling off right now (no longer in `list`; the pull up's own screen
+  // keeps showing it until it goes back, instead of flashing "This pull up is over")
+};
+const NOTHING: PullUpsView = { available: false, checked: false, list: [], waiting: 0, callingOff: [] };
+const NOT_HERE: PullUpsView = { available: false, checked: true, list: [], waiting: 0, callingOff: [] };
+
+// Does the server have Pull up, and which pull ups you may see (only ones that haven't ended). With `load`, it
+// loads when the screen opens, when you come back to the app (at most every 30 seconds) and when a Pull up
+// notification arrives while the app is open. Ended ones drop off by the clock (checked every 30 seconds).
+export function usePullUps(me: string, load = true): PullUpsView {
+  // The answer depends on the clock and a shared copy that changes behind the scenes, so the React Compiler must
+  // not keep an old one.
+  'use no memo';
+  const current = useSyncExternalStore(subscribe, read, read);
+  // Only there to draw again every 30 seconds (the time itself is read fresh below).
+  const [, setTick] = useState(0);
+  const anything = current.owner === me && current.list.length > 0;
+
+  useEffect(() => {
+    if (!me || !load) return;
+    void refreshPullUps(me);
+    const app = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void refreshPullUps(me);
+    });
+    const stopArrived = onNotificationArrived('pull_up', () => pullUpsChanged(me, null));
+    return () => {
+      app.remove();
+      stopArrived();
+    };
+  }, [me, load]);
+
+  useEffect(() => {
+    if (!anything) return;
+    const timer = setInterval(() => setTick((tick) => tick + 1), TICK_MS);
+    return () => clearInterval(timer);
+  }, [anything]);
+
+  if (!me || current.owner !== me || current.available === null) return NOTHING;
+  if (current.available !== true) return NOT_HERE;
+  const now = phoneNow();
+  const list = current.list.filter((pullUp) => Date.parse(pullUp.ends_at) > now);
+  const waiting = list.filter((pullUp) => pullUp.sender_id !== me && myAnswer(pullUp, me) === 'waiting').length;
+  return { available: true, checked: true, list, waiting, callingOff: current.leaving };
+}
+
+// Your answer on a pull up you're invited to (null: it's yours, or you're not on it).
+export function myAnswer(pullUp: PullUp, me: string): PullUpAnswer | null {
+  return pullUp.invitees.find((invitee) => invitee.user_id === me)?.answer ?? null;
+}
+
+// Who's coming, who can't make it and who hasn't answered – the people you can see by name (you first), and how
+// many more there are that you can't see (people who aren't your friends; the totals count everyone).
+export type PullUpPeople = {
+  going: (PullUpInvitee & { person: Profile })[];
+  cant: (PullUpInvitee & { person: Profile })[];
+  waiting: (PullUpInvitee & { person: Profile })[];
+  hiddenGoing: number;
+  hiddenCant: number;
+  hiddenWaiting: number;
+};
+
+export function pullUpPeople(pullUp: PullUp, me: string): PullUpPeople {
+  const seen = pullUp.invitees
+    .filter((invitee): invitee is PullUpInvitee & { person: Profile } => !!invitee.person)
+    .sort((a, b) => Number(b.user_id === me) - Number(a.user_id === me));
+  const going = seen.filter((invitee) => invitee.answer === 'going');
+  const cant = seen.filter((invitee) => invitee.answer === 'cant');
+  const waiting = seen.filter((invitee) => invitee.answer === 'waiting');
+  const waitingTotal = pullUp.invited_count - pullUp.going_count - pullUp.cant_count;
+  return {
+    going,
+    cant,
+    waiting,
+    hiddenGoing: Math.max(0, pullUp.going_count - going.length),
+    hiddenCant: Math.max(0, pullUp.cant_count - cant.length),
+    hiddenWaiting: Math.max(0, waitingTotal - waiting.length),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Times (always the phone's own clock)
+// ---------------------------------------------------------------------------
+
+// "9:00 PM"
+export function clockTime(at: string | Date): string {
+  return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+// "Now", "Today at 9:00 PM", "Tomorrow at 9:00 PM" or "Sat at 9:00 PM".
+export function whenLabel(startsAt: string | Date, now: Date = new Date()): string {
+  const start = new Date(startsAt);
+  if (start.getTime() - now.getTime() <= MINUTE_MS) return 'Now';
+  const clock = clockTime(start);
+  const day = localDay(start);
+  if (day === localDay(now)) return `Today at ${clock}`;
+  if (day === localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12))) return `Tomorrow at ${clock}`;
+  return `${start.toLocaleDateString([], { weekday: 'short' })} at ${clock}`;
+}
+
+// "in 25m" or "in 2h" before it starts; "started 10m ago" after.
+export function startsIn(startsAt: string, now: number = Date.now()): string {
+  const diff = Date.parse(startsAt) - now;
+  if (diff > MINUTE_MS) {
+    const minutes = Math.ceil(diff / MINUTE_MS);
+    return minutes < 60 ? `in ${minutes}m` : `in ${Math.floor(minutes / 60)}h`;
+  }
+  const ago = Math.floor(-diff / MINUTE_MS);
+  if (ago < 1) return 'starting now';
+  return ago < 60 ? `started ${ago}m ago` : `started ${Math.floor(ago / 60)}h ago`;
+}
+
+// More than this far ahead, the time line only says the day and time ("Tomorrow at 8:00 PM", not "· in 34h").
+const FAR_AHEAD_MS = 12 * 60 * MINUTE_MS;
+
+// The time line on a pull up: "Today at 9:00 PM · in 2h", "Tomorrow at 8:00 PM" (more than 12 hours away), "Starting
+// now", or "Started at 9:00 PM · happening now".
+export function timeLine(startsAt: string, now: Date = new Date()): string {
+  const diff = Date.parse(startsAt) - now.getTime();
+  if (diff > FAR_AHEAD_MS) return whenLabel(startsAt, now);
+  if (diff > MINUTE_MS) return `${whenLabel(startsAt, now)} · ${startsIn(startsAt, now.getTime())}`;
+  if (diff > -MINUTE_MS) return 'Starting now';
+  return `Started at ${clockTime(startsAt)} · happening now`;
+}
+
+// The time choices on the invite screen. "Tonight" only until 8:30 PM.
+export type TimeChoice = 'now' | '30m' | '1h' | 'tonight' | 'pick';
+// "Pick a time": today or tomorrow, and the minutes after midnight (15-minute steps).
+export type TimePick = { tomorrow: boolean; minutes: number };
+export const PICK_STEP_MINUTES = 15;
+const DAY_MINUTES = 24 * 60;
+
+export function timeChoices(now: Date = new Date()): { key: TimeChoice; label: string }[] {
+  const choices: { key: TimeChoice; label: string }[] = [
+    { key: 'now', label: 'Now' },
+    { key: '30m', label: 'In 30 min' },
+    { key: '1h', label: 'In 1 hour' },
+  ];
+  if (now.getHours() * 60 + now.getMinutes() < 20 * 60 + 30) choices.push({ key: 'tonight', label: 'Tonight 9 PM' });
+  choices.push({ key: 'pick', label: 'Pick a time' });
+  return choices;
+}
+
+// When a choice starts (null: now – the server's own clock).
+export function startsAtFor(choice: TimeChoice, pick: TimePick, now: Date = new Date()): Date | null {
+  switch (choice) {
+    case '30m':
+      return new Date(now.getTime() + 30 * MINUTE_MS);
+    case '1h':
+      return new Date(now.getTime() + 60 * MINUTE_MS);
+    case 'tonight':
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 21, 0, 0, 0);
+    case 'pick':
+      return new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + (pick.tomorrow ? 1 : 0),
+        Math.floor(pick.minutes / 60),
+        pick.minutes % 60,
+        0,
+        0,
+      );
+    default:
+      return null;
+  }
+}
+
+// Where "Pick a time" starts: the next whole hour, plus one (6:20 PM → 8:00 PM). Late at night that's tomorrow.
+export function defaultPick(now: Date = new Date()): TimePick {
+  const minutes = (now.getHours() + 2) * 60;
+  return minutes >= DAY_MINUTES ? { tomorrow: true, minutes: minutes - DAY_MINUTES } : { tomorrow: false, minutes };
+}
+
+// The − and + buttons: 15 minutes a step. Going past midnight moves between Today and Tomorrow (11:45 PM today
+// + 15 min → 12:00 AM tomorrow, and back again); only the two ends go round (11:45 PM tomorrow + 15 min → 12:00 AM
+// today).
+export function stepPick(pick: TimePick, steps: number): TimePick {
+  const twoDays = 2 * DAY_MINUTES;
+  const from = (pick.tomorrow ? DAY_MINUTES : 0) + pick.minutes + steps * PICK_STEP_MINUTES;
+  const at = ((from % twoDays) + twoDays) % twoDays;
+  return { tomorrow: at >= DAY_MINUTES, minutes: at % DAY_MINUTES };
+}
+
+// A time that is clearly in the past (more than a minute ago) can't be sent.
+export function timePassed(startsAt: Date | null, now: number = Date.now()): boolean {
+  return startsAt !== null && startsAt.getTime() < now - MINUTE_MS;
+}

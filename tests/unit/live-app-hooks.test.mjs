@@ -334,7 +334,8 @@ function loadPrefs(row) {
 it('"Friends going live" is on unless you turned it off – also on a server from before lives', async () => {
   // A server without the `lives` setting yet: every column is asked for, and a missing one counts as on.
   let prefs = loadPrefs({ user_id: 'me', messages: true, friend_requests: false, likes: true, comments: true, drops: true });
-  expect(await prefs.lib.fetchNotificationPrefs('me')).toEqual({ messages: true, friend_requests: false, likes: true, comments: true, drops: true, lives: true });
+  // (Pull up's `pull_ups` setting is missing on such a server too, and counts as on: tests/unit/pull-up-client.test.mjs.)
+  expect(await prefs.lib.fetchNotificationPrefs('me')).toEqual({ messages: true, friend_requests: false, likes: true, comments: true, drops: true, lives: true, pull_ups: true });
   expect(prefs.asked).toEqual(['*']);
   prefs = loadPrefs({ user_id: 'me', messages: true, friend_requests: true, likes: true, comments: true, drops: true, lives: false });
   expect((await prefs.lib.fetchNotificationPrefs('me')).lives).toBe(false);

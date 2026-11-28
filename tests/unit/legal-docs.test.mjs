@@ -397,6 +397,64 @@ describe('legal documents', () => {
     expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
   });
 
+  // Pull up 📍 (27 Nov): the documents must say what supabase/migrations/20270105000000_pull_up.sql really does –
+  // only the invited friends (both ways round the lives rule, so also not older one-tap adds of under-18s), other
+  // guests' names only for their friends, a notification with its own switch, 6 hours after the start time, the
+  // daily limits, and the hourly tidy-up. TERMS_VERSION stays.
+  it('Pull ups: the documents match the server rules', () => {
+    const sql = file('supabase/migrations/20270105000000_pull_up.sql');
+    expect(sql).toContain("constraint pull_ups_six_hours check (ends_at = starts_at + interval '6 hours')");
+    expect(sql).toContain("values (invite_id, me, clean_note, clean_place, start_at, start_at + interval '6 hours')");
+    expect(sql).toContain('if cardinality(wanted) > 12 then');
+    // 10 pull ups and 60 people in any 24 hours, counted from the real send times.
+    expect(sql).toContain('if sent_invites + 1 > 10 then');
+    expect(sql).toContain('if sent_people + cardinality(invited) > 60 then');
+    expect(sql).toContain("where l.user_id = me and l.sent_at > now() - interval '24 hours';");
+    expect(sql).toContain("delete from private.pull_up_send_log l where l.sent_at <= now() - interval '24 hours';");
+    expect(sql).toContain('using (ends_at > now() and private.can_see_pull_up(id, sender_id));');
+    expect(sql).toContain('using (private.can_see_pull_up_invitee(pull_up_id, user_id));');
+    expect(sql).toContain('and (person = auth.uid() or private.pull_up_friends(auth.uid(), person))');
+    expect(sql).toContain('select coalesce(private.live_friends(a, b) and private.live_friends(b, a), false);');
+    expect(sql).toContain("'peekaboo-pull-up-tidy', '41 * * * *'");
+    expect(sql).toContain("perform private.send_push(person, 'pull_ups', title, body,");
+    expect(sql).toContain('alter table public.notification_prefs add column if not exists pull_ups boolean not null default true;');
+    expect(sql).toContain("for each row execute function private.enforce_word_filter('note', 'content', 'place', 'content');");
+    // A report keeps the server's own copy of the note, place and time, as a normal 'user' report: the list of report
+    // kinds isn't touched (20270102000000_public_chat_text.sql changes it).
+    expect(sql).toContain("values (me, p.sender_id, 'user', p.sender_id, left(coalesce(nullif(btrim(reason), ''), 'other'), 100), evidence);");
+    expect(sql).toContain("evidence := left('Pull up ' || p.id || ': ' || p.note || ' · ' || p.place || ' · starts '");
+    expect(sql).not.toMatch(/reports_content_type_check|alter table public\.reports/);
+
+    expect(effectiveDate(privacy)).toBe('2026-11-27');
+    expect(privacy).toContain('| **Pull ups** | Pull up invites you send (the note, place and time you write, and who you invited) and your answers to invites ("I\'m coming" or "Can\'t make it") and when you gave them, plus a note of when you sent each pull up and to how many people, for the daily limit. If you report a pull up, a copy of its note, place and time is kept with your report. | To send your invite to the friends you picked, show who\'s coming, keep people safe, and stop misuse. | Contract; legitimate interest (safety) |');
+    expect(privacy).toContain("- **Pull ups:** only the friends you invite see your pull up – its note, place and time – and only you see everyone's answers and when they answered. People you invite see the names and answers of others you invited only if they are friends with them too; otherwise they only see how many are invited, coming and can't make it. People you've blocked, or who blocked you, never see it, and if you unfriend or block someone they stop seeing your pull ups. If you're under 18, friends who added you in one tap before friend requests needed your OK can't send you pull ups or get yours. Friends you invite get a notification (you can turn these off in Settings → Notifications). The place is what you type – nothing is taken from your location. If someone you invited reports your pull up, a copy of its note, place and time is kept with the report so we can review it, even after it ends or you call it off.");
+    expect(privacy).toContain('| Pull ups | Deleted within about an hour after they end (6 hours after the time you picked), or straight away when you call one off. Answers go with it. The note of when you sent each pull up is deleted about a day after you sent it. A copy kept with a report stays with that report (see "Reports and blocks"). All are deleted with your account. |');
+    // Who can send you one: every friend – also strangers from the public chat who added a public account in one tap.
+    expect(privacy).toContain("your place on the friend map. Friends can also invite you to a pull up (a note, a place and a time). You can block anyone at any time.");
+    for (const doc of [privacy, guidelines]) {
+      expect(doc).toContain('your place on the friend map. They can also send you pull up invites to meet somewhere – only go if you know and trust them. Turn on **Private account**');
+    }
+    expect(privacy).toContain('and Pull up notifications say the time in your own clock');
+    expect(guidelines).toContain("- **Pull ups are for real plans.** Only invite friends to things you're really doing. Don't use pull ups to pressure someone, send them somewhere unsafe, or spam them. If someone can't make it, leave it there. Never invite someone under 18 to anything with alcohol, drugs or other adult-only stuff. If a pull up worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.");
+    expect(checklist).toContain('**Pull up invites** (note, place, time and answers, 27 Nov)');
+    expect(checklist).toContain('and **27 November 2026** for Down now 🟢 and Pull ups 📍.');
+    expect(readme).toContain('(Privacy Policy: Down now 🟢 and Pull ups 📍;');
+    expect(file('website/privacy.html')).toContain('<strong>Pull ups:</strong> only the friends you invite');
+    expect(file('website/privacy.html')).toContain('Friends can also invite you to a pull up (a note, a place and a time).');
+    expect(file('website/guidelines.html')).toContain('They can also send you pull up invites to meet somewhere – only go if you know and trust them.');
+    expect(file('src/lib/legalDocs.ts')).toContain('They can also send you pull up invites to meet somewhere – only go if you know and trust them.');
+    expect(file('website/guidelines.html')).toContain('<strong>Pull ups are for real plans.</strong>');
+    // The app says the same: its limits are the server's, and the setting is in Settings → Notifications.
+    const app = file('src/lib/pullUp.ts');
+    for (const constant of ['PULL_UP_MAX_FRIENDS = 12', 'PULL_UP_NOTE_MAX = 100', 'PULL_UP_PLACE_MAX = 60', 'PULL_UPS_PER_DAY = 10', 'PULL_UP_PEOPLE_PER_DAY = 60', 'PULL_UP_HOURS = 6']) {
+      expect(app).toContain(`export const ${constant};`);
+    }
+    expect(file('src/app/(app)/settings.tsx')).toContain('title="Pull up invites 📍"');
+    expect(file('src/app/(app)/pull-up/new.tsx')).toContain('Only the friends you invite see this.');
+    // No new Terms to agree to.
+    expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
+  });
+
   it('the README is up to date for a paid app on Cloudflare Pages', () => {
     expect(readme).not.toMatch(/free app with no payments|GitHub Pages|\[OPERATOR NAME\]|\[CONTACT EMAIL\]/);
     expect(readme).toContain('Cloudflare Pages');

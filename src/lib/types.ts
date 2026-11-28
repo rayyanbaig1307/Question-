@@ -80,6 +80,39 @@ export type DownNow = {
   started_at?: string;
 };
 
+// Pull up 📍 (20270105000000_pull_up.sql): an invite to a hangout, with a short note, a place and a time.
+// The server sets the times: it ends 6 hours after `starts_at`, and one that has ended is never sent.
+// An invited friend's answer: still 'waiting', 'going' ("I'm coming") or 'cant' ("Can't make it").
+export type PullUpAnswer = 'waiting' | 'going' | 'cant';
+
+// One invited friend. The sender gets everyone; an invited friend gets their own row, plus the rows of other
+// invited people only if they're friends with them too. `person` is null for someone you can't see any more
+// (for example they blocked you) – the app skips those.
+export type PullUpInvitee = {
+  id: string;
+  user_id: string;
+  answer: PullUpAnswer;
+  answered_at: string | null;
+  person: Profile | null;
+};
+
+// The totals (`invited_count`, `going_count`, `cant_count`) count everyone invited, also the people whose
+// names you can't see.
+export type PullUp = {
+  id: string;
+  sender_id: string;
+  note: string;
+  place: string;
+  starts_at: string;
+  ends_at: string;
+  created_at: string;
+  invited_count: number;
+  going_count: number;
+  cant_count: number;
+  sender: Profile | null;
+  invitees: PullUpInvitee[];
+};
+
 export type ReportContentType =
   | 'user'
   | 'post'

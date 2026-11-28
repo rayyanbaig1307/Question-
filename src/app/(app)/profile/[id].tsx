@@ -9,6 +9,7 @@ import { HitUpButton } from '@/components/HitUpButton';
 import { useOverlays } from '@/components/Overlays';
 import { PlusBadge } from '@/components/PlusBadge';
 import { PostGrid } from '@/components/PostGrid';
+import { PullUpButton } from '@/components/PullUp';
 import { ProfilePhotoZoom, zoomBuzz } from '@/components/ProfilePhotoZoom';
 import { BrandIconButton, RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { SongCard } from '@/components/SongCard';
@@ -214,7 +215,8 @@ export default function ProfileScreen() {
       ) : (
         <View style={styles.personActions}>
           <FriendButton person={profile} relation={data.relation} onChanged={load} />
-          {isFriend ? null : <HitUpButton person={profile} onConnected={load} />}
+          {/* Friends: invite them to pull up 📍 (hidden until the server has it). Everyone else: hit up 👋. */}
+          {isFriend ? <PullUpButton person={profile} /> : <HitUpButton person={profile} onConnected={load} />}
         </View>
       )}
     </View>

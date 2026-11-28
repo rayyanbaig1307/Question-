@@ -179,8 +179,9 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontWeight: '700',
   },
+  // The theme's own colour for words on the accent (dark on the gold and blue Peekaboo+ themes).
   chipTextOn: {
-    color: colors.white,
+    color: colors.onAccent,
   },
   footer: {
     paddingHorizontal: space.lg,

@@ -1,6 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Alert, Dimensions, Linking, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import MapView, { Marker, type LatLng } from 'react-native-maps';
 
 import { Avatar } from '@/components/Avatar';
@@ -8,11 +10,13 @@ import { Button } from '@/components/Button';
 import { DownNowRow } from '@/components/DownNow';
 import { IconButton } from '@/components/IconButton';
 import { useOverlays } from '@/components/Overlays';
+import { PullUpMapRow } from '@/components/PullUp';
 import { SafeEdge } from '@/components/SafeEdge';
 import { useMe } from '@/lib/auth';
 import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
 import { friendlyError } from '@/lib/errors';
 import { fetchMapLocations, setLocationSharing, type FriendLocation } from '@/lib/location';
+import { PULL_UP_MAX_FRIENDS, usePullUps } from '@/lib/pullUp';
 import { supabase } from '@/lib/supabase';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
@@ -26,17 +30,28 @@ const WHOLE_WORLD = { latitude: 25, longitude: 0, latitudeDelta: 120, longitudeD
 // plus room for a bubble and its name tag, and never less than before Down now made the card taller.
 const LEAST_ROOM_AT_BOTTOM = 260;
 const BUBBLE_ROOM = 80;
-const roomAtBottom = (cardArea: number) => Math.max(LEAST_ROOM_AT_BOTTOM, cardArea + BUBBLE_ROOM);
+// Room for the close button and the title at the top.
+const ROOM_AT_TOP = 160;
+// On a small phone the card (with Pull up and Down now in it) is a big part of the screen. However tall it is, at
+// least this much map is left to zoom everyone into, so they don't pile up in a thin strip.
+const LEAST_MAP_TO_FIT = 160;
+function roomAtBottom(cardArea: number) {
+  const wanted = Math.max(LEAST_ROOM_AT_BOTTOM, cardArea + BUBBLE_ROOM);
+  const most = Dimensions.get('window').height - ROOM_AT_TOP - LEAST_MAP_TO_FIT;
+  return Math.max(0, Math.min(wanted, most));
+}
 // The card got at least this much taller after the first zoom (Down now's row came in a moment later): zoom again.
 const GREW_A_LOT = 40;
 
 function fitEveryone(map: MapView | null, points: LatLng[], bottom: number) {
-  map?.fitToCoordinates(points, { edgePadding: { top: 160, right: 80, bottom, left: 80 }, animated: true });
+  map?.fitToCoordinates(points, { edgePadding: { top: ROOM_AT_TOP, right: 80, bottom, left: 80 }, animated: true });
 }
 
 // The friend map: see friends who share their location. You stay hidden unless you turn sharing on.
 // Friends who are down now 🟢 get a green ring. (Ghost mode means no spot on the map at all, so a friend who is down
 // but hidden never shows here – only in the friends list.)
+// Pull up 📍: while the server has it, tapping a friend's bubble picks them (an orange ring with a ✓), and the card at
+// the bottom invites the friends you picked. Without Pull up, tapping a bubble opens their profile, as before.
 export default function FriendMap() {
   const { userId, profile, setProfile } = useMe();
   const { showToast } = useOverlays();
@@ -50,6 +65,9 @@ export default function FriendMap() {
   const [busy, setBusy] = useState(false);
   const sharing = profile?.location_sharing ?? false;
   const down = useDownNow(userId);
+  const pull = usePullUps(userId);
+  // The friends picked for a pull up (by tapping their bubbles).
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
 
   const load = useCallback(() => {
     fetchMapLocations()
@@ -123,6 +141,35 @@ export default function FriendMap() {
 
   const friendSpots = (spots ?? []).filter((spot) => spot.user_id !== userId);
   const friendsOnMap = friendSpots.length;
+  // Only friends who still have a bubble stay picked (someone who went hidden drops off).
+  const pickedSpots = pull.available ? friendSpots.filter((spot) => picked.has(spot.user_id)) : [];
+  const pickedIds = new Set(pickedSpots.map((spot) => spot.user_id));
+
+  // Tapping a friend's bubble: picks them for a pull up (or takes them off again). Without Pull up: their profile.
+  function tapFriend(friendId: string) {
+    if (!pull.available) {
+      router.push(`/profile/${friendId}`);
+      return;
+    }
+    const next = new Set(pickedIds);
+    if (next.has(friendId)) {
+      next.delete(friendId);
+    } else {
+      if (next.size >= PULL_UP_MAX_FRIENDS) {
+        showToast(`You can invite up to ${PULL_UP_MAX_FRIENDS} friends at a time`);
+        return;
+      }
+      next.add(friendId);
+    }
+    Haptics.selectionAsync();
+    setPicked(next);
+  }
+
+  // "Pull up (2)": the invite, with the picked friends ticked.
+  function startPullUp() {
+    router.push({ pathname: '/pull-up/new', params: { friends: pickedSpots.map((spot) => spot.user_id).join(',') } });
+    setPicked(new Set());
+  }
   // Friends on the map who are down now.
   const downOnMap = friendSpots.filter((spot) => down.friends.has(spot.user_id)).length;
   const sharingText = friendsOnMap === 1 ? '1 friend sharing' : `${friendsOnMap} friends sharing`;
@@ -135,20 +182,35 @@ export default function FriendMap() {
         initialRegion={WHOLE_WORLD}
         userInterfaceStyle="dark"
         toolbarEnabled={false}
+        // Android moves the map to a bubble you tap. Tapping picks friends for a pull up now (you stay on the map),
+        // so the map stays still – otherwise every pick slides the other friends away.
+        moveOnMarkerPress={false}
         showsMyLocationButton={false}>
         {(spots ?? []).map((spot) => {
           const isMe = spot.user_id === userId;
           const name = isMe ? 'You' : spot.profile?.display_name || spot.profile?.username || 'Friend';
           const until = isMe ? down.mine : down.friends.get(spot.user_id);
+          const isPicked = !isMe && pickedIds.has(spot.user_id);
           return (
             <Marker
               key={spot.user_id}
               coordinate={{ latitude: spot.latitude, longitude: spot.longitude }}
               anchor={{ x: 0.5, y: 0.5 }}
-              onPress={() => !isMe && router.push(`/profile/${spot.user_id}`)}>
+              onPress={() => !isMe && tapFriend(spot.user_id)}>
               <View style={styles.marker}>
-                <View style={[styles.markerRing, isMe && styles.markerRingMe, until ? styles.markerRingDown : null]}>
+                <View
+                  style={[
+                    styles.markerRing,
+                    isMe && styles.markerRingMe,
+                    until ? styles.markerRingDown : null,
+                    isPicked ? styles.markerRingPicked : null,
+                  ]}>
                   <Avatar path={spot.profile?.avatar_path} name={name} size={44} />
+                  {isPicked ? (
+                    <View style={styles.pickedBadge}>
+                      <Ionicons name="checkmark" size={12} color={colors.white} />
+                    </View>
+                  ) : null}
                 </View>
                 <View style={styles.label}>
                   <Text style={styles.labelName} numberOfLines={1}>
@@ -180,7 +242,12 @@ export default function FriendMap() {
 
       <SafeEdge edge="bottom" style={styles.bottom} pointerEvents="box-none" onLayout={cardLaidOut}>
         <View style={styles.card}>
-          {/* Down now 🟢 (hidden until the server has it). */}
+          {/* Pull up 📍 and Down now 🟢 (each hidden until the server has it). */}
+          <PullUpMapRow
+            picked={pickedSpots}
+            onGo={startPullUp}
+            onProfile={() => pickedSpots[0] && router.push(`/profile/${pickedSpots[0].user_id}`)}
+          />
           <DownNowRow hiddenOnMap={!sharing} />
           <Pressable style={styles.cardRow} onPress={toggleSharing} disabled={busy}>
             <Text style={styles.cardEmoji}>{sharing ? '👀' : '🙈'}</Text>
@@ -225,6 +292,23 @@ const styles = StyleSheet.create({
   // Down now 🟢
   markerRingDown: {
     backgroundColor: colors.green,
+  },
+  // Picked for a pull up 📍 (an orange ring and a ✓).
+  markerRingPicked: {
+    backgroundColor: colors.orange,
+  },
+  pickedBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.orange,
+    borderWidth: 2,
+    borderColor: colors.bg,
   },
   label: {
     marginTop: 4,

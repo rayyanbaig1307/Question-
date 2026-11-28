@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { FriendButton } from '@/components/FriendButton';
 import { useOverlays } from '@/components/Overlays';
 import { PersonRow } from '@/components/PersonRow';
+import { PullUpCard } from '@/components/PullUp';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { describeActivity, useActivity, type ActivityItem } from '@/lib/activity';
 import { useMe } from '@/lib/auth';
@@ -16,15 +17,18 @@ import { friendlyError } from '@/lib/errors';
 import { fetchIncomingRequests, friendsChanged, relationFrom, type FriendLink } from '@/lib/friends';
 import { respondToHitUp, useHitUps, type HitUp } from '@/lib/hitups';
 import { clearDeliveredNotifications } from '@/lib/notifications';
+import { listenForPullUps, myAnswer, refreshPullUps, usePullUps } from '@/lib/pullUp';
 import { supabase } from '@/lib/supabase';
 import { timeAgo } from '@/lib/time';
+import type { PullUp } from '@/lib/types';
 import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, radius, space } from '@/theme';
 
 let inboxListener = 0;
 
 // Your Inbox 🔔 (the bell at the top of Chat), like Instagram's notifications page:
-// hit ups and friend requests waiting for an answer, then your activity – who liked, commented, added you…
+// pull ups 📍 (yours, and friends' invites – the ones you haven't answered first), hit ups and friend requests
+// waiting for an answer, then your activity – who liked, commented, added you…
 // It updates live while open; pull down to refresh too. "Clear" empties the activity list. Leaving marks
 // everything as seen.
 export default function Inbox() {
@@ -32,6 +36,8 @@ export default function Inbox() {
   const [focused, setFocused] = useState(false);
   const { hitUps, reload: reloadHitUps } = useHitUps(userId, focused);
   const activity = useActivity(userId, focused);
+  // Pull ups 📍 (nothing at all until the server has them).
+  const pull = usePullUps(userId, focused);
   const { markSeen, reload: reloadActivity } = activity;
   const [requests, setRequests] = useState<FriendLink[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -80,8 +86,11 @@ export default function Inbox() {
         soon();
       });
       channel.subscribe();
+      // Pull ups listen on a channel of their own (so a server without them can't stop the updates above).
+      const stopPullUps = listenForPullUps(userId);
       return () => {
         if (timer) clearTimeout(timer);
+        stopPullUps();
         supabase.removeChannel(channel);
         setFocused(false);
         markSeen();
@@ -93,11 +102,14 @@ export default function Inbox() {
     setRefreshing(true);
     reloadHitUps();
     reloadActivity();
-    await loadRequests();
+    await Promise.all([loadRequests(), refreshPullUps(userId, true)]);
     setRefreshing(false);
   }
 
-  const nothing = hitUps.length === 0 && (requests ?? []).length === 0 && activity.items.length === 0;
+  // Pull ups you still have to answer first, then by when they start.
+  const owed = (pullUp: PullUp) => (pullUp.sender_id !== userId && myAnswer(pullUp, userId) === 'waiting' ? 0 : 1);
+  const pullUps = [...pull.list].sort((a, b) => owed(a) - owed(b) || Date.parse(a.starts_at) - Date.parse(b.starts_at));
+  const nothing = pullUps.length === 0 && hitUps.length === 0 && (requests ?? []).length === 0 && activity.items.length === 0;
 
   return (
     <View style={styles.fill}>
@@ -106,7 +118,23 @@ export default function Inbox() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}>
         {nothing && requests !== null ? (
-          <EmptyState emoji="📭" title="All caught up!" message="Likes, comments, friend requests and hit ups show up here." />
+          <EmptyState
+            emoji="📭"
+            title="All caught up!"
+            message={
+              pull.available
+                ? 'Likes, comments, friend requests, hit ups and pull ups show up here.'
+                : 'Likes, comments, friend requests and hit ups show up here.'
+            }
+          />
+        ) : null}
+
+        {pullUps.length > 0 ? (
+          <Section title="Pull ups 📍">
+            {pullUps.map((pullUp) => (
+              <PullUpCard key={pullUp.id} pullUp={pullUp} me={userId} />
+            ))}
+          </Section>
         ) : null}
 
         {hitUps.length > 0 ? (
