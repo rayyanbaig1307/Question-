@@ -39,23 +39,16 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **Review round for See who's online, Friends' birthdays and Swipe to reply (29 Nov) – fixed in the code only: NOT
-  committed, NOT on `testing` or `production`, and both migrations (`20270108000000_online.sql`,
-  `20270109000000_birthdays.sql`) are still NOT live** (they were changed in this round – apply the files as they are
-  now). 27 review findings: 23 acted on (fixed, or the words or docs corrected), 4 left on purpose (see "Review
-  fixes" below). Two things for the owner to decide are listed there.
-
-- **Friends' birthdays 🎂 (29 Nov) – in the code only: NOT committed, NOT on `testing` or `production`, and its
-  migration `20270109000000_birthdays.sql` is NOT live.** JS only, no new package. Until the owner applies the
-  migration, the update quietly shows nothing new (no card, no 🎂, no switch). It doesn't need the online migration
-  (`20270108`). See the section below.
-
-- **See who's online 🟢 (29 Nov) – in the code only: NOT committed, NOT on `testing` or `production`, and its
-  migration `20270108000000_online.sql` is NOT live.** JS only, no new package. Until the owner applies the migration,
-  the update quietly shows nothing new (no dots, no switch). See the section below.
-
-- **Swipe right to reply ↩ (29 Nov) – in the code only: NOT committed, NOT on `testing` or `production`.** JS only,
-  no new package and no database change (no migration, so nothing to make live on Supabase). See the section below.
+- **See who's online 🟢, Friends' birthdays 🎂 and Swipe to reply ↩ (29 Nov) – on `testing`, both migrations LIVE, NOT
+  on `production` yet.** Commit `81b714a` (all three, plus the 23 review fixes). Owner tapped Allow (29 Nov) on
+  `20270108000000_online.sql` and `20270109000000_birthdays.sql` after a read-only preflight (every helper they use
+  exists live with the same signature; no name or cron clash). Checked after: all 12 functions match the md5 list in
+  "Review fixes" below, `peekaboo-online-tidy` is scheduled at `37 * * * *` and active, and `anon` can't run any of
+  them. OTA on `testing`: update group `6cb33e40-2295-4d0e-8545-75cc634b0a8c` (iOS `01a22808-9f2e-7748-…`), bundle
+  checked (real project URL, `appl_` in iOS, `friends_online` and `friends_birthdays_today` inside); the manifest
+  serves it. **Next:** the owner tries it on TestFlight, then (owner: "to the live app") publish the same commit to
+  `production` – not while Apple is reviewing. That also carries the 3 release-check fixes (`1adca73`) and swipe to
+  reply. Two things for the owner to decide are listed under "Review fixes" below.
 
 - **App Store (`production`) – 29 Nov, owner: "send the new pull-up feature and all the features we've been adding to the
   live app … except live stream":** update group `435e7c6d-eafd-407a-8f65-9e8487a0b8c4` from commit `2f0a1a5` (JS = `1041cf8`,
@@ -117,11 +110,10 @@ and the owner's standing preferences.
   its changes are all on this branch (`5dd5b6f`, `add3160`, `e40284a`, `813a82b`), so nothing was lost.
 - **Owner to test next:** `docs/TESTING.md` Step 8 (comment count), Steps 76–79, and Step 77 checks 17–18 (map card, Who's invited).
 
-## Review fixes: online, birthdays and swipe (29 Nov, reviewers' findings) – NOT published, migrations NOT live
+## Review fixes: online, birthdays and swipe (29 Nov, reviewers' findings) – on `testing`, migrations live (see status)
 
 Reviewers looked at real screenshots (light and dark, 320–390 wide, big text), the server code and the app code. All
-of it is in the code only (not committed, not published), and `20270108000000_online.sql` and
-`20270109000000_birthdays.sql` are still NOT live – they changed in this round, so apply them as they are now. JS only,
+of it is in commit `81b714a` (on `testing`), and both migrations went live as they are in that commit. JS only,
 no new package. Each fix has a test that fails on the code from before this round.
 
 - **Online – no more blinking (should-fix):** "Online now" now lasts **3 minutes** (`ONLINE_FOR_MS`, was 2). A friend
@@ -195,10 +187,10 @@ no new package. Each fix has a test that fails on the code from before this roun
   once (the two-phone run loads `online.ts` 1,600 times). Phone checks: TESTING Step 80 checks 12 and 14, Step 81
   checks 1, 4, 8 and 12–16, Step 82 checks 3–5, 9 and 12–14.
 
-## Friends' birthdays 🎂 (29 Nov, owner: "feature to see whos birthday it is") – NOT published, migration NOT live
+## Friends' birthdays 🎂 (29 Nov, owner: "feature to see whos birthday it is") – on `testing`, migration live (see status)
 
 JS only (no new package, no native change), plus one new migration, `supabase/migrations/20270109000000_birthdays.sql`,
-which is **NOT live yet**. It is in the code but not committed or published. Before the migration is live the app
+which is **live** (29 Nov; see status). Commit `81b714a`, on `testing`. Without the migration (an older server) the app
 shows nothing new and logs nothing: the server says "no such function" (PGRST202 / 42883 / 404), and the app then
 waits 10 minutes before asking again. The migration only uses things that are live – it does NOT need
 `20270108000000_online.sql` (or `20261231000000_main_character.sql`), so it can go live before, after or without it.
@@ -264,11 +256,11 @@ waits 10 minutes before asking again. The migration only uses things that are li
   `testing` update (load `.env`, clear the cache and check the bundle, as in CLAUDE.md); (3) TESTING Step 82 on
   phones; (4) `production` only from a commit already tried on `testing`, and never while Apple is reviewing.
 
-## See who's online 🟢 (29 Nov, owner: "feature see whos online") – NOT published, migration NOT live
+## See who's online 🟢 (29 Nov, owner: "feature see whos online") – on `testing`, migration live (see status)
 
 JS only (no new package: it uses React Native's own AppState, so it runs on App Store builds 10 and 12 over the air),
-plus one new migration, `supabase/migrations/20270108000000_online.sql`, which is **NOT live yet**. It is in the code
-but not committed or published. Before the migration is live the app shows nothing new and logs nothing: the server
+plus one new migration, `supabase/migrations/20270108000000_online.sql`, which is **live** (29 Nov; see status). Commit
+`81b714a`, on `testing`. Without the migration (an older server) the app shows nothing new and logs nothing: the server
 says "no such function" (PGRST202 / 42883 / 404), and the app then waits 10 minutes before asking again.
 
 - **What friends see:** a small green dot on your picture in their **Chat list** and **My friends** while your app
@@ -326,7 +318,7 @@ says "no such function" (PGRST202 / 42883 / 404), and the app then waits 10 minu
   `testing` update (load `.env`, clear the cache and check the bundle, as in CLAUDE.md); (3) TESTING Step 81 on
   phones; (4) `production` only from a commit already tried on `testing`, and never while Apple is reviewing.
 
-## Swipe right to reply ↩ (29 Nov, owner: "add a feature when a user swipes to the right it replies to their messages") – NOT published
+## Swipe right to reply ↩ (29 Nov, owner: "add a feature when a user swipes to the right it replies to their messages") – on `testing` (see status)
 
 JS only: no new package (react-native-gesture-handler 3.3, Reanimated 4.7 and expo-haptics are already in builds 10
 and 12), no native change and no database change – there is no migration for this one, so nothing to make live. It
