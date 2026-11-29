@@ -32,7 +32,7 @@ import {
   sendPublicSticker,
   sendPublicText,
   subscribeToPublicChat,
-  usePublicChatStatus,
+  usePublicChatStatusAndAskAgain,
   type PublicChatItem,
   type PublicMessage,
   type PublicPhoto,
@@ -54,7 +54,14 @@ export default function PublicChatScreen() {
   const insets = useSafeAreaInsets();
   const { showToast, showOptions } = useOverlays();
   const { report } = useSafetyActions();
-  const status = usePublicChatStatus();
+  // Asked each time this screen comes into view: after "Add my birthday" and back, you're let in without
+  // leaving the room first. What's on screen stays while it asks.
+  const { status, askAgain: askStatusAgain } = usePublicChatStatusAndAskAgain();
+  useFocusEffect(
+    useCallback(() => {
+      askStatusAgain();
+    }, [askStatusAgain]),
+  );
   const plus = usePlus();
   const [items, setItems] = useState<PublicChatItem[] | null>(null);
   // Can this server take messages? false: the room stays photos only, like before. null: not known yet.

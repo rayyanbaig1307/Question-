@@ -1557,7 +1557,11 @@ hasn't updated yet (D, 18+). Write down the number of any step that goes wrong.
     first – Your name or username looks like a link or a phone number…" and nothing is sent. Change the name back →
     sending works again.
 17. Messages that look empty or odd: a message of only spaces can't be sent (↑ stays grey). Paste a word with lots
-    of accent marks piled on one letter (like "z̷̢̛͖̈́a̵l̶g̴o̷") → "Too many accent marks on one letter."
+    of accent marks piled on one letter (like "z̷̢̛͖̈́a̵l̶g̴o̷") → "Too many accent marks on one letter." (not "Whoa,
+    too many tries!").
+18. An adult account with no birthday saved: Chat → **Public chat · 18+** → "Add your birthday to join" → **Add my
+    birthday** → save it → you're back in the room with the message box straight away (no need to leave and open
+    it again).
 
 ## Step 73 – Instant sends 📤 (Send to…, chat cameras, texts, the drop)
 
@@ -1615,6 +1619,9 @@ Network", as in Step 73).
 8. Open the app from the drop notification → the drop camera opens → take the photo → Send to… → Send → On time.
 9. Camera → photo → Send to… → your friends' names are there at once (no empty list first).
 10. On "Very Bad Network": repeat 1, 3 and 7 → everything still works, just slower; nothing gets stuck.
+11. **The drop after midnight**: post today's drop, then leave the app open on the camera past midnight (phone
+    plugged in, screen on). Next day, when the drop goes off, the camera goes into drop mode by itself (or shows
+    "Post today's drop · you're late" if you missed it) – it doesn't still think yesterday's drop counts.
 
 ## Step 75 – Sends on a bad signal, after leaving the app, and after logging out 📤 (review fixes, 23 Nov)
 

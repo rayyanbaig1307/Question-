@@ -232,7 +232,13 @@ function rememberDone(me: string, day: string, done: boolean, askedAfter: number
 // The question is tiny (no rows come back), and it's also what warms the drop camera up: it's the first request
 // after the app was idle, so the connection is ready – and a login that was about to run out is refreshed – before
 // you take the photo, not while you wait on Send.
+// It also asks again when the date changes (the camera redraws every second, so just after midnight).
+// 'use no memo': the React Compiler worked `day` out once and kept it (after midnight, with the app left open, the
+// camera kept yesterday's "drop posted"), and it counted the saved answers when the answer came back instead of
+// when the question was asked (so an answer asked before your drop was saved could say "not posted").
+// tests/frontend/drop-unlock.test.cjs runs this built the way the app is.
 export function useDropDone(me: string, enabled: boolean): boolean | null {
+  'use no memo';
   const day = localDay();
   const known = useSyncExternalStore(
     listenToDrops,
@@ -251,7 +257,7 @@ export function useDropDone(me: string, enabled: boolean): boolean | null {
       .then(({ count, error }) => {
         if (!error) rememberDone(me, today, (count ?? 0) > 0, askedAfter);
       });
-  }, [me, enabled]);
+  }, [me, enabled, day]);
   return known?.done ?? null;
 }
 

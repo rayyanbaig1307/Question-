@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { WORD_NOT_ALLOWED } from './cleanWords';
 import { serverFailure } from './errors';
@@ -74,18 +74,43 @@ export async function fetchPublicChatStatus(): Promise<PublicChatStatus> {
   return data;
 }
 
-// Your place in the public chat, asked once when a screen opens (null while asking).
-export function usePublicChatStatus(): PublicChatStatus | null {
+// Your place in the public chat (null while asking the first time), and `askAgain` to ask the server again – the
+// room screen does that each time you come back to it, so after "Add my birthday" it lets you in. While it asks
+// again, the last answer stays on screen (no flash). An older answer that arrives after a newer one is ignored, and
+// so is an "unavailable" from asking again (no signal for a moment): the room doesn't close in front of you.
+export function usePublicChatStatusAndAskAgain(): { status: PublicChatStatus | null; askAgain: () => void } {
   const [status, setStatus] = useState<PublicChatStatus | null>(null);
+  // How many times it asked, and which question the answer on screen is for.
+  const asked = useRef(0);
+  const shown = useRef(0);
+  const active = useRef(true);
   useEffect(() => {
-    let active = true;
-    fetchPublicChatStatus().then((value) => {
-      if (active) setStatus(value);
-    });
+    active.current = true;
     return () => {
-      active = false;
+      active.current = false;
     };
   }, []);
+  const askAgain = useCallback(() => {
+    const question = ++asked.current;
+    fetchPublicChatStatus()
+      .catch((): PublicChatStatus => 'unavailable')
+      .then((value) => {
+        if (!active.current || question < shown.current) return;
+        // No signal while asking again: keep what's on screen, and don't let it push aside a slower real answer.
+        if (value === 'unavailable' && shown.current > 0) return;
+        shown.current = question;
+        setStatus(value);
+      });
+  }, []);
+  return { status, askAgain };
+}
+
+// Your place in the public chat, asked once when a screen opens (null while asking).
+export function usePublicChatStatus(): PublicChatStatus | null {
+  const { status, askAgain } = usePublicChatStatusAndAskAgain();
+  useEffect(() => {
+    askAgain();
+  }, [askAgain]);
   return status;
 }
 

@@ -1,5 +1,10 @@
 import { NAME_NOT_ALLOWED, WORD_NOT_ALLOWED } from './cleanWords';
 
+// "too many", up to two words, then what was asked too often: "too many requests", "too many failed login
+// attempts", "too many sign-ins", "sorry, too many clients already".
+const TOO_MANY_TRIES =
+  /too many ([a-z0-9]+[ -]){0,2}(requests?|tries|attempts?|calls?|logins?|log-?ins?|sign[ -]?ins?|connections?|clients?|joins?)\b/;
+
 // Turns technical error messages into simple, friendly ones.
 export function friendlyError(error: unknown): string {
   const message =
@@ -23,7 +28,10 @@ export function friendlyError(error: unknown): string {
   if (lower.includes('email not confirmed')) {
     return 'Almost there! Open the email we sent you and tap the link, then log in.';
   }
-  if (lower.includes('rate limit') || lower.includes('too many')) {
+  // Asked too often ("Email rate limit exceeded", "Too Many Requests", "too many login attempts", "too many
+  // connections"…). Only "too many" + one of these words counts: the app's own sentences can say "too many" too
+  // ("Too many accent marks on one letter." in the public chat), and those must show as they are.
+  if (lower.includes('rate limit') || TOO_MANY_TRIES.test(lower)) {
     return 'Whoa, too many tries! Wait a minute and try again.';
   }
   // A request that got no answer in time was given up (lib/timedFetch.ts): the same as no internet.

@@ -8,13 +8,56 @@ const alice = { id: 'alice', username: 'alice', display_name: 'Alice', avatar_pa
 const photo = (changes = {}) => ({ kind: 'photo', id: 'p1', sender_id: 'bob', media_path: 'bob/public/a.jpg', created_at: '2026-11-18T12:00:00Z', hidden: false, author: bob, ...changes });
 const message = (changes = {}) => ({ kind: 'text', id: 'm1', sender_id: 'bob', body: 'hey everyone', sticker: null, created_at: '2026-11-18T12:01:00Z', hidden: false, author: bob, ...changes });
 
+// The real "your place in the public chat" hooks (src/lib/publicChat.ts), asking `server` – a stand-in that answers
+// with `server.answer(n)` for the n-th question (a value, or a promise the test settles).
+function realStatusHooks(server) {
+  const lib = loadScreen('src/lib/publicChat.ts', {
+    './cleanWords': { WORD_NOT_ALLOWED: "That word isn't allowed on Peekaboo." },
+    './errors': { serverFailure: error => new Error(error.message) },
+    './lensDiagnostics': { updateChannel: () => 'production' },
+    './media': { uploadCapture: async () => ({}), deleteMedia: async () => {} },
+    './publicText': { hasLinkOrPhone: () => false, publicMessageProblem: () => null, tidyPublicText: text => text },
+    './supabase': {
+      supabase: {
+        rpc: async name => {
+          assert.equal(name, 'public_chat_status');
+          server.asked += 1;
+          return { data: await server.answer(server.asked), error: null };
+        },
+      },
+    },
+  }).exports;
+  return { usePublicChatStatus: lib.usePublicChatStatus, usePublicChatStatusAndAskAgain: lib.usePublicChatStatusAndAskAgain };
+}
+
+// expo-router's useFocusEffect, with "another screen opened on top" (leave) and "back to this screen" (comeBack).
+function focusStandIn() {
+  const effects = new Set();
+  return {
+    useFocusEffect(callback) {
+      React.useEffect(() => {
+        const effect = { callback, cleanup: callback() };
+        effects.add(effect);
+        return () => { effects.delete(effect); effect.cleanup?.(); };
+      }, [callback]);
+    },
+    leave() { for (const effect of effects) { effect.cleanup?.(); effect.cleanup = undefined; } },
+    comeBack() { for (const effect of effects) effect.cleanup = effect.callback(); },
+  };
+}
+
 // `fetchRoom` stands in for fetchPublicChat (default: the room with `items`); `sendText` for sendPublicText;
-// `profile` is who is looking (the name they'd post with).
+// `profile` is who is looking (the name they'd post with). `server`: use the real status hooks with that stand-in
+// server (otherwise the status is always `status`); `focus`: a focusStandIn().
 function fixture({ status = 'ok', items = [photo()], textOn = true, plus = false, sendError = null, fetchRoom = null, sendText = null,
-  profile = { id: 'alice', username: 'alice', display_name: 'Alice' } } = {}) {
+  profile = { id: 'alice', username: 'alice', display_name: 'Alice' }, server = null, focus = null } = {}) {
   const calls = { routes: [], options: [], reports: [], deleted: [], texts: [], stickers: [], subscribed: [], loads: 0 };
+  const askAgain = () => {};
+  const statusHooks = server ? realStatusHooks(server) : {
+    usePublicChatStatus: () => status, usePublicChatStatusAndAskAgain: () => ({ status, askAgain }),
+  };
   const screen = loadScreen('src/app/(app)/public-chat.tsx', {
-    'expo-router': { router: { push: to => calls.routes.push(to) }, useFocusEffect: callback => React.useEffect(callback, [callback]) },
+    'expo-router': { router: { push: to => calls.routes.push(to) }, useFocusEffect: focus ? focus.useFocusEffect : callback => React.useEffect(callback, [callback]) },
     'expo-image': { Image: host('ExpoImage') },
     '@/components/IconButton': { IconButton: host('IconButton') },
     '@/components/ZoomableImage': { ZoomableImage: host('ZoomableImage') },
@@ -25,7 +68,7 @@ function fixture({ status = 'ok', items = [photo()], textOn = true, plus = false
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report: value => calls.reports.push(value) }) },
     '@/lib/auth': { useMe: () => ({ userId: 'alice', profile }) },
     '@/lib/publicChat': {
-      PUBLIC_CHAT: 'public', PUBLIC_TEXT_MAX: 300, usePublicChatStatus: () => status,
+      PUBLIC_CHAT: 'public', PUBLIC_TEXT_MAX: 300, ...statusHooks,
       fetchPublicChat: async () => {
         calls.loads += 1;
         return fetchRoom ? fetchRoom(calls.loads) : { items, textOn };
@@ -71,6 +114,62 @@ test('no birthday yet: asks for it instead of showing the room', async () => {
   await act(async () => tree.root.findByType('Button').props.onPress());
   assert.deepEqual(calls.routes, ['/birthday']);
   await unmount(tree);
+});
+
+// "Add my birthday" opens the birthday screen; saving it goes back to the room. The room used to ask the server
+// only once, when it opened, so it still said "Add your birthday to join" (found by the release check, 29 Nov).
+test('after "Add my birthday" and back, the room asks again and lets you in', async () => {
+  const server = { asked: 0, status: 'no_birthday', answer: () => server.status };
+  const focus = focusStandIn();
+  const { screen, calls } = fixture({ server, focus });
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(tree.root.findByType('EmptyState').props.title, 'Add your birthday to join');
+    await act(async () => tree.root.findByType('Button').props.onPress());
+    assert.deepEqual(calls.routes, ['/birthday']);
+    await act(async () => focus.leave());
+    // The birthday is saved (18+), and back to the room.
+    server.status = 'ok';
+    await act(async () => focus.comeBack());
+    assert.equal(server.asked, 2, 'asked again on coming back');
+    assert.equal(tree.root.findAllByType('EmptyState').length, 0, allText(tree));
+    assert.ok(calls.loads >= 1, 'the room loads');
+    assert.equal(tree.root.findAllByType('ExpoImage').length, 1);
+  } finally { await unmount(tree); }
+});
+
+test('asking again keeps the screen as it is (no flash), an older answer that comes in late is ignored, and no signal never closes the room', async () => {
+  // Each question waits until the test answers it.
+  const pending = [];
+  const server = { asked: 0, answer: () => new Promise(resolve => pending.push(resolve)) };
+  const focus = focusStandIn();
+  const { screen } = fixture({ server, focus });
+  const tree = await renderScreen(screen);
+  const spinners = () => tree.root.findAllByType('ActivityIndicator').length;
+  const title = () => tree.root.findAllByType('EmptyState')[0]?.props.title ?? null;
+  try {
+    assert.equal(spinners(), 1, 'asking the first time');
+    await act(async () => pending[0]('no_birthday'));
+    assert.equal(title(), 'Add your birthday to join');
+    // Back to the room twice (the first answer is slow).
+    await act(async () => { focus.leave(); focus.comeBack(); });
+    await act(async () => { focus.leave(); focus.comeBack(); });
+    assert.equal(pending.length, 3);
+    assert.equal(spinners(), 0, 'no spinner while it asks again');
+    assert.equal(title(), 'Add your birthday to join', 'what was there stays');
+    // The newer answer comes first: you're in. Then the older one arrives late: it changes nothing.
+    await act(async () => pending[2]('ok'));
+    assert.equal(title(), null);
+    assert.equal(tree.root.findAllByType('ExpoImage').length, 1);
+    await act(async () => pending[1]('no_birthday'));
+    assert.equal(title(), null, 'the late, older answer is ignored');
+    assert.equal(tree.root.findAllByType('ExpoImage').length, 1);
+    // No signal on the next visit (the server can't be asked): the room stays open.
+    await act(async () => { focus.leave(); focus.comeBack(); });
+    await act(async () => pending[3](null));
+    assert.equal(title(), null, 'still in the room');
+    assert.equal(tree.root.findAllByType('ExpoImage').length, 1);
+  } finally { await unmount(tree); }
 });
 
 test('an adult sees the photos; the camera button opens the public chat camera', async () => {
@@ -276,4 +375,22 @@ test('hold a message: report someone else\'s (with its id), delete your own; you
   assert.deepEqual(calls.deleted, ['m2']);
   assert.equal(held(tree).length, 0);
   await unmount(tree);
+});
+
+test('coming back after adding a birthday: a slow "you\'re in" answer still lets you in, even when a later no-signal answer comes first', async () => {
+  const pending = [];
+  const server = { asked: 0, answer: () => new Promise(resolve => pending.push(resolve)) };
+  const focus = focusStandIn();
+  const { screen } = fixture({ server, focus });
+  const tree = await renderScreen(screen);
+  const title = () => tree.root.findAllByType('EmptyState')[0]?.props.title ?? '';
+  try {
+    await act(async () => pending[0]('no_birthday'));
+    assert.match(title(), /birthday/i);
+    await act(async () => { focus.leave(); focus.comeBack(); }); // asks again: the "you're in" answer is slow
+    await act(async () => { focus.leave(); focus.comeBack(); }); // asks again: no signal, and that answer comes first
+    await act(async () => pending[2](null));
+    await act(async () => pending[1]('ok'));
+    assert.doesNotMatch(title(), /birthday/i, 'the room lets you in');
+  } finally { await unmount(tree); }
 });

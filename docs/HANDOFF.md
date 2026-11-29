@@ -47,9 +47,19 @@ and the owner's standing preferences.
   1.2.0). Release check first (4 checks + verify, all read-only): 0 blockers – no new native code vs builds 10/12, all
   86 server functions the app calls exist live, lives unreachable on `production` (also from a notification tap).
   Strings check OK (project URL in both bundles, RevenueCat key in iOS); u.expo.dev `production` serves `01a224d8…`.
-  Known should-fix found by the check (new since `5dd5b6f`, fix going to `testing` next): `useDropDone` in
-  `src/lib/drop.ts` needs `'use no memo'` – after midnight, with the app left open, the camera can keep yesterday's
-  "drop posted" answer.
+  Known should-fix found by the check – **fixed on the branch (29 Nov), not committed or published yet** (JS only;
+  goes to `testing` first, then `production` once tried). Each has a test that fails on the old code:
+  - Drop camera after midnight: `useDropDone` (`src/lib/drop.ts`, new since `5dd5b6f`) has `'use no memo'` and asks
+    again when the date changes (`[me, enabled, day]`), so with the app left open the camera no longer keeps
+    yesterday's "drop posted", and an answer asked before your drop was saved can't say "not posted" again
+    (`tests/frontend/drop-unlock.test.cjs` runs it built with the React Compiler; `compiler-hooks.test.mjs`).
+  - Public chat: "Too many accent marks on one letter." showed as "Whoa, too many tries!" – `friendlyError`
+    (`src/lib/errors.ts`) now only says that for real "asked too often" wordings ("rate limit", "too many requests /
+    tries / attempts / logins / connections…"); those still show it (`tests/unit/friendly-errors.test.mjs`).
+  - Public chat: after **Add my birthday** and back, the room still said "Add your birthday to join". The room now asks
+    again each time it comes into view (`usePublicChatStatusAndAskAgain` + `useFocusEffect`), keeps what's on screen
+    while it asks, ignores a late older answer and a no-signal answer (`tests/frontend/public-chat.test.cjs`).
+    TESTING Step 72 checks 17–18, Step 74 check 11.
 
 - **On `testing` (TestFlight builds 11 and 13):** update group `948a128d-9ae8-4ccc-815c-141a4b304742` from commit
   `1041cf8` (iOS `01a224a9-3364-7457-a28f-7bc5dacd3ba7`, Android `01a224a9-3364-76ae-95da-8e41db4d828f`) – the map's

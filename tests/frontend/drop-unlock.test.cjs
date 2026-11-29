@@ -17,18 +17,31 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // The real src/lib/drop.ts, with a pretend clock and pretend timers, and a stand-in database that answers
-// "which drops have I posted?" with `state.mine`.
-function loadDrop(state) {
-  const source = fs.readFileSync(path.resolve(__dirname, '../../src/lib/drop.ts'), 'utf8');
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
+// "which drops have I posted?" with `state.mine`. `reactCompiler`: built the way the app is (babel-preset-expo with
+// the React Compiler, which remembers answers inside hooks), not just with its types taken off.
+// The days the camera asked "have you posted that day's drop?" for go in `state.askedDays` (when the test gives one).
+function loadDrop(state, { reactCompiler = false } = {}) {
+  const file = path.resolve(__dirname, '../../src/lib/drop.ts');
+  const source = fs.readFileSync(file, 'utf8');
+  const compiled = reactCompiler
+    ? require('@babel/core').transformSync(source, {
+      presets: [['babel-preset-expo', { 'react-compiler': {} }]],
+      filename: file,
+      babelrc: false,
+      configFile: false,
+      caller: { name: 'metro', platform: 'ios', bundler: 'metro', supportsReactCompiler: true },
+    }).code
+    : ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+    }).outputText;
+  if (reactCompiler) assert.match(compiled, /_compilerRuntime/, 'the React Compiler really ran on drop.ts');
   class ClockDate extends Date {
     constructor(...args) { if (args.length === 0) super(state.now); else super(...args); }
     static now() { return state.now; }
   }
   const query = {
-    select() { return query; }, eq() { return query; },
+    select() { return query; },
+    eq(column, value) { if (column === 'drop_day') state.askedDays?.push(value); return query; },
     // "Have you posted today's drop?" (a count, no rows): answered with `state.head` (a promise the test settles).
     then(resolve, reject) { return Promise.resolve(state.head ?? { count: 0, error: null }).then(resolve, reject); },
     // `state.hang`: a weak signal – loading your drops again never answers.
@@ -44,6 +57,8 @@ function loadDrop(state) {
     require: (id) => {
       if (id === 'react') return React;
       if (id === './supabase') return { supabase };
+      // What the compiled file needs (the React Compiler's memory, Babel's small helpers).
+      if (reactCompiler && (id === 'react/compiler-runtime' || id.startsWith('@babel/runtime/'))) return require(id);
       throw new Error(`drop.ts must not import ${id}`);
     },
   }), { filename: 'src/lib/drop.ts' });
@@ -259,6 +274,51 @@ test('the camera knows at once that your drop is saved, and a "not posted" answe
   state.head = new Promise(() => {});
   await act(async () => { tree = renderer.create(React.createElement(Probe)); });
   try { assert.equal(seen, true); } finally { await unmount(tree); }
+});
+
+// The same camera question, built the way the app is (with the React Compiler). The compiler used to work the day
+// out once and keep it, so after midnight – with the app left open – the camera kept yesterday's "drop posted"
+// answer; and it read "how many answers are saved" when the answer came back, not when the question was asked
+// (the release check on 29 Nov found both).
+test('built with the React Compiler: after midnight the camera asks again for the new day\'s drop', async () => {
+  const state = newState();
+  state.now = new Date(2026, 10, 28, 23, 59, 30).getTime();
+  state.askedDays = [];
+  state.head = { count: 1, error: null }; // yesterday's drop is posted
+  const drop = loadDrop(state, { reactCompiler: true });
+  let seen;
+  // The camera redraws every second (its drop timer): `tick` stands in for that.
+  function Probe() { seen = drop.useDropDone('alice', true); return null; }
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(Probe, { tick: 0 })); });
+  try {
+    assert.equal(seen, true, 'posted the 28th\'s drop');
+    assert.deepEqual(state.askedDays, ['2026-11-28']);
+    // Midnight goes by with the camera open. Today's drop isn't posted yet.
+    state.now = new Date(2026, 10, 29, 0, 0, 30).getTime();
+    state.head = { count: 0, error: null };
+    await act(async () => { tree.update(React.createElement(Probe, { tick: 1 })); });
+    assert.deepEqual(state.askedDays, ['2026-11-28', '2026-11-29'], 'asked again for the new day');
+    assert.equal(seen, false, 'the new day\'s drop is not posted yet');
+  } finally { await unmount(tree); }
+});
+
+test('built with the React Compiler: a "not posted" answer asked before your drop was saved still never undoes it', async () => {
+  const state = newState();
+  let answer;
+  state.head = new Promise((resolve) => { answer = resolve; });
+  const drop = loadDrop(state, { reactCompiler: true });
+  let seen;
+  function Probe() { seen = drop.useDropDone('alice', true); return null; }
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(Probe)); });
+  try {
+    assert.equal(seen, null, 'still asking');
+    await act(async () => { drop.noteMyDropPosted('alice', { drop_day: drop.localDay(), drop_offset_minutes: 0 }); });
+    assert.equal(seen, true);
+    await act(async () => { answer({ count: 0, error: null }); });
+    assert.equal(seen, true, 'the old "not posted" answer is out of date');
+  } finally { await unmount(tree); }
 });
 
 // A stand-in for the outbox's "is your drop still on its way?" that the test can change.
