@@ -159,6 +159,8 @@ then reviewed (screenshots and a bug check) and fixed in a second round – the 
   webhook only touches the row if they ever buy or cancel through the App Store.
 - **Keerat (@kb09)** (29 Nov, owner: "give lifetime peekaboo plus to keerat or username Kb09"): the same – a `gift` row,
   `expires_at` 2099-12-31; `private.is_plus` says yes.
+- **Prab (@xeoni)** (29 Nov, owner: "give peekaboo plus to xeoni prab"): the same – a `gift` row, `expires_at`
+  2099-12-31; `private.is_plus` says yes.
 
 ## My friends is simpler, and a drop card fix (28 Nov, owner: "Remove plans board, pull up and free right now from here")
 
