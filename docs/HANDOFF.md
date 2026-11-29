@@ -47,8 +47,10 @@ and the owner's standing preferences.
   1.2.0). Release check first (4 checks + verify, all read-only): 0 blockers – no new native code vs builds 10/12, all
   86 server functions the app calls exist live, lives unreachable on `production` (also from a notification tap).
   Strings check OK (project URL in both bundles, RevenueCat key in iOS); u.expo.dev `production` serves `01a224d8…`.
-  Known should-fix found by the check – **fixed on the branch (29 Nov), not committed or published yet** (JS only;
-  goes to `testing` first, then `production` once tried). Each has a test that fails on the old code:
+  Known should-fix found by the check – **fixed and on `testing` (29 Nov), NOT on `production` yet**: commit `1adca73`,
+  `testing` update group `8ddab685-8db4-4233-a2b8-b1d93159dc2f` (iOS `01a224f2-9ea1-76f8-919f-410cd5780cc1`, Android
+  `01a224f2-9ea1-7d2b-b42a-41b11bcbac0a`; strings check OK, u.expo.dev serves it). `production` only once the owner has
+  tried it (TESTING Step 72 checks 17–18, Step 74 check 11). Each has a test that fails on the old code:
   - Drop camera after midnight: `useDropDone` (`src/lib/drop.ts`, new since `5dd5b6f`) has `'use no memo'` and asks
     again when the date changes (`[me, enabled, day]`), so with the app left open the camera no longer keeps
     yesterday's "drop posted", and an answer asked before your drop was saved can't say "not posted" again
