@@ -39,7 +39,10 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **On `testing` (TestFlight builds 11 and 13):** update group `6f87c66e-69df-41e2-9061-e9ff8671ff38` from commit
+- **On `testing` (TestFlight builds 11 and 13):** update group `948a128d-9ae8-4ccc-815c-141a4b304742` from commit
+  `1041cf8` (iOS `01a224a9-3364-7457-a28f-7bc5dacd3ba7`, Android `01a224a9-3364-76ae-95da-8e41db4d828f`) – the map's
+  card folds down and the simpler Pull up screen (29 Nov). Strings check OK (project URL in both, RevenueCat key in
+  iOS); u.expo.dev `testing` serves `01a224a9…`. Before it: `6f87c66e-69df-41e2-9061-e9ff8671ff38` from commit
   `d35d516` (iOS `01a22418-b409-7c91-b66c-3e342484eb02`) – My friends without the three rows, and the drop card fix.
   Before it: `bb250aaa-f541-4713-8433-640494f96d5a` from commit
   `12dc5d4` (iOS `01a223bb-6b90-7879-a9c6-d6528b0a3fae`, Android `01a223bb-6b90-7415-a66c-aae2fb59d949`) – the
@@ -61,9 +64,9 @@ and the owner's standing preferences.
   vote". Test with friends who have TestFlight.
 - **History note:** the hotfix commit `f2dc7fb` (the older `testing` update `01a216cf`) was never pushed and is gone;
   its changes are all on this branch (`5dd5b6f`, `add3160`, `e40284a`, `813a82b`), so nothing was lost.
-- **Owner to test next:** `docs/TESTING.md` Step 8 (comment count) and Steps 76–79.
+- **Owner to test next:** `docs/TESTING.md` Step 8 (comment count), Steps 76–79, and Step 77 checks 17–18 (map card, Who's invited).
 
-## The map's card folds down, and a simpler Pull up screen (28 Nov, owner's ask) – NOT committed or published yet
+## The map's card folds down, and a simpler Pull up screen (28 Nov, owner's ask) – on `testing` (commit `1041cf8`)
 
 JS only (no new package, no database change), so it can go out over the air once the owner has tried it. Built,
 then reviewed (screenshots and a bug check) and fixed in a second round – the notes below are the result.
