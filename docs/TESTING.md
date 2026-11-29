@@ -2118,10 +2118,11 @@ Needs two phones (A and B, friends) and a group chat "Squad" with both in it. No
 7. **Still one at a time**: a dare proof camera ("Do it · post proof"), Guess Who mode and the public chat's camera
    only let you pick one.
 8. **Double-tap ❤️ in a group chat**: on B, double-tap one of A's texts → a ❤️ shows under it (on A too, within a
-   moment). Double-tap it again → the ❤️ stays. Tap the ❤️ chip → it's taken back. Double-tap a photo → ❤️, and the
-   photo does not open; one tap still opens it (after a tiny pause).
-9. **Double-tap ❤️ in a one-on-one chat**: the same on a text, a sticker or a dare card. A peek or photo pill still
-   opens on the first tap.
+   moment). Tap the message once → the ❤️ is taken back (tapping the ❤️ under it does the same). Double-tap a
+   photo → ❤️, and the photo does not open; one tap still opens it (after a tiny pause), also when it has your ❤️ –
+   take that one back by tapping the ❤️ under it.
+9. **Double-tap ❤️ in a one-on-one chat**: the same on a text, a sticker or a dare card (one tap takes it back). A
+   peek or photo pill still opens on the first tap.
 10. **Double-tap to like a post**: open a post full screen (tap it on a profile) and double-tap the photo → a big
     heart pops up and the heart under it fills in. Double-tap again → it stays liked. Pinching still zooms, and a
     double tap while zoomed in zooms back out. Same on a video post. (Home already had double-tap to like.)
@@ -2129,4 +2130,12 @@ Needs two phones (A and B, friends) and a group chat "Squad" with both in it. No
 12. **Names open profiles**: in Squad, tap the name above someone's message → their profile opens. Tap their small
     picture → their story if they have one, otherwise their profile. In a one-on-one chat, tap the name at the top →
     their profile.
+13. **Swipe to reply**: in Squad, put your finger on someone's message and swipe it to the right → the message
+    follows your finger and a small reply arrow shows behind it; pull a bit further → a small buzz; let go → the
+    "Replying to …" bar is over the message box. A short swipe does nothing. Scrolling up and down still works, and
+    swiping from the very left edge of the screen still goes back. Same in a one-on-one chat. Holding a message →
+    **Reply** still works too.
+14. **Reply bubble (the owner's screenshot)**: reply to a long message with a short one ("ok") → your bubble is only
+    as wide as "ok", on your side, under the quote. It is not stretched to the quote's width. Dare cards and polls
+    are still full width.
 

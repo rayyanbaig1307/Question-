@@ -24,6 +24,7 @@ import { Button } from '@/components/Button';
 import { ChatBackground, ChatInkProvider, chatInk } from '@/components/chat/ChatBackground';
 import { ChatBackgroundPicker } from '@/components/chat/ChatBackgroundPicker';
 import { ChatSticker } from '@/components/chat/ChatSticker';
+import { SwipeToReply } from '@/components/chat/SwipeToReply';
 import { PendingBubble } from '@/components/chat/PendingBubble';
 import { StickerPicker } from '@/components/editor/StickerPicker';
 import { DareComposer } from '@/components/DareComposer';
@@ -1022,16 +1023,21 @@ export default function GroupChat() {
     setMenuFor({ message, actions });
   }
 
-  // ❤️ Double-tap a message to heart it (like Instagram). Hearted already: it stays (take it back by tapping the
-  // heart under the message). `single`: what one tap does (open a photo or video) – it waits a moment to see if a
-  // second tap is coming.
+  // ❤️ Double-tap a message to heart it (like Instagram). Once it has your heart, ONE tap takes it back.
+  // `single`: what one tap does on a photo or video (it opens) – it waits a moment to see if a second tap is coming.
+  // A photo or video you've hearted still opens on one tap: its heart under it takes the heart back.
   function tapMessage(message: GroupMessage, single?: () => void) {
+    const mine = reactions.get(message.id)?.find((r) => r.user_id === userId)?.emoji ?? null;
+    if (mine === HEART && !single) {
+      lastTap.current = null;
+      void react(message, HEART);
+      return;
+    }
     const last = lastTap.current;
     const at = Date.now();
     if (last && last.id === message.id && at - last.at <= DOUBLE_TAP_MS) {
       if (last.timer !== undefined) clearTimeout(last.timer);
       lastTap.current = null;
-      const mine = reactions.get(message.id)?.find((r) => r.user_id === userId)?.emoji ?? null;
       if (mine === HEART) Haptics.selectionAsync();
       else void react(message, HEART);
       return;
@@ -1345,6 +1351,8 @@ export default function GroupChat() {
                   const openSnap = freshSnap || snapLook === 'replay' ? () => router.push(`/snap/${item.id}?group=1`) : undefined;
                   const showMedia = !snapLook && !!item.media_path && item.kind !== 'voice';
                   return (
+                    // ↩ Swipe the message to the right to reply to it (holding it still works too).
+                    <SwipeToReply onReply={() => setReplyTo(item)}>
                     <View style={[styles.row, mine ? styles.right : styles.left]}>
                       {!mine ? (
                         <View style={styles.avatarSlot}>
@@ -1394,7 +1402,9 @@ export default function GroupChat() {
                           accessibilityLabel={
                             snapLook ? SNAP_WORDS[snapLook] : showMedia ? `Open ${item.media_type === 'video' ? 'video' : 'photo'}` : undefined
                           }
-                          style={styles.stretch}>
+                          // A dare card or a poll fills its space. Everything else is only as wide as it needs to
+                          // be – so a short reply doesn't stretch to the width of the quote above it.
+                          style={item.kind === 'dare' || poll !== null ? styles.stretch : undefined}>
                           {poll ? (
                             <GroupPollCard
                               poll={poll}
@@ -1519,6 +1529,7 @@ export default function GroupChat() {
                         </Text>
                       </View>
                     </View>
+                    </SwipeToReply>
                   );
                 }}
               />

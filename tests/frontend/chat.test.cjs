@@ -363,7 +363,7 @@ test('the chat only listens for its own messages, and remembers what it shows fo
 // ---------------------------------------------------------------------------
 const bubbleOf = tree => tree.root.findAllByType('Pressable').find(node => node.props.onLongPress);
 
-test('two quick taps on a direct message heart it; one tap does not, and a hearted one stays hearted', async () => {
+test('two quick taps on a direct message heart it; one tap does not; once hearted, one tap takes it back', async () => {
   const { screen, calls } = fixture();
   const tree = await renderScreen(screen);
   try {
@@ -373,8 +373,8 @@ test('two quick taps on a direct message heart it; one tap does not, and a heart
     assert.deepEqual(plain(calls.reacted), [['alice', 'message1', '❤️', null, false]]);
     assert.deepEqual(plain(tree.root.findAllByType('ReactionChips')[0].props.reactions), [{ message_id: 'message1', user_id: 'alice', emoji: '❤️' }]);
     await act(() => bubbleOf(tree).props.onPress());
-    await act(() => bubbleOf(tree).props.onPress());
-    assert.equal(calls.reacted.length, 1, 'already hearted: nothing is sent, and it is not taken back');
+    assert.deepEqual(plain(calls.reacted.at(-1)), ['alice', 'message1', '❤️', '❤️', false], 'one tap takes the heart back');
+    assert.equal(tree.root.findAllByType('ReactionChips')[0].props.reactions?.length ?? 0, 0);
   } finally { await unmount(tree); }
 });
 
@@ -396,5 +396,19 @@ test('tapping the name at the top of a direct chat opens their profile', async (
     assert.equal(typeof title.props.onPress, 'function');
     await act(() => title.props.onPress());
     assert.deepEqual(plain(calls.pushed), ['/profile/bob']);
+  } finally { await unmount(tree); }
+});
+
+test('swiping a direct message starts a reply to it; a "took a screenshot" line can\'t be swiped', async () => {
+  const { screen, calls } = fixture({ messages: [message({ id: 'shot', kind: 'screenshot', body: 'chat', created_at: '2026-11-04T13:00:00Z' }), message()] });
+  const tree = await renderScreen(screen);
+  try {
+    const [shot, text] = tree.root.findAllByType('SwipeToReply');
+    assert.equal(shot.props.enabled, false);
+    assert.equal(text.props.enabled, true);
+    await act(() => text.props.onReply());
+    await act(() => tree.root.findByType('TextInput').props.onChangeText('on it'));
+    await act(() => sendButton(tree).props.onPress());
+    assert.deepEqual(plain(calls.sent.at(-1)), ['alice', 'bob', 'on it', 'message1']);
   } finally { await unmount(tree); }
 });

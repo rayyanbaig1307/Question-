@@ -39,7 +39,7 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **NOT published yet – on branch `claude/dare-vote-group-chats-7tc910` only (29 Nov):** five small chat changes the
+- **NOT published yet – on branch `claude/dare-vote-group-chats-7tc910` only (29 Nov):** seven small chat changes the
   owner asked for, JS only (no migration, no new native code), built on top of `7d62337`. Merge that branch into this
   one before the next `testing` update. TESTING Step 80.
   - Keyboard swipe bug (owner's screenshots from a group chat): with the keyboard up, swiping the chat moved the
@@ -51,11 +51,17 @@ and the owner's standing preferences.
     `CameraPage.pickFromGallery`). One picked → the editor as before. More → asked once ("Send 3 photos?"), then each
     goes through the outbox as a normal photo (`chatPhoto` / `groupMedia` with `snap: false`), chained with `after`
     so they arrive in order. Dare proofs, Guess Who and the public chat still pick one.
-  - Double-tap ❤️: messages in group chats and one-on-one chats (never takes a heart back; snap/peek pills still open
-    on the first tap; a group photo opens 250 ms after a single tap), the full-screen post (`ZoomableImage`
-    `onDoubleTap` – pinch still zooms), and comments. Home's feed card already had it.
+  - Double-tap ❤️: messages in group chats and one-on-one chats (once a message has your ❤️, ONE tap on it takes it
+    back – the owner asked for that; snap/peek pills still open on the first tap; a group photo opens 250 ms after
+    a single tap, hearted or not), the full-screen post (`ZoomableImage` `onDoubleTap` – pinch still zooms; a second
+    double tap never unlikes) and comments (same). Home's feed card already had it.
   - Names open profiles: the name (and picture, when there's no story) above a group message; the one-on-one header
     already did.
+  - Swipe to reply (a tester asked in the group chat): `components/chat/SwipeToReply.tsx` wraps each message in both
+    chats – a pan to the right (gesture-handler, so scrolling still works; swipes from the left screen edge are left
+    to "go back"). Holding a message → Reply still works.
+  - Reply bubble bug (owner's screenshot): in a group chat a short reply stretched to the width of the quote above
+    it, because every message's Pressable had `alignSelf: 'stretch'`. Now only dare cards and polls stretch.
   - **Dare Vote (group chats) is planned, not built:** the owner asked for a plan first and hasn't said OK yet. The
     database half of the plan was given (columns on `group_messages` like polls + a `group_dare_vote_ballots`
     table, server functions to start / vote / close, one open vote per chat, `pg_cron` for the 5-minute end). The

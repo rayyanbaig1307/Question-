@@ -92,6 +92,8 @@ export function ReactionChips({ reactions, me, onToggle }: {
         <Pressable
           key={emoji}
           onPress={() => onToggle(emoji)}
+          // Small on screen, easy to hit: one tap on yours takes it back.
+          hitSlop={8}
           style={[styles.chip, mine && styles.chipMine]}
           accessibilityRole="button"
           accessibilityLabel={`${emoji} ${count}`}>

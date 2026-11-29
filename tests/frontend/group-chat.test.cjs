@@ -1760,15 +1760,38 @@ test('two quick taps on a group message heart it; one tap does not', async () =>
   } finally { await unmount(tree); }
 });
 
-test('a third quick tap does not take the heart back, and a double tap on a hearted message keeps it', async () => {
+test('once a message has your heart, one tap takes it back; hearting it again needs a double tap', async () => {
   const { screen, calls } = reactingFixture();
   const tree = await renderScreen(screen);
   try {
-    for (let tap = 0; tap < 3; tap++) await act(() => bubble(tree).props.onPress());
-    assert.equal(calls.reacted.length, 1, 'the third tap starts a new count');
     await act(() => bubble(tree).props.onPress());
-    assert.equal(calls.reacted.length, 1, 'already hearted: nothing is sent, and it is not taken back');
+    await act(() => bubble(tree).props.onPress());
+    assert.equal(tree.root.findAllByType('ReactionChips')[0].props.reactions.length, 1, 'hearted');
+    // One tap: the heart is gone (the server is told to take ❤️ back: your reaction was ❤️).
+    await act(() => bubble(tree).props.onPress());
+    assert.deepEqual(plain(calls.reacted.at(-1)), ['alice', 'message1', '❤️', '❤️', true]);
+    assert.equal(tree.root.findAllByType('ReactionChips')[0].props.reactions.length, 0);
+    // One more tap straight after is only a first tap (no heart yet) …
+    await act(() => bubble(tree).props.onPress());
+    assert.equal(calls.reacted.length, 2);
+    // … and the next one makes it a double tap: hearted again.
+    await act(() => bubble(tree).props.onPress());
+    assert.equal(calls.reacted.length, 3);
     assert.equal(tree.root.findAllByType('ReactionChips')[0].props.reactions.length, 1);
+  } finally { await unmount(tree); }
+});
+
+test('a hearted photo still opens on one tap (its heart under it takes the heart back)', async () => {
+  const { screen, calls } = reactingFixture({ messages: [message({ kind: 'photo', body: null, media_type: 'photo', media_path: 'bob/group/photo.jpg' })] });
+  screen.modules['@/lib/reactions'].fetchReactions = async () => new Map([['message1', [{ message_id: 'message1', user_id: 'alice', emoji: '❤️' }]]]);
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => bubble(tree).props.onPress());
+    await act(() => screen.calls.timers.at(-1)());
+    assert.ok(button(tree, 'Close media'), 'the photo is open');
+    assert.deepEqual(calls.reacted, [], 'the heart stays');
+    await act(() => tree.root.findAllByType('ReactionChips')[0].props.onToggle('❤️'));
+    assert.deepEqual(plain(calls.reacted), [['alice', 'message1', '❤️', '❤️', true]]);
   } finally { await unmount(tree); }
 });
 
@@ -1844,5 +1867,41 @@ test('someone who is not in the group any more: their name is plain words, not a
   try {
     assert.ok(texts(tree).includes('Someone'));
     assert.equal(tree.root.findAllByType('Pressable').filter(node => /profile$/.test(node.props.accessibilityLabel ?? '')).length, 0);
+  } finally { await unmount(tree); }
+});
+
+// ---------------------------------------------------------------------------
+// ↩ Swipe a message to reply, and a reply's bubble is only as wide as its words.
+// ---------------------------------------------------------------------------
+test('swiping a group message starts a reply to exactly that message', async () => {
+  const { screen, calls } = fixture({ messages: [message({ id: 'm2', body: 'second', created_at: '2026-11-04T13:00:00Z' }), message()] });
+  const tree = await renderScreen(screen);
+  try {
+    const swipes = tree.root.findAllByType('SwipeToReply');
+    assert.equal(swipes.length, 2, 'every message can be swiped');
+    await act(() => swipes[1].props.onReply());
+    assert.ok(texts(tree).some(text => /Replying to bob/.test(text)), JSON.stringify(texts(tree)));
+    await act(() => tree.root.findByType('TextInput').props.onChangeText('on it'));
+    await act(() => sendButton(tree).props.onPress());
+    const [, , what] = calls.store.calls.sendLater.at(-1);
+    assert.equal(what.replyTo, 'message1');
+  } finally { await unmount(tree); }
+});
+
+test('the owner\'s bug: a short reply under a long quote is not stretched to the quote\'s width; dare cards and polls still fill their space', async () => {
+  const quoted = message({ id: 'long', body: 'Bro make it when u reply to messages u can just swipe on the message not hold', created_at: '2026-11-04T11:00:00Z' });
+  const { screen } = fixture({ messages: [
+    message({ id: 'dare1', sender_id: 'bob', kind: 'dare', body: 'Do ten jumps', created_at: '2026-11-04T13:00:00Z' }),
+    message({ id: 'reply', sender_id: 'alice', body: 'Doing that now', reply_to: 'long', created_at: '2026-11-04T12:00:00Z' }),
+    quoted,
+  ] });
+  const tree = await renderScreen(screen);
+  try {
+    const bubbles = tree.root.findAllByType('Pressable').filter(node => node.props.onLongPress);
+    const [dareBubble, replyBubble, quotedBubble] = bubbles;
+    assert.equal(tree.root.findAllByType('ReplyQuote').length, 1, 'the reply shows its quote');
+    assert.equal(replyBubble.props.style, undefined, 'a text bubble takes its own width');
+    assert.equal(quotedBubble.props.style, undefined);
+    assert.equal(plain(dareBubble.props.style).alignSelf, 'stretch', 'a dare card fills its space');
   } finally { await unmount(tree); }
 });

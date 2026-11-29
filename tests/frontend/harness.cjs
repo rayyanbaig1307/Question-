@@ -484,6 +484,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/lensDiagnostics': loadPure('src/lib/lensDiagnostics.ts'),
     // How long and how big a video can be (no imports, so the real file is used).
     '@/lib/videoLimits': loadPure('src/lib/videoLimits.ts'),
+    // ↩ Swipe a message to reply: a plain wrapper here (a test calls its onReply; the swipe itself is tested in
+    // swipe-to-reply.test.cjs).
+    '@/components/chat/SwipeToReply': { SwipeToReply: host('SwipeToReply'), SWIPE_REPLY_AT: 56 },
     // 📷📷 Picking several photos at once in a chat: the real rules (which ones can go, and the words).
     '@/lib/pickedMedia': loadPure('src/lib/pickedMedia.ts', { './videoLimits': loadPure('src/lib/videoLimits.ts') }),
     // Sending pictures out of the app (share sheet, Save to Photos): not possible here unless a test says so.

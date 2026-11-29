@@ -28,6 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatBackground, ChatInkProvider, chatInk, useChatInk } from '@/components/chat/ChatBackground';
 import { ChatBackgroundPicker } from '@/components/chat/ChatBackgroundPicker';
 import { ChatSticker } from '@/components/chat/ChatSticker';
+import { SwipeToReply } from '@/components/chat/SwipeToReply';
 import { PendingBubble } from '@/components/chat/PendingBubble';
 import { StickerPicker } from '@/components/editor/StickerPicker';
 import { DareComposer } from '@/components/DareComposer';
@@ -399,16 +400,19 @@ export default function ChatScreen() {
   }
 
   // Reactions show at once. If the server says no, it's taken back with a toast.
-  // ❤️ Double-tap a message to heart it (like Instagram). Hearted already: it stays (take it back by tapping the
-  // heart under the message).
+  // ❤️ Double-tap a message to heart it (like Instagram). Once it has your heart, ONE tap takes it back.
   function tapMessage(message: Message) {
+    const mine = reactions.get(message.id)?.find((r) => r.user_id === userId)?.emoji ?? null;
+    if (mine === HEART) {
+      lastTap.current = null;
+      void react(message, HEART);
+      return;
+    }
     const last = lastTap.current;
     const at = Date.now();
     if (last && last.id === message.id && at - last.at <= DOUBLE_TAP_MS) {
       lastTap.current = null;
-      const mine = reactions.get(message.id)?.find((r) => r.user_id === userId)?.emoji ?? null;
-      if (mine === HEART) Haptics.selectionAsync();
-      else void react(message, HEART);
+      void react(message, HEART);
       return;
     }
     lastTap.current = { id: message.id, at };
@@ -649,6 +653,9 @@ export default function ChatScreen() {
                   const mine = item.sender_id === userId;
                   const replied = item.reply_to ? messages.find((m) => m.id === item.reply_to) : null;
                   return (
+                    // ↩ Swipe the message to the right to reply to it (holding it still works too). Not for the
+                    // "took a screenshot" lines, and not when you can't write here.
+                    <SwipeToReply onReply={() => setReplyTo(item)} enabled={areFriends && item.kind !== 'screenshot'}>
                     <View style={styles.messageBlock}>
                       {replied ? (
                         <View style={mine ? styles.right : styles.left}>
@@ -675,6 +682,7 @@ export default function ChatScreen() {
                         <ReactionChips reactions={reactions.get(item.id)} me={userId} onToggle={(emoji) => react(item, emoji)} />
                       </View>
                     </View>
+                    </SwipeToReply>
                   );
                 }}
               />
