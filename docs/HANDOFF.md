@@ -39,9 +39,25 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **NOT published yet – on branch `claude/dare-vote-group-chats-7tc910` only (29 Nov):** seven small chat changes the
-  owner asked for, JS only (no migration, no new native code), built on top of `7d62337`. Merge that branch into this
-  one before the next `testing` update. TESTING Step 80.
+- **LIVE on the App Store channel (`production`), 29 Nov, owner: "send everything to the live app store … skip
+  testing because its minor and only bug fixes":** update group `4e2fb400-2b34-48a7-b0cd-bc6fdac7341a` from commit
+  `8e97000` on branch `claude/dare-vote-group-chats-7tc910` (iOS `01a225ec-a7dd-7bb2-9ee7-a71e67a91504`, Android
+  `01a225ec-a7dd-770c-98e7-0989bd250bf3`). Strings check OK (project URL and publishable key in both bundles,
+  RevenueCat key in iOS); u.expo.dev `production` serves those two ids. **To undo:** republish the group before it,
+  `435e7c6d-eafd-407a-8f65-9e8487a0b8c4`.
+  - It was **not tried on a phone first** (the owner chose to skip `testing`), and App Store Connect was not checked
+    for a build in review (can't be seen from a session). `npm test`, typecheck and lint passed; the browser run had
+    71 passed and 10 failed, and the same 10 fail on `7d62337` without these changes (the website's `index.html` /
+    404 checks and the web "bottom tabs" check) – worth fixing separately.
+  - It also carried `1adca73` (the three release-check fixes) to `production`; until now they were on `testing` only.
+  - **`testing` does NOT have these chat changes** (it still serves `8ddab685`): TestFlight builds 11 and 13 won't
+    show them until someone publishes this commit to `testing` (`--branch testing --environment preview`).
+  - **This branch is not merged into `claude/mobile-social-app-expo-h090jm` yet.** Merge it before the next publish
+    from that branch, or the next update takes these changes away again.
+  - Publishing from a cloud session: the environment "Question- Peekaboo" allows the Expo hosts and holds the Expo
+    access token as a network secret for `api.expo.dev` (run `eas` with `EXPO_TOKEN=proxy-injected`). `.env` isn't
+    in the repo: its two values come from the Supabase tool (project URL, `sb_publishable_…` key).
+  - Seven small chat changes the owner asked for, JS only (no migration, no new native code). TESTING Step 80.
   - Keyboard swipe bug (owner's screenshots from a group chat): with the keyboard up, swiping the chat moved the
     keyboard under the finger but the message box stayed up with an empty block under it until the finger let go.
     The chats, comments and public chat now use `keyboardDismissMode="on-drag"` (the keyboard closes at once and the
