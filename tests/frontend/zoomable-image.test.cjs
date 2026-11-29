@@ -365,3 +365,32 @@ function PINCH_QUIET_MS() {
   const source = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../../src/components/ZoomableImage.tsx'), 'utf8');
   return Number(source.match(/const PINCH_QUIET_MS = (\d+);/)?.[1] ?? 700);
 }
+
+// ❤️ A post: a double tap likes it instead of zooming in (onDoubleTap). Pinching still zooms, and a double tap on a
+// zoomed-in photo still zooms back out.
+test('with a double-tap action (a post), a double tap runs it and does not zoom; zoomed in, it zooms back out instead', async () => {
+  let likes = 0;
+  const z = await renderZoomable({ onDoubleTap: () => { likes += 1; } });
+  z.gestures.tap.onActivate({ x: W / 2 + 100, y: H / 2 - 40 });
+  z.finish();
+  assert.equal(likes, 1);
+  assert.deepEqual(z.now(), { scale: 1, x: 0, y: 0 });
+  assert.deepEqual(z.zoomChanges, [], 'no zoom was started');
+  // Pinched in: fingers lifting just after it are still not a double tap (no like), and a real double tap a
+  // moment later zooms back out – without a like.
+  pinchTopLeft(z.gestures);
+  z.gestures.pinch.onDeactivate();
+  z.gestures.pinch.onFinalize?.();
+  z.finish();
+  z.gestures.tap.onActivate({ x: W / 2, y: H / 2 });
+  assert.equal(likes, 1, 'lifting your fingers after a pinch is not a like');
+  await wait(PINCH_QUIET_MS() + 100);
+  z.gestures.tap.onActivate({ x: W / 2, y: H / 2 });
+  z.finish();
+  assert.deepEqual(z.now(), { scale: 1, x: 0, y: 0 });
+  assert.equal(likes, 1, 'zooming back out is not a like');
+  // Back to normal size: a double tap is a like again.
+  z.gestures.tap.onActivate({ x: W / 2, y: H / 2 });
+  assert.equal(likes, 2);
+  await unmount(z.tree);
+});

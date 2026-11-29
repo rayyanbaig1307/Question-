@@ -2097,3 +2097,36 @@ Things the phones can't easily show, so the automated tests check them instead:
   makes a poll or votes again (`tests/database/group-polls.test.mjs`).
 - The migration works on the live database as it is now, without the other new features
   (`tests/database/group-polls.test.mjs`).
+
+## Step 80 – Keyboard swipe, several photos at once, double-tap ❤️, names open profiles (29 Nov)
+
+Needs two phones (A and B, friends) and a group chat "Squad" with both in it. No database change.
+
+1. **Keyboard swipe (the bug from the group chat)**: on A, open Squad and tap the message box so the keyboard is up.
+   Swipe down on the messages → the keyboard goes away at once and the message box slides down with it. There is no
+   empty block left between the message box and the keyboard while your finger is still down. Same in a one-on-one
+   chat, in a post's comments and in the public chat.
+2. **Several photos, group chat**: in Squad tap the pink 📷, then the pictures button (bottom left). The Photos picker
+   now lets you pick up to 10, with a number on each. Pick 3 → "Send 3 photos?" → **Send** → you're back in the chat
+   with three "Sending…" pictures, and on B they arrive in the order you picked them, as normal photos (they stay).
+3. **Cancel**: do it again and tap **Cancel** → nothing is sent and you're still on the camera.
+4. **One photo**: pick just 1 → the editor opens as before (text, stickers, crop).
+5. **Several photos, one-on-one chat**: the same from a chat with B → the photos arrive as "New photo · tap to view"
+   (they don't disappear).
+6. **A video that's too long**: pick 2 photos and a video over 30 seconds (60 with Peekaboo+) → the question says
+   "1 video is left out: videos can be up to 30 seconds and 30 MB." and the two photos still go.
+7. **Still one at a time**: a dare proof camera ("Do it · post proof"), Guess Who mode and the public chat's camera
+   only let you pick one.
+8. **Double-tap ❤️ in a group chat**: on B, double-tap one of A's texts → a ❤️ shows under it (on A too, within a
+   moment). Double-tap it again → the ❤️ stays. Tap the ❤️ chip → it's taken back. Double-tap a photo → ❤️, and the
+   photo does not open; one tap still opens it (after a tiny pause).
+9. **Double-tap ❤️ in a one-on-one chat**: the same on a text, a sticker or a dare card. A peek or photo pill still
+   opens on the first tap.
+10. **Double-tap to like a post**: open a post full screen (tap it on a profile) and double-tap the photo → a big
+    heart pops up and the heart under it fills in. Double-tap again → it stays liked. Pinching still zooms, and a
+    double tap while zoomed in zooms back out. Same on a video post. (Home already had double-tap to like.)
+11. **Double-tap to like a comment**: in a post's comments, double-tap a comment → its heart fills in.
+12. **Names open profiles**: in Squad, tap the name above someone's message → their profile opens. Tap their small
+    picture → their story if they have one, otherwise their profile. In a one-on-one chat, tap the name at the top →
+    their profile.
+

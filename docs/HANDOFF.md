@@ -39,6 +39,27 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **NOT published yet – on branch `claude/dare-vote-group-chats-7tc910` only (29 Nov):** five small chat changes the
+  owner asked for, JS only (no migration, no new native code), built on top of `7d62337`. Merge that branch into this
+  one before the next `testing` update. TESTING Step 80.
+  - Keyboard swipe bug (owner's screenshots from a group chat): with the keyboard up, swiping the chat moved the
+    keyboard under the finger but the message box stayed up with an empty block under it until the finger let go.
+    The chats, comments and public chat now use `keyboardDismissMode="on-drag"` (the keyboard closes at once and the
+    box slides down with it – `KeyboardSafeView` can't follow a keyboard that is being dragged). A message box that
+    follows the finger would need `react-native-keyboard-controller` (a native build).
+  - Several photos at once: the chat and group chat cameras' Photos picker takes up to 10 (`lib/pickedMedia.ts`,
+    `CameraPage.pickFromGallery`). One picked → the editor as before. More → asked once ("Send 3 photos?"), then each
+    goes through the outbox as a normal photo (`chatPhoto` / `groupMedia` with `snap: false`), chained with `after`
+    so they arrive in order. Dare proofs, Guess Who and the public chat still pick one.
+  - Double-tap ❤️: messages in group chats and one-on-one chats (never takes a heart back; snap/peek pills still open
+    on the first tap; a group photo opens 250 ms after a single tap), the full-screen post (`ZoomableImage`
+    `onDoubleTap` – pinch still zooms), and comments. Home's feed card already had it.
+  - Names open profiles: the name (and picture, when there's no story) above a group message; the one-on-one header
+    already did.
+  - **Dare Vote (group chats) is planned, not built:** the owner asked for a plan first and hasn't said OK yet. The
+    database half of the plan was given (columns on `group_messages` like polls + a `group_dare_vote_ballots`
+    table, server functions to start / vote / close, one open vote per chat, `pg_cron` for the 5-minute end). The
+    app half (screens and components) still has to be written up for the owner.
 - **App Store (`production`) – 29 Nov, owner: "send the new pull-up feature and all the features we've been adding to the
   live app … except live stream":** update group `435e7c6d-eafd-407a-8f65-9e8487a0b8c4` from commit `2f0a1a5` (JS = `1041cf8`,
   tried on `testing`), iOS `01a224d8-452b-7c66-8206-968262c4b561`, Android `01a224d8-452b-7878-a771-f1be82642192`. App Store

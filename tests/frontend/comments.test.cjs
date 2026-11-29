@@ -5,9 +5,11 @@ const { loadScreen, renderScreen, act, unmount, host, textOf, outboxStore } = re
 // Comments post in the background now (lib/outbox.ts): yours shows at once with "Sending…" and the box empties.
 const plain = value => JSON.parse(JSON.stringify(value));
 
-function fixture() {
+// comments: what the post's comments load as. liked: every like/unlike handed to the server.
+function fixture({ comments = [] } = {}) {
   const store = outboxStore();
   const options = [];
+  const liked = [];
   const animated = { setValue() {}, interpolate: () => 1 };
   const screen = loadScreen('src/app/(app)/comments/[postId].tsx', {
     'expo-router': { router: { back() {}, push() {} }, useLocalSearchParams: () => ({ postId: 'post-1' }) },
@@ -23,16 +25,16 @@ function fixture() {
     '@/lib/feed': {
       // The old way would wait on this forever.
       addComment: () => new Promise(() => {}),
-      fetchComments: async () => [],
+      fetchComments: async () => comments,
       deleteComment: async () => {},
-      setCommentLiked: async () => {},
+      setCommentLiked: async (...args) => { liked.push(args); },
     },
     '@/lib/posts': { fetchPost: async () => ({ user_id: 'bob' }) },
     '@/lib/time': { timeAgo: () => 'now' },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {} }) },
     '@/lib/outbox': store,
   });
-  return { screen, store, options };
+  return { screen, store, options, liked };
 }
 
 // F13
@@ -66,5 +68,41 @@ test("a comment that couldn't be posted says so, and a tap offers Try again", as
     await act(() => failed.props.onPress());
     await act(() => options.at(-1).options.find(choice => choice.label === 'Try again').onPress());
     assert.deepEqual(plain(store.calls.retry), [job.key]);
+  } finally { await unmount(tree); }
+});
+
+// ❤️ Double-tap a comment to like it.
+const comment = (changes = {}) => ({ id: 'c1', post_id: 'post-1', user_id: 'bob', parent_id: null, body: 'Nice one', created_at: '2026-11-04T12:00:00Z', likeCount: 0, likedByMe: false, author: { id: 'bob', username: 'bob', display_name: 'Bob' }, ...changes });
+const rowOf = (tree, id = 0) => tree.root.findAllByType('Pressable').filter(node => node.props.onLongPress)[id];
+const heartOf = (tree, id = 0) => tree.root.findAllByType('Bouncy').filter(node => /comment$/.test(node.props.accessibilityLabel ?? ''))[id];
+
+test('two quick taps on a comment like it; one tap does not, and a double tap on a liked one keeps the like', async () => {
+  const { screen, liked } = fixture({ comments: [comment()] });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => rowOf(tree).props.onPress());
+    assert.deepEqual(liked, [], 'one tap is not a like');
+    assert.equal(heartOf(tree).props.accessibilityLabel, 'Like comment');
+    await act(() => rowOf(tree).props.onPress());
+    assert.deepEqual(plain(liked), [['alice', 'c1', true]]);
+    assert.equal(heartOf(tree).props.accessibilityLabel, 'Unlike comment');
+    // Two more quick taps: it stays liked, nothing more is sent.
+    await act(() => rowOf(tree).props.onPress());
+    await act(() => rowOf(tree).props.onPress());
+    assert.equal(liked.length, 1);
+    assert.equal(heartOf(tree).props.accessibilityLabel, 'Unlike comment');
+    // The heart button still takes it back.
+    await act(() => heartOf(tree).props.onPress());
+    assert.deepEqual(plain(liked.at(-1)), ['alice', 'c1', false]);
+  } finally { await unmount(tree); }
+});
+
+test('a tap on one comment and then on another is not a double tap', async () => {
+  const { screen, liked } = fixture({ comments: [comment(), comment({ id: 'c2', body: 'Second' })] });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => rowOf(tree, 0).props.onPress());
+    await act(() => rowOf(tree, 1).props.onPress());
+    assert.deepEqual(liked, []);
   } finally { await unmount(tree); }
 });

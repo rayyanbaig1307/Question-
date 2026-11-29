@@ -145,6 +145,9 @@ test('a group video can be opened and played with its sound', async () => {
     const media = tree.root.findAllByType('Pressable').find(node => node.props.onLongPress);
     assert.equal(typeof media.props.onPress, 'function', 'a paused video needs a playback action');
     await act(() => media.props.onPress());
+    // One tap waits a moment first (a second tap would be a ❤️ instead): the wait is the screen's newest timer.
+    assert.equal(tree.root.findAllByType('VideoClip').filter(node => node.props.playing).length, 0);
+    await act(() => screen.calls.timers.at(-1)());
     assert.ok(tree.root.findAllByType('VideoClip').some(node => node.props.playing && node.props.muted === false));
     await act(() => button(tree, 'Close media').props.onPress());
     assert.equal(tree.root.findAllByType('VideoClip').filter(node => node.props.playing).length, 0);
@@ -1217,6 +1220,8 @@ test('a saved snap is a normal photo in the chat for everyone, with who saved it
     assert.ok(texts(tree).includes('📌 Saved by bob'), JSON.stringify(texts(tree)));
     const photo = tree.root.findAllByType('Pressable').find(node => node.props.onLongPress && node.props.accessibilityLabel === 'Open photo');
     await act(() => photo.props.onPress());
+    // (One tap waits a moment first: a second tap would be a ❤️ instead.)
+    await act(() => screen.calls.timers.at(-1)());
     assert.equal(tree.root.findAllByType('ZoomableImage').length, 1, 'opens full screen like any photo');
     assert.deepEqual(calls.pushed, [], 'not through the snap viewer');
   } finally { await unmount(tree); }
@@ -1729,5 +1734,115 @@ test('polls: with polls on, the group ••• menu still ends with Leave group
     await act(() => tree.root.findByType('ScreenHeader').props.right.props.onPress());
     const labels = calls.options.at(-1).options.map(option => option.label);
     assert.deepEqual(plain(labels.slice(-2)), ['🚪 Leave group', '🗑️ Delete group']);
+  } finally { await unmount(tree); }
+});
+
+// ---------------------------------------------------------------------------
+// ❤️ Double-tap a message to heart it, and tap someone's name (or picture) to open their profile.
+// ---------------------------------------------------------------------------
+const bubble = tree => tree.root.findAllByType('Pressable').find(node => node.props.onLongPress);
+const reactingFixture = (options) => {
+  const made = fixture(options);
+  made.screen.modules['@/lib/reactions'].toggleReaction = async (...args) => { made.calls.reacted.push(args); };
+  return made;
+};
+
+test('two quick taps on a group message heart it; one tap does not', async () => {
+  const { screen, calls } = reactingFixture();
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => bubble(tree).props.onPress());
+    assert.deepEqual(calls.reacted, [], 'one tap is not a heart');
+    await act(() => bubble(tree).props.onPress());
+    assert.deepEqual(plain(calls.reacted), [['alice', 'message1', '❤️', null, true]]);
+    assert.deepEqual(plain(tree.root.findAllByType('ReactionChips')[0].props.reactions), [{ message_id: 'message1', user_id: 'alice', emoji: '❤️' }]);
+    assert.equal(calls.loads, 1, 'no full reload after a heart');
+  } finally { await unmount(tree); }
+});
+
+test('a third quick tap does not take the heart back, and a double tap on a hearted message keeps it', async () => {
+  const { screen, calls } = reactingFixture();
+  const tree = await renderScreen(screen);
+  try {
+    for (let tap = 0; tap < 3; tap++) await act(() => bubble(tree).props.onPress());
+    assert.equal(calls.reacted.length, 1, 'the third tap starts a new count');
+    await act(() => bubble(tree).props.onPress());
+    assert.equal(calls.reacted.length, 1, 'already hearted: nothing is sent, and it is not taken back');
+    assert.equal(tree.root.findAllByType('ReactionChips')[0].props.reactions.length, 1);
+  } finally { await unmount(tree); }
+});
+
+test('a double tap changes your other reaction to a heart', async () => {
+  const { screen, calls } = reactingFixture();
+  screen.modules['@/lib/reactions'].fetchReactions = async () => new Map([['message1', [{ message_id: 'message1', user_id: 'alice', emoji: '😂' }, { message_id: 'message1', user_id: 'bob', emoji: '🔥' }]]]);
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => bubble(tree).props.onPress());
+    await act(() => bubble(tree).props.onPress());
+    assert.deepEqual(plain(calls.reacted), [['alice', 'message1', '❤️', '😂', true]]);
+    assert.deepEqual(plain(tree.root.findAllByType('ReactionChips')[0].props.reactions.map(r => [r.user_id, r.emoji])), [['bob', '🔥'], ['alice', '❤️']]);
+  } finally { await unmount(tree); }
+});
+
+test('taps on two different messages are not a double tap', async () => {
+  const { screen, calls } = reactingFixture({ messages: [message({ id: 'm2', sender_id: 'alice', body: 'mine' }), message()] });
+  const tree = await renderScreen(screen);
+  try {
+    const bubbles = tree.root.findAllByType('Pressable').filter(node => node.props.onLongPress);
+    await act(() => bubbles[0].props.onPress());
+    await act(() => bubbles[1].props.onPress());
+    assert.deepEqual(calls.reacted, []);
+  } finally { await unmount(tree); }
+});
+
+test('a double tap on a photo hearts it and does not open it; a single tap still opens it', async () => {
+  const { screen, calls } = reactingFixture({ messages: [message({ kind: 'photo', body: null, media_type: 'photo', media_path: 'bob/group/photo.jpg' })] });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => bubble(tree).props.onPress());
+    const wait = screen.calls.timers.length;
+    await act(() => bubble(tree).props.onPress());
+    assert.equal(calls.reacted.length, 1);
+    assert.ok(screen.calls.clearedTimers.has(wait), 'the photo no longer opens after the second tap');
+    assert.equal(button(tree, 'Close media'), undefined);
+    // Later: one tap, and the wait runs out.
+    await act(() => bubble(tree).props.onPress());
+    await act(() => screen.calls.timers.at(-1)());
+    assert.ok(button(tree, 'Close media'), 'the photo is open');
+  } finally { await unmount(tree); }
+});
+
+test('a snap pill is as before: a new one opens on the first tap, a used-up one does nothing (no heart either)', async () => {
+  const { screen, calls } = reactingFixture({ messages: [snap('s1', 'bob'), snap('s2', 'bob', { created_at: ago(120_000) })], snapOpens: new Map([['s2', [opened('s2', 'alice', true)]]]) });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => snapPill(tree, 'New snap · tap to view').props.onPress());
+    assert.deepEqual(plain(calls.pushed), ['/snap/s1?group=1']);
+    assert.equal(snapPill(tree, 'Snap opened').props.onPress, undefined);
+    assert.deepEqual(calls.reacted, []);
+  } finally { await unmount(tree); }
+});
+
+test('tapping someone\'s name in a group chat opens their profile; so does their picture', async () => {
+  const { screen, calls } = fixture();
+  const tree = await renderScreen(screen);
+  try {
+    const name = tree.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === "bob's profile");
+    assert.ok(name, 'the name above their message is a link');
+    assert.equal(textOf(name), 'bob');
+    await act(() => name.props.onPress());
+    assert.deepEqual(plain(calls.pushed), ['/profile/bob']);
+    // The picture next to it: their story if there is one (StoryAvatar does that itself), otherwise their profile.
+    await act(() => tree.root.findAllByType('StoryAvatar').find(node => node.props.person?.id === 'bob').props.onPress());
+    assert.deepEqual(plain(calls.pushed), ['/profile/bob', '/profile/bob']);
+  } finally { await unmount(tree); }
+});
+
+test('someone who is not in the group any more: their name is plain words, not a link', async () => {
+  const { screen } = fixture({ messages: [message({ sender_id: 'gone' })] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.ok(texts(tree).includes('Someone'));
+    assert.equal(tree.root.findAllByType('Pressable').filter(node => /profile$/.test(node.props.accessibilityLabel ?? '')).length, 0);
   } finally { await unmount(tree); }
 });

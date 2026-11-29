@@ -285,10 +285,10 @@ test('Home: a feed load that started before the fresh number keeps the fresh num
 // ---------------------------------------------------------------------------------------------------------------
 // The full-screen photo
 
-function loadViewer(stats) {
+function loadViewer(stats, { video = false } = {}) {
   const { store, finish, listeners } = outbox();
   const asked = [];
-  const liking = { answer: async () => {} };
+  const liking = { answer: async () => {}, calls: [] };
   const screen = loadScreen('src/app/(app)/post/[id].tsx', {
     'expo-image': { Image: host('ExpoImage') },
     'expo-status-bar': { StatusBar: host('StatusBar') },
@@ -297,8 +297,14 @@ function loadViewer(stats) {
       useLocalSearchParams: () => ({ id: 'p1' }),
       useFocusEffect: (callback) => React.useEffect(() => callback(), [callback]),
     },
-    'react-native-reanimated': { __esModule: true, default: { View: host('AnimatedView') } },
+    // The big heart of a double tap: its animation steps are plain numbers here (the last step is what it ends on).
+    'react-native-reanimated': {
+      __esModule: true, default: { View: host('AnimatedView') },
+      useSharedValue: (initial) => React.useRef({ value: initial, get() { return this.value; }, set(next) { this.value = next; } }).current,
+      useAnimatedStyle: (updater) => updater(), withTiming: (to) => to, withDelay: (_ms, to) => to, withSequence: (...steps) => steps[0],
+    },
     '@/components/Button': { Button: host('Button') },
+    '@/components/VideoClipSafe': { VideoClip: host('VideoClip') },
     '@/components/ZoomableImage': { ZoomableImage: host('ZoomableImage') },
     '@/components/Bouncy': { Bouncy: host('Bouncy'), usePop: () => ({ pop() {}, style: {} }) },
     '@/components/DareBackButton': { DareBackButton: host('DareBackButton') },
@@ -309,11 +315,11 @@ function loadViewer(stats) {
     '@/components/IconButton': { IconButton: host('IconButton') },
     '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions() {} }) },
     '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
-    '@/lib/feed': { fetchPostStats: (me, id) => { asked.push([me, id]); return stats(asked.length); }, setLiked: () => liking.answer() },
+    '@/lib/feed': { fetchPostStats: (me, id) => { asked.push([me, id]); return stats(asked.length); }, setLiked: (...args) => { liking.calls.push(args); return liking.answer(); } },
     '@/lib/friends': { fetchRelation: async () => ({ kind: 'none' }) },
     '@/lib/insights': { fetchPostScreenshots: async () => null, useContentScreenshots() {} },
-    '@/lib/drop': { postMedia: () => ({ still: 'a.jpg', video: null, overlay: null, locked: false, lock: null }), useMyDrops: () => null },
-    '@/lib/media': { useMediaUrls: () => ({ 'a.jpg': 'https://x/a.jpg' }) },
+    '@/lib/drop': { postMedia: () => ({ still: 'a.jpg', video: video ? 'a.mp4' : null, overlay: null, locked: false, lock: null }), useMyDrops: () => null },
+    '@/lib/media': { useMediaUrls: () => ({ 'a.jpg': 'https://x/a.jpg', 'a.mp4': 'https://x/a.mp4' }) },
     '@/lib/outbox': store,
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/posts': { deletePost: async () => {}, fetchPost: async () => ({ id: 'p1', user_id: 'ray', drop_day: null, media_type: 'photo', media_path: 'a.jpg', created_at: '2026-11-22T10:00:00Z', caption: '', author: { id: 'ray', username: 'ray' } }) },
@@ -367,6 +373,38 @@ test('full-screen photo: an older answer (from when the screen opened) never put
     assert.equal(viewerComments(tree), '2 comments');
     await act(async () => { answers[0].settle({ likeCount: 5, commentCount: 1, likedByMe: false }); });
     assert.equal(viewerComments(tree), '2 comments', 'still 2');
+  } finally { await unmount(tree); }
+});
+
+// ❤️ Double-tap the post to like it (pinching still zooms the photo).
+const likeLabels = (tree) => tree.root.findAll((node) => ['Like', 'Unlike'].includes(node.props?.accessibilityLabel) && typeof node.type === 'string').map((node) => node.props.accessibilityLabel);
+
+test('full-screen photo: a double tap likes it once; a double tap on a liked post never takes the like back', async () => {
+  const { screen, liking } = loadViewer(async () => ({ likeCount: 5, commentCount: 1, likedByMe: false }));
+  const tree = await renderViewer(screen);
+  try {
+    assert.deepEqual(likeLabels(tree), ['Like']);
+    const photo = tree.root.findByType('ZoomableImage');
+    assert.equal(typeof photo.props.onDoubleTap, 'function', 'the photo is told what a double tap does');
+    await act(async () => { tree.root.findByType('ZoomableImage').props.onDoubleTap(); });
+    assert.deepEqual(liking.calls, [['alice', 'p1', true]]);
+    assert.deepEqual(likeLabels(tree), ['Unlike'], 'the heart button is filled in');
+    await act(async () => { tree.root.findByType('ZoomableImage').props.onDoubleTap(); });
+    assert.equal(liking.calls.length, 1, 'still liked: nothing more is sent');
+    assert.deepEqual(likeLabels(tree), ['Unlike']);
+  } finally { await unmount(tree); }
+});
+
+test('full-screen video: two quick taps like it; one tap does nothing', async () => {
+  const { screen, liking } = loadViewer(async () => ({ likeCount: 0, commentCount: 0, likedByMe: false }), { video: true });
+  const tree = await renderViewer(screen);
+  try {
+    const video = () => tree.root.findAll((node) => typeof node.props?.onPress === 'function' && node.findAllByType('VideoClip').length > 0 && node.props.accessible === false)[0];
+    await act(async () => { video().props.onPress(); });
+    assert.equal(liking.calls.length, 0);
+    await act(async () => { video().props.onPress(); });
+    assert.deepEqual(liking.calls, [['alice', 'p1', true]]);
+    assert.deepEqual(likeLabels(tree), ['Unlike']);
   } finally { await unmount(tree); }
 });
 

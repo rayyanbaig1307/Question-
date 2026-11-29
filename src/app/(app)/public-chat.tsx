@@ -384,7 +384,8 @@ export default function PublicChatScreen() {
             // Photos only: room for the big 📷 button over the newest photo (the list is upside down, so its top
             // is at the bottom of the screen).
             contentContainerStyle={[styles.content, textOn === false && { paddingTop: insets.bottom + 96 }]}
-            keyboardDismissMode="interactive"
+            // Swipe the chat and the keyboard goes away, with the message box moving down with it.
+            keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             renderItem={({ item }) => (item.kind === 'photo' ? renderPhoto(item) : renderMessage(item))}
           />

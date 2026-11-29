@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import {
   GestureDetector,
@@ -30,15 +31,25 @@ function nowMs(): number {
 // `contentFit`: 'contain' shows the whole photo (default), 'cover' fills the frame (full-screen peeks).
 // `doubleTapZoom`: turn off where a single tap already does something (a peek closes on tap).
 // `onZoomChange`: told when you start zooming and when the photo is back to normal.
-export function ZoomableImage({ uri, cacheKey, style, contentFit = 'contain', doubleTapZoom = true, onZoomChange }: {
+// `onDoubleTap`: a double tap does this instead of zooming in (a post: it likes it ❤️). Pinching still zooms, and
+// a double tap on a zoomed-in photo still zooms back out.
+export function ZoomableImage({ uri, cacheKey, style, contentFit = 'contain', doubleTapZoom = true, onZoomChange, onDoubleTap }: {
   uri: string;
   cacheKey?: string;
   style?: StyleProp<ViewStyle>;
   contentFit?: 'contain' | 'cover';
   doubleTapZoom?: boolean;
   onZoomChange?: (zoomed: boolean) => void;
+  onDoubleTap?: () => void;
 }) {
   const report = (value: boolean) => onZoomChange?.(value);
+  // Always the newest one, whenever the double tap comes.
+  const doubleTapAction = useRef(onDoubleTap);
+  useEffect(() => {
+    doubleTapAction.current = onDoubleTap;
+  }, [onDoubleTap]);
+  const runDoubleTap = () => doubleTapAction.current?.();
+  const doubleTapActs = !!onDoubleTap;
   const width = useSharedValue(0);
   const height = useSharedValue(0);
   // Where the photo is on screen right now (these move smoothly during an animation).
@@ -190,6 +201,10 @@ export function ZoomableImage({ uri, cacheKey, style, contentFit = 'contain', do
       if (nowMs() - pinchedAt.get() < PINCH_QUIET_MS) return;
       if (goalScale.get() > 1.05) {
         zoomOut();
+        return;
+      }
+      if (doubleTapActs) {
+        scheduleOnRN(runDoubleTap);
         return;
       }
       const focusX = event.x - width.get() / 2;

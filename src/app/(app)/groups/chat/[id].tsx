@@ -99,6 +99,9 @@ import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 const READS_EVERY_MS = 15_000;
 // 📊 How long to wait after a live update for a poll before checking your own vote on it.
 const MY_POLL_VOTE_WAIT_MS = 1000;
+// Two taps on a message this close together are a double tap (it gets a ❤️).
+const DOUBLE_TAP_MS = 250;
+const HEART = '❤️';
 
 // One row of the chat: a message, or a group Guess Who 🕵️. A Guess Who is not a message: it has no sender on
 // it, so it never joins a run of someone's messages and has no reply, pin, reactions or "See profile".
@@ -169,6 +172,9 @@ export default function GroupChat() {
   const [search, setSearch] = useState<string | null>(null);
   const [results, setResults] = useState<{ query: string; list: GroupMessage[] } | null>(null);
   const searchRequest = useRef(0);
+  // The last tap on a message (a second one soon after, on the same message, is a double tap: ❤️).
+  const lastTap = useRef<{ id: string; at: number; timer?: ReturnType<typeof setTimeout> } | null>(null);
+  useEffect(() => () => clearTimeout(lastTap.current?.timer), []);
   const listRef = useRef<FlatList<ChatItem>>(null);
   // Reactions, the message you're holding (its menu), and the message you're replying to.
   const [reactions, setReactions] = useState<Map<string, Reaction[]>>(new Map());
@@ -1016,6 +1022,23 @@ export default function GroupChat() {
     setMenuFor({ message, actions });
   }
 
+  // ❤️ Double-tap a message to heart it (like Instagram). Hearted already: it stays (take it back by tapping the
+  // heart under the message). `single`: what one tap does (open a photo or video) – it waits a moment to see if a
+  // second tap is coming.
+  function tapMessage(message: GroupMessage, single?: () => void) {
+    const last = lastTap.current;
+    const at = Date.now();
+    if (last && last.id === message.id && at - last.at <= DOUBLE_TAP_MS) {
+      if (last.timer !== undefined) clearTimeout(last.timer);
+      lastTap.current = null;
+      const mine = reactions.get(message.id)?.find((r) => r.user_id === userId)?.emoji ?? null;
+      if (mine === HEART) Haptics.selectionAsync();
+      else void react(message, HEART);
+      return;
+    }
+    lastTap.current = { id: message.id, at, timer: single ? setTimeout(single, DOUBLE_TAP_MS) : undefined };
+  }
+
   // Reactions show at once. If the server says no, it's taken back with a toast.
   async function react(message: GroupMessage, emoji: string) {
     const before = reactions.get(message.id) ?? [];
@@ -1273,7 +1296,9 @@ export default function GroupChat() {
                 inverted
                 keyExtractor={itemKey}
                 contentContainerStyle={styles.list}
-                keyboardDismissMode="interactive"
+                // Swipe the chat and the keyboard goes away, with the message box moving down with it. (Before, the
+                // keyboard followed your finger but the message box stayed up until you let go.)
+                keyboardDismissMode="on-drag"
                 onScrollToIndexFailed={() => showToast('Scroll up a bit and try again')}
                 // The list is upside down, so this "header" sits at the very bottom: your sends that aren't in yet.
                 ListHeaderComponent={pendingBubbles.length > 0 ? <>{pendingBubbles}</> : undefined}
@@ -1323,11 +1348,33 @@ export default function GroupChat() {
                     <View style={[styles.row, mine ? styles.right : styles.left]}>
                       {!mine ? (
                         <View style={styles.avatarSlot}>
-                          {firstOfRun ? <StoryAvatar person={sender} size={28} /> : null}
+                          {/* Their picture: their story if they have one, otherwise their profile. */}
+                          {firstOfRun ? (
+                            <StoryAvatar
+                              person={sender}
+                              size={28}
+                              onPress={sender ? () => router.push(`/profile/${sender.id}`) : undefined}
+                              label={sender ? `${name}'s profile` : undefined}
+                            />
+                          ) : null}
                         </View>
                       ) : null}
                       <View style={[styles.bubbleWrap, (item.kind === 'dare' || poll !== null) && styles.dareWrap, mine ? styles.alignRight : styles.alignLeft]}>
-                        {!mine && firstOfRun ? <Text style={[styles.sender, ink]}>{name}</Text> : null}
+                        {/* Their name: a tap opens their profile. (Someone who isn't in the group any more has no
+                            profile to open from here.) */}
+                        {!mine && firstOfRun ? (
+                          sender ? (
+                            <Pressable
+                              onPress={() => router.push(`/profile/${sender.id}`)}
+                              hitSlop={6}
+                              accessibilityRole="link"
+                              accessibilityLabel={`${name}'s profile`}>
+                              <Text style={[styles.sender, ink]}>{name}</Text>
+                            </Pressable>
+                          ) : (
+                            <Text style={[styles.sender, ink]}>{name}</Text>
+                          )
+                        ) : null}
                         {replied ? (
                           <ReplyQuote name={replied.sender_id === userId ? 'You' : nameOf(replied.sender_id)} text={previewOf(replied)} mine={mine} />
                         ) : null}
@@ -1336,7 +1383,13 @@ export default function GroupChat() {
                           // A poll's options are buttons of their own: if this were one button for screen readers
                           // (VoiceOver groups everything inside it), they couldn't be reached to vote.
                           accessible={poll ? false : undefined}
-                          onPress={snapLook ? openSnap : showMedia ? () => setViewing({ key: item.id, media: item }) : undefined}
+                          // A snap's pill opens it on the first tap (or does nothing once it's used up). Everything
+                          // else: two quick taps ❤️ it; one tap opens a photo or video.
+                          onPress={
+                            snapLook
+                              ? openSnap
+                              : () => tapMessage(item, showMedia ? () => setViewing({ key: item.id, media: item }) : undefined)
+                          }
                           accessibilityRole={openSnap || showMedia ? 'button' : undefined}
                           accessibilityLabel={
                             snapLook ? SNAP_WORDS[snapLook] : showMedia ? `Open ${item.media_type === 'video' ? 'video' : 'photo'}` : undefined

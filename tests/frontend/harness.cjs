@@ -20,14 +20,15 @@ function readSource(relative) {
 // A small app file with no imports of its own (e.g. src/lib/lensLooks.ts, the list of face filters), loaded for real
 // so the screens use the same list as the app. Any import inside it fails on purpose: these files must stay free
 // of Skia, the camera and the rest. A file that isn't there (QA_ORIGINAL=1 runs against an older commit) gives {}.
-function loadPure(relative) {
+function loadPure(relative, imports = {}) {
   let source;
   try { source = readSource(relative); } catch { return {}; }
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   const module = { exports: {} };
   const context = vm.createContext({
     module, exports: module.exports,
-    require: id => { throw new Error(`pure module must not import ${id}`); },
+    // `imports`: the few other pure files it may use (e.g. pickedMedia uses videoLimits).
+    require: id => { if (id in imports) return imports[id]; throw new Error(`pure module must not import ${id}`); },
   });
   vm.runInContext(compiled, context, { filename: relative });
   return module.exports;
@@ -483,6 +484,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/lensDiagnostics': loadPure('src/lib/lensDiagnostics.ts'),
     // How long and how big a video can be (no imports, so the real file is used).
     '@/lib/videoLimits': loadPure('src/lib/videoLimits.ts'),
+    // 📷📷 Picking several photos at once in a chat: the real rules (which ones can go, and the words).
+    '@/lib/pickedMedia': loadPure('src/lib/pickedMedia.ts', { './videoLimits': loadPure('src/lib/videoLimits.ts') }),
     // Sending pictures out of the app (share sheet, Save to Photos): not possible here unless a test says so.
     '@/lib/shareOut': { CAN_SHARE_FILES: false, saveOut: async () => 'not-possible', shareOut: async () => 'not-possible' },
     // The camera's own pixels for the 4 stretchy face filters: not on this download by default (like App Store

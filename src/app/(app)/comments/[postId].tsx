@@ -37,6 +37,9 @@ import { colors, font, keyboardAppearance, space } from '@/theme';
 
 // Comments on a post, in a sheet that slides up over the post (like Instagram): read them, add yours, reply to
 // one, like them, delete or report. Drag the top of the sheet down, or tap above it, to close.
+// Two taps on a comment this close together are a double tap (it gets a like).
+const DOUBLE_TAP_MS = 250;
+
 export default function Comments() {
   const { postId } = useLocalSearchParams<{ postId: string }>();
   const { userId, profile } = useMe();
@@ -81,6 +84,8 @@ export default function Comments() {
   const [text, setText] = useState('');
   // The words in the box right now (a second tap can come before the screen redraws).
   const draft = useRef('');
+  // The last tap on a comment (a second one soon after, on the same comment, is a double tap: a like).
+  const lastTap = useRef<{ id: string; at: number } | null>(null);
   const changeText = (value: string) => {
     draft.current = value;
     setText(value);
@@ -172,6 +177,19 @@ export default function Comments() {
     });
   }
 
+  // ❤️ Double-tap a comment to like it. Liked already: it stays liked (the heart button takes it back).
+  function tapComment(comment: Comment) {
+    const last = lastTap.current;
+    const at = Date.now();
+    if (last && last.id === comment.id && at - last.at <= DOUBLE_TAP_MS) {
+      lastTap.current = null;
+      if (comment.likedByMe) Haptics.selectionAsync();
+      else void like(comment);
+      return;
+    }
+    lastTap.current = { id: comment.id, at };
+  }
+
   async function like(comment: Comment) {
     const liked = !comment.likedByMe;
     const flip = (on: boolean) =>
@@ -243,7 +261,8 @@ export default function Comments() {
               data={rows}
               keyExtractor={(comment) => comment.id}
               contentContainerStyle={styles.list}
-              keyboardDismissMode="interactive"
+              // Swipe the comments and the keyboard goes away, with the comment box moving down with it.
+              keyboardDismissMode="on-drag"
               ListEmptyComponent={
                 pendingComments.length > 0 ? undefined : (
                   <EmptyState emoji="💬" title="No comments yet" message="Be the first to say something nice!" />
@@ -265,6 +284,8 @@ export default function Comments() {
                 return (
                   <Pressable
                     style={[styles.comment, isReply && styles.reply]}
+                    // Two quick taps on a comment like it (the heart on the right still likes and unlikes).
+                    onPress={() => tapComment(item)}
                     onLongPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                       openMenu(item);

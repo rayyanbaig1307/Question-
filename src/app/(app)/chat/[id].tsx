@@ -79,6 +79,10 @@ import { useSafetyActions } from '@/lib/useSafetyActions';
 import { useOpenChat } from '@/lib/notifications';
 import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
+// Two taps on a message this close together are a double tap (it gets a ❤️).
+const DOUBLE_TAP_MS = 250;
+const HEART = '❤️';
+
 // A 1-on-1 chat with a friend. New messages pop in live.
 export default function ChatScreen() {
   const { id: friendId } = useLocalSearchParams<{ id: string }>();
@@ -115,6 +119,8 @@ export default function ChatScreen() {
   const [search, setSearch] = useState<string | null>(null);
   const [results, setResults] = useState<{ query: string; list: Message[] } | null>(null);
   const searchRequest = useRef(0);
+  // The last tap on a message (a second one soon after, on the same message, is a double tap: ❤️).
+  const lastTap = useRef<{ id: string; at: number } | null>(null);
   const listRef = useRef<FlatList<Message>>(null);
   const [text, setText] = useState('');
   const draft = useRef('');
@@ -393,6 +399,21 @@ export default function ChatScreen() {
   }
 
   // Reactions show at once. If the server says no, it's taken back with a toast.
+  // ❤️ Double-tap a message to heart it (like Instagram). Hearted already: it stays (take it back by tapping the
+  // heart under the message).
+  function tapMessage(message: Message) {
+    const last = lastTap.current;
+    const at = Date.now();
+    if (last && last.id === message.id && at - last.at <= DOUBLE_TAP_MS) {
+      lastTap.current = null;
+      const mine = reactions.get(message.id)?.find((r) => r.user_id === userId)?.emoji ?? null;
+      if (mine === HEART) Haptics.selectionAsync();
+      else void react(message, HEART);
+      return;
+    }
+    lastTap.current = { id: message.id, at };
+  }
+
   async function react(message: Message, emoji: string) {
     const before = reactions.get(message.id) ?? [];
     const mine = before.find((r) => r.user_id === userId)?.emoji ?? null;
@@ -611,7 +632,9 @@ export default function ChatScreen() {
                 onScrollToIndexFailed={() => showToast('Scroll up a bit and try again')}
                 keyExtractor={(m) => m.id}
                 contentContainerStyle={styles.list}
-                keyboardDismissMode="interactive"
+                // Swipe the chat and the keyboard goes away, with the message box moving down with it. (Before, the
+                // keyboard followed your finger but the message box stayed up until you let go.)
+                keyboardDismissMode="on-drag"
                 // The list is upside down, so this "header" sits at the very bottom, under the newest message:
                 // your sends that aren't in yet, then their typing dots.
                 ListHeaderComponent={
@@ -642,6 +665,7 @@ export default function ChatScreen() {
                         friendName={name}
                         showStatus={item.id === myLatestId}
                         dareActions={{ doDare, claimDare, confirmDare, dareBack: () => setDareOpen(true) }}
+                        onTap={() => tapMessage(item)}
                         onLongPress={() => {
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                           openMenu(item);
@@ -781,13 +805,15 @@ type DareActions = {
   dareBack: () => void;
 };
 
-function MessageView({ message, me, friendName, showStatus, onLongPress, dareActions }: {
+// `onTap`: every tap on the message (two quick ones ❤️ it). A peek or photo pill doesn't use it: one tap opens it.
+function MessageView({ message, me, friendName, showStatus, onLongPress, onTap, dareActions }: {
   dareActions: DareActions;
   message: Message;
   me: string;
   friendName: string;
   showStatus: boolean;
   onLongPress: () => void;
+  onTap: () => void;
 }) {
   const mine = message.sender_id === me;
   const ink = useChatInk();
@@ -811,7 +837,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
   if (message.kind === 'reaction') {
     return (
       <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
-        <Pressable onLongPress={onLongPress} style={[styles.reaction, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
+        <Pressable onPress={onTap} onLongPress={onLongPress} style={[styles.reaction, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
           {message.story ? <StoryThumb story={message.story} /> : null}
           <Text style={styles.reactionEmoji}>{message.body}</Text>
           <Text style={[styles.reactionText, mine && styles.bubbleTextMine]}>
@@ -830,7 +856,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
     const who = friendName || 'they';
     return (
       <View style={[styles.bubbleWrap, styles.dareWrap, mine ? styles.right : styles.left]}>
-        <Pressable onLongPress={onLongPress} style={[styles.dareCard, state === 'done' && styles.dareCardDone]}>
+        <Pressable onPress={onTap} onLongPress={onLongPress} style={[styles.dareCard, state === 'done' && styles.dareCardDone]}>
           <Text style={[styles.dareLabel, state === 'done' && styles.dareLabelDone]}>
             {state === 'done' ? '✅ DARE COMPLETED' : `🎯 ${mine ? `YOU DARED ${(friendName || 'them').toUpperCase()}` : 'YOU GOT DARED'}`}
           </Text>
@@ -878,7 +904,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
   if (message.kind === 'sticker' && message.sticker && isKnownSticker(message.sticker)) {
     return (
       <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
-        <Pressable onLongPress={onLongPress}>
+        <Pressable onPress={onTap} onLongPress={onLongPress}>
           <ChatSticker id={message.sticker} />
         </Pressable>
         <View style={styles.metaRow}>
@@ -891,7 +917,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
 
   if (message.kind === 'voice') {
     return (
-      <Pressable onLongPress={onLongPress} style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
+      <Pressable onPress={onTap} onLongPress={onLongPress} style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
         <VoiceBubble path={message.media_path} durationMs={message.audio_ms ?? 0} waveform={message.waveform} mine={mine} />
         <View style={styles.metaRow}>
           <Text style={[styles.time, ink]}>{time}</Text>
@@ -953,7 +979,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
 
   return (
     <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
-      <Pressable onLongPress={onLongPress} style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
+      <Pressable onPress={onTap} onLongPress={onLongPress} style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
         <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{message.body}</Text>
       </Pressable>
       <View style={styles.metaRow}>

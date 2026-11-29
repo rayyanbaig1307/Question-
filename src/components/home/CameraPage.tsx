@@ -31,7 +31,10 @@ import { useIncomingRequestCount } from '@/lib/friends';
 import { friendlyError } from '@/lib/errors';
 import { markCameraReleased, useCameraHeldByLive } from '@/lib/liveAccess';
 import { useLiveBubble } from '@/lib/lives';
-import { useDropSending } from '@/lib/outbox';
+import { videoTooBig } from '@/lib/media';
+import { sendLater, useDropSending } from '@/lib/outbox';
+import { leftOutWords, pickedWords, PICK_AT_ONCE, sortPicked, type Picked } from '@/lib/pickedMedia';
+import { PUBLIC_CHAT } from '@/lib/publicChat';
 import { colors, font, radius, space } from '@/theme';
 import { TAB_BAR_HEIGHT } from './HomeTabBar';
 import type { FaceLensHandle } from './FaceLensCamera';
@@ -507,6 +510,43 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
 
 
 
+  // 📷📷 In a chat or a group chat you can pick several photos (and videos) at once. Not for a dare proof, a Guess
+  // Who or the public chat: those are always one picture.
+  const pickSeveral =
+    !dare && !drop && !guess && !forfeit && !groupGuessOn &&
+    ((!!sendTo && !sendToGroup && !chatDare) || (!!sendToGroup && !sendTo && !groupDare && sendToGroup !== PUBLIC_CHAT));
+
+  // Several picked: they all go straight to the chat as normal photos (they stay there – they're not peeks), in the
+  // order you picked them. You're asked once first, because there's no editor in between.
+  function sendSeveral(assets: Picked[]) {
+    const { ready, leftOut } = sortPicked(assets, plus, videoTooBig);
+    const left = leftOutWords(leftOut, plus);
+    if (ready.length === 0) {
+      Alert.alert('Could not send', left);
+      return;
+    }
+    const send = () => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      // Each one waits for the one before it, so they arrive in the order you picked them.
+      let after: string | undefined;
+      for (const capture of ready) {
+        after = sendTo
+          ? sendLater(userId, `friend:${sendTo}`, { kind: 'chatPhoto', friendId: sendTo }, { capture, after })
+          : sendLater(userId, `group:${sendToGroup}`, { kind: 'groupMedia', groupId: sendToGroup as string, snap: false }, { capture, after });
+      }
+      router.dismissTo(sendTo ? `/chat/${sendTo}` : `/groups/chat/${sendToGroup}`);
+    };
+    // On the web a question box can't be shown, so they go straight away.
+    if (Platform.OS === 'web') {
+      send();
+      return;
+    }
+    Alert.alert(`Send ${pickedWords(ready)}?`, `They go to this chat and stay there.${left ? `\n\n${left}` : ''}`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Send', onPress: send },
+    ]);
+  }
+
   async function pickFromGallery() {
     const result = await ImagePicker.launchImageLibraryAsync({
       // Guess Who in a group is photos only.
@@ -515,8 +555,15 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
       // The picker allows the Peekaboo+ length; a longer-than-free video is checked just below.
       videoMaxDuration: PLUS_VIDEO_SECONDS,
       allowsEditing: false,
+      // The numbers on the pictures show the order they'll be sent in.
+      ...(pickSeveral ? { allowsMultipleSelection: true, selectionLimit: PICK_AT_ONCE, orderedSelection: true } : {}),
     });
-    const asset = result.canceled ? null : result.assets[0];
+    if (result.canceled) return;
+    if (pickSeveral && result.assets.length > 1) {
+      sendSeveral(result.assets);
+      return;
+    }
+    const asset = result.assets[0];
     if (!asset) return;
     if (asset.type === 'video') {
       // Peekaboo videos are short and small, so uploads stay quick.

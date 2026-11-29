@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 
 import { Button } from '@/components/Button';
@@ -52,6 +52,14 @@ export default function PostViewer() {
   const uri = files?.still ? urls[files.still] : undefined;
   const videoUri = files?.video ? urls[files.video] : undefined;
   const likeButton = usePop();
+  // The big heart that pops up over the post when you double-tap it.
+  const heart = useSharedValue(0);
+  const heartStyle = useAnimatedStyle(() => ({
+    opacity: heart.get() > 0.05 ? Math.min(1, heart.get()) : 0,
+    transform: [{ scale: heart.get() }],
+  }));
+  // The last tap on a video (a second one soon after is a double tap).
+  const lastTap = useRef(0);
   // Long captions show 3 lines; tap to see it all.
   const [captionOpen, setCaptionOpen] = useState(false);
 
@@ -124,6 +132,26 @@ export default function PostViewer() {
     } catch {
       // Undo the like only (the comment number may have changed meanwhile).
       setStats((shown) => (shown ? { ...shown, likedByMe: before.likedByMe, likeCount: before.likeCount } : shown));
+    }
+  }
+
+  // ❤️ Double-tap the post to like it (like on Home): a big heart pops up. Liked already: it stays liked (the heart
+  // button under the post takes it back).
+  function doubleTapLike() {
+    if (!post || locked) return;
+    // Pops up, stays a moment, then fades away (timed steps only, so it always goes away).
+    heart.set(withSequence(withTiming(1.15, { duration: 160 }), withTiming(1, { duration: 100 }), withDelay(900, withTiming(0, { duration: 250 }))));
+    if (stats && !stats.likedByMe) void toggleLike();
+    else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  }
+  // A video has no zoom, so its taps are counted here.
+  function tapVideo() {
+    const now = Date.now();
+    if (now - lastTap.current < 300) {
+      lastTap.current = 0;
+      doubleTapLike();
+    } else {
+      lastTap.current = now;
     }
   }
 
@@ -253,20 +281,25 @@ export default function PostViewer() {
             )}
           </View>
         ) : videoUri ? (
-          <VideoClip
-            uri={videoUri}
-            posterUri={uri}
-            overlayUri={files?.overlay ? urls[files.overlay] : undefined}
-            contentFit={post.overlay_path ? 'cover' : 'contain'}
-            playing
-            style={StyleSheet.absoluteFill}
-          />
+          <Pressable style={StyleSheet.absoluteFill} onPress={tapVideo} accessible={false}>
+            <VideoClip
+              uri={videoUri}
+              posterUri={uri}
+              overlayUri={files?.overlay ? urls[files.overlay] : undefined}
+              contentFit={post.overlay_path ? 'cover' : 'contain'}
+              playing
+              style={StyleSheet.absoluteFill}
+            />
+          </Pressable>
         ) : uri ? (
-          // Pinch or double-tap to zoom in.
-          <ZoomableImage uri={uri} cacheKey={post.media_path} style={StyleSheet.absoluteFill} />
+          // Pinch to zoom in; double-tap to like it.
+          <ZoomableImage uri={uri} cacheKey={post.media_path} style={StyleSheet.absoluteFill} onDoubleTap={doubleTapLike} />
         ) : (
           <ActivityIndicator style={styles.fill} color={colors.accent} size="large" />
         )}
+        <Animated.View style={[styles.bigHeart, heartStyle]} pointerEvents="none">
+          <Ionicons name="heart" size={110} color={colors.pink} />
+        </Animated.View>
       </View>
 
       {/* Under the photo, in its own panel: ❤️ and 💬, dare tags, then the caption (like Instagram). */}
@@ -349,6 +382,11 @@ export default function PostViewer() {
 }
 
 const styles = StyleSheet.create({
+  bigHeart: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   peeked: {
     alignSelf: 'flex-start',
     paddingHorizontal: space.md,

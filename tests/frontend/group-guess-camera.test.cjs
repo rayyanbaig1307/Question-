@@ -8,9 +8,9 @@ const { React, renderer, loadScreen, act, unmount, host } = require('./harness.c
 // the friends' Guess Who (guess=1). A group dare proof camera has no Guess Who.
 const plain = value => JSON.parse(JSON.stringify(value));
 
-// picked: what the phone's Photos picker gives back (by default you cancel it).
-function loadCamera({ picked = null } = {}) {
-  const calls = { pushed: [], pickers: [], shots: 0 };
+// picked: what the phone's Photos picker gives back (by default you cancel it). A list: several were picked.
+function loadCamera({ picked = null, os = 'android' } = {}) {
+  const calls = { pushed: [], dismissed: [], pickers: [], shots: 0 };
   const noop = () => {};
   class CameraView extends React.Component {
     async takePictureAsync() { calls.shots++; return { uri: 'file:///qa-shot.jpg' }; }
@@ -19,8 +19,8 @@ function loadCamera({ picked = null } = {}) {
   const shared = initial => React.useRef({ value: initial, get() { return this.value; }, set(value) { this.value = value; } }).current;
   const screen = loadScreen('src/components/home/CameraPage.tsx', {
     'expo-camera': { CameraView, useCameraPermissions: () => [{ granted: true }, noop], useMicrophonePermissions: () => [{ granted: true }, noop] },
-    'expo-image-picker': { launchImageLibraryAsync: async options => { calls.pickers.push(options); return picked ? { canceled: false, assets: [picked] } : { canceled: true, assets: [] }; } },
-    'expo-router': { router: { push: to => calls.pushed.push(to), back: noop } },
+    'expo-image-picker': { launchImageLibraryAsync: async options => { calls.pickers.push(options); return picked ? { canceled: false, assets: [picked].flat() } : { canceled: true, assets: [] }; } },
+    'expo-router': { router: { push: to => calls.pushed.push(to), back: noop, dismissTo: to => calls.dismissed.push(to) } },
     'react-native-reanimated': {
       __esModule: true, default: { View: host('AnimatedView') },
       cancelAnimation: noop, Easing: { linear: 'linear' }, useAnimatedStyle: callback => callback(), useSharedValue: shared,
@@ -43,16 +43,17 @@ function loadCamera({ picked = null } = {}) {
     './HomeTabBar': { TAB_BAR_HEIGHT: 60 },
     './ModeDial': { ModeDial: host('ModeDial'), GroupGuessCaption: host('GroupGuessCaption') },
   });
-  return { CameraPage: screen.exports.CameraPage, calls };
+  screen.modules['react-native'].Platform.OS = os;
+  return { CameraPage: screen.exports.CameraPage, calls, screen };
 }
 
 async function renderCamera(props, options) {
-  const { CameraPage, calls } = loadCamera(options);
+  const { CameraPage, calls, screen } = loadCamera(options);
   let tree;
   await act(async () => { tree = renderer.create(React.createElement(CameraPage, { active: true, ...props })); });
   const shutter = () => tree.root.findByType('Bouncy');
   const dial = () => tree.root.findByType('ModeDial');
-  return { tree, calls, shutter, dial };
+  return { tree, calls, shutter, dial, screen };
 }
 
 test('in a group chat camera, Guess Who mode opens the editor as a group Guess Who (never the friends one)', async () => {
@@ -176,4 +177,118 @@ test('a picture taken with the shutter never says roll=1 (it goes as a peek in a
       assert.equal(calls.pushed[0].params.roll, undefined);
     } finally { await unmount(tree); }
   }
+});
+
+// ---------------------------------------------------------------------------
+// 📷📷 Several photos at once. In a chat or a group chat the Photos picker lets you pick up to 10. One picked: the
+// editor, as before. Two or more: you're asked once, then they all go to the chat as normal photos, in order.
+// ---------------------------------------------------------------------------
+const photo = n => ({ uri: `file:///qa-roll-${n}.jpg`, type: 'image' });
+const sends = screen => plain(screen.calls.outbox.sendLater);
+const lastAlert = screen => screen.calls.alerts.at(-1);
+const tapAlert = (screen, text) => lastAlert(screen)[2].find(choice => choice.text === text).onPress?.();
+
+test('the chat and group chat cameras let you pick up to 10; every other camera picks one', async () => {
+  const many = [{ sendTo: 'bob' }, { sendToGroup: 'squad' }, { sendToGroup: 'squad', groupGuessOk: true }];
+  const one = [{}, { dare: true }, { drop: true }, { guess: true }, { forfeit: 'f1' }, { sendTo: 'bob', chatDare: 'dare1' }, { sendToGroup: 'squad', groupDare: 'dare1' }, { sendToGroup: 'public' }];
+  for (const [list, several] of [[many, true], [one, false]]) {
+    for (const props of list) {
+      const { tree, calls } = await renderCamera(props);
+      try {
+        await act(() => gallery(tree).props.onPress());
+        const [asked] = calls.pickers;
+        assert.equal(asked.allowsMultipleSelection, several ? true : undefined, JSON.stringify(props));
+        assert.equal(asked.selectionLimit, several ? 10 : undefined, JSON.stringify(props));
+      } finally { await unmount(tree); }
+    }
+  }
+});
+
+test('Guess Who mode in a group chat camera picks one photo only', async () => {
+  const { tree, calls, dial } = await renderCamera({ sendToGroup: 'squad', groupGuessOk: true });
+  try {
+    await act(() => dial().props.onChange('guess'));
+    await act(() => gallery(tree).props.onPress());
+    assert.equal(calls.pickers[0].allowsMultipleSelection, undefined);
+  } finally { await unmount(tree); }
+});
+
+test('three photos picked in a group chat: asked once, then all three go as normal photos, in order', async () => {
+  const { tree, calls, screen } = await renderCamera({ sendToGroup: 'squad' }, { picked: [photo(1), photo(2), photo(3)] });
+  try {
+    await act(() => gallery(tree).props.onPress());
+    assert.deepEqual(calls.pushed, [], 'no editor');
+    assert.deepEqual(sends(screen), [], 'nothing goes before you say Send');
+    assert.equal(lastAlert(screen)[0], 'Send 3 photos?');
+    assert.equal(lastAlert(screen)[1], 'They go to this chat and stay there.');
+    await act(() => tapAlert(screen, 'Send'));
+    assert.deepEqual(sends(screen), [
+      ['alice', 'group:squad', { kind: 'groupMedia', groupId: 'squad', snap: false }, { capture: { kind: 'photo', uri: 'file:///qa-roll-1.jpg' } }],
+      // Each one waits for the one before it.
+      ['alice', 'group:squad', { kind: 'groupMedia', groupId: 'squad', snap: false }, { capture: { kind: 'photo', uri: 'file:///qa-roll-2.jpg' }, after: 'job-1' }],
+      ['alice', 'group:squad', { kind: 'groupMedia', groupId: 'squad', snap: false }, { capture: { kind: 'photo', uri: 'file:///qa-roll-3.jpg' }, after: 'job-2' }],
+    ]);
+    assert.deepEqual(calls.dismissed, ['/groups/chat/squad']);
+  } finally { await unmount(tree); }
+});
+
+test('two photos picked in a one-on-one chat go to that friend as photos that stay (not peeks)', async () => {
+  const { tree, calls, screen } = await renderCamera({ sendTo: 'bob' }, { picked: [photo(1), photo(2)] });
+  try {
+    await act(() => gallery(tree).props.onPress());
+    assert.equal(lastAlert(screen)[0], 'Send 2 photos?');
+    await act(() => tapAlert(screen, 'Send'));
+    assert.deepEqual(sends(screen).map(send => [send[1], send[2]]), [
+      ['friend:bob', { kind: 'chatPhoto', friendId: 'bob' }],
+      ['friend:bob', { kind: 'chatPhoto', friendId: 'bob' }],
+    ]);
+    assert.deepEqual(calls.dismissed, ['/chat/bob']);
+    assert.deepEqual(calls.pushed, []);
+  } finally { await unmount(tree); }
+});
+
+test('Cancel sends nothing and stays on the camera', async () => {
+  const { tree, calls, screen } = await renderCamera({ sendToGroup: 'squad' }, { picked: [photo(1), photo(2)] });
+  try {
+    await act(() => gallery(tree).props.onPress());
+    await act(() => tapAlert(screen, 'Cancel'));
+    assert.deepEqual(sends(screen), []);
+    assert.deepEqual(calls.dismissed, []);
+  } finally { await unmount(tree); }
+});
+
+test('a video that is too long is left out, and the question says so; the rest still go', async () => {
+  const picked = [photo(1), { uri: 'file:///qa-long.mp4', type: 'video', duration: 90_000, fileSize: 1000 }, { uri: 'file:///qa-short.mp4', type: 'video', duration: 5000, fileSize: 1000 }];
+  const { tree, screen } = await renderCamera({ sendToGroup: 'squad' }, { picked });
+  try {
+    await act(() => gallery(tree).props.onPress());
+    assert.equal(lastAlert(screen)[0], 'Send 1 photo and 1 video?');
+    assert.match(lastAlert(screen)[1], /1 video is left out: videos can be up to 30 seconds and 30 MB\.$/);
+    await act(() => tapAlert(screen, 'Send'));
+    assert.deepEqual(sends(screen).map(send => send[3].capture), [
+      { kind: 'photo', uri: 'file:///qa-roll-1.jpg' },
+      { kind: 'video', uri: 'file:///qa-short.mp4', overlayUri: null },
+    ]);
+  } finally { await unmount(tree); }
+});
+
+test('only videos that are too long were picked: it says why and sends nothing', async () => {
+  const long = n => ({ uri: `file:///qa-long-${n}.mp4`, type: 'video', duration: 90_000, fileSize: 1000 });
+  const { tree, calls, screen } = await renderCamera({ sendTo: 'bob' }, { picked: [long(1), long(2)] });
+  try {
+    await act(() => gallery(tree).props.onPress());
+    assert.deepEqual(lastAlert(screen).slice(0, 2), ['Could not send', '2 videos are left out: videos can be up to 30 seconds and 30 MB.']);
+    assert.deepEqual(sends(screen), []);
+    assert.deepEqual(calls.dismissed, []);
+  } finally { await unmount(tree); }
+});
+
+test('on the web (no question box there) several picked photos go straight away', async () => {
+  const { tree, calls, screen } = await renderCamera({ sendToGroup: 'squad' }, { picked: [photo(1), photo(2)], os: 'web' });
+  try {
+    await act(() => gallery(tree).props.onPress());
+    assert.equal(screen.calls.alerts.length, 0);
+    assert.equal(sends(screen).length, 2);
+    assert.deepEqual(calls.dismissed, ['/groups/chat/squad']);
+  } finally { await unmount(tree); }
 });

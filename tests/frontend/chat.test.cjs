@@ -357,3 +357,44 @@ test('the chat only listens for its own messages, and remembers what it shows fo
     assert.ok(calls.remembered.some(([who, chat, list]) => who === 'alice' && chat === 'bob' && list.some((m) => m.id === 'message1')));
   } finally { await unmount(tree); }
 });
+
+// ---------------------------------------------------------------------------
+// ❤️ Double-tap a message to heart it. And the name at the top opens their profile.
+// ---------------------------------------------------------------------------
+const bubbleOf = tree => tree.root.findAllByType('Pressable').find(node => node.props.onLongPress);
+
+test('two quick taps on a direct message heart it; one tap does not, and a hearted one stays hearted', async () => {
+  const { screen, calls } = fixture();
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => bubbleOf(tree).props.onPress());
+    assert.deepEqual(calls.reacted, [], 'one tap is not a heart');
+    await act(() => bubbleOf(tree).props.onPress());
+    assert.deepEqual(plain(calls.reacted), [['alice', 'message1', '❤️', null, false]]);
+    assert.deepEqual(plain(tree.root.findAllByType('ReactionChips')[0].props.reactions), [{ message_id: 'message1', user_id: 'alice', emoji: '❤️' }]);
+    await act(() => bubbleOf(tree).props.onPress());
+    await act(() => bubbleOf(tree).props.onPress());
+    assert.equal(calls.reacted.length, 1, 'already hearted: nothing is sent, and it is not taken back');
+  } finally { await unmount(tree); }
+});
+
+test('a peek or photo pill still opens on the first tap (a double tap is not a heart there)', async () => {
+  const { screen, calls } = fixture({ messages: [photo({ opened_at: null })] });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => bubbleOf(tree).props.onPress());
+    assert.equal(calls.pushed.length, 1, 'it opened');
+    assert.deepEqual(calls.reacted, []);
+  } finally { await unmount(tree); }
+});
+
+test('tapping the name at the top of a direct chat opens their profile', async () => {
+  const { screen, calls } = fixture();
+  const tree = await renderScreen(screen);
+  try {
+    const title = tree.root.findByType('ScreenHeader').props.titleContent;
+    assert.equal(typeof title.props.onPress, 'function');
+    await act(() => title.props.onPress());
+    assert.deepEqual(plain(calls.pushed), ['/profile/bob']);
+  } finally { await unmount(tree); }
+});
