@@ -39,6 +39,18 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **App Store (`production`) – 29 Nov, owner: "send the new pull-up feature and all the features we've been adding to the
+  live app … except live stream":** update group `435e7c6d-eafd-407a-8f65-9e8487a0b8c4` from commit `2f0a1a5` (JS = `1041cf8`,
+  tried on `testing`), iOS `01a224d8-452b-7c66-8206-968262c4b561`, Android `01a224d8-452b-7878-a771-f1be82642192`. App Store
+  users now have Down now, Pull up, Plans, polls, comment counts, public chat messages, instant sends, the invite share
+  sheet, the simpler My friends and the folding map card. Lives stay hidden (`LIVE_FOR_EVERYONE = false` + they need app
+  1.2.0). Release check first (4 checks + verify, all read-only): 0 blockers – no new native code vs builds 10/12, all
+  86 server functions the app calls exist live, lives unreachable on `production` (also from a notification tap).
+  Strings check OK (project URL in both bundles, RevenueCat key in iOS); u.expo.dev `production` serves `01a224d8…`.
+  Known should-fix found by the check (new since `5dd5b6f`, fix going to `testing` next): `useDropDone` in
+  `src/lib/drop.ts` needs `'use no memo'` – after midnight, with the app left open, the camera can keep yesterday's
+  "drop posted" answer.
+
 - **On `testing` (TestFlight builds 11 and 13):** update group `948a128d-9ae8-4ccc-815c-141a4b304742` from commit
   `1041cf8` (iOS `01a224a9-3364-7457-a28f-7bc5dacd3ba7`, Android `01a224a9-3364-76ae-95da-8e41db4d828f`) – the map's
   card folds down and the simpler Pull up screen (29 Nov). Strings check OK (project URL in both, RevenueCat key in
