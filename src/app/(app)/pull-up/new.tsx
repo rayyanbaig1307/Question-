@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -19,12 +19,15 @@ import { downLabel, useDownNow } from '@/lib/downNow';
 import { friendlyError } from '@/lib/errors';
 import { cachedFriends, fetchFriends } from '@/lib/friends';
 import { inviteFriends } from '@/lib/invite';
+import { fetchMapLocations } from '@/lib/location';
 import {
   clockTime,
   defaultPick,
+  inviteList,
   maybeSent,
   newPullUpId,
   pickDaysAhead,
+  pickedNames,
   PULL_UP_MAX_FRIENDS,
   PULL_UP_NOTE_MAX,
   PULL_UP_PLACE_MAX,
@@ -40,11 +43,11 @@ import {
   type TimePick,
 } from '@/lib/pullUp';
 import type { Profile } from '@/lib/types';
-import { colors, font, radius, space } from '@/theme';
+import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
-// Quick picks for "What's the plan?" – tapping one fills in the note.
+// Quick picks under "What's the plan?" – tapping one fills in the box.
 const PLANS = ['🎉 Party', '🛋️ Chill at mine', '📍 Meet up', '🍕 Food'];
-// From this many letters on, the Note says how many are used ("85/100"), so the limit never comes as a surprise.
+// From this many letters on, the plan box says how many are used ("85/100"), so the limit never comes as a surprise.
 const NOTE_COUNT_FROM = 80;
 
 // The friends ticked when the screen opens (from the friend map, a profile or the Chat menu): "id1,id2".
@@ -57,10 +60,8 @@ function idsFrom(value: string | string[] | undefined): string[] {
   return [...new Set(ids)].slice(0, PULL_UP_MAX_FRIENDS);
 }
 
-// The friends who were picked already go first.
-function pickedFirst(list: Profile[], wanted: Set<string>): Profile[] {
-  return [...list.filter((friend) => wanted.has(friend.id)), ...list.filter((friend) => !wanted.has(friend.id))];
-}
+// The rows under "Who's invited": a friend, the search box, "No friends match…", and the See all / Show fewer button.
+type Row = { key: string; friend: Profile } | { key: 'search' | 'none' | 'toggle'; friend?: undefined };
 
 // "Starts today at 9:00 PM"
 function startsLine(startsAt: Date | null): string {
@@ -70,7 +71,10 @@ function startsLine(startsAt: Date | null): string {
 }
 
 // Pull up 📍: invite friends to a hangout – what the plan is, where, and when. Friends picked on the map (or on a
-// profile) are already ticked; anyone else can be ticked from the list, also friends who are hidden on the map.
+// profile, or in the Chat menu) are already ticked and listed first. Under them come up to 5 suggestions (friends
+// who are down now, then friends on the map), and "See all friends" opens the whole list with a search box – also
+// friends who are hidden on the map. With 6 friends or fewer (or when "See all" would only add 1 or 2 more), they
+// are simply all listed. A line over Send names who's invited.
 // The server only sends it to friends who can get one from you, and tells them with a notification.
 export default function NewPullUp() {
   // "Starts today at 8:15 PM" is worked out from the clock each time the screen draws, so the React Compiler must
@@ -81,20 +85,27 @@ export default function NewPullUp() {
   const { showToast } = useOverlays();
   const insets = useSafeAreaInsets();
   const pull = usePullUps(userId);
-  // 🟢 Friends who are down now say so in the list (loaded by the friend map and the friends list).
-  const down = useDownNow(userId, false);
+  // 🟢 Friends who are down now say so in the list, and are suggested first (loaded again if it's older than 30
+  // seconds – the same shared copy the friend map and Home use).
+  const down = useDownNow(userId);
 
   // The same id for every try on this screen, so trying again after a lost answer can't send it twice.
   const [id] = useState(() => newPullUpId());
   // Your friends: the list from earlier straight away (if this phone has one), then a fresh one.
-  const [friends, setFriends] = useState<Profile[] | null>(() => {
-    const known = cachedFriends(userId);
-    return known ? pickedFirst(known, new Set(idsFrom(friendParam))) : null;
-  });
+  const [friends, setFriends] = useState<Profile[] | null>(() => cachedFriends(userId));
   // Loading your friends didn't work (no signal). With no list from earlier, the screen says so and offers Try again.
   const [loadFailed, setLoadFailed] = useState(false);
   const [tries, setTries] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(idsFrom(friendParam)));
+  // The friends listed first: the ones picked before this screen opened, and again the picked ones when "Show fewer"
+  // is tapped. (Ticking someone never moves them, so the row you tap stays put.)
+  const [first, setFirst] = useState<string[]>(() => idsFrom(friendParam));
+  // Friends who share their spot on the map (most recent first) – the same list the friend map loads. Only used to
+  // suggest them; nothing is shown if it can't load.
+  const [onMap, setOnMap] = useState<string[]>([]);
+  // "See all friends" is open, and what's typed in its search box.
+  const [showAll, setShowAll] = useState(false);
+  const [search, setSearch] = useState('');
   const [note, setNote] = useState('');
   const [place, setPlace] = useState('');
   const [choice, setChoice] = useState<TimeChoice>('1h');
@@ -103,9 +114,9 @@ export default function NewPullUp() {
   // the time that was picked: yesterday's "Tomorrow 1:00 AM" is 1:00 AM today, never tomorrow night.
   const [pickDay, setPickDay] = useState(() => startOfLocalDay());
   const [sending, setSending] = useState(false);
-  // Send was tapped: an empty Note or Where now says so in red, right under the box.
+  // Send was tapped: an empty plan or Where now says so in red, right under the box.
   const [tried, setTried] = useState(false);
-  const listRef = useRef<FlatList<Profile>>(null);
+  const listRef = useRef<FlatList<Row>>(null);
   const whereRef = useRef<TextInputInstance>(null);
   // The last try's answer got lost (no signal), so it may have been sent. Until a try gets a clear answer, nothing can
   // be changed: trying again sends the same pull up (same id, friends and words), and the server only keeps one.
@@ -115,11 +126,10 @@ export default function NewPullUp() {
 
   useEffect(() => {
     let cancelled = false;
-    const wanted = new Set(idsFrom(friendParam));
     fetchFriends(userId)
       .then((loaded) => {
         if (cancelled) return;
-        setFriends(pickedFirst(loaded, wanted));
+        setFriends(loaded);
         setLoadFailed(false);
         // Only real friends stay ticked.
         setPicked((current) => new Set([...current].filter((friendId) => loaded.some((friend) => friend.id === friendId))));
@@ -132,6 +142,19 @@ export default function NewPullUp() {
       cancelled = true;
     };
   }, [userId, friendParam, tries]);
+
+  // Who is on the map, for the suggestions (no signal: simply no "on the map" suggestions).
+  useEffect(() => {
+    let cancelled = false;
+    fetchMapLocations()
+      .then((spots) => {
+        if (!cancelled) setOnMap(spots.map((spot) => spot.user_id));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, tries]);
 
   function toggle(friend: Profile) {
     if (unsure) return;
@@ -168,6 +191,43 @@ export default function NewPullUp() {
   const ahead = pickDaysAhead(pick, pickDay, now);
   const shownPick: TimePick = { tomorrow: ahead >= 1, minutes: pick.minutes };
 
+  // Who's listed under "Who's invited", and in which order (inviteList in src/lib/pullUp.ts): the friends picked
+  // before first, then up to 5 suggestions, then "See all friends (42)". With 6 friends or fewer (or when "See all"
+  // would only add 1 or 2 more), simply everyone.
+  const list = inviteList(friends ?? [], { first, picked, down: down.friends, onMap, all: showAll, search });
+  const onMapIds = new Set(onMap);
+  // Who's picked, in the order they're listed – named over Send, so it's clear on every phone (on a small one the
+  // friends are further down).
+  const listedFirst = [...list.first, ...list.others];
+  const pickedFriends = [...listedFirst, ...(friends ?? []).filter((friend) => !listedFirst.includes(friend))].filter((friend) =>
+    picked.has(friend.id),
+  );
+  const invitingLine = pickedNames(pickedFriends.map((friend) => friend.display_name || friend.username));
+  const rows: Row[] = [
+    ...list.first.map((friend) => ({ key: friend.id, friend })),
+    ...(showAll && !list.short ? [{ key: 'search' as const }] : []),
+    ...list.others.map((friend) => ({ key: friend.id, friend })),
+    ...(list.noMatch ? [{ key: 'none' as const }] : []),
+    ...(list.short ? [] : [{ key: 'toggle' as const }]),
+  ];
+
+  // The search box sits under the friends at the top, so it's often low on the screen: once you tap it, it moves up
+  // to the top, clear of the keyboard (the same way the chat moves to a message).
+  function searchFocused() {
+    const index = list.first.length;
+    setTimeout(() => listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: true }), 250);
+  }
+
+  // "See all friends (42)" opens the whole list with a search box. "Show fewer" folds it again: everyone picked by
+  // then is listed first, and the search is cleared.
+  function toggleAll() {
+    if (showAll) {
+      setFirst([...list.first, ...list.others].filter((friend) => picked.has(friend.id)).map((friend) => friend.id));
+      setSearch('');
+    }
+    setShowAll(!showAll);
+  }
+
   // A new time: counted from today from now on (the same moment as on screen, until it's changed).
   function changeTime(nextChoice: TimeChoice, nextPick: TimePick) {
     setChoice(nextChoice);
@@ -177,7 +237,7 @@ export default function NewPullUp() {
 
   async function send() {
     if (working.current || count === 0) return;
-    // An empty Note or Where: both say so in red at once, and the list goes back up to them (you're often down at
+    // An empty plan or Where: both say so in red at once, and the list goes back up to them (you're often down at
     // the friends by now).
     setTried(true);
     if (!note.trim() || !place.trim()) {
@@ -233,40 +293,45 @@ export default function NewPullUp() {
     <View style={styles.header}>
       {/* Faded (and nothing in it reacts) while it can't be changed (after a lost answer). */}
       <View style={[styles.form, unsure && styles.locked]} pointerEvents={unsure ? 'none' : 'auto'}>
+        {/* One "What's the plan?": the box first, and the quick picks as small chips right under it (a tap fills in
+            the box). */}
         <View style={styles.group}>
-          <Text style={styles.label}>What&apos;s the plan?</Text>
+          <TextField
+            label="What's the plan?"
+            accessibilityLabel="What's the plan?"
+            value={note}
+            onChangeText={setNote}
+            editable={!unsure}
+            placeholder="Movie night at mine 🍿"
+            maxLength={PULL_UP_NOTE_MAX}
+            error={tried && !note.trim() ? 'Add a short note about the plan' : null}
+            hint={note.length >= NOTE_COUNT_FROM ? `${note.length}/${PULL_UP_NOTE_MAX}` : null}
+            // "Next" goes on to Where (the keyboard stays up).
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => whereRef.current?.focus()}
+          />
           <View style={styles.chips}>
             {PLANS.map((plan) => (
               <Pressable
                 key={plan}
                 onPress={() => pickPlan(plan)}
                 disabled={picksOff}
+                hitSlop={4}
                 accessibilityRole="button"
+                accessibilityHint="Fills in the plan"
                 accessibilityState={{ selected: note === plan, disabled: picksOff }}
-                style={[styles.chip, note === plan && styles.chipOn, picksOff && styles.off]}>
-                <Text style={[styles.chipText, note === plan && styles.chipTextOn]}>{plan}</Text>
+                style={[styles.chip, styles.chipSmall, note === plan && styles.chipOn, picksOff && styles.off]}>
+                <Text style={[styles.chipText, styles.chipSmallText, note === plan && styles.chipTextOn]}>{plan}</Text>
               </Pressable>
             ))}
           </View>
         </View>
-        <TextField
-          label="Note"
-          value={note}
-          onChangeText={setNote}
-          editable={!unsure}
-          placeholder="Movie night at mine 🍿"
-          maxLength={PULL_UP_NOTE_MAX}
-          error={tried && !note.trim() ? 'Add a short note about the plan' : null}
-          hint={note.length >= NOTE_COUNT_FROM ? `${note.length}/${PULL_UP_NOTE_MAX}` : null}
-          // "Next" goes on to Where (the keyboard stays up).
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => whereRef.current?.focus()}
-        />
         <View style={styles.group}>
           <TextField
             ref={whereRef}
             label="Where"
+            accessibilityLabel="Where"
             value={place}
             onChangeText={setPlace}
             editable={!unsure}
@@ -365,6 +430,68 @@ export default function NewPullUp() {
     </View>
   );
 
+  // A friend: tap to tick or untick. 🟢 if they're down now, "On the map" if they share their spot.
+  function friendRow(friend: Profile) {
+    const on = picked.has(friend.id);
+    const until = down.friends.get(friend.id);
+    return (
+      <Pressable
+        style={[styles.row, on && styles.rowOn, unsure && styles.locked]}
+        onPress={() => toggle(friend)}
+        disabled={unsure}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: on, disabled: unsure }}>
+        <Avatar path={friend.avatar_path} name={friend.display_name || friend.username} size={44} />
+        <View style={styles.names}>
+          <Text style={styles.name} numberOfLines={1}>
+            {friend.display_name || friend.username}
+          </Text>
+          <Text style={styles.username} numberOfLines={1}>
+            @{friend.username}
+          </Text>
+          {until ? (
+            <Text style={styles.down} numberOfLines={1}>
+              {downLabel(until)}
+            </Text>
+          ) : onMapIds.has(friend.id) ? (
+            <Text style={styles.username} numberOfLines={1}>
+              🗺️ On the map
+            </Text>
+          ) : null}
+        </View>
+        <View style={[styles.check, on && styles.checkOn]}>
+          {on ? <Ionicons name="checkmark" size={18} color={colors.white} /> : null}
+        </View>
+      </Pressable>
+    );
+  }
+
+  // After "See all": search your friends by name or @username (on the phone – nothing is sent anywhere).
+  const searchBox = (
+    <View style={styles.search}>
+      <Ionicons name="search" size={18} color={colors.textMuted} />
+      <TextInput
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search by name or @username"
+        placeholderTextColor={colors.textMuted}
+        selectionColor={colors.accent}
+        keyboardAppearance={keyboardAppearance}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        onFocus={searchFocused}
+        style={styles.searchInput}
+        accessibilityLabel="Search friends"
+      />
+      {search ? (
+        <Pressable onPress={() => setSearch('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+          <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
   return (
     <View style={styles.fill}>
       <ScreenHeader title="Pull up 📍" />
@@ -387,11 +514,13 @@ export default function NewPullUp() {
         ) : (
           <FlatList
             ref={listRef}
-            data={friends}
-            keyExtractor={(friend) => friend.id}
+            data={rows}
+            keyExtractor={(row) => row.key}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
+            // The search box is always drawn by then; if not, it simply stays where it is.
+            onScrollToIndexFailed={() => {}}
             ListHeaderComponent={friends.length > 0 ? header : undefined}
             ListEmptyComponent={
               <EmptyState emoji="🫂" title="No friends yet" message="Add some friends first, then invite them to pull up!">
@@ -399,33 +528,19 @@ export default function NewPullUp() {
               </EmptyState>
             }
             renderItem={({ item }) => {
-              const on = picked.has(item.id);
-              const until = down.friends.get(item.id);
+              if (item.friend) return friendRow(item.friend);
+              if (item.key === 'search') return searchBox;
+              if (item.key === 'none') return <Text style={styles.noMatch}>{`No friends match "${search.trim()}"`}</Text>;
+              // A small button, so Send stays the one big button.
               return (
-                <Pressable
-                  style={[styles.row, on && styles.rowOn, unsure && styles.locked]}
-                  onPress={() => toggle(item)}
-                  disabled={unsure}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on, disabled: unsure }}>
-                  <Avatar path={item.avatar_path} name={item.display_name || item.username} size={44} />
-                  <View style={styles.names}>
-                    <Text style={styles.name} numberOfLines={1}>
-                      {item.display_name || item.username}
-                    </Text>
-                    <Text style={styles.username} numberOfLines={1}>
-                      @{item.username}
-                    </Text>
-                    {until ? (
-                      <Text style={styles.down} numberOfLines={1}>
-                        {downLabel(until)}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <View style={[styles.check, on && styles.checkOn]}>
-                    {on ? <Ionicons name="checkmark" size={18} color={colors.white} /> : null}
-                  </View>
-                </Pressable>
+                <Button
+                  title={showAll ? 'Show fewer' : `See all friends (${friends.length})`}
+                  icon={showAll ? 'chevron-up' : 'chevron-down'}
+                  variant="secondary"
+                  small
+                  style={styles.toggle}
+                  onPress={toggleAll}
+                />
               );
             }}
           />
@@ -434,6 +549,11 @@ export default function NewPullUp() {
           <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
             {unsure ? (
               <Text style={styles.unsure}>📶 Not sure it went through – tap Send to check. It won&apos;t send twice.</Text>
+            ) : null}
+            {count > 0 ? (
+              <Text style={styles.inviting} numberOfLines={2}>
+                {`📍 ${invitingLine}`}
+              </Text>
             ) : null}
             {/* After a lost answer Send always works: only the server can say whether the first try was saved. */}
             <Button
@@ -504,6 +624,17 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     borderRadius: radius.pill,
     backgroundColor: colors.card,
+  },
+  // The quick picks under the plan box: a little smaller than the When chips, two by two (so none is left alone on
+  // a line).
+  chipSmall: {
+    width: '48%',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  chipSmallText: {
+    textAlign: 'center',
   },
   chipOn: {
     backgroundColor: colors.accent,
@@ -576,6 +707,33 @@ const styles = StyleSheet.create({
     backgroundColor: colors.pink,
     borderColor: colors.pink,
   },
+  // Like the search box on the Chat page.
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 44,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
+    paddingVertical: space.sm,
+  },
+  noMatch: {
+    ...font.small,
+    textAlign: 'center',
+    paddingVertical: space.md,
+  },
+  toggle: {
+    alignSelf: 'center',
+    marginTop: space.xs,
+  },
   footer: {
     paddingHorizontal: space.lg,
     paddingTop: space.md,
@@ -584,6 +742,12 @@ const styles = StyleSheet.create({
   },
   unsure: {
     ...font.small,
+    textAlign: 'center',
+  },
+  inviting: {
+    ...font.small,
+    color: colors.text,
+    fontWeight: '700',
     textAlign: 'center',
   },
 });

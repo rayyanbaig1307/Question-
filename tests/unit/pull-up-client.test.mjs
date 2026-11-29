@@ -540,6 +540,98 @@ it('who is coming: the names you can see (you first), and how many more you can\
   expect(lib.myAnswer(p, 'sam')).toBe(null);
 });
 
+it('the invite list: picked first, then up to 5 suggestions (down now, then on the map), each friend once; short lists show everyone', () => {
+  const { lib } = setup();
+  const names = (people) => people.map((friend) => friend.id);
+  const friends = ['ann', 'bob', 'cara', 'dan', 'eve', 'fay', 'gus', 'hal', 'ivy', 'jo'].map(person);
+  const base = { first: ['hal', 'zed'], picked: new Set(['hal']), down: new Set(['jo', 'cara', 'hal']), onMap: ['eve', 'jo', 'bob', 'me', 'fay', 'gus', 'ivy'], all: false, search: '' };
+  expect(lib.PULL_UP_SUGGESTED).toBe(5);
+  expect(lib.PULL_UP_LIST_ALL_UPTO).toBe(6);
+  // zed isn't a friend; Hal is down but picked, so not suggested again; Jo is down and on the map, suggested once.
+  let list = lib.inviteList(friends, base);
+  expect(names(list.first)).toEqual(['hal']);
+  expect(names(list.others)).toEqual(['cara', 'jo', 'eve', 'bob', 'fay']);
+  expect([list.short, list.noMatch]).toEqual([false, false]);
+  // A ticked friend outside the suggestions stays listed (in the same order as the full list).
+  list = lib.inviteList(friends, { ...base, picked: new Set(['hal', 'ann']) });
+  expect(names(list.others)).toEqual(['cara', 'jo', 'eve', 'bob', 'fay', 'ann']);
+  // Ticking a suggestion changes nothing in the order.
+  expect(names(lib.inviteList(friends, { ...base, picked: new Set(['hal', 'eve']) }).others)).toEqual(['cara', 'jo', 'eve', 'bob', 'fay']);
+  // See all: everyone else, suggestions first, then by name.
+  list = lib.inviteList(friends, { ...base, all: true });
+  expect(names(list.others)).toEqual(['cara', 'jo', 'eve', 'bob', 'fay', 'gus', 'ivy', 'ann', 'dan']);
+  // 6 friends or fewer: everyone, in the same order, whatever "See all" says.
+  const six = friends.slice(0, 6);
+  list = lib.inviteList(six, { ...base, first: ['eve'], picked: new Set(['eve']) });
+  expect(list.short).toBe(true);
+  expect(names(list.first)).toEqual(['eve']);
+  expect(names(list.others)).toEqual(['cara', 'bob', 'fay', 'ann', 'dan']);
+  expect(lib.inviteList([], base)).toEqual({ short: true, first: [], others: [], noMatch: false });
+});
+
+it('the invite list\'s search: by name or @username, any letters; picked friends always stay; nobody found says so', () => {
+  const { lib } = setup();
+  const names = (people) => people.map((friend) => friend.id);
+  const friends = [
+    { id: 'a', username: 'sam.k', display_name: 'Samira', avatar_path: null },
+    { id: 'b', username: 'bobby', display_name: null, avatar_path: null },
+    { id: 'c', username: 'cee', display_name: 'Cara Sampson', avatar_path: null },
+    ...['d', 'e', 'f', 'g'].map((id) => ({ id, username: `user${id}`, display_name: `Person ${id}`, avatar_path: null })),
+  ];
+  const search = (text, picked = []) => lib.inviteList(friends, { first: [], picked: new Set(picked), down: new Set(), onMap: [], all: true, search: text });
+  expect(names(search('SAM').others)).toEqual(['a', 'c']);
+  expect(names(search('  @bob ').others)).toEqual(['b']);
+  expect(names(search('sam.k').others)).toEqual(['a']);
+  expect(names(search('zz', ['e']).others)).toEqual(['e']);
+  expect(search('zz', ['e']).noMatch).toBe(true);
+  expect(search('cee').noMatch).toBe(false);
+  expect(names(search('').others)).toHaveLength(7);
+  expect(search('').noMatch).toBe(false);
+  expect(lib.fitsSearch(friends[1], '@')).toBe(true);
+  // A friend listed first who fits is a match too ("No friends match" only when nobody at all fits).
+  const firstFour = (text) => lib.inviteList(friends, { first: ['a', 'b', 'c', 'd'], picked: new Set(), down: new Set(), onMap: [], all: true, search: text });
+  expect(firstFour('bob')).toMatchObject({ short: false, others: [], noMatch: false });
+  expect(names(firstFour('').others)).toEqual(['e', 'f', 'g']);
+  expect(firstFour('@')).toMatchObject({ noMatch: false });
+  expect(firstFour('zz')).toMatchObject({ others: [], noMatch: true });
+  // With everyone listed first there's nothing to search: everyone is listed (no "See all", no search box).
+  const everyoneFirst = lib.inviteList(friends, { first: friends.map((friend) => friend.id), picked: new Set(), down: new Set(), onMap: [], all: true, search: 'zz' });
+  expect(everyoneFirst).toMatchObject({ short: true, others: [], noMatch: false });
+});
+
+it('the invite list: "See all" only when it shows at least 3 more friends (otherwise everyone is listed); ticking never changes that', () => {
+  const { lib } = setup();
+  const names = (people) => people.map((friend) => friend.id);
+  expect(lib.PULL_UP_SEE_ALL_LEAST).toBe(3);
+  const friends = (count) => ['ann', 'bob', 'cara', 'dan', 'eve', 'fay', 'gus', 'hal', 'ivy', 'jo'].slice(0, count).map(person);
+  // Ann, Bob and Cara are down; Dan and Eve are on the map: 5 suggestions.
+  const busy = { first: [], picked: new Set(), down: new Set(['ann', 'bob', 'cara']), onMap: ['dan', 'eve'], all: false, search: '' };
+  // 7 friends: "See all" would add 2 – everyone is listed.
+  let list = lib.inviteList(friends(7), busy);
+  expect(list.short).toBe(true);
+  expect(names(list.others)).toEqual(['ann', 'bob', 'cara', 'dan', 'eve', 'fay', 'gus']);
+  // 8 friends: 3 more – the button.
+  list = lib.inviteList(friends(8), busy);
+  expect(list.short).toBe(false);
+  expect(names(list.others)).toEqual(['ann', 'bob', 'cara', 'dan', 'eve']);
+  // Ticking one of the 3 in "See all" keeps the button (and the search box) where they are.
+  expect(lib.inviteList(friends(8), { ...busy, all: true, picked: new Set(['hal']) }).short).toBe(false);
+  // Nobody suggested: 7 friends hide all 7 behind the button, as before.
+  expect(lib.inviteList(friends(7), { ...busy, down: new Set(), onMap: [] }).short).toBe(false);
+  // Friends listed first count as shown: 9 friends, 2 picked on the map, 5 suggested → 2 more → everyone.
+  list = lib.inviteList(friends(9), { ...busy, first: ['hal', 'ivy'], picked: new Set(['hal', 'ivy']) });
+  expect(list.short).toBe(true);
+  expect(names([...list.first, ...list.others])).toEqual(['hal', 'ivy', 'ann', 'bob', 'cara', 'dan', 'eve', 'fay', 'gus']);
+});
+
+it('picked names, short enough for one line: "Sam", "Sam and Alex", "Sam and 2 more"', () => {
+  const { lib } = setup();
+  expect(lib.pickedNames([])).toBe('');
+  expect(lib.pickedNames(['Sam'])).toBe('Sam');
+  expect(lib.pickedNames(['Sam', 'Alex'])).toBe('Sam and Alex');
+  expect(lib.pickedNames(['Sam', 'Alex', 'Jo'])).toBe('Sam and 2 more');
+});
+
 it('times use the phone\'s own clock: Now, Today, Tomorrow or the day, and "in 25m" / "started 10m ago"', () => {
   const { lib, clock } = setup();
   const local = (...parts) => new Date(...parts);

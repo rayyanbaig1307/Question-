@@ -63,6 +63,59 @@ and the owner's standing preferences.
   its changes are all on this branch (`5dd5b6f`, `add3160`, `e40284a`, `813a82b`), so nothing was lost.
 - **Owner to test next:** `docs/TESTING.md` Step 8 (comment count) and Steps 76–79.
 
+## The map's card folds down, and a simpler Pull up screen (28 Nov, owner's ask) – NOT committed or published yet
+
+JS only (no new package, no database change), so it can go out over the air once the owner has tried it. Built,
+then reviewed (screenshots and a bug check) and fixed in a second round – the notes below are the result.
+
+- **Friend map card** (`src/app/(app)/map.tsx`): a small handle at the top of the bottom card. Tap it (or swipe the
+  card down) and the card slides down into a slim bar ("📍 Tap friends to pull up", then "👀 Friends can see you ·
+  🟢 You're down" – or "🙈 Hidden on the map"); tap the bar (or swipe it up) to open it. Each part of the bar keeps
+  together with no-break spaces, so "🟢" never sits alone at the end of a line. Folded/open is kept while the app is
+  open (a plain variable, nothing saved – a fresh start opens it). The handle is one button, "Hide options" / "Show
+  options", with expanded on or off; it's 16 points tall plus `hitSlop` 16 above and 12 below (44 to tap, without
+  covering the first row). Under the card there's only the home bar's space again, as before it could fold (the old
+  `SafeEdge` never added its `padding`). The slide is Reanimated's `LinearTransition` on the box around the card
+  (already in every build; "Reduce motion" turns it off); the swipe is React Native's own `PanResponder`, measured
+  from where the finger first touched the card (React Native counts from 0 again once the swipe starts, so that
+  first bit is kept in a shared value and added back – a short swipe up on the bar opens it).
+- **Picking on a folded card** (changed in the review round): tapping a friend's bubble no longer opens the whole
+  card – the folded card shows just the Pull up row ("Jordan Lee", **Pull up (1)**) under the handle, so the map
+  stays in view and you can pick more. On a small phone the whole card covered nearly every bubble, so each pick
+  meant folding it again. The Pull up row still shows as soon as you pick, as the owner asked; the handle (or a swipe
+  up) opens the rest. Taking everyone off brings the slim bar back. Picking never changes folded/open.
+- **The zoom follows the card's real height** (folded: the bubbles get the room; opened: nobody under it). It zooms
+  again whenever the room at the bottom changes by 40 points or more – but never after you moved the map yourself:
+  a finger on the map that moved more than 10 points, or two fingers (`onTouchStart`/`onTouchMove` on the MapView);
+  on Android also when Google's map says it was a finger (`isGesture`, which is all that counts there); on an iPhone
+  (Apple's map never says) also a move that ends more than 2.5 s after our own zoom, in case the phone doesn't pass
+  the finger on. Who to fit is kept in a ref (`everyone`), not read from the drawing, because the card's size can
+  arrive just before the new spots are drawn (that hid bubbles under the card in about half the map loads). Before
+  the card is measured it still leaves 260, as before.
+- **Pull up row on the map**: with no friend sharing their spot it says "Pick friends from your list".
+- **Pull up screen** (`src/app/(app)/pull-up/new.tsx`): one "What's the plan?" box (the old Note: same 100 letters,
+  counter from 80, word filter, Next → Where) with the four quick picks as small chips under it, two by two. "Who's
+  invited": the friends picked before (map, profile, Chat menu) first, then up to 5 suggestions – friends who are
+  down now, then friends on the map (the map's own `fetchMapLocations`, most recent first; no new server call) – then
+  a small **See all friends (42)** button, which shows everyone with a search box (name or @username, on the phone)
+  and **Show fewer** at the end (that puts everyone ticked by then at the top). Ticking never moves a row. Picked
+  friends always show, whatever the search. With 6 friends or fewer – or when See all would only show 1 or 2 more
+  (`PULL_UP_SEE_ALL_LEAST`) – everyone is listed, no button, no search. Tapping the search box scrolls it to the top
+  of the list (it sat low, and on an iPhone the keyboard could cover it). Over Send, a line names who's invited ("📍
+  Jordan Lee and Priya", "… and 2 more", `pickedNames()` now in `src/lib/pullUp.ts`), so friends picked on the map are
+  obvious on a small phone too. The order is `inviteList()` in `src/lib/pullUp.ts`. The screen loads Down now itself
+  (`useDownNow(userId)`), since My friends doesn't any more.
+- **Tests:** `tests/frontend/pull-up.test.cjs` (fold/unfold by tap and swipe – counted from the first touch, picking
+  on a folded card, kept for the session, the zoom with a card measured before the spots arrive, finger/pinch/tap and
+  the Android and iPhone rules, the plan box, suggestions, the names over Send, the search moving up, See all +
+  search + Show fewer, short lists), `tests/frontend/down-now.test.cjs` (the slim bar's words), and
+  `tests/unit/pull-up-client.test.mjs` (`inviteList`, `fitsSearch`, `pickedNames`, the "at least 3 more" rule). The
+  test harness has a still stand-in for Reanimated and `PanResponder`. TESTING Step 77 checks 1, 2, 17 and 18, and
+  Step 76 checks 3 and 12.
+- **Still to check on a phone:** the slide and swipe, the finger rule on an iPhone (whether `onTouchMove` reaches the
+  app while Apple's map pans – if not, the 2.5 s rule still covers slow moves), the search box above the keyboard,
+  big text, and Light/Dark (TESTING Step 77, checks 17 and 18).
+
 ## Free Peekaboo+ given (28 Nov, owner's ask)
 
 - **Rami Terakgi (@maluminevatibilis)**: a `plus_members` row with `product_id = 'gift'` and `expires_at` 2099-12-31

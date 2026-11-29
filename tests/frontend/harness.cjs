@@ -204,6 +204,24 @@ function host(name) {
   };
 }
 
+// A still stand-in for react-native-reanimated (the friend map's card slides when it folds): shared values keep what
+// they're set to, animated styles are worked out each drawing, nothing moves, and a layout animation is just a note
+// of its name and length. Tests that need more pass their own.
+function reanimatedStandIn() {
+  const builder = (name) => ({ duration: (ms) => ({ qaAnimation: name, ms }) });
+  return {
+    __esModule: true,
+    default: { View: host('AnimatedView'), createAnimatedComponent: (Component) => Component },
+    useSharedValue: (initial) => React.useRef({ value: initial, get() { return this.value; }, set(next) { this.value = next; } }).current,
+    useAnimatedStyle: (updater) => updater(),
+    withTiming: (to) => to,
+    withSpring: (to) => to,
+    LinearTransition: builder('LinearTransition'),
+    FadeIn: builder('FadeIn'),
+    FadeOut: builder('FadeOut'),
+  };
+}
+
 // `timers: 'real'` lets setTimeout really run (after its delay); the default only records the callbacks so a
 // test can run them by hand (timer number n is calls.timers[n - 1]; a timer the screen stopped again is in
 // calls.clearedTimers).
@@ -229,7 +247,11 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       // Coming back to the app: a test calls each listener in calls.appState with 'active'.
       AppState: { currentState: 'active', addEventListener: (event, listener) => { calls.appState.add(listener); return { remove: () => calls.appState.delete(listener) }; } },
       useWindowDimensions: () => ({ width: 320, height: 568 }),
+      // Swipes (the friend map's card): the handlers a screen gives are passed on as they are, so a test can call
+      // onPanResponderRelease(event, { dy, vy }) itself.
+      PanResponder: { create: (config) => ({ panHandlers: { ...config } }) },
     },
+    'react-native-reanimated': reanimatedStandIn(),
     '@expo/vector-icons/Ionicons': host('Ionicons'),
     'expo-haptics': { notificationAsync: async () => {}, impactAsync: async () => {}, selectionAsync: async () => {}, NotificationFeedbackType: { Success: 'success' }, ImpactFeedbackStyle: { Light: 'light' } },
     'expo-router': { router: Object.fromEntries(['back', 'push', 'replace', 'dismissTo'].map(name => [name, (...args) => calls.routes.push([name, ...args])])), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }) },
@@ -526,5 +548,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore };
+module.exports = { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn };
 

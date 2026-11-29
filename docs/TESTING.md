@@ -1700,10 +1700,13 @@ location (camera → 🗺️ map button → **Show me to my friends**).
    and 📋 and the friend map have them) – just the search box, **Invite friends** and the lists.
 3. **Friend map**: on B, open the friend map (camera → 🗺️) → A's bubble has a green ring and "🟢 Down · 59m left"
    under the name, and the top says "1 friend sharing · 1 down now" (or "2 friends sharing · 1 down now" and so on,
-   if more friends share). The card at the bottom has "Free right now?" with a switch above the sharing part (a plain
-   row like "Friends can see you" under it, no box of its own), and every bubble is above the card (none hidden under
-   it when the map first zooms in). In the Light theme too, "Friend Map" and the line under it are white and easy to
-   read on the dark pill, and so is the "2m" under each bubble.
+   if more friends share). The card at the bottom has a small grey handle at the top, then "Free right now?" with a
+   switch above the sharing part (a plain row like "Friends can see you" under it, no box of its own), and every
+   bubble is above the card (none hidden under it when the map first zooms in – try opening the map a few times). Since
+   28 Nov the card folds down: tap the handle → a slim bar that says "📍 Tap friends to pull up" and "👀 Friends can
+   see you" (with "· 🟢 You're down" while you're down) – tap the bar to open it again (more in Step 77, check 17). In
+   the Light theme too, "Friend Map" and the line under it are white and easy to read on the dark pill, and so is the
+   "2m" under each bubble.
 4. **Ghost mode**: on A, open the map → **Hide me**. On B's map, A is gone (no bubble anywhere), but B's friends list
    still shows A with "🟢 Down now · …". On A's map, the Down now row now says "Friends see it in their list, not on
    the map · …". Tap **Show me to my friends** again afterwards.
@@ -1735,7 +1738,9 @@ location (camera → 🗺️ map button → **Show me to my friends**).
 12. **Screen readers** (VoiceOver on iPhone, TalkBack on Android): on Home, the 🙋 button is read as "Down now, switch,
     off" (on: "Down now, 59m left, switch, on"). On the friend map, the "Free right now?" row is read as one switch that
     starts with "Free right now?" (the small switch inside isn't read again), and a friend who is down is read as
-    "Open @their.name. Down now · 44m left". With iPhone Voice Control, saying "Tap Free right now" flips it.
+    "Open @their.name. Down now · 44m left". With iPhone Voice Control, saying "Tap Free right now" flips it. The
+    handle at the top of the map's card is read as "Hide options, button, expanded" (folded: "Show options, button,
+    collapsed", then the words in the bar, like "Tap friends to pull up. Friends can see you").
 13. **Big text**: on the phone, turn text size up to the biggest (iPhone: Settings → Accessibility → Display & Text Size
     → Larger Text) → the 🙋 and 📋 on Home and the 📋 on the friend map stay inside their round buttons.
 
@@ -1762,18 +1767,23 @@ A and B share their location (camera → 🗺️ map button → **Show me to my 
 1. **Pick on the map**: on A, open the friend map. Tap B's bubble → it gets an orange ring with a ✓, the map stays
    still (it doesn't slide to B), and the card at the bottom shows B's name, **See profile**, "Tap again to leave
    them out" and a **Pull up (1)** button. (With nobody picked the row says "Tap friends on the map, or pick from a
-   list".) Tap B's bubble again → the ring and ✓ go away. Tap it once more to pick B
+   list" – or "Pick friends from your list" when no friend shares their spot.) Tap B's bubble again → the
+   ring and ✓ go away. Tap it once more to pick B
    again. Tap **See profile** in the card → B's profile opens. Go back to the map.
-2. **Send**: tap **Pull up (1)** → the invite screen opens with B ticked at the top. Tick C in the list (C has no
-   bubble on the map, but is in the list). First tap **Send to 2 friends** with the boxes still empty → no pop-up:
+2. **Send**: tap **Pull up (1)** → the invite screen opens with B ticked at the top of "Who's invited", and "📍 B"
+   (B's name) just above the Send button at the bottom – on a small phone too. The first box
+   is **What's the plan?**, with 🎉 Party, 🛋️ Chill at mine, 📍 Meet up and 🍕 Food as small chips right under it,
+   two by two (since 28 Nov there's no separate "Note" box). Tick C in the list (C has no bubble on the map, but is in the list –
+   if A has more than 6 friends and C isn't listed, tap **See all friends (…)** first). First tap **Send to 2
+   friends** with the boxes still empty → no pop-up:
    "Add a short note about the plan" and "Add where it is" show in red under the two boxes, and the screen scrolls
-   back up to them. Tap **🎉 Party** (it fills in the note), type "My place" under Where,
+   back up to them. Tap **🎉 Party** (it fills in the plan box), type "My place" under Where,
    pick **In 1 hour** and tap **Send to 2 friends** → "📍 Sent to 2 friends!" and the pull up's page opens, with B and
    C under "Haven't answered (2)". (While you type, the Send button sits just above the keyboard – never hidden behind
    it, and no big gap.) (Before sending, if you like: tap **Pick a time**, then **Today**, and hold **+**
    down → it keeps going by itself, and past 11:45 PM it moves on to **Tomorrow** at 12:00 AM. Pick **In 1 hour**
-   again.) (Typing your own words in Note fades the 🎉 🛋️ 📍 🍕 quick picks; clearing it brings them back. In Note,
-   the keyboard's **Next** goes on to Where, and from 80 letters on it shows "85/100".)
+   again.) (Typing your own words in the plan box fades the 🎉 🛋️ 📍 🍕 quick picks; clearing it brings them back. In
+   the plan box, the keyboard's **Next** goes on to Where, and from 80 letters on it shows "85/100".)
 3. **The invite notification**: B gets "📍 A invited you to pull up" with "🎉 Party · My place · today at 8:15 PM"
    (the time in B's own clock). Tap it → the pull up's page opens on B.
 4. **I'm coming**: on B, both answers look like buttons before you answer (outlined pills, no ✓ icon on either). Tap
@@ -1831,6 +1841,31 @@ A and B share their location (camera → 🗺️ map button → **Show me to my 
     try to tick a 13th friend → "That's a lot of people" (otherwise skip it – the automated tests check it). Send
     pull ups until A has sent 10 in the last 24 hours (counting the ones above) → the 11th says "You've sent a lot
     of pull ups today – try again tomorrow."
+17. **The map's card folds down** (28 Nov – nothing is sent, so this works any time, also after check 16): on A, open
+    the friend map. Tap the small handle at the top of the card (or swipe the card down) → it slides down into a slim
+    bar ("📍 Tap friends to pull up", then "👀 Friends can see you", plus "· 🟢 You're down" while A is down), and the
+    map zooms a little so the bubbles use the space. Tap the bar (or give it a short swipe up) → the card slides up
+    again and the map makes room, so no bubble is under it. Fold it once more and tap B's bubble → the card stays
+    folded but shows the Pull up row by itself (B's name and **Pull up (1)**), so the other bubbles stay in view; tap
+    another friend's bubble → "B and C", **Pull up (2)**. Take both off again → the slim bar is back. Close the map and
+    open it again → the card is the way you last left it (folded or open); after closing Peekaboo completely and
+    opening it again, it starts open. Move the map with your finger – also straight after it opens and zooms – then
+    fold or open the card → the map stays where you put it. On a small phone (or with the biggest text size), the
+    bar's words take at most three lines, "🟢" stays with "You're down", and the handle is easy to tap (just above
+    it counts too). Try it in Light and Dark. In ghost mode while down, the bar says "🙈 Hidden on the map · 🟢 You're
+    down".
+18. **Who's invited** (28 Nov – needs an account with more than 6 friends; nothing is sent): with B down now and some
+    friends sharing their spot, on A open the invite screen from the friend map with one friend picked → that friend
+    is first (ticked), then up to 5 more: friends who are down now first (with "🟢 Down now · …"), then friends on the
+    map ("🗺️ On the map"), never the picked friend twice, then a small **See all friends (…)** button with the number
+    of friends. Tick one of the suggestions → it stays where it is, and the line over Send names who's invited ("📍 B
+    and C", "📍 B and 2 more"). Tap **See all friends** → everyone shows, with a search box under the picked friends.
+    Tap the search box → it moves up to the top of the screen, above the keyboard. Type part of a name or an @username
+    (big or small letters) → only those friends show, but the ticked ones always stay; type something nobody has → "No
+    friends match …". The ✕ clears it. Tap **Show fewer** at the bottom → the short list again, with everyone you
+    ticked at the top. With 6 friends or fewer (use another account), all of them show straight away, with no button
+    and no search box – and the same when **See all** would only show 1 or 2 more friends. With airplane mode on, the
+    screen still works (the friends this phone already has show, just without "On the map").
 
 Things the phones can't easily show, so the automated tests check them instead:
 - Under-18s: friends who added an under-18 in one tap before friend requests needed the teen's OK (6 Nov) can't send
@@ -1850,6 +1885,12 @@ Things the phones can't easily show, so the automated tests check them instead:
   still that 1:00 AM (and the screen calls it "Today" by then) – never the next night (`tests/frontend/pull-up.test.cjs`).
 - On a small phone (320 points wide) the time line on the Inbox card can take two lines, so "· in 25m" is never cut
   off (`tests/frontend/pull-up.test.cjs`).
+- The map's card: a short drag springs back, a long one or a quick flick folds it (counted from where the finger
+  first touched the card), sideways moves never do, and how much room the zoom leaves follows the card's real height
+  – also when the card is measured just before the friends' spots arrive. A finger that moves the map (or a pinch)
+  stops the zoom from following the card, also right after the map's own zoom; on Android only what the map itself
+  says counts (`tests/frontend/pull-up.test.cjs`, `tests/frontend/down-now.test.cjs`). Which friends the invite screen
+  suggests, when it lists everyone, and the search (`tests/unit/pull-up-client.test.mjs`).
 
 ## Step 78 – Plans board 📋 (27 Nov)
 

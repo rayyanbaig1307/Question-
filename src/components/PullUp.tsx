@@ -9,14 +9,15 @@ import { useOverlays } from '@/components/Overlays';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import type { FriendLocation } from '@/lib/location';
-import { answerPullUp, myAnswer, timeLine, usePullUps } from '@/lib/pullUp';
+import { answerPullUp, myAnswer, pickedNames, timeLine, usePullUps } from '@/lib/pullUp';
 import type { Profile, PullUp, PullUpAnswer } from '@/lib/types';
 import { colors, font, radius, space } from '@/theme';
 
 // Pull up 📍: invite friends to a hangout (a short note, a place and a time), and they answer "I'm coming" or
 // "Can't make it". The pieces other screens use:
 // - PullUpButton: on a friend's profile ("📍 Pull up"), and on the web map (a "Pull up" row).
-// - PullUpMapRow: the row in the friend map's bottom card (tap friends' bubbles to pick them, then "Pull up").
+// - PullUpMapRow: the row in the friend map's bottom card (tap friends' bubbles to pick them, then "Pull up" – the
+//   main way to invite friends).
 // - PullUpCard: a pull up in the Inbox, with the two answer buttons (or, on your own, who answered what).
 // - usePullUpAnswer: the two answer buttons' tap, shared with the pull up's own screen.
 // Everything stays hidden until the server has Pull up.
@@ -58,18 +59,17 @@ export function PullUpButton({ person }: { person?: Profile }) {
   );
 }
 
-// Who's picked on the map: "Sam", "Sam and Alex", "Sam and 2 more" (short, so it fits next to the button).
-export function pickedNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? '';
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${names[0]} and ${names.length - 1} more`;
-}
-
-// The row in the friend map's bottom card. Nobody picked yet: tap it to pick friends from your list. Friends picked
-// (by tapping their bubbles): their names, and "Pull up (2)" opens the invite with them ticked. With one friend
-// picked, "See profile" (its own line) opens their profile – tapping a bubble picks it instead while Pull up is here.
-// Both ways the row is about the same height, so the card doesn't jump and the map doesn't zoom again.
-export function PullUpMapRow({ picked, onGo, onProfile }: { picked: FriendLocation[]; onGo: () => void; onProfile: () => void }) {
+// The row in the friend map's bottom card. Nobody picked yet: it says to tap friends on the map (or, with no friend on
+// the map, to pick from a list), and tapping it opens the list. Friends picked (by tapping their bubbles): their names,
+// and "Pull up (2)" opens the invite with them ticked. With one friend picked, "See profile" (its own line) opens
+// their profile – tapping a bubble picks it instead while Pull up is here. Both ways the row is about the same
+// height, so the card doesn't jump and the map doesn't zoom again.
+export function PullUpMapRow({ picked, nobodyOnMap = false, onGo, onProfile }: {
+  picked: FriendLocation[];
+  nobodyOnMap?: boolean;
+  onGo: () => void;
+  onProfile: () => void;
+}) {
   const { userId } = useMe();
   const pull = usePullUps(userId, false);
   if (!pull.available) return null;
@@ -87,7 +87,7 @@ export function PullUpMapRow({ picked, onGo, onProfile }: { picked: FriendLocati
             Pull up
           </Text>
           <Text style={styles.subtitle} numberOfLines={2}>
-            Tap friends on the map, or pick from a list
+            {nobodyOnMap ? 'Pick friends from your list' : 'Tap friends on the map, or pick from a list'}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
@@ -95,12 +95,14 @@ export function PullUpMapRow({ picked, onGo, onProfile }: { picked: FriendLocati
     );
   }
 
+  // Who's picked on the map: "Sam", "Sam and Alex", "Sam and 2 more" (short, so it fits next to the button).
   const names = picked.map((spot) => personName(spot.profile, 'Friend'));
   return (
     <View style={styles.row}>
       <Text style={styles.emoji}>📍</Text>
       <View style={styles.text}>
-        <Text style={styles.title} numberOfLines={2}>
+        {/* Up to three lines: on a small phone "Jordan Lee and Priya" needs them all next to the button. */}
+        <Text style={styles.title} numberOfLines={3}>
           {pickedNames(names)}
         </Text>
         {picked.length === 1 ? (

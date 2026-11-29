@@ -1,9 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { Alert, Dimensions, Linking, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import MapView, { Marker, type LatLng } from 'react-native-maps';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  Dimensions,
+  Linking,
+  PanResponder,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  type PanResponderGestureState,
+} from 'react-native';
+import MapView, { Marker, type Details, type LatLng, type Region } from 'react-native-maps';
+import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -27,41 +42,99 @@ let mapListener = 0;
 
 const WHOLE_WORLD = { latitude: 25, longitude: 0, latitudeDelta: 120, longitudeDelta: 120 };
 
-// Zooming so everyone fits keeps them clear of the card at the bottom: the card's height (with the space around it),
-// plus room for a bubble and its name tag, and never less than before Down now made the card taller.
-const LEAST_ROOM_AT_BOTTOM = 260;
+// Zooming so everyone fits keeps them clear of the card at the bottom: the card's real height (with the space around
+// it – small when it's folded down), plus room for a bubble and its name tag.
 const BUBBLE_ROOM = 80;
+// Before the card has been measured: as much room as before the card could fold.
+const NOT_MEASURED_YET = 260;
 // Room for the close button and the title at the top.
 const ROOM_AT_TOP = 160;
-// On a small phone the card (with Pull up and Down now in it) is a big part of the screen. However tall it is, at
-// least this much map is left to zoom everyone into, so they don't pile up in a thin strip.
+// On a small phone the open card (with Pull up and Down now in it) is a big part of the screen. However tall it is,
+// at least this much map is left to zoom everyone into, so they don't pile up in a thin strip.
 const LEAST_MAP_TO_FIT = 160;
 function roomAtBottom(cardArea: number) {
-  const wanted = Math.max(LEAST_ROOM_AT_BOTTOM, cardArea + BUBBLE_ROOM);
+  const wanted = cardArea > 0 ? cardArea + BUBBLE_ROOM : NOT_MEASURED_YET;
   const most = Dimensions.get('window').height - ROOM_AT_TOP - LEAST_MAP_TO_FIT;
   return Math.max(0, Math.min(wanted, most));
 }
-// The card got at least this much taller after the first zoom (Down now's row came in a moment later): zoom again.
-const GREW_A_LOT = 40;
+// The card got at least this much taller or smaller since the last zoom (folded, opened, or Down now's row came in a
+// moment later): zoom again, so the bubbles use the room there is – unless you moved the map yourself.
+const CHANGED_A_LOT = 40;
+// You moved the map yourself: a finger on the map that moved more than this (a tap on a bubble wobbles less), or two
+// fingers (a pinch). Android's map also says so itself. The iPhone's map doesn't, so there a move that ends this long
+// after our own zoom counts as you too (in case the phone doesn't pass the finger on).
+const FINGER_MOVES = 10;
+const ZOOM_SETTLES_MS = 2500;
 
-function fitEveryone(map: MapView | null, points: LatLng[], bottom: number) {
-  map?.fitToCoordinates(points, { edgePadding: { top: ROOM_AT_TOP, right: 80, bottom, left: 80 }, animated: true });
+const pointsOf = (spots: FriendLocation[]): LatLng[] => spots.map((spot) => ({ latitude: spot.latitude, longitude: spot.longitude }));
+
+// ---------------------------------------------------------------------------
+// The card at the bottom folds down: tap its handle (or swipe it down) and it shrinks to a slim bar, so the map
+// shows; tap the bar (or swipe it up) and it opens again. Folded with friends picked, it shows just the Pull up row.
+// ---------------------------------------------------------------------------
+
+// How it slides (the phone's "Reduce motion" setting turns the slide off by itself).
+const CARD_MS = 250;
+const CARD_SLIDES = LinearTransition.duration(CARD_MS);
+// A swipe starts after this many points up or down (more up/down than sideways), so taps still reach the rows.
+const SWIPE_STARTS = 8;
+// Let go after dragging the card down this far (or after a quick flick) and it folds; up this far and it opens. Both
+// counted from where your finger first touched the card.
+const FOLD_AFTER = 60;
+const OPEN_AFTER = 24;
+const FLICK = 0.5;
+// The folded bar only lifts a little with your finger.
+const MOST_LIFT = 16;
+// The handle on the open card is 16 points tall. The space above the card (16) and the gap under the handle (12) count
+// too, so it's 44 points to tap – without covering the first row.
+const HANDLE_SLOP = { top: 16, bottom: 12 };
+
+// Folded or open, for the rest of the time the app is open (the next visit to the map is the way you left it).
+// Nothing is saved on the phone: a fresh start always opens it.
+let foldedThisSession = false;
+function rememberFolded(folded: boolean) {
+  foldedThisSession = folded;
+}
+
+function isSwipe(folded: boolean, gesture: PanResponderGestureState) {
+  const upOrDown = Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.5;
+  return upOrDown && (folded ? gesture.dy < -SWIPE_STARTS : gesture.dy > SWIPE_STARTS);
+}
+
+// Where the card is while your finger moves it: the open card follows it down, the folded bar lifts a little.
+function dragFor(folded: boolean, dy: number) {
+  return folded ? Math.max(-MOST_LIFT, Math.min(0, dy / 3)) : Math.max(0, dy);
+}
+
+// Let go: fold (true), open (false), or stay as it is (null).
+function swipeEnds(folded: boolean, dy: number, vy: number): boolean | null {
+  if (!folded && (dy > FOLD_AFTER || (dy > 0 && vy > FLICK))) return true;
+  if (folded && (dy < -OPEN_AFTER || (dy < 0 && vy < -FLICK))) return false;
+  return null;
 }
 
 // The friend map: see friends who share their location. You stay hidden unless you turn sharing on.
 // Friends who are down now 🟢 get a green ring. (Ghost mode means no spot on the map at all, so a friend who is down
 // but hidden never shows here – only in the friends list.)
 // Pull up 📍: while the server has it, tapping a friend's bubble picks them (an orange ring with a ✓), and the card at
-// the bottom invites the friends you picked. Without Pull up, tapping a bubble opens their profile, as before.
+// the bottom invites the friends you picked (folded, it shows just the Pull up row then). Without Pull up, tapping a
+// bubble opens their profile, as before.
 export default function FriendMap() {
   const { userId, profile, setProfile } = useMe();
   const { showToast } = useOverlays();
+  const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView>(null);
   const zoomedIn = useRef(false);
-  // How tall the card at the bottom is (with the space around it), and the last zoom: who it fitted, how much room it
-  // left at the bottom, and whether it was already done again once because the card grew.
+  // Where everyone is (the latest list), how tall the card at the bottom is (with the space around it), and the last
+  // zoom: how much room it left at the bottom, and when it was done. Kept here, not only on screen: the card can be
+  // measured a moment before or after a new list is drawn.
+  const everyone = useRef<LatLng[]>([]);
   const cardArea = useRef(0);
-  const lastFit = useRef<{ points: LatLng[]; bottom: number; again: boolean } | null>(null);
+  const lastFit = useRef<{ bottom: number; at: number } | null>(null);
+  // You moved the map yourself since that zoom: from then on it stays where you put it.
+  const movedByHand = useRef(false);
+  // Where a finger went down on the map (to notice it moving the map).
+  const fingerAt = useRef<{ x: number; y: number } | null>(null);
   const [spots, setSpots] = useState<FriendLocation[] | null>(null);
   const [busy, setBusy] = useState(false);
   const sharing = profile?.location_sharing ?? false;
@@ -71,22 +144,33 @@ export default function FriendMap() {
   const plans = usePlans(userId);
   // The friends picked for a pull up (by tapping their bubbles).
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  // The card at the bottom is folded down to a slim bar.
+  const [folded, setFolded] = useState(foldedThisSession);
+  // How far your finger has moved the card (0 when you let go).
+  const dragged = useSharedValue(0);
+  const draggedStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragged.get() }] }));
+
+  // Zoom so everyone fits above the card (as tall as it is right now).
+  const fitEveryone = useCallback((points: LatLng[]) => {
+    const bottom = roomAtBottom(cardArea.current);
+    lastFit.current = { bottom, at: Date.now() };
+    mapRef.current?.fitToCoordinates(points, { edgePadding: { top: ROOM_AT_TOP, right: 80, bottom, left: 80 }, animated: true });
+  }, []);
 
   const load = useCallback(() => {
     fetchMapLocations()
       .then((found) => {
         setSpots(found);
+        everyone.current = pointsOf(found);
         // The first time, zoom so everyone fits on screen.
         if (!zoomedIn.current && found.length > 0) {
           zoomedIn.current = true;
-          const points = found.map((spot) => ({ latitude: spot.latitude, longitude: spot.longitude }));
-          const bottom = roomAtBottom(cardArea.current);
-          lastFit.current = { points, bottom, again: false };
-          fitEveryone(mapRef.current, points, bottom);
+          movedByHand.current = false;
+          fitEveryone(everyone.current);
         }
       })
       .catch(() => setSpots((current) => current ?? []));
-  }, []);
+  }, [fitEveryone]);
 
   // Load now, and move friends around live when they update their spot. Down now listens on a channel of its own.
   useFocusEffect(
@@ -104,17 +188,73 @@ export default function FriendMap() {
     }, [load, userId]),
   );
 
-  // The card was drawn (or changed size). If it grew a lot after the first zoom, zoom once more so nobody is hidden
-  // under it.
+  // The card was drawn (or changed size: folded, opened, a row came in). If that changes the room at the bottom a lot
+  // since the last zoom, zoom again: nobody hidden under an open card, and a folded one gives the bubbles more room.
+  // Not after you moved the map yourself – then it stays where you put it.
   function cardLaidOut(event: LayoutChangeEvent) {
     cardArea.current = event.nativeEvent.layout.height;
     const last = lastFit.current;
-    const bottom = roomAtBottom(cardArea.current);
-    if (last && !last.again && bottom >= last.bottom + GREW_A_LOT) {
-      lastFit.current = { points: last.points, bottom, again: true };
-      fitEveryone(mapRef.current, last.points, bottom);
-    }
+    if (!last || movedByHand.current || everyone.current.length === 0) return;
+    if (Math.abs(roomAtBottom(cardArea.current) - last.bottom) >= CHANGED_A_LOT) fitEveryone(everyone.current);
   }
+
+  // A finger on the map: if it moves the map (or a second finger pinches), that's you.
+  function fingerDown(event: GestureResponderEvent) {
+    const { pageX, pageY, touches } = event.nativeEvent;
+    fingerAt.current = { x: pageX, y: pageY };
+    if ((touches?.length ?? 0) > 1) movedByHand.current = true;
+  }
+  function fingerMoved(event: GestureResponderEvent) {
+    const { pageX, pageY, touches } = event.nativeEvent;
+    const start = fingerAt.current;
+    const far = start !== null && Math.hypot(pageX - start.x, pageY - start.y) > FINGER_MOVES;
+    if (far || (touches?.length ?? 0) > 1) movedByHand.current = true;
+  }
+
+  // The map stopped moving. Android's map says whether it was a finger. The iPhone's doesn't: there a move that ends
+  // long after our own zoom was you (a finger was noticed above already).
+  function mapMoved(_region: Region, details?: Details) {
+    const last = lastFit.current;
+    if (!last) return;
+    if (Platform.OS === 'android') {
+      if (details?.isGesture === true) movedByHand.current = true;
+      return;
+    }
+    if (Date.now() - last.at > ZOOM_SETTLES_MS) movedByHand.current = true;
+  }
+
+  // Fold the card down or open it again (the handle, the bar, or a swipe). Remembered while the app is open.
+  const foldCard = useCallback(
+    (fold: boolean) => {
+      rememberFolded(fold);
+      setFolded(fold);
+      Haptics.selectionAsync();
+    },
+    [],
+  );
+
+  // Swipe the card down to fold it, or the folded bar up to open it. A tap still reaches the rows and the handle.
+  // The swipe is measured from where your finger first touched the card: once a swipe starts, React Native counts the
+  // move again from 0, so how far the finger had already gone is kept here and added back.
+  const swipeStart = useSharedValue(0);
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, gesture) => {
+          const yes = isSwipe(folded, gesture);
+          if (yes) swipeStart.set(gesture.dy);
+          return yes;
+        },
+        onPanResponderMove: (_event, gesture) => dragged.set(dragFor(folded, swipeStart.get() + gesture.dy)),
+        onPanResponderRelease: (_event, gesture) => {
+          dragged.set(withTiming(0, { duration: CARD_MS }));
+          const next = swipeEnds(folded, swipeStart.get() + gesture.dy, gesture.vy);
+          if (next !== null) foldCard(next);
+        },
+        onPanResponderTerminate: () => dragged.set(withTiming(0, { duration: CARD_MS })),
+      }),
+    [folded, dragged, swipeStart, foldCard],
+  );
 
   async function toggleSharing() {
     setBusy(true);
@@ -132,6 +272,7 @@ export default function FriendMap() {
         return;
       }
       setProfile(updated);
+      // Zoom again to fit everyone (also after you moved the map yourself).
       zoomedIn.current = false;
       load();
       showToast(updated.location_sharing ? '👀 Your friends can see you now' : "🙈 You're hidden on the map");
@@ -149,6 +290,7 @@ export default function FriendMap() {
   const pickedIds = new Set(pickedSpots.map((spot) => spot.user_id));
 
   // Tapping a friend's bubble: picks them for a pull up (or takes them off again). Without Pull up: their profile.
+  // A folded card shows the Pull up row by itself (just that row, so the map stays in view and you can pick more).
   function tapFriend(friendId: string) {
     if (!pull.available) {
       router.push(`/profile/${friendId}`);
@@ -176,6 +318,14 @@ export default function FriendMap() {
   // Friends on the map who are down now.
   const downOnMap = friendSpots.filter((spot) => down.friends.has(spot.user_id)).length;
   const sharingText = friendsOnMap === 1 ? '1 friend sharing' : `${friendsOnMap} friends sharing`;
+  // Folded with nobody picked, the card is a slim bar: how to pull up, whether friends can see you, and whether you're
+  // down. (Each part stays in one piece when the line breaks.) With friends picked it shows the Pull up row instead.
+  const slim = folded && pickedSpots.length === 0;
+  const foldedHint = pull.available && friendsOnMap > 0 ? '📍 Tap friends to pull up' : null;
+  const foldedParts = [sharing ? '👀 Friends can see you' : '🙈 Hidden on the map', down.mine ? "🟢 You're down" : null].filter(
+    (part): part is string => part !== null,
+  );
+  const foldedStatus = foldedParts.map((part) => part.replace(/ /g, '\u00a0')).join(' · ');
 
   return (
     <View style={styles.fill}>
@@ -185,6 +335,9 @@ export default function FriendMap() {
         initialRegion={WHOLE_WORLD}
         userInterfaceStyle="dark"
         toolbarEnabled={false}
+        onRegionChangeComplete={mapMoved}
+        onTouchStart={fingerDown}
+        onTouchMove={fingerMoved}
         // Android moves the map to a bubble you tap. Tapping picks friends for a pull up now (you stay on the map),
         // so the map stays still – otherwise every pick slides the other friends away.
         moveOnMarkerPress={false}
@@ -263,35 +416,77 @@ export default function FriendMap() {
         )}
       </SafeEdge>
 
-      <SafeEdge edge="bottom" style={styles.bottom} pointerEvents="box-none" onLayout={cardLaidOut}>
-        <View style={styles.card}>
-          {/* Pull up 📍 and Down now 🟢 (each hidden until the server has it). */}
-          <PullUpMapRow
-            picked={pickedSpots}
-            onGo={startPullUp}
-            onProfile={() => pickedSpots[0] && router.push(`/profile/${pickedSpots[0].user_id}`)}
-          />
-          <DownNowRow hiddenOnMap={!sharing} plain />
-          <Pressable style={styles.cardRow} onPress={toggleSharing} disabled={busy}>
-            <Text style={styles.cardEmoji}>{sharing ? '👀' : '🙈'}</Text>
-            <View style={styles.cardText}>
-              <Text style={styles.cardTitle}>{sharing ? 'Friends can see you' : "You're hidden"}</Text>
-              <Text style={styles.cardSubtitle}>
-                {sharing
-                  ? 'Only your friends can see your spot. It updates when you open the app.'
-                  : 'Nobody can see where you are.'}
-              </Text>
-            </View>
+      {/* The card at the bottom. It slides when it folds or opens (the whole box moves, so it never jumps). Under it,
+          only the home bar's space, as before it could fold. */}
+      <Animated.View
+        layout={CARD_SLIDES}
+        style={[styles.bottom, { paddingBottom: insets.bottom }]}
+        pointerEvents="box-none"
+        onLayout={cardLaidOut}>
+        <Animated.View style={[styles.card, slim && styles.cardSlim, draggedStyle]} {...swipe.panHandlers}>
+          {/* The handle: tap it to fold the card down (or to open it again). Folded with nobody picked, the whole slim
+              bar is the handle. It's the same button every way, so a screen reader stays on it. */}
+          <Pressable
+            style={slim ? styles.foldedBar : styles.handleArea}
+            onPress={() => foldCard(!folded)}
+            hitSlop={slim ? undefined : HANDLE_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={folded ? 'Show options' : 'Hide options'}
+            accessibilityState={{ expanded: !folded }}
+            accessibilityValue={slim ? { text: [foldedHint, ...foldedParts].filter(Boolean).join('. ') } : undefined}>
+            <View style={styles.handle} />
+            {slim ? (
+              <View style={styles.foldedRow}>
+                <View style={styles.foldedWords}>
+                  {foldedHint ? (
+                    <Text style={styles.foldedText} numberOfLines={1}>
+                      {foldedHint}
+                    </Text>
+                  ) : null}
+                  <Text style={foldedHint ? styles.foldedStatus : styles.foldedText} numberOfLines={2}>
+                    {foldedStatus}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-up" size={18} color={colors.textMuted} />
+              </View>
+            ) : null}
           </Pressable>
-          <Button
-            title={sharing ? 'Hide me' : 'Show me to my friends'}
-            icon={sharing ? 'eye-off' : 'location'}
-            variant={sharing ? 'secondary' : 'primary'}
-            loading={busy}
-            onPress={toggleSharing}
-          />
-        </View>
-      </SafeEdge>
+          {/* Pull up 📍 (hidden until the server has it): in the open card, and in the folded one once friends are
+              picked. */}
+          {slim ? null : (
+            <PullUpMapRow
+              picked={pickedSpots}
+              nobodyOnMap={spots !== null && friendsOnMap === 0}
+              onGo={startPullUp}
+              onProfile={() => pickedSpots[0] && router.push(`/profile/${pickedSpots[0].user_id}`)}
+            />
+          )}
+          {folded ? null : (
+            <>
+              {/* Down now 🟢 (hidden until the server has it). */}
+              <DownNowRow hiddenOnMap={!sharing} plain />
+              <Pressable style={styles.cardRow} onPress={toggleSharing} disabled={busy}>
+                <Text style={styles.cardEmoji}>{sharing ? '👀' : '🙈'}</Text>
+                <View style={styles.cardText}>
+                  <Text style={styles.cardTitle}>{sharing ? 'Friends can see you' : "You're hidden"}</Text>
+                  <Text style={styles.cardSubtitle}>
+                    {sharing
+                      ? 'Only your friends can see your spot. It updates when you open the app.'
+                      : 'Nobody can see where you are.'}
+                  </Text>
+                </View>
+              </Pressable>
+              <Button
+                title={sharing ? 'Hide me' : 'Show me to my friends'}
+                icon={sharing ? 'eye-off' : 'location'}
+                variant={sharing ? 'secondary' : 'primary'}
+                loading={busy}
+                onPress={toggleSharing}
+              />
+            </>
+          )}
+        </Animated.View>
+      </Animated.View>
     </View>
   );
 }
@@ -413,19 +608,64 @@ const styles = StyleSheet.create({
   plansEmoji: {
     fontSize: 20,
   },
+  // (The space under it is the home bar's, added where it's drawn.)
   bottom: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    padding: space.lg,
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
   },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    padding: space.lg,
+    paddingHorizontal: space.lg,
+    paddingBottom: space.lg,
     gap: space.md,
     boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+  },
+  // Folded with nobody picked: just the slim bar, which has its own padding (so all of it is one big tap target).
+  cardSlim: {
+    paddingHorizontal: 0,
+    paddingBottom: 0,
+  },
+  // The handle at the top of the card: 16 points tall, its tap area the full width (and taller, see HANDLE_SLOP).
+  handleArea: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 1,
+  },
+  handle: {
+    width: 36,
+    height: 5,
+    borderRadius: 3,
+    alignSelf: 'center',
+    backgroundColor: colors.textFaint,
+  },
+  foldedBar: {
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
+  },
+  foldedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  foldedWords: {
+    flex: 1,
+    gap: 2,
+  },
+  foldedText: {
+    ...font.small,
+    color: colors.text,
+    fontWeight: '700',
+  },
+  foldedStatus: {
+    ...font.small,
+    fontWeight: '600',
   },
   cardRow: {
     flexDirection: 'row',

@@ -481,6 +481,112 @@ export function pullUpPeople(pullUp: PullUp, me: string): PullUpPeople {
 }
 
 // ---------------------------------------------------------------------------
+// Who the invite screen lists
+// ---------------------------------------------------------------------------
+
+// Up to this many friends are suggested under the ones you picked: friends who are down now, then friends who share
+// their spot on the map.
+export const PULL_UP_SUGGESTED = 5;
+// With this many friends or fewer, the invite screen just lists them all (no "See all" button and no search box).
+export const PULL_UP_LIST_ALL_UPTO = 6;
+// "See all" has to show at least this many more friends to be worth a button. When it would only show 1 or 2 more,
+// everyone is simply listed.
+export const PULL_UP_SEE_ALL_LEAST = 3;
+
+export type InviteList = {
+  // 6 friends or fewer (or "See all" would only add 1 or 2 more): everyone is listed, with no "See all" button and
+  // no search box.
+  short: boolean;
+  // The friends that go first (the ones picked on the map, on a profile or in the Chat menu – or picked when "Show
+  // fewer" was tapped), even if you untick one: nobody jumps around while you tap.
+  first: Profile[];
+  // The friends under them: the suggestions (and anyone else you ticked), or, after "See all", everyone else who
+  // fits the search. Picked friends are always in it, whatever the search.
+  others: Profile[];
+  // The search fits none of your friends (the picked ones still show).
+  noMatch: boolean;
+};
+
+// A few friends' names, short enough for one line: "Sam", "Sam and Alex", "Sam and 2 more".
+export function pickedNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]} and ${names.length - 1} more`;
+}
+
+// Does this friend fit the search? By name or @username, big or small letters (an "@" in front is fine).
+export function fitsSearch(friend: Profile, search: string): boolean {
+  const needle = search.trim().replace(/^@/, '').toLowerCase();
+  if (!needle) return true;
+  return friend.username.toLowerCase().includes(needle) || (friend.display_name ?? '').toLowerCase().includes(needle);
+}
+
+// Which friends the invite screen shows, in which order. Only data the app already has: your friends list, who is
+// down now (src/lib/downNow.ts) and who shares their spot (the friend map's list, most recent first).
+// - Never someone twice: a friend in `first` is never suggested again, and a friend who is down and on the map is
+//   suggested once.
+// - The order doesn't change when you tick someone, so the row you tap stays where it is.
+export function inviteList(
+  friends: Profile[],
+  options: {
+    first: readonly string[];
+    picked: ReadonlySet<string>;
+    down: { has(id: string): boolean };
+    onMap: readonly string[];
+    all: boolean;
+    search: string;
+  },
+): InviteList {
+  const byId = new Map(friends.map((friend) => [friend.id, friend]));
+  const listed = new Set<string>();
+  const first: Profile[] = [];
+  for (const id of options.first) {
+    const friend = byId.get(id);
+    if (friend && !listed.has(id)) {
+      first.push(friend);
+      listed.add(id);
+    }
+  }
+  // Friends who are down now (in the list's order), then friends on the map (the most recent spot first).
+  const suggested: Profile[] = [];
+  for (const friend of friends) {
+    if (options.down.has(friend.id) && !listed.has(friend.id)) {
+      suggested.push(friend);
+      listed.add(friend.id);
+    }
+  }
+  for (const id of options.onMap) {
+    const friend = byId.get(id);
+    if (friend && !listed.has(id)) {
+      suggested.push(friend);
+      listed.add(id);
+    }
+  }
+  const everyoneElse = [...suggested, ...friends.filter((friend) => !listed.has(friend.id))];
+
+  // The shorter list: the suggestions (and anyone ticked).
+  const top = new Set(suggested.slice(0, PULL_UP_SUGGESTED).map((friend) => friend.id));
+  // How many more friends "See all" shows. (Ticking someone never changes it, so the button never vanishes under
+  // your finger.)
+  const more = friends.length - first.length - top.size;
+  if (friends.length <= PULL_UP_LIST_ALL_UPTO || more < PULL_UP_SEE_ALL_LEAST) {
+    return { short: true, first, others: everyoneElse, noMatch: false };
+  }
+  if (!options.all) {
+    const fewer = everyoneElse.filter((friend) => top.has(friend.id) || options.picked.has(friend.id));
+    return { short: false, first, others: fewer, noMatch: false };
+  }
+  // "No friends match": only for words that fit nobody at all (not the friends listed first either).
+  const searching = options.search.trim().replace(/^@/, '') !== '';
+  return {
+    short: false,
+    first,
+    others: everyoneElse.filter((friend) => options.picked.has(friend.id) || fitsSearch(friend, options.search)),
+    noMatch: searching && !friends.some((friend) => fitsSearch(friend, options.search)),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Times (always the phone's own clock)
 // ---------------------------------------------------------------------------
 

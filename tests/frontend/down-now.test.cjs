@@ -491,12 +491,41 @@ test('the map: you are down too → your ring is green; in ghost mode the row sa
   } finally { await unmount(noneTree); }
 });
 
-test('the map: zooming to fit everyone leaves room for the card at the bottom (also when Down now makes it taller)', async () => {
+test('the map: folded, the slim bar still says whether friends can see you and whether you are down', async () => {
+  const bar = (tree) => tree.root.find((node) => node.type === 'Pressable' && / options$/.test(node.props.accessibilityLabel ?? ''));
+  const { screen } = mapScreen(downNowMock({ mine: UNTIL }), { spots: [spot(ALICE), spot('bob')] });
+  let tree = await renderScreen(screen);
+  try {
+    await act(() => bar(tree).props.onPress());
+    assert.equal(bar(tree).props.accessibilityLabel, 'Show options');
+    // Each part stays in one piece (no-break spaces inside it), so a line only breaks at a "·" – never between 🟢
+    // and "You're down".
+    const line = bar(tree).findAllByType('Text')[0];
+    assert.equal(textOf(line), "👀\u00a0Friends\u00a0can\u00a0see\u00a0you · 🟢\u00a0You're\u00a0down");
+    // Screen readers get ordinary words.
+    assert.deepEqual(plain(bar(tree).props.accessibilityValue), { text: "👀 Friends can see you. 🟢 You're down" });
+    // The Down now row is in the open card only.
+    assert.equal(tree.root.findAllByType('DownNowRow').length, 0);
+    // Two lines at most (big text), never cut off in the middle of the card.
+    assert.equal(line.props.numberOfLines, 2);
+  } finally { await unmount(tree); }
+
+  // Hidden (ghost mode) but down: friends still see you're down in their list, so it says hidden *on the map*.
+  const ghost = mapScreen(downNowMock({ mine: UNTIL }), { sharing: false, spots: [spot('bob')] });
+  tree = await renderScreen(ghost.screen);
+  try {
+    await act(() => bar(tree).props.onPress());
+    assert.equal(textOf(bar(tree)).replace(/\u00a0/g, ' '), "🙈 Hidden on the map · 🟢 You're down");
+  } finally { await unmount(tree); }
+});
+
+test('the map: zooming to fit everyone leaves room for the card at the bottom, and follows it when it changes a lot', async () => {
   let answer;
   const locations = () => new Promise((resolve) => { answer = resolve; });
   const { screen, fits } = mapScreen(downNowMock(), { locations });
   const tree = await renderScreen(screen);
-  const card = tree.root.findAll((node) => node.type === 'SafeEdge' && node.props.edge === 'bottom')[0];
+  // The box at the bottom that holds the card (it slides when the card folds or opens).
+  const card = tree.root.find((node) => node.type === 'AnimatedView' && node.props.onLayout);
   const laidOut = (height) => act(async () => card.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 375, height } } }));
   const bottoms = () => fits.map(([, options]) => options.edgePadding.bottom);
   try {
@@ -506,18 +535,24 @@ test('the map: zooming to fit everyone leaves room for the card at the bottom (a
     await act(async () => answer([spot(ALICE), spot('bob')]));
     assert.deepEqual(bottoms(), [410]);
     assert.deepEqual(plain(fits[0][0]), [{ latitude: 43.65, longitude: -79.38 }, { latitude: 43.65, longitude: -79.38 }]);
+    // Our own zoom ending doesn't count as you moving the map.
+    await act(() => tree.root.findByType('MapView').props.onRegionChangeComplete({}, { isGesture: false }));
     // A small change (a line of text) doesn't move the map.
     await laidOut(345);
     assert.deepEqual(bottoms(), [410]);
-    // Down now's row came in after the first zoom: zoom once more for the taller card…
+    // Down now's row came in after the first zoom: zoom again for the taller card…
     await laidOut(450);
     assert.deepEqual(bottoms(), [410, 530]);
-    // …but only once, so the map never keeps jumping while you look around.
-    await laidOut(600);
-    assert.deepEqual(bottoms(), [410, 530]);
+    // …and again when the card folds down to a slim bar (the bubbles get the room).
+    await laidOut(110);
+    assert.deepEqual(bottoms(), [410, 530, 190]);
+    // Once you move the map yourself, it stays where you put it, whatever the card does.
+    await act(() => tree.root.findByType('MapView').props.onRegionChangeComplete({}, { isGesture: true }));
+    await laidOut(450);
+    assert.deepEqual(bottoms(), [410, 530, 190]);
   } finally { await unmount(tree); }
 
-  // A small card never leaves less room than before (260).
+  // Before the card has been measured, the zoom leaves as much room as it always did (260).
   const small = mapScreen(downNowMock({ available: false }), { spots: [spot('bob')] });
   const smallTree = await renderScreen(small.screen);
   try {
