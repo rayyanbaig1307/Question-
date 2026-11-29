@@ -9,9 +9,11 @@ import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useMe } from '@/lib/auth';
+import { useFriendsBirthdays } from '@/lib/birthdays';
 import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
 import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
 import { inviteFriends } from '@/lib/invite';
+import { useFriendsOnline, watchFriendsOnline } from '@/lib/online';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
 import { colors, font, space } from '@/theme';
@@ -27,6 +29,12 @@ export default function Friends() {
   const [results, setResults] = useState<{ query: string; people: Profile[] } | null>(null);
   // Down now 🟢: which friends are free to hang out right now (nothing at all until the server has it).
   const down = useDownNow(userId);
+  // See who's online 🟢: a green dot on friends who have Peekaboo open (nothing at all until the server has it).
+  const online = useFriendsOnline(userId);
+  // Friends' birthdays 🎂: a 🎂 next to friends whose birthday it is today (only friends who said yes; nothing at all
+  // until the server has it). Asked while this screen is on screen (`focused` is set by the focus effect below).
+  const [focused, setFocused] = useState(false);
+  const birthdays = useFriendsBirthdays(userId, focused);
 
   // Each load gets a number, so an answer that comes in after a newer one is already on screen is left out (it may
   // be from before a change).
@@ -51,7 +59,10 @@ export default function Friends() {
   useFocusEffect(
     useCallback(() => {
       loadLinks();
+      setFocused(true);
       const stopDown = listenForDownNow(userId);
+      // Who's online: asked now and every minute while this screen is open.
+      const stopOnline = watchFriendsOnline(userId);
       const channel = supabase
         .channel(`friends-screen-${userId}-${++friendsListener}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => {
@@ -60,7 +71,9 @@ export default function Friends() {
         })
         .subscribe();
       return () => {
+        setFocused(false);
         stopDown();
+        stopOnline();
         supabase.removeChannel(channel);
       };
     }, [loadLinks, userId]),
@@ -93,7 +106,8 @@ export default function Friends() {
       userId,
     );
 
-  // `withStatus`: show "🟢 Down now · 45m left" under a friend who is down (only in My friends).
+  // `withStatus`: show "🟢 Down now · 45m left" under a friend who is down (only in My friends). Friends who have
+  // Peekaboo open get the green dot on their picture (only accepted friends – the server never says it for others).
   const renderLink = (link: FriendLink, withStatus = false) => {
     const person = otherPerson(link, userId);
     if (!person) return null;
@@ -103,6 +117,8 @@ export default function Friends() {
         key={link.id}
         person={person}
         status={until ? downLabel(until) : undefined}
+        online={link.status === 'accepted' && online.get(person.id)?.online === true}
+        birthday={link.status === 'accepted' && birthdays.has(person.id)}
         right={<FriendButton person={person} relation={relationFrom(link, userId)} onChanged={loadLinks} small />}
       />
     );

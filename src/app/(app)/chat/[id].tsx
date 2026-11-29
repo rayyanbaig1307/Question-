@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
 } from 'react-native';
 import Animated, {
   FadeIn,
@@ -40,6 +41,7 @@ import { MicButton, VoiceBubble, type Recording } from '@/components/VoiceNote';
 import { RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { KeyboardSafeView } from '@/components/KeyboardSafeView';
 import { StoryAvatar } from '@/components/StoryAvatar';
+import { SwipeToReply, replyActionProps } from '@/components/SwipeToReply';
 import { useMe } from '@/lib/auth';
 import { friendChatKey, useChatBackground } from '@/lib/chatBackgrounds';
 import {
@@ -66,6 +68,8 @@ import { friendlyError } from '@/lib/errors';
 import { useMediaUrl } from '@/lib/media';
 import { ackSent, discard, getVisibleScope, inScope, onOutboxDone, retry, sendLater, setVisibleScope, useOutbox, type Job } from '@/lib/outbox';
 import { fetchRelation } from '@/lib/friends';
+import { useFriendsOnline } from '@/lib/online';
+import { HAPPY_BIRTHDAY_TEXT, SAY_HAPPY_BIRTHDAY, useFriendsBirthdays } from '@/lib/birthdays';
 import { fetchPeekASaves, type BrokenStreak, type PlusAllowances } from '@/lib/plusExtras';
 import { usePlus } from '@/lib/plus';
 import { fetchProfile } from '@/lib/profiles';
@@ -81,7 +85,9 @@ import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
 // A 1-on-1 chat with a friend. New messages pop in live.
 export default function ChatScreen() {
-  const { id: friendId } = useLocalSearchParams<{ id: string }>();
+  // `say: 'birthday'` (from "🎉 Say hi" in "Birthdays today" on the Chat page) types "Happy birthday! 🎂" in the box
+  // for you.
+  const { id: friendId, say } = useLocalSearchParams<{ id: string; say?: string }>();
   // While this chat is open, its own new messages don't also pop up as a notification banner.
   useOpenChat(`friend:${friendId}`);
   const { userId } = useMe();
@@ -116,6 +122,8 @@ export default function ChatScreen() {
   const [results, setResults] = useState<{ query: string; list: Message[] } | null>(null);
   const searchRequest = useRef(0);
   const listRef = useRef<FlatList<Message>>(null);
+  // The message box (swiping a message to reply puts the keyboard up in it).
+  const inputRef = useRef<TextInputInstance>(null);
   const [text, setText] = useState('');
   const draft = useRef('');
   const cleanedUp = useRef(false);
@@ -127,6 +135,20 @@ export default function ChatScreen() {
   // Screenshot this chat → your friend sees a notice. (Only while you're looking at it, not a peek on top of it.)
   const focused = useIsFocused();
   useScreenshotNotice(userId, friendId, 'chat', focused && areFriends);
+  // See who's online 🟢: "Online now" or "Active 5m ago" under their name (friends only; asked while this chat is on
+  // screen, and every minute then). Nothing at all until the server has it.
+  const presence = useFriendsOnline(userId, focused && areFriends).get(friendId) ?? null;
+  // Friends' birthdays 🎂: a 🎂 next to their name on their birthday (only if they said friends may know).
+  const birthday = useFriendsBirthdays(userId, focused && areFriends).has(friendId) && areFriends;
+  // "🎉 Say hi": typed in the box once when the chat opens (only if the box is empty). Not sent – you
+  // still tap send.
+  const typedBirthday = useRef(false);
+  useEffect(() => {
+    if (say !== SAY_HAPPY_BIRTHDAY || typedBirthday.current || draft.current.trim()) return;
+    typedBirthday.current = true;
+    draft.current = HAPPY_BIRTHDAY_TEXT;
+    setText(HAPPY_BIRTHDAY_TEXT);
+  }, [say]);
 
   const loadMessages = useCallback(async () => {
     try {
@@ -328,10 +350,24 @@ export default function ChatScreen() {
     }
   }
 
+  // Which messages can be replied to: the ones that have a hold menu (it has "↩ Reply"). Not screenshot notices, and
+  // theirs only once we know who they are. Swiping a message to the right uses the same rule.
+  function canReply(message: Message) {
+    return message.kind !== 'screenshot' && (message.sender_id === userId || friend !== null);
+  }
+
+  // Swipe a message to the right (or "Reply" for screen readers): the same as "↩ Reply" in the hold menu, and the
+  // keyboard comes up so you can type your answer straight away.
+  function replyBySwipe(message: Message) {
+    if (!canReply(message)) return;
+    setReplyTo(message);
+    inputRef.current?.focus();
+  }
+
   // Press and hold a message: save/unsave a peek, unsend your own, or report theirs.
   function openMenu(message: Message) {
-    // Screenshot notices can't be unsent or reported.
-    if (message.kind === 'screenshot') return;
+    // Screenshot notices can't be unsent or reported (and have no menu).
+    if (!canReply(message)) return;
     // A photo picked from Photos is kept for good: no Unsave (that would make it disappear).
     const saveOptions =
       message.kind !== 'snap' || isChatPhoto(message)
@@ -496,14 +532,31 @@ export default function ChatScreen() {
           friend ? (
             <Pressable style={styles.headerTitle} onPress={() => router.push(`/profile/${friend.id}`)}>
               <StoryAvatar person={friend} size={32} />
-              <View>
-                <Text style={styles.headerName} numberOfLines={1}>
-                  {name}
-                </Text>
+              {/* Can get narrower than its words: a long name ends in "…" (the 🎂 stays next to it), and so does a long
+                  "Active 5m ago · 🔥 3 dare streak" on a small phone – never under the ••• button. */}
+              <View style={styles.headerText}>
+                <View style={styles.headerNameRow}>
+                  <Text style={[styles.headerName, styles.headerNameText]} numberOfLines={1}>
+                    {name}
+                  </Text>
+                  {birthday ? (
+                    <Text style={styles.headerCake} accessibilityLabel="Birthday today">
+                      🎂
+                    </Text>
+                  ) : null}
+                </View>
                 {friendTyping ? (
                   <Text style={styles.headerTyping}>typing…</Text>
+                ) : presence && areFriends ? (
+                  // "Online now" (green) or "Active 5m ago", then the dare streak on the same line.
+                  <Text style={styles.headerStreak} numberOfLines={1}>
+                    <Text style={presence.online ? styles.headerOnline : styles.headerActive}>{presence.label}</Text>
+                    {streak > 0 ? ` · 🔥 ${streak} dare streak` : null}
+                  </Text>
                 ) : streak > 0 ? (
-                  <Text style={styles.headerStreak}>🔥 {streak} dare streak</Text>
+                  <Text style={styles.headerStreak} numberOfLines={1}>
+                    🔥 {streak} dare streak
+                  </Text>
                 ) : null}
               </View>
             </Pressable>
@@ -625,32 +678,37 @@ export default function ChatScreen() {
                 renderItem={({ item }) => {
                   const mine = item.sender_id === userId;
                   const replied = item.reply_to ? messages.find((m) => m.id === item.reply_to) : null;
+                  // ↩ Swipe it to the right to reply (only with a message box to reply in).
+                  const replyable = areFriends && canReply(item);
                   return (
-                    <View style={styles.messageBlock}>
-                      {replied ? (
+                    <SwipeToReply enabled={replyable} onReply={() => replyBySwipe(item)}>
+                      <View style={styles.messageBlock}>
+                        {replied ? (
+                          <View style={mine ? styles.right : styles.left}>
+                            <ReplyQuote
+                              name={replied.sender_id === userId ? 'You' : name}
+                              text={previewOf(replied)}
+                              mine={mine}
+                            />
+                          </View>
+                        ) : null}
+                        <MessageView
+                          message={item}
+                          me={userId}
+                          friendName={name}
+                          showStatus={item.id === myLatestId}
+                          dareActions={{ doDare, claimDare, confirmDare, dareBack: () => setDareOpen(true) }}
+                          onLongPress={() => {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                            openMenu(item);
+                          }}
+                          onReply={replyable ? () => replyBySwipe(item) : undefined}
+                        />
                         <View style={mine ? styles.right : styles.left}>
-                          <ReplyQuote
-                            name={replied.sender_id === userId ? 'You' : name}
-                            text={previewOf(replied)}
-                            mine={mine}
-                          />
+                          <ReactionChips reactions={reactions.get(item.id)} me={userId} onToggle={(emoji) => react(item, emoji)} />
                         </View>
-                      ) : null}
-                      <MessageView
-                        message={item}
-                        me={userId}
-                        friendName={name}
-                        showStatus={item.id === myLatestId}
-                        dareActions={{ doDare, claimDare, confirmDare, dareBack: () => setDareOpen(true) }}
-                        onLongPress={() => {
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                          openMenu(item);
-                        }}
-                      />
-                      <View style={mine ? styles.right : styles.left}>
-                        <ReactionChips reactions={reactions.get(item.id)} me={userId} onToggle={(emoji) => react(item, emoji)} />
                       </View>
-                    </View>
+                    </SwipeToReply>
                   );
                 }}
               />
@@ -682,6 +740,7 @@ export default function ChatScreen() {
                 />
                 <View style={styles.field}>
                   <TextInput
+                    ref={inputRef}
                     value={text}
                     onChangeText={(value) => {
                       draft.current = value;
@@ -781,15 +840,18 @@ type DareActions = {
   dareBack: () => void;
 };
 
-function MessageView({ message, me, friendName, showStatus, onLongPress, dareActions }: {
+function MessageView({ message, me, friendName, showStatus, onLongPress, onReply, dareActions }: {
   dareActions: DareActions;
   message: Message;
   me: string;
   friendName: string;
   showStatus: boolean;
   onLongPress: () => void;
+  // Screen readers get a "Reply" action on the bubble (others swipe it to the right). Left out: can't reply.
+  onReply?: () => void;
 }) {
   const mine = message.sender_id === me;
+  const reply = replyActionProps(onReply);
   const ink = useChatInk();
   const time = timeAgo(message.created_at);
   const statusLine = (show: boolean) =>
@@ -811,7 +873,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
   if (message.kind === 'reaction') {
     return (
       <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
-        <Pressable onLongPress={onLongPress} style={[styles.reaction, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
+        <Pressable {...reply} onLongPress={onLongPress} style={[styles.reaction, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
           {message.story ? <StoryThumb story={message.story} /> : null}
           <Text style={styles.reactionEmoji}>{message.body}</Text>
           <Text style={[styles.reactionText, mine && styles.bubbleTextMine]}>
@@ -830,7 +892,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
     const who = friendName || 'they';
     return (
       <View style={[styles.bubbleWrap, styles.dareWrap, mine ? styles.right : styles.left]}>
-        <Pressable onLongPress={onLongPress} style={[styles.dareCard, state === 'done' && styles.dareCardDone]}>
+        <Pressable {...reply} onLongPress={onLongPress} style={[styles.dareCard, state === 'done' && styles.dareCardDone]}>
           <Text style={[styles.dareLabel, state === 'done' && styles.dareLabelDone]}>
             {state === 'done' ? '✅ DARE COMPLETED' : `🎯 ${mine ? `YOU DARED ${(friendName || 'them').toUpperCase()}` : 'YOU GOT DARED'}`}
           </Text>
@@ -878,7 +940,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
   if (message.kind === 'sticker' && message.sticker && isKnownSticker(message.sticker)) {
     return (
       <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
-        <Pressable onLongPress={onLongPress}>
+        <Pressable {...reply} onLongPress={onLongPress}>
           <ChatSticker id={message.sticker} />
         </Pressable>
         <View style={styles.metaRow}>
@@ -891,7 +953,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
 
   if (message.kind === 'voice') {
     return (
-      <Pressable onLongPress={onLongPress} style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
+      <Pressable {...reply} onLongPress={onLongPress} style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
         <VoiceBubble path={message.media_path} durationMs={message.audio_ms ?? 0} waveform={message.waveform} mine={mine} />
         <View style={styles.metaRow}>
           <Text style={[styles.time, ink]}>{time}</Text>
@@ -928,6 +990,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
     return (
       <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
         <Pressable
+          {...reply}
           onPress={tappable ? () => router.push(peekRoute(message)) : undefined}
           onLongPress={onLongPress}
           accessibilityRole={tappable ? 'button' : undefined}
@@ -953,7 +1016,7 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, dareAct
 
   return (
     <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
-      <Pressable onLongPress={onLongPress} style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
+      <Pressable {...reply} onLongPress={onLongPress} style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
         <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{message.body}</Text>
       </Pressable>
       <View style={styles.metaRow}>
@@ -1197,6 +1260,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
   },
+  headerOnline: {
+    color: colors.greenText,
+  },
+  headerActive: {
+    color: colors.textMuted,
+    fontWeight: '700',
+  },
   fill: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -1221,11 +1291,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    maxWidth: 240,
+    // Never wider than the middle of the top bar (on a small phone that's less than 200 points), so the picture
+    // never covers the back button and the words never run under the ••• button.
+    maxWidth: '100%',
+    flexShrink: 1,
+  },
+  headerText: {
+    flexShrink: 1,
+    minWidth: 0,
   },
   headerName: {
     ...font.body,
     fontWeight: '800',
+  },
+  headerNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  headerNameText: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  headerCake: {
+    fontSize: 15,
   },
   notice: {
     alignSelf: 'center',

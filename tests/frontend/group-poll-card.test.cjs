@@ -149,3 +149,20 @@ test('holding: no option has its own long press unless the chat gives one (then 
     assert.deepEqual(held.calls.votes, []);
   } finally { await unmount(held.tree); }
 });
+
+test('screen readers: the question has a "Reply" action (when the chat gives one); the options are still their own buttons', async () => {
+  const replies = [];
+  const { tree } = await renderCard({ onReply: () => replies.push('reply') });
+  try {
+    const question = tree.root.findAllByType('Text').find((node) => textOf(node) === 'Where should we eat?');
+    assert.deepEqual(JSON.parse(JSON.stringify(question.props.accessibilityActions)), [{ name: 'reply', label: 'Reply' }]);
+    question.props.onAccessibilityAction({ nativeEvent: { actionName: 'reply' } });
+    assert.deepEqual(replies, ['reply']);
+    assert.equal(rows(tree).length, 3);
+  } finally { await unmount(tree); }
+  const plain = await renderCard();
+  try {
+    const question = plain.tree.root.findAllByType('Text').find((node) => textOf(node) === 'Where should we eat?');
+    assert.equal(question.props.accessibilityActions, undefined, 'nothing without onReply');
+  } finally { await unmount(plain.tree); }
+});

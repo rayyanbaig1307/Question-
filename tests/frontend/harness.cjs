@@ -204,6 +204,16 @@ function host(name) {
   };
 }
 
+// Stand-ins for react-native-gesture-handler and react-native-worklets: a pan gesture is just the settings and
+// callbacks it was given (GestureDetector shows them as its `gesture` prop), so a test can call onUpdate /
+// onDeactivate / onFinalize itself as if a finger moved. scheduleOnRN runs the function at once.
+function gestureStandIn() {
+  return { GestureDetector: host('GestureDetector'), usePanGesture: (config) => config, useTapGesture: (config) => config };
+}
+function workletsStandIn() {
+  return { scheduleOnRN: (callback, ...args) => callback(...args) };
+}
+
 // A still stand-in for react-native-reanimated (the friend map's card slides when it folds): shared values keep what
 // they're set to, animated styles are worked out each drawing, nothing moves, and a layout animation is just a note
 // of its name and length. Tests that need more pass their own.
@@ -226,10 +236,14 @@ function reanimatedStandIn() {
 // test can run them by hand (timer number n is calls.timers[n - 1]; a timer the screen stopped again is in
 // calls.clearedTimers).
 let pendingBubble = null;
+// ↩ Swipe to reply (src/components/SwipeToReply.tsx) is the real one too, with the gesture stand-ins above: a test
+// finds a message's GestureDetector and calls its gesture's callbacks.
+let swipeToReply = null;
+const SHARED_REAL = ['src/components/chat/PendingBubble.tsx', 'src/components/SwipeToReply.tsx'];
 
 function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
   const calls = { alerts: [], toasts: [], routes: [], keyboardDismissed: 0, timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
-  const componentNames = ['Avatar', 'Button', 'DareRulesSheet', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar'];
+  const componentNames = ['Avatar', 'Button', 'DareRulesSheet', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar', 'OnlineDot'];
   const modules = {
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
@@ -254,7 +268,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     'react-native-reanimated': reanimatedStandIn(),
     '@expo/vector-icons/Ionicons': host('Ionicons'),
     'expo-haptics': { notificationAsync: async () => {}, impactAsync: async () => {}, selectionAsync: async () => {}, NotificationFeedbackType: { Success: 'success' }, ImpactFeedbackStyle: { Light: 'light' } },
-    'expo-router': { router: Object.fromEntries(['back', 'push', 'replace', 'dismissTo'].map(name => [name, (...args) => calls.routes.push([name, ...args])])), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }) },
+    'expo-router': { router: Object.fromEntries(['back', 'push', 'replace', 'dismissTo'].map(name => [name, (...args) => calls.routes.push([name, ...args])])), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }), useIsFocused: () => true },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) },
     '@/theme': { colors: {}, font: {}, radius: {}, space: {} },
     '@/components/Overlays': { useOverlays: () => ({ showToast: (...args) => calls.toasts.push(args) }) },
@@ -312,6 +326,35 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       serverHasNoDownNow: () => false,
     },
     '@/components/DownNow': { DownNowRow: host('DownNowRow'), DownNowButton: host('DownNowButton') },
+    // See who's online 🟢: the server doesn't have it (no dots, no "Online now", no switch in Settings), unless a test
+    // says so (tests/frontend/online.test.cjs).
+    '@/lib/online': {
+      useFriendsOnline: () => new Map(),
+      watchFriendsOnline: () => () => {},
+      refreshFriendsOnline: async () => {},
+      useOnlinePings() {},
+      fetchShowOnline: async () => null,
+      setShowOnline: async (_me, show) => show,
+    },
+    // Friends' birthdays 🎂: the server doesn't have it (no 🎂, no card, no switch in Settings), unless a test says so
+    // (tests/frontend/birthdays.test.cjs). The Chat page's two birthday parts are stand-ins unless a test loads them.
+    '@/lib/birthdays': {
+      HAPPY_BIRTHDAY_TEXT: 'Happy birthday! 🎂',
+      SAY_HAPPY_BIRTHDAY: 'birthday',
+      localDay: () => '2026-11-29',
+      useLocalDay: () => '2026-11-29',
+      useFriendsBirthdays: () => new Set(),
+      refreshFriendsBirthdays: async () => {},
+      useBirthdaySharing: () => null,
+      refreshBirthdaySharing: async () => {},
+      fetchBirthdaySharing: async () => null,
+      setBirthdaySharing: async (_me, on) => on,
+    },
+    '@/components/home/BirthdayCards': { BirthdayAskCard: host('BirthdayAskCard'), BirthdaysToday: host('BirthdaysToday') },
+    // The one-time "friends can now see when you're on Peekaboo" card: a stand-in on the Chat page, and nothing to tell
+    // (the server doesn't have it), unless a test says so.
+    '@/lib/onlineNotice': { needsOnlineNotice: async () => false, markOnlineNoticeSeen() {} },
+    '@/components/home/OnlineNoticeCard': { OnlineNoticeCard: host('OnlineNoticeCard') },
     // Pull up 📍: the server doesn't have it (hidden everywhere), unless a test says so (tests/frontend/pull-up.test.cjs).
     '@/lib/pullUp': {
       PULL_UP_MAX_FRIENDS: 12, PULL_UP_NOTE_MAX: 100, PULL_UP_PLACE_MAX: 60, PULL_UPS_PER_DAY: 10, PULL_UP_PEOPLE_PER_DAY: 60, PULL_UP_HOURS: 6,
@@ -509,12 +552,21 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
   for (const name of componentNames) modules[`@/components/${name === 'VideoClip' ? 'VideoClipSafe' : name}`] = { [name]: host(name) };
   // The "Sending…" bubble is the real one (it has no imports but React Native and the theme).
   // (An older revision without it – QA_ORIGINAL=1 – simply doesn't get it.)
-  if (relative !== 'src/components/chat/PendingBubble.tsx') {
+  if (!SHARED_REAL.includes(relative)) {
     try {
       pendingBubble = pendingBubble ?? loadScreen('src/components/chat/PendingBubble.tsx').exports;
       modules['@/components/chat/PendingBubble'] = pendingBubble;
     } catch {
       pendingBubble = null;
+    }
+    try {
+      swipeToReply = swipeToReply ?? loadScreen('src/components/SwipeToReply.tsx', {
+        'react-native-gesture-handler': gestureStandIn(),
+        'react-native-worklets': workletsStandIn(),
+      }).exports;
+      modules['@/components/SwipeToReply'] = swipeToReply;
+    } catch {
+      swipeToReply = null;
     }
   }
   Object.assign(modules, overrides);
@@ -548,5 +600,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn };
+module.exports = { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn };
 

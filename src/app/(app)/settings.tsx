@@ -10,6 +10,7 @@ import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
 import { fetchMyBirthday } from '@/lib/birthday';
+import { fetchBirthdaySharing, setBirthdaySharing } from '@/lib/birthdays';
 import { friendlyError } from '@/lib/errors';
 import { fetchShowInProfileViews, setShowInProfileViews } from '@/lib/insights';
 import { inviteFriends } from '@/lib/invite';
@@ -19,6 +20,8 @@ import { liveMaybeAvailable } from '@/lib/liveAccess';
 import { setLocationSharing } from '@/lib/location';
 import { ALL_ON, fetchNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
 import { scheduleDropNotifications } from '@/lib/notifications';
+import { fetchShowOnline, setShowOnline } from '@/lib/online';
+import { markOnlineNoticeSeen } from '@/lib/onlineNotice';
 import { usePlans } from '@/lib/plans';
 import { openManageSubscription, usePlus, useStorePlus } from '@/lib/plus';
 import { usePullUps } from '@/lib/pullUp';
@@ -61,6 +64,13 @@ export default function Settings() {
   const [birthday, setBirthday] = useState<string | null | undefined>(undefined);
   // "Show me in Profile views" (null while loading, or if it can't be loaded yet).
   const [showInViews, setShowInViews] = useState<boolean | null>(null);
+  // "Show when I'm online" (null while loading, or before the server has it – then the switch isn't shown).
+  const [showOnline, setShowOnlineSwitch] = useState<boolean | null>(null);
+  const onlineRequest = useRef(0);
+  // "Let friends know when it's my birthday" (null while loading, or before the server has it – then the switch isn't
+  // shown). Off unless you turn it on.
+  const [shareBirthday, setShareBirthdaySwitch] = useState<boolean | null>(null);
+  const birthdayRequest = useRef(0);
   const profileWrites = useRef(Promise.resolve());
   const latestProfile = useRef(profile);
   const locationRequest = useRef(0);
@@ -107,6 +117,56 @@ export default function Settings() {
   useEffect(() => {
     fetchShowInProfileViews(userId).then((on) => active.current && setShowInViews(on));
   }, [userId]);
+
+  useEffect(() => {
+    fetchShowOnline().then((on) => active.current && setShowOnlineSwitch(on));
+  }, [userId]);
+
+  useEffect(() => {
+    fetchBirthdaySharing().then((status) => active.current && setShareBirthdaySwitch(status ? status.sharing : null));
+  }, [userId]);
+
+  // Saved straight away. If you flick it twice quickly, only the last answer is shown. With no birthday saved yet
+  // there's nothing friends could ever see, so turning it on asks you to add your birthday first instead.
+  async function changeShareBirthday(on: boolean) {
+    if (on && birthday === null) {
+      Alert.alert('Add your birthday first 🎂', 'Then, on your birthday, your friends see 🎂 next to your name.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Add birthday', onPress: () => router.push('/birthday') },
+      ]);
+      return;
+    }
+    const before = shareBirthday;
+    const request = ++birthdayRequest.current;
+    setShareBirthdaySwitch(on);
+    try {
+      await setBirthdaySharing(userId, on);
+      if (!active.current || request !== birthdayRequest.current) return;
+      showToast(on ? '🎂 On your birthday, your friends see 🎂 next to your name' : '🙈 Your birthday stays hidden');
+    } catch (error) {
+      if (!active.current || request !== birthdayRequest.current) return;
+      setShareBirthdaySwitch(before);
+      Alert.alert('Could not save', friendlyError(error));
+    }
+  }
+
+  // Saved straight away. If you flick it twice quickly, only the last answer is shown.
+  async function changeShowOnline(on: boolean) {
+    const before = showOnline;
+    const request = ++onlineRequest.current;
+    setShowOnlineSwitch(on);
+    try {
+      await setShowOnline(userId, on);
+      // You've seen the switch: the Chat page's one-time "friends can now see…" card isn't needed any more.
+      markOnlineNoticeSeen(userId);
+      if (!active.current || request !== onlineRequest.current) return;
+      showToast(on ? "🟢 Friends can see when you're online" : "🙈 You're hidden – and you won't see who's online");
+    } catch (error) {
+      if (!active.current || request !== onlineRequest.current) return;
+      setShowOnlineSwitch(before);
+      Alert.alert('Could not save', friendlyError(error));
+    }
+  }
 
   async function changeShowInViews(on: boolean) {
     const before = showInViews;
@@ -337,6 +397,41 @@ export default function Settings() {
               }
             />
           ) : null}
+          {showOnline !== null ? (
+            <Row
+              icon="radio-button-on"
+              color={colors.green}
+              title="Show when I'm online"
+              subtitle="Friends see a green dot on your picture when you're on Peekaboo. Turn it off and you won't see theirs either."
+              right={
+                <Switch
+                  value={showOnline}
+                  onValueChange={changeShowOnline}
+                  trackColor={{ true: colors.green, false: colors.border }}
+                  thumbColor={colors.white}
+                />
+              }
+            />
+          ) : null}
+          {shareBirthday !== null ? (
+            <Row
+              icon="gift"
+              color={colors.pink}
+              title="Let friends know when it's my birthday"
+              subtitle={
+                "On your birthday, your friends see 🎂 next to your name. They never see the year or your age." +
+                (birthday === null ? ' Add your birthday first (Account → Birthday).' : '')
+              }
+              right={
+                <Switch
+                  value={shareBirthday}
+                  onValueChange={changeShareBirthday}
+                  trackColor={{ true: colors.pink, false: colors.border }}
+                  thumbColor={colors.white}
+                />
+              }
+            />
+          ) : null}
           <Row icon="map" color={colors.green} title="Friend map" onPress={() => router.push('/map')} />
           <Row
             icon="hand-left"
@@ -490,8 +585,10 @@ export default function Settings() {
               birthday === undefined
                 ? undefined
                 : birthday
-                  ? `🎂 ${formatBirthday(birthday)} · only you see this`
-                  : 'Add your birthday – only you see it'
+                  ? shareBirthday
+                    ? `🎂 ${formatBirthday(birthday)} · friends only see 🎂 on the day`
+                    : `🎂 ${formatBirthday(birthday)} · only you see this`
+                  : 'Add your birthday – only you see the date'
             }
             onPress={birthday === null ? () => router.push('/birthday') : undefined}
           />

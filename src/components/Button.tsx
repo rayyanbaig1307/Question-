@@ -17,6 +17,8 @@ type Props = {
   disabled?: boolean;
   small?: boolean;
   style?: StyleProp<ViewStyle>;
+  // What a screen reader says, when the title alone isn't enough (e.g. two "Say hi" buttons: "…to Bob", "…to Cara").
+  accessibilityLabel?: string;
 };
 
 const backgrounds: Record<Variant, string> = {
@@ -36,13 +38,14 @@ const textColors: Record<Variant, string> = {
 };
 
 // A big, friendly, rounded button that bounces when you tap it.
-export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, small, style }: Props) {
+export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, small, style, accessibilityLabel }: Props) {
   const inactive = disabled || loading;
   const textColor = textColors[variant];
 
   return (
     <Bouncy
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       disabled={inactive}
       pressScale={0.95}
       onPress={() => {

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const ts = require('typescript');
-const { loadScreen, renderScreen, act, button, unmount, host, textOf, readSource, outboxStore } = require('./harness.cjs');
+const { React, renderer, loadScreen, renderScreen, act, button, unmount, host, textOf, readSource, outboxStore } = require('./harness.cjs');
 
 const message = (changes = {}) => ({ id: 'message1', group_id: 'squad', sender_id: 'bob', kind: 'text', body: 'Hello group 👋', media_path: null, poster_path: null, overlay_path: null, media_type: null, created_at: '2026-11-04T12:00:00Z', ...changes });
 // The app's real "does this proof count?" rule from src/lib/groupChat.ts (the rest of that file is mocked below).
@@ -1729,5 +1729,119 @@ test('polls: with polls on, the group ••• menu still ends with Leave group
     await act(() => tree.root.findByType('ScreenHeader').props.right.props.onPress());
     const labels = calls.options.at(-1).options.map(option => option.label);
     assert.deepEqual(plain(labels.slice(-2)), ['🚪 Leave group', '🗑️ Delete group']);
+  } finally { await unmount(tree); }
+});
+
+// ---------------------------------------------------------------------------
+// ↩ Swipe a message to the right to reply (the real src/components/SwipeToReply.tsx; the finger is played by calling
+// its gesture's callbacks, see tests/frontend/swipe-to-reply.test.cjs).
+// ---------------------------------------------------------------------------
+// Draws the chat with a message box that counts how often the keyboard was put up in it.
+async function renderWithKeyboard(screen) {
+  const keyboard = { focused: 0 };
+  let tree;
+  await renderer.act(async () => {
+    tree = renderer.create(React.createElement(screen.Component), {
+      createNodeMock: (element) => (element.type === 'TextInput' ? { focus: () => { keyboard.focused += 1; } } : null),
+    });
+  });
+  return { tree, keyboard };
+}
+const swipeRows = (tree, screen) => tree.root.findAllByType(screen.modules['@/components/SwipeToReply'].SwipeToReply);
+// Drags row number `index` (newest first) `dx` points to the right (a negative dx: to the left) and lets go.
+async function swipe(tree, screen, index, dx) {
+  const gesture = swipeRows(tree, screen)[index].findByType('GestureDetector').props.gesture;
+  await act(() => {
+    gesture.onUpdate({ translationX: dx, translationY: 0, velocityX: 0, velocityY: 0 });
+    gesture.onDeactivate({ translationX: dx, translationY: 0, velocityX: 0, velocityY: 0, canceled: false });
+    gesture.onFinalize({ canceled: false });
+  });
+}
+const replyBar = tree => texts(tree).find(text => text.startsWith('↩ Replying to'));
+
+test('↩ group: swiping a message to the right replies to it, puts the keyboard up, and the reply goes with the text', async () => {
+  const { screen, calls } = fixture();
+  const { tree, keyboard } = await renderWithKeyboard(screen);
+  try {
+    assert.equal(replyBar(tree), undefined);
+    await swipe(tree, screen, 0, 80);
+    assert.equal(replyBar(tree), '↩ Replying to bob');
+    assert.equal(keyboard.focused, 1, 'the keyboard comes up in the message box');
+    await act(() => tree.root.findByType('TextInput').props.onChangeText('swiped 👋'));
+    await act(() => sendButton(tree).props.onPress());
+    assert.deepEqual(plain(calls.sent[0]), ['squad', 'swiped 👋', 'message1']);
+  } finally { await unmount(tree); }
+});
+
+test('↩ group: a short swipe, or a swipe to the left, does not reply', async () => {
+  const { screen } = fixture();
+  const { tree, keyboard } = await renderWithKeyboard(screen);
+  try {
+    await swipe(tree, screen, 0, 45);
+    assert.equal(replyBar(tree), undefined, 'short of the reply point');
+    await swipe(tree, screen, 0, -120);
+    assert.equal(replyBar(tree), undefined, 'to the left');
+    assert.equal(keyboard.focused, 0);
+  } finally { await unmount(tree); }
+});
+
+test('↩ group: your own messages and polls swipe too; a Guess Who is not a message, so it does not', async () => {
+  const { screen } = fixture({
+    pollVotes: new Map(),
+    messages: [
+      message({ id: 'mine1', sender_id: 'alice', body: 'on my way', created_at: '2026-11-04T12:10:00Z' }),
+      pollMessage({ created_at: '2026-11-04T12:05:00Z' }),
+      message(),
+    ],
+    guesses: feed(guessPost({ created_at: '2026-11-04T12:07:00Z' })),
+  });
+  const { tree } = await renderWithKeyboard(screen);
+  try {
+    // 4 rows in the chat (3 messages and the Guess Who), only the 3 messages can be swiped.
+    assert.equal(swipeRows(tree, screen).length, 3);
+    assert.equal(guessCards(tree).length, 1);
+    for (const card of guessCards(tree)) {
+      let parent = card.parent;
+      while (parent) { assert.notEqual(parent.type, screen.modules['@/components/SwipeToReply'].SwipeToReply); parent = parent.parent; }
+    }
+    await swipe(tree, screen, 0, 90);
+    assert.equal(replyBar(tree), '↩ Replying to yourself');
+    await swipe(tree, screen, 1, 90);
+    assert.equal(replyBar(tree), '↩ Replying to bob');
+    assert.ok(texts(tree).includes('📊 Where should we eat?'), 'the reply bar shows the poll');
+  } finally { await unmount(tree); }
+});
+
+test('↩ group: a poll puts its "Reply" action on the question (its bubble is not one stop for screen readers)', async () => {
+  const { screen } = fixture({ messages: [pollMessage()], pollVotes: new Map() });
+  const { tree, keyboard } = await renderWithKeyboard(screen);
+  await act(async () => { await flush(); });
+  try {
+    const card = pollCard(tree);
+    assert.ok(card, 'the poll card is there');
+    // The bubble around the card can't be reached, so it has no action of its own…
+    let around = card.parent;
+    while (around && !(around.type === 'Pressable' && around.props.onLongPress)) around = around.parent;
+    assert.equal(around.props.accessible, false);
+    assert.equal(around.props.accessibilityActions, undefined);
+    // …the card gets it, for its question.
+    assert.equal(typeof card.props.onReply, 'function');
+    await act(() => card.props.onReply());
+    assert.equal(replyBar(tree), '↩ Replying to bob');
+    assert.equal(keyboard.focused, 1);
+  } finally { await unmount(tree); }
+});
+
+test('↩ group: screen readers get a "Reply" action on the bubble, and the hold menu still has "↩ Reply"', async () => {
+  const { screen } = fixture();
+  const { tree, keyboard } = await renderWithKeyboard(screen);
+  try {
+    const bubble = tree.root.findAllByType('Pressable').find(node => node.props.onLongPress);
+    assert.deepEqual(plain(bubble.props.accessibilityActions), [{ name: 'reply', label: 'Reply' }]);
+    await act(() => bubble.props.onAccessibilityAction({ nativeEvent: { actionName: 'reply' } }));
+    assert.equal(replyBar(tree), '↩ Replying to bob');
+    assert.equal(keyboard.focused, 1);
+    await act(() => messageMenu(tree));
+    assert.ok(tree.root.findByType('MessageActions').props.actions.some(action => action.label === '↩ Reply'));
   } finally { await unmount(tree); }
 });

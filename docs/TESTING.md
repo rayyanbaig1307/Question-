@@ -2097,3 +2097,190 @@ Things the phones can't easily show, so the automated tests check them instead:
   makes a poll or votes again (`tests/database/group-polls.test.mjs`).
 - The migration works on the live database as it is now, without the other new features
   (`tests/database/group-polls.test.mjs`).
+
+## Step 80 – Swipe right to reply ↩ (29 Nov)
+
+No database change. Only with the update that has it (not published yet – after the owner says so, it goes to
+`testing` first). Use two phones, A and B, that are friends and in a group chat "Squad" together. Send a few texts
+both ways first, plus a peek, a voice note and a sticker. In Squad, also send a photo, a poll and a dare.
+
+1. **Their message**: on A, open the chat with B. Put your finger on one of B's texts and drag it to the right → the
+   bubble follows your finger a little and a small **↩** in a circle fades in on the left. Keep going → a light tick
+   (buzz). Let go → the bubble springs back, the bar "↩ Replying to B" with B's message shows above the box, and the
+   keyboard comes up. Type "yes!" and send → your message shows B's text quoted above it, like a reply from the hold
+   menu.
+2. **Your own message**: drag one of your own texts to the right → "↩ Replying to yourself". Tap the **✕** on the bar
+   → the reply is cancelled.
+3. **Not far enough**: drag a message a little to the right and let go before the tick → it springs back and nothing
+   happens (no bar, no keyboard).
+4. **Left does nothing**: drag a message to the left → it doesn't move.
+5. **Pull hard**: drag a message far to the right → it stops after a short way (it never slides off the screen), and
+   springs back when you let go.
+6. **Scrolling still works**: scroll the chat up and down with your thumb on the messages, also a bit slanted →
+   it scrolls as before and the messages never jerk sideways.
+7. **Holding still works**: press and hold a message → the menu opens as before, with **↩ Reply** in it.
+8. **Taps still work**: tap a new peek → it opens; tap a voice note → it plays; tap a sticker or a reaction chip →
+   the same as before. On a dare card, **Do it · send proof** and **Already did it? Tap ✅** still work.
+9. **Kinds of messages**: a peek, a voice note, a sticker and a dare card each swipe to reply too. The "📸 … took a
+   screenshot" line doesn't move.
+10. **Group chat**: in Squad, do checks 1–8 again: B's message → "↩ Replying to B", yours → "↩ Replying to
+    yourself". A photo (tap → it still opens big), a voice note, the poll (tap an option → it still votes; swipe it →
+    "↩ Replying to …" with "📊 …"), the dare (**Do it · post proof** still works) and the Legit / Cap buttons. A Guess
+    Who card doesn't move, and its guess buttons still work.
+11. **Going back**: on an iPhone, swipe in from the very left edge of the screen → you go back to the Chat page as
+    before (it doesn't start a reply). On Android with swipe navigation, swipe in from the left edge → back as before.
+12. **Looks**: with a chat background (Peekaboo+ ⭐, chat **•••** → 🎨), in the Light theme and in Dark, the ↩ circle is
+    easy to see while you drag, and it turns **pink** (with a white ↩) at the tick – let go then to reply. Drag your
+    own message (on the right): it slides toward the right edge and the ↩ shows on the far left – check that this
+    feels OK (the reviewers left it as it is, like WhatsApp; tell the developer if it looks wrong).
+13. **Not friends**: in a chat with someone who isn't your friend any more ("You need to be friends to chat."),
+    messages don't move when you drag them.
+14. **VoiceOver** (an iPhone, if you can): Settings → Accessibility → VoiceOver on. In the chat, tap a message once,
+    then swipe down (or up) → "Reply" → double-tap → the reply bar shows and the keyboard comes up. Pressing and
+    holding a message still has **↩ Reply**. On Android with TalkBack, the message's actions (swipe up then right, or
+    a three-finger tap) list **Reply**. In Squad, a **poll**: tap its question once → swipe down → "Reply" (the options
+    are still read one by one, and still vote). Turn it off again.
+
+Things the phones can't easily show, so the automated tests check them instead:
+- Only a drag to the right past the reply point replies: a short one, one to the left, one the phone stopped, or one
+  that came back before letting go never does, and the tick comes once each time you pass it
+  (`tests/frontend/swipe-to-reply.test.cjs`).
+- Both chats reply to the swiped message, put the keyboard up, send the reply with the text, and only let you swipe
+  the messages the hold menu lets you reply to (`tests/frontend/chat.test.cjs`, `tests/frontend/group-chat.test.cjs`).
+
+## Step 81 – See who's online 🟢 (29 Nov)
+
+Only after the owner has OK'd and applied `20270108000000_online.sql`, and with the update that has it (not
+published yet – it goes to `testing` first). Before the database change, the new update shows nothing new at all: no
+green dots, nothing under names in chats, and no "Show when I'm online" switch in Settings – check that too if you can.
+
+Use two phones that are friends (A and B), plus a third account C that is NOT a friend of A.
+
+1. **The dot in the Chat list**: open Peekaboo on A and leave it open. On B, swipe to the Chat page → A's picture has a
+   small green dot on its bottom-right edge (with a dark ring round it, so it looks cut into the picture). Friends who
+   haven't had Peekaboo open in the last 3 minutes have no dot.
+2. **My friends**: on B, open Settings (profile → ⚙️) → **My friends** → A's picture has the green dot there too.
+   Friend requests and "Waiting for them" never have one.
+3. **In the chat**: on B, open the chat with A → under A's name at the top it says **Online now** in green. If you
+   two have a dare streak, it's on the same line ("Online now · 🔥 3 dare streak"). When A is typing, it says
+   "typing…" instead, as before.
+4. **Going away**: on A, close Peekaboo (or go to the home screen). Keep B's chat with A open → within about 4
+   minutes "Online now" turns into a grey **Active 3m ago**, and it keeps counting ("Active 4m ago"…) while you look.
+   The green dot in B's Chat list goes too. After an hour, nothing shows under A's name at all.
+5. **Coming back**: open Peekaboo on A again → within about a minute B sees "Online now" and the dot again (B's
+   screen asks every minute; pull down the Chat list to see it at once).
+6. **Group chats**: open a group chat with A in it → nothing about who's online (no change).
+7. **Strangers never see it**: on C, look at the Chat page and My friends → no dot for A (C isn't A's friend). Then
+   the request case: on A, turn on Settings → **Private account**. On C, find A and tap **Add** → "Requested". C still
+   sees no dot for A. On A, decline C's request and turn **Private account** off again.
+8. **The switch**: on A, Settings → **Privacy & safety** → **Show when I'm online** is on, with the line "Friends see
+   a green dot on your picture when you're on Peekaboo. Turn it off and you won't see theirs either." Turn it off →
+   "🙈 You're hidden – and you won't see who's online". Now, with Peekaboo open on both phones:
+   - on B, A has no dot and nothing under the name in the chat (within about a minute);
+   - on A, B has no dot either, and B's chat shows nothing under the name – fair both ways.
+   Turn it back on → "🟢 Friends can see when you're online", and within about a minute both phones show the dots
+   again (on B, pull down the Chat list: A's dot is back straight away – A's phone says "I'm here" as soon as the
+   switch goes back on).
+9. **Ghost mode is separate**: on A, open the friend map → **Hide me**. On B, A still has the green dot (ghost mode only
+   hides you on the map). Then on A, turn **Show when I'm online** off: A's map setting doesn't change. Put both back.
+10. **Blocking**: on B, block A (A's profile → **•••** → Block) → B sees nothing about A any more, and A sees nothing
+    about B. Unblock and add each other again afterwards.
+11. **Looks**: in the Light theme, with a Peekaboo+ theme and with a story ring on the picture, the dot is easy to see
+    and sits on the edge of the picture (not hiding the face). With a bigger text size (phone settings), "Online now"
+    and the streak stay on one line (cut off with "…" if they don't fit).
+12. **Screen readers** (if you can): with VoiceOver or TalkBack on, a chat row with the dot reads "… Online now …",
+    and in My friends "Open @… . Online now". A pinned chat with the dot still says "Pinned" (a muted one "Muted").
+13. **Small phone** (an iPhone SE, or the smallest Android you have), in B's chat with A while you two have a dare
+    streak: "Active 5m ago · 🔥 3 dare streak" stays between A's picture and the **•••** button – cut off with "…" if
+    it doesn't fit, never under the button – and A's picture never covers the back button.
+14. **The one-time card**: the first time each account opens the Chat page after the update (once the database change
+    is live), a card at the top says "🟢 New: friends can see when you're on Peekaboo" with **Got it** and **Turn it
+    off**. **Got it** → the card goes and the switch stays on. On a second account: **Turn it off** → "🙈 You're hidden
+    – and you won't see who's online", and in Settings the switch is off. Close and reopen Peekaboo → the card never
+    comes back on that phone. If you already changed the switch in Settings, the card never shows.
+15. **Control Center doesn't blink**: with B's chat with A open, on A pull down Control Center (or Notification
+    Center) for a second and let it go, a few times over 5 minutes → B keeps showing **Online now** the whole time.
+16. **A wrong clock**: on B, turn off automatic date & time and set the clock 5 minutes fast → A (with Peekaboo open)
+    still shows **Online now** on B. Put the clock back to automatic.
+
+Things the phones can't easily show, so the automated tests check them instead:
+- Friends only, never strangers, requests, blocks (either way), banned accounts or older one-tap adds of under-18s;
+  the switch off hides it both ways and deletes the saved time; at most one save every 30 seconds; only the last 60
+  minutes; deleting an account deletes both rows (`tests/database/online.test.mjs`, and over real HTTP in
+  `tests/integration/postgrest.mjs`).
+- "I'm here" racing the switch going off never leaves a time behind (`tests/database/concurrency.mjs`).
+- "How long ago" comes from the server's clock; a banned account sees nobody; the hourly tidy-up keeps no time longer
+  than 2 days (`tests/database/online.test.mjs`).
+- A friend with the app open never blinks to "Active Xm ago" after Control Center or Face ID, whatever the timing,
+  and a phone whose clock is wrong still shows it right – two pretend phones run the real code minute by minute
+  (`tests/unit/online-client.test.mjs`).
+- One "I'm here" timer for the whole app that stops in the background and when you log out; screens ask every minute
+  only while they're on screen; before the database change it asks again only every 10 minutes and shows nothing
+  (`tests/unit/online-client.test.mjs`, `tests/frontend/online.test.cjs`).
+
+## Step 82 – Friends' birthdays 🎂 (29 Nov)
+
+Only after the owner has OK'd and applied `20270109000000_birthdays.sql`, and with the update that has it (not
+published yet – it goes to `testing` first). Before the database change, the new update shows nothing new at all: no
+card, no 🎂, no "Birthdays today" and no birthday switch in Settings – check that too if you can.
+
+You need a birthday that is **today** to see the 🎂. The birthday can't be changed in the app (it's saved once), so use
+a test account whose birthday is today: make a new test account and type today's day and month (any year that makes
+it 13 or older), or ask the developer to set a test account's birthday to today in Supabase. Use that account (A), a
+friend of A (B), and a third account C that is NOT a friend of A.
+
+1. **The one-time card**: on A, swipe to the Chat page → at the top: "🎂 Let your friends know when it's your
+   birthday?" with the line "On your birthday, your friends see 🎂 next to your name. They never see the year or your
+   age." and two buttons, **Yes, show it** and **No thanks** (and a small ✕).
+2. **"No thanks"**: tap it → the card goes, and a message says "No problem – your birthday stays hidden. You can change
+   this in Settings." Close and reopen Peekaboo → the card doesn't come back. Log in on another phone → it doesn't
+   come back there either. On B: no 🎂 for A anywhere.
+3. **The switch**: on A, Settings → **Privacy & safety** → **Let friends know when it's my birthday** (pink gift icon) is **off**,
+   with the same line under it. Turn it on → "🎂 On your birthday, your friends see 🎂 next to your name". Under
+   Account, the Birthday row now says "… · friends only see 🎂 on the day".
+4. **What B sees** (pull down the Chat list to see it at once):
+   - at the top of the Chat page, **🎂 Birthdays today** with one short line for A: A's picture, "A's name 🎂" and a
+     small pink **🎉 Say hi** button on the same line;
+   - a 🎂 next to A's name in the Chat list, in **My friends**, and at the top of the chat with A (next to the name).
+   B never sees A's birthday date, the year or A's age anywhere.
+5. **🎉 Say hi**: on B, tap it → the chat with A opens with "Happy birthday! 🎂" already typed in the box.
+   Nothing is sent until B taps send. B can change the words first. Go back and open the chat with A from the Chat
+   list → the box is empty (as before).
+6. **Strangers never see it**: on C, look at the Chat page and search for A → no 🎂, no "Birthdays today". A friend
+   request that hasn't been accepted doesn't show it either.
+7. **Turning it off**: on A, turn the switch off → "🙈 Your birthday stays hidden". On B, pull down the Chat list →
+   the 🎂 and "Birthdays today" are gone.
+8. **Yes on the card**: with a second test account whose birthday is today and who hasn't answered yet, tap **Yes, show
+   it** on the card → "🎂 Done! On your birthday, your friends see 🎂 next to your name", the card goes, and the switch
+   in Settings is on.
+9. **No birthday saved**: an account without a birthday never sees the card. In Settings the switch's line ends with
+   "Add your birthday first (Account → Birthday)." Turn the switch on → it stays off and asks "Add your birthday
+   first 🎂" with **Not now** / **Add birthday** (no "friends see 🎂" message). **Add birthday** opens the birthday
+   screen ("Only you see the date (friends only see 🎂 on the day, if you turn that on)…"); after saving it, back in
+   Settings the switch turns on normally.
+10. **The day after**: leave B's Chat page open past midnight (or change B's phone date to tomorrow and reopen
+    Peekaboo) → A's 🎂 and "Birthdays today" go. Changing the phone's date by more than a day shows nothing at all
+    (the server only takes today's date, give or take a day).
+11. **18+ things don't change**: an adult test account still sees the public chat and hit ups whether the switch is on
+    or off; a teen account still doesn't.
+12. **Looks**: in Light and Dark, with a Peekaboo+ theme, with a long name and with a bigger text size, the card and
+    "Birthdays today" fit on a small phone (with 3 birthdays you still see chats below), the 🎂 stays next to the
+    name (a long name is cut off with "…", not the 🎂), and the button text isn't cut off. With the biggest text on a
+    small phone, **🎉 Say hi** moves under the name (on the right) so the name still shows. On the card, **No thanks**
+    looks like a button (it has an outline), not plain words. With VoiceOver or TalkBack, a chat row with the 🎂 reads
+    "… Birthday today …", and each **🎉 Say hi** says who it's for ("Say happy birthday to A").
+13. **A long name on a small phone**: on the smallest phone you have, open the chat with a friend whose name is long
+    (e.g. "Bartholomew Montgomery-Fitzgerald III") on their birthday → the name ends in "…" with the 🎂 right after it,
+    nothing runs under the **•••** button, and their picture doesn't cover the back button.
+14. **Answer, then straight back**: on a test account that hasn't answered, go to Settings and turn the switch on,
+    then go straight back to the Chat page → the one-time card doesn't come back.
+
+Things the phones can't easily show, so the automated tests check them instead:
+- Off unless you turn it on; friends only – never strangers, requests, blocks (either way), banned accounts or older
+  one-tap adds of under-18s; only friend ids come back (no date, no year, no age); a date more than a day from the
+  server's is refused; 29 February shows on 28 February in other years; deleting an account deletes the setting; the
+  18+ rules don't change (`tests/database/birthdays.test.mjs`, and over real HTTP in `tests/integration/postgrest.mjs`).
+- The phone's own date; a new day forgets yesterday's 🎂; a late answer for another day or account is dropped; an
+  older check can never bring the one-time card back after you answered; before the database change it asks again
+  only every 10 minutes and shows nothing (`tests/unit/birthdays-client.test.mjs`, `tests/frontend/birthdays.test.cjs`).
+- A banned account sees nobody's 🎂 (`tests/database/birthdays.test.mjs`).

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { OnlineDot } from '@/components/OnlineDot';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { PlusBadge } from '@/components/PlusBadge';
 import type { Profile } from '@/lib/types';
@@ -11,29 +12,44 @@ import { colors, font, radius, space } from '@/theme';
 // One person in a list: picture, name, @username (tap → their profile), and a button on the right.
 // The picture shows their story ring (tap → their story), unless `plain` (lists inside a sheet).
 // `status`: a short green line under the @username, like "🟢 Down now · 45m left".
-export function PersonRow({ person, right, plain = false, status }: {
+// `online`: a small green dot on the picture – they have Peekaboo open right now (lib/online.ts).
+// `birthday`: a 🎂 next to the name – it's their birthday today, and they said friends may know (lib/birthdays.ts).
+export function PersonRow({ person, right, plain = false, status, online = false, birthday = false }: {
   person: Profile;
   right?: ReactNode;
   plain?: boolean;
   status?: string;
+  online?: boolean;
+  birthday?: boolean;
 }) {
+  // The label is all a screen reader hears here, so it says the status line too ("Down now · 44m left"), and
+  // "Online now" for the green dot and "Birthday today" for the 🎂.
+  const said = [
+    `Open @${person.username}`,
+    online ? 'Online now' : null,
+    birthday ? 'Birthday today' : null,
+    status ? status.replace(/^🟢\s*/, '') : null,
+  ];
   return (
     <View style={styles.row}>
       <Pressable
         style={styles.person}
         onPress={() => router.push(`/profile/${person.id}`)}
-        // The label is all a screen reader hears here, so it says the status line too ("Down now · 44m left").
-        accessibilityLabel={status ? `Open @${person.username}. ${status.replace(/^🟢\s*/, '')}` : `Open @${person.username}`}>
-        {plain ? (
-          <Avatar path={person.avatar_path} name={person.display_name || person.username} size={48} />
-        ) : (
-          <StoryAvatar person={person} size={48} />
-        )}
+        accessibilityLabel={said.filter(Boolean).join('. ')}>
+        <View>
+          {plain ? (
+            <Avatar path={person.avatar_path} name={person.display_name || person.username} size={48} />
+          ) : (
+            <StoryAvatar person={person} size={48} />
+          )}
+          {online ? <OnlineDot size={48} edge={colors.card} /> : null}
+        </View>
         <View style={styles.names}>
           <View style={styles.nameLine}>
             <Text style={styles.name} numberOfLines={1}>
               {person.display_name || person.username}
             </Text>
+            {birthday ? <Text style={styles.cake}>🎂</Text> : null}
             <PlusBadge userId={person.id} small />
           </View>
           <Text style={styles.username} numberOfLines={1}>
@@ -78,6 +94,9 @@ const styles = StyleSheet.create({
     ...font.body,
     fontWeight: '800',
     flexShrink: 1,
+  },
+  cake: {
+    fontSize: 15,
   },
   username: {
     ...font.small,

@@ -7,12 +7,13 @@ import { BirthdayForm } from '@/components/BirthdayForm';
 import { useOverlays } from '@/components/Overlays';
 import { font } from '@/theme';
 
-// Add your birthday (asked once when you open Peekaboo, or from Settings). Only you ever see it.
+// Add your birthday (asked once when you open Peekaboo, or from Settings). Only you ever see the date (friends only see
+// a 🎂 on the day, and only if you turn on "Let friends know when it's my birthday").
 export default function Birthday() {
   const { showToast } = useOverlays();
 
   return (
-    <FormScreen title="When's your birthday? 🎂" subtitle="Only you see it. It helps keep Peekaboo safe and right for your age.">
+    <FormScreen title="When's your birthday? 🎂" subtitle="Only you see the date (friends only see 🎂 on the day, if you turn that on). It helps keep Peekaboo safe and right for your age.">
       <BirthdayForm
         onSaved={() => {
           showToast('Birthday saved 🎂');
