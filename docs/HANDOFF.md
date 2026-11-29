@@ -56,8 +56,17 @@ and the owner's standing preferences.
   `20270106000000_plans.sql`, `20270107000000_group_polls.sql`. All 4 tidy-up jobs are scheduled
   (`peekaboo-down-now-tidy` :23, `-pull-up-tidy` :41, `-plans-tidy` :53, `-group-polls-tidy` :47), the 7 new
   functions exist, and the new tables are on live updates. A read-only check against live first found no blockers.
-- **Still NOT live:** `20270102000000_public_chat_text.sql` (the room stays photos-only) and
-  `20261231000000_main_character.sql` (optional). Nothing on `production` changed: App Store users get nothing new
+- **Public chat messages LIVE (29 Nov, owner: "make the public chat so that users can text one another on it for 18
+  plus"; owner tapped Allow):** `20270102000000_public_chat_text.sql`. A read-only preflight first found it safe to run
+  after 20270104–07 (nothing it replaces was changed by them; the prepare_report spot was there once), and a local replay
+  in live order matched filename order exactly. Checked after: all 13 functions match the repo file by md5, the
+  prepare_report branch is in, `peekaboo-public-chat-tidy` (05:23 daily) is scheduled, `public_messages` is in realtime,
+  and all 133 cases in `tests/support/public-text-cases.json` give the expected answer on live (PostgreSQL 17).
+  **Lesson:** the Supabase MCP tools turn a typed `\u` + 4 hex digits into the real character before the SQL reaches
+  the database, so 3 functions first landed with real characters instead of `\u` escapes (same behaviour, different
+  text). They were re-created with the exact repo text by writing `@@BSU@@` and `replace(…, '@@BSU@@', chr(92) || 'u')`
+  inside a DO block. Do the same (or check md5s against a local build) for any SQL with `\u` sent through those tools.
+- **Still NOT live:** `20261231000000_main_character.sql` (optional). Nothing on `production` changed: App Store users get nothing new
   until the owner says "push it to the App Store" (only from a commit tried on `testing`, never during review).
 - **Known limits while only `testing` has it:** an App Store user invited to a pull up by a TestFlight friend gets
   the notification but can't open or answer it; a poll shows to them as text ending in "Reopen or update Peekaboo to
