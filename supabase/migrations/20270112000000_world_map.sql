@@ -88,6 +88,11 @@ begin
   if coalesce(current_setting('peekaboo.keep_location_time', true), '') <> '1' then
     new.updated_at := now();
   end if;
+  -- A spot that isn't on Earth is left as it is, so the table's own checks refuse it.
+  if new.latitude is null or new.longitude is null
+     or new.latitude not between -90 and 90 or new.longitude not between -180 and 180 then
+    return new;
+  end if;
   if private.rough_area_on(new.user_id) then
     select * into spot from private.rough_spot(new.latitude, new.longitude);
     new.latitude := spot.rough_lat;

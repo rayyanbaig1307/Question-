@@ -134,11 +134,16 @@ export async function checkInPhotoUrls(paths: string[]): Promise<Record<string, 
 export type Here = { latitude: number; longitude: number; choices: Spot[] };
 
 // Where the phone is right now, and the spots a check-in can pick from there. Asks for the phone's location
-// permission if it wasn't answered yet. Null: no permission, or the phone couldn't tell where it is.
+// permission if it wasn't answered yet. Null: no permission.
 // `adult` false (under 18, or no birthday saved): only areas are offered, never a place name.
-export async function findHere(adult: boolean): Promise<Here | null> {
+// `ask` false: never shows the phone's pop-up – 'ask-first' comes back if the phone hasn't been asked yet (the
+// screen then says what the location is for, and asks on a tap).
+export async function findHere(adult: boolean, ask = true): Promise<Here | 'ask-first' | null> {
   let permission = await Location.getForegroundPermissionsAsync();
-  if (!permission.granted && permission.canAskAgain !== false) permission = await Location.requestForegroundPermissionsAsync();
+  if (!permission.granted && permission.canAskAgain !== false) {
+    if (!ask && permission.status === 'undetermined') return 'ask-first';
+    permission = await Location.requestForegroundPermissionsAsync();
+  }
   if (!permission.granted) return null;
   const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
   const { latitude, longitude } = position.coords;
@@ -185,7 +190,8 @@ export function newCheckInSend(me: string, uri: string): CheckInSend {
 }
 
 // Shrinks and uploads the photo (once), then posts the check-in. Gives back what the server saved.
-export async function postCheckIn(me: string, send: CheckInSend, picked: CheckInDraft, audience: CheckInAudience): Promise<CheckIn> {
+// `onMap` false (you're hidden from the map): where the phone is isn't sent at all – only the names you picked.
+export async function postCheckIn(me: string, send: CheckInSend, picked: CheckInDraft, audience: CheckInAudience, onMap: boolean): Promise<CheckIn> {
   if (!send.uploaded) {
     const small = await resizePhoto(send.uri, 1080);
     const bytes = await new File(small).arrayBuffer();
@@ -200,8 +206,8 @@ export async function postCheckIn(me: string, send: CheckInSend, picked: CheckIn
     spot_place: picked.spot.place,
     spot_area: picked.spot.area,
     spot_city: picked.spot.city,
-    lat: picked.here.latitude,
-    lng: picked.here.longitude,
+    lat: onMap ? picked.here.latitude : null,
+    lng: onMap ? picked.here.longitude : null,
     shared_with: audience,
     expected_user_id: me,
   });

@@ -67,7 +67,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Peekaboo shows your spot to your friends on the friend map, only when you turn location sharing on.",
+          "locationWhenInUsePermission": "Peekaboo shows your spot (or only your rough area) to your friends on the friend map while location sharing is on, and adds your area to a check-in when you make one.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "locationFullAccuracyPermission": false,

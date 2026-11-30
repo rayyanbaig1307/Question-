@@ -103,3 +103,51 @@ describe('check-in spots', () => {
     expect(names.spotChoices({ name: 'Somewhere' }, true)).toEqual([]);
   });
 });
+
+// Posting a check-in (src/lib/checkIns.ts): what is sent to the server.
+describe('posting a check-in', () => {
+  const picked = { here: { latitude: 43.518312, longitude: -79.877421, choices: [] }, spot: { place: 'Kelso Beach', area: 'Milton', city: 'Milton' } };
+  function load() {
+    const sent = { uploads: [], rpcs: [] };
+    const supabase = {
+      storage: { from: (bucket) => ({ upload: async (path) => { sent.uploads.push([bucket, path]); return { error: null }; } }) },
+      rpc: async (name, args) => { sent.rpcs.push([name, args]); return { data: { id: args.check_in }, error: null }; },
+    };
+    const lib = loadLibrary('checkIns', { supabase, mocks: { 'expo-location': {}, './media': { resizePhoto: async (uri) => uri } } });
+    return { lib, sent };
+  }
+
+  it('on the map: the photo goes to the private check-ins store in your own folder, then one call with the phone\'s position', async () => {
+    const { lib, sent } = load();
+    const send = lib.newCheckInSend('alice', 'file:///p.jpg');
+    await lib.postCheckIn('alice', send, picked, 'friends', true);
+    expect(sent.uploads).toEqual([['check-ins', send.photoPath]]);
+    expect(send.photoPath.startsWith('alice/')).toBe(true);
+    const [[name, args]] = sent.rpcs;
+    expect(name).toBe('post_check_in');
+    expect(args).toMatchObject({ check_in: send.id, photo: send.photoPath, spot_place: 'Kelso Beach', spot_area: 'Milton', spot_city: 'Milton', lat: 43.518312, lng: -79.877421, shared_with: 'friends', expected_user_id: 'alice' });
+  });
+
+  it('hidden from the map: where the phone is isn\'t sent at all', async () => {
+    const { lib, sent } = load();
+    await lib.postCheckIn('alice', lib.newCheckInSend('alice', 'file:///p.jpg'), picked, 'close_friends', false);
+    expect(sent.rpcs[0][1]).toMatchObject({ lat: null, lng: null, shared_with: 'close_friends' });
+  });
+
+  it('"Post" again after a lost answer uploads nothing twice and uses the same id', async () => {
+    const { lib, sent } = load();
+    const send = lib.newCheckInSend('alice', 'file:///p.jpg');
+    await lib.postCheckIn('alice', send, picked, 'friends', true);
+    await lib.postCheckIn('alice', send, picked, 'friends', true);
+    expect(sent.uploads.length).toBe(1);
+    expect(sent.rpcs.map(([, args]) => args.check_in)).toEqual([send.id, send.id]);
+  });
+
+  it('"23h left", "45m left", "ending"', () => {
+    const { lib } = load();
+    const now = Date.parse('2026-11-30T12:00:00Z');
+    expect(lib.timeLeft('2026-12-01T11:59:00Z', now)).toBe('23h left');
+    expect(lib.timeLeft('2026-11-30T12:45:30Z', now)).toBe('45m left');
+    expect(lib.timeLeft('2026-11-30T12:00:20Z', now)).toBe('ending');
+  });
+});

@@ -265,7 +265,7 @@ test('the intro for under-18s says friends only ever see a rough area (no "exact
 // ---------------------------------------------------------------------------
 const SPOTS = [{ place: 'Kelso Beach', area: 'Old Milton', city: 'Milton' }, { place: null, area: 'Old Milton', city: 'Milton' }, { place: null, area: 'Milton', city: 'Milton' }];
 function spotBar({ here = { latitude: 1, longitude: 2, choices: SPOTS }, adult = true } = {}) {
-  const calls = { asked: [], options: [], settingsOpened: 0 };
+  const calls = { asked: [], mayAsk: [], options: [], settingsOpened: 0 };
   let draft = null;
   const listeners = new Set();
   const native = loadScreen('src/lib/time.ts').modules['react-native'];
@@ -274,7 +274,7 @@ function spotBar({ here = { latitude: 1, longitude: 2, choices: SPOTS }, adult =
     '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions: request => calls.options.push(request) }) },
     '@/lib/worldMap': { fetchLocationSettings: async () => ({ roughArea: !adult, canChoose: adult }) },
     '@/lib/checkIns': {
-      findHere: async isAdult => { calls.asked.push(isAdult); return typeof here === 'function' ? here() : here; },
+      findHere: async (isAdult, ask) => { calls.asked.push(isAdult); calls.mayAsk.push(ask); return typeof here === 'function' ? here(ask) : here; },
       getCheckInDraft: () => draft,
       setCheckInDraft: next => { draft = next; listeners.forEach(listener => listener()); },
       useCheckInDraft: () => { const [, redraw] = React.useState(0); React.useEffect(() => { const l = () => redraw(n => n + 1); listeners.add(l); return () => listeners.delete(l); }, []); return draft; },
@@ -328,13 +328,27 @@ test('the spot bar: under 18 asks for areas only; no permission opens Settings; 
   } finally { await unmount(tree); }
 });
 
-function postScreen({ draft = { here: { latitude: 1, longitude: 2, choices: SPOTS }, spot: SPOTS[0] }, post } = {}) {
+test('the spot bar never pops the phone\'s location question by itself: it says what it\'s for first, and asks on a tap', async () => {
+  const bar = spotBar({ here: ask => (ask ? { latitude: 1, longitude: 2, choices: SPOTS } : 'ask-first') });
+  const tree = await renderBar(bar);
+  try {
+    assert.deepEqual(bar.calls.mayAsk, [false], 'the first look may not ask');
+    assert.equal(bar.draft(), null);
+    await act(() => byLabel(tree, 'Add your spot. Uses your location once, for this check-in').props.onPress());
+    await act(flush);
+    assert.deepEqual(bar.calls.mayAsk, [false, true]);
+    assert.equal(bar.draft().spot.place, 'Kelso Beach');
+  } finally { await unmount(tree); }
+});
+
+function postScreen({ draft = { here: { latitude: 1, longitude: 2, choices: SPOTS }, spot: SPOTS[0] }, post, sharing = true } = {}) {
   const calls = { posted: [], routes: [], cleared: 0, toasts: [] };
   const screen = loadScreen('src/app/(app)/check-ins/post.tsx', {
     'expo-image': { Image: host('ExpoImage') },
     'expo-router': { router: { dismissTo: to => calls.routes.push(to) }, useLocalSearchParams: () => ({ uri: 'file:///qa-check-in.jpg' }) },
     '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
     '@/components/Overlays': { useOverlays: () => ({ showToast: message => calls.toasts.push(message) }) },
+    '@/lib/auth': { useMe: () => ({ userId: 'alice', profile: { id: 'alice', location_sharing: sharing } }) },
     '@/lib/checkIns': {
       newCheckInSend: (me, uri) => ({ id: 'send-1', photoPath: `${me}/p.jpg`, uri, uploaded: false }),
       postCheckIn: async (...args) => { calls.posted.push(plain(args)); if (post) await post(); },
@@ -357,8 +371,8 @@ test('Post: your photo, the spot and who sees it – Friends unless you pick Clo
     assert.deepEqual(radios().map(radio => radio.props.accessibilityState.checked), [false, true]);
     await act(() => button(tree, 'Post check-in').props.onPress());
     await act(flush);
-    const [[me, send, picked, audience]] = calls.posted;
-    assert.deepEqual([me, send.id, picked.spot.place, audience], ['alice', 'send-1', 'Kelso Beach', 'close_friends']);
+    const [[me, send, picked, audience, onMap]] = calls.posted;
+    assert.deepEqual([me, send.id, picked.spot.place, audience, onMap], ['alice', 'send-1', 'Kelso Beach', 'close_friends', true]);
     assert.deepEqual(calls.routes, ['/map']);
     assert.equal(calls.cleared, 1);
     assert.match(calls.toasts[0], /Checked in/);
@@ -380,6 +394,14 @@ test('Post: a failed post says why and keeps the same id for "Post" again (never
     assert.deepEqual(calls.posted.map(([, send]) => send.id), ['send-1', 'send-1']);
     assert.deepEqual(calls.routes, ['/map']);
   } finally { await unmount(tree); }
+  // Hidden from the map: the post is told so (then where the phone is isn't sent at all).
+  const hidden = postScreen({ sharing: false });
+  const third = await renderScreen(hidden.screen);
+  try {
+    await act(() => button(third, 'Post check-in').props.onPress());
+    await act(flush);
+    assert.equal(hidden.calls.posted[0][4], false);
+  } finally { await unmount(third); }
   const none = postScreen({ draft: null });
   const second = await renderScreen(none.screen);
   try { assert.equal(button(second, 'Post check-in').props.disabled, true); } finally { await unmount(second); }

@@ -18,7 +18,7 @@ import { colors, font, radius, space } from '@/theme';
 // Friends see it for 24 hours, in the Check-ins list and (if you're on the map) on the map.
 export default function PostCheckIn() {
   const { uri } = useLocalSearchParams<{ uri: string }>();
-  const { userId } = useMe();
+  const { userId, profile } = useMe();
   const { showToast } = useOverlays();
   const draft = useCheckInDraft();
   const [audience, setAudience] = useState<CheckInAudience>('friends');
@@ -31,7 +31,7 @@ export default function PostCheckIn() {
     setBusy(true);
     try {
       send.current = send.current ?? newCheckInSend(userId, uri);
-      await postCheckIn(userId, send.current, draft, audience);
+      await postCheckIn(userId, send.current, draft, audience, profile?.location_sharing === true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setCheckInDraft(null);
       showToast('📍 Checked in! Friends can see it for 24 hours');

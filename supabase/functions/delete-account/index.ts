@@ -227,6 +227,18 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Their check-in 📍 photos (their own storage). Best effort: if this can't finish, the daily cleanup deletes
+    // them anyway – once the account is gone no check-in uses them, and nobody can open them.
+    try {
+      const paths = await listAll('check-ins', userId);
+      for (let i = 0; i < paths.length; i += 100) {
+        const { error } = await admin.storage.from('check-ins').remove(paths.slice(i, i + 100));
+        if (error) throw error;
+      }
+    } catch (error) {
+      console.warn('Check-in photos could not be removed now (the daily cleanup will)', error);
+    }
+
     // 2. Their login – and with it everything else.
     const { error } = await admin.auth.admin.deleteUser(userId);
     if (error) throw error;
