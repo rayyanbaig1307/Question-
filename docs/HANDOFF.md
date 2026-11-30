@@ -50,7 +50,14 @@ and the owner's standing preferences.
     shows its still picture). A peek that isn't saved stays a "tap to view" pill – it is view-once. A photo the
     other person can now see without tapping is marked opened (`MarkSeen` → `open_snap`), so the sender sees
     "Opened"; a video waits for a tap. While a link is still loading, the old pill shows.
-  - No database change. Where it is published: see the channel note below.
+  - No database change. **LIVE on `production` since 30 Nov: update group `f9b38bd9-02b2-4bac-982b-e5294bc1e746`**
+    (iOS `01a22e4f-8b14-7bbb-b885-b5e31d9d98eb`, Android `01a22e4f-8b14-7c53-a22c-791f3cb0b864`) from commit `63797d5`
+    (= the live video fix `e8dde40` + only these two DM changes; not on GitHub as that commit – the same change is
+    `098b0fa` on this branch). The owner said "send it to the live app" right after being shown these two. The
+    manifest serves these ids; both bundles have the project URL and key, iOS has `appl_`, no World map code. On that
+    commit tsc and eslint are clean and the screen tests pass except five that expect older behaviour and one that
+    expects the gallery button on the 1-on-1 camera. Also on `testing` (`353c815b`). NOT live: the 3D map, one
+    check-in button, World map part 1, the reply-bubble fix, comment double-tap, "Active 3h ago".
 - **Supabase free plan: Cached Egress was at 110% on 30 Nov (5.5 of 5 GB, cycle 7 Nov – 7 Dec; the organisation is
   billed through Vercel). The owner saw it on the usage page and asked what did it.** Found in the edge logs: about
   92% of the bytes were videos – in 24 hours two feed videos (15.5 MB and 12.5 MB `.mov`, picked from Photos, posted
