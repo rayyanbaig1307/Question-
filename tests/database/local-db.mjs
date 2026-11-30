@@ -65,6 +65,7 @@ export async function initializeDatabase(db,{includeFixes=true}={}) {
       name text not null,
       owner_id text default auth.uid()::text,
       metadata jsonb,
+      created_at timestamptz default now(),
       unique(bucket_id, name)
     );
     alter table storage.objects enable row level security;
