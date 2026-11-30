@@ -161,12 +161,27 @@ test('a photo picked from Photos in a group chat camera tells the editor it came
   } finally { await unmount(tree); }
 });
 
-test('a video picked from Photos says roll=1 too; a 1:1 chat camera does the same', async () => {
-  const { tree, calls } = await renderCamera({ sendTo: 'bob' }, { picked: { uri: 'file:///qa-roll.mp4', type: 'video', duration: 3000, fileSize: 1000 } });
+test('a video picked from Photos says roll=1 too; a dare\'s proof camera in a 1:1 chat does the same', async () => {
+  const { tree, calls } = await renderCamera({ sendTo: 'bob', chatDare: 'dare1' }, { picked: { uri: 'file:///qa-roll.mp4', type: 'video', duration: 3000, fileSize: 1000 } });
   try {
     await act(() => gallery(tree).props.onPress());
-    assert.deepEqual(plain(calls.pushed[0].params), { uri: 'file:///qa-roll.mp4', fit: 'cover', video: '1', roll: '1', to: 'bob' });
+    assert.deepEqual(plain(calls.pushed[0].params), { uri: 'file:///qa-roll.mp4', fit: 'cover', video: '1', roll: '1', to: 'bob', chatDare: 'dare1' });
   } finally { await unmount(tree); }
+});
+
+// 🖼️ The owner (30 Nov): in a 1-on-1 chat the camera roll button is next to the message box, not on the camera
+// (components/chat/RollButton.tsx – tests/frontend/roll-button.test.cjs).
+test('the 1:1 chat camera has no camera roll button any more; group chat cameras and a dare\'s proof camera keep theirs', async () => {
+  const direct = await renderCamera({ sendTo: 'bob' });
+  try {
+    assert.equal(gallery(direct.tree), undefined);
+  } finally { await unmount(direct.tree); }
+  for (const props of [{ sendToGroup: 'squad' }, { sendTo: 'bob', chatDare: 'dare1' }, {}]) {
+    const kept = await renderCamera(props);
+    try {
+      assert.ok(gallery(kept.tree), JSON.stringify(props));
+    } finally { await unmount(kept.tree); }
+  }
 });
 
 test('a picture taken with the shutter never says roll=1 (it goes as a peek in a chat)', async () => {
@@ -188,8 +203,8 @@ const sends = screen => plain(screen.calls.outbox.sendLater);
 const lastAlert = screen => screen.calls.alerts.at(-1);
 const tapAlert = (screen, text) => lastAlert(screen)[2].find(choice => choice.text === text).onPress?.();
 
-test('the chat and group chat cameras let you pick up to 10; every other camera picks one', async () => {
-  const many = [{ sendTo: 'bob' }, { sendToGroup: 'squad' }, { sendToGroup: 'squad', groupGuessOk: true }];
+test('the group chat cameras let you pick up to 10; every other camera picks one', async () => {
+  const many = [{ sendToGroup: 'squad' }, { sendToGroup: 'squad', groupGuessOk: true }];
   const one = [{}, { dare: true }, { drop: true }, { guess: true }, { forfeit: 'f1' }, { sendTo: 'bob', chatDare: 'dare1' }, { sendToGroup: 'squad', groupDare: 'dare1' }, { sendToGroup: 'public' }];
   for (const [list, several] of [[many, true], [one, false]]) {
     for (const props of list) {
@@ -232,21 +247,6 @@ test('three photos picked in a group chat: asked once, then all three go as norm
   } finally { await unmount(tree); }
 });
 
-test('two photos picked in a one-on-one chat go to that friend as photos that stay (not peeks)', async () => {
-  const { tree, calls, screen } = await renderCamera({ sendTo: 'bob' }, { picked: [photo(1), photo(2)] });
-  try {
-    await act(() => gallery(tree).props.onPress());
-    assert.equal(lastAlert(screen)[0], 'Send 2 photos?');
-    await act(() => tapAlert(screen, 'Send'));
-    assert.deepEqual(sends(screen).map(send => [send[1], send[2]]), [
-      ['friend:bob', { kind: 'chatPhoto', friendId: 'bob' }],
-      ['friend:bob', { kind: 'chatPhoto', friendId: 'bob' }],
-    ]);
-    assert.deepEqual(calls.dismissed, ['/chat/bob']);
-    assert.deepEqual(calls.pushed, []);
-  } finally { await unmount(tree); }
-});
-
 test('Cancel sends nothing and stays on the camera', async () => {
   const { tree, calls, screen } = await renderCamera({ sendToGroup: 'squad' }, { picked: [photo(1), photo(2)] });
   try {
@@ -274,7 +274,7 @@ test('a video that is too long is left out, and the question says so; the rest s
 
 test('only videos that are too long were picked: it says why and sends nothing', async () => {
   const long = n => ({ uri: `file:///qa-long-${n}.mp4`, type: 'video', duration: 90_000, fileSize: 1000 });
-  const { tree, calls, screen } = await renderCamera({ sendTo: 'bob' }, { picked: [long(1), long(2)] });
+  const { tree, calls, screen } = await renderCamera({ sendToGroup: 'squad' }, { picked: [long(1), long(2)] });
   try {
     await act(() => gallery(tree).props.onPress());
     assert.deepEqual(lastAlert(screen).slice(0, 2), ['Could not send', '2 videos are left out: videos can be up to 30 seconds and 30 MB.']);

@@ -11,8 +11,9 @@ const message = changes => ({ id: 'message1', sender_id: 'bob', recipient_id: 'a
 // cached: the chat's last list remembered from earlier (lib/chat.ts cachedConversation). load: what loading the chat
 // returns (by default `messages`). calls.subscribed: what the screen listens to (subscribeToChat's arguments).
 // relation: what you and this person are (by default friends).
-function fixture({ send, search, mine = false, plus = false, messages, react, cached = null, load, relation = 'friends' } = {}) {
-  const calls = { sent: [], hidden: [], deleted: [], reacted: [], options: [], stickers: [], pushed: [], toasts: [], loads: 0, subscribed: [], remembered: [] };
+// `links`: the photo store has answered with the pictures' links (false = still loading: they show as pills).
+function fixture({ send, search, mine = false, plus = false, messages, react, cached = null, load, relation = 'friends', links = false } = {}) {
+  const calls = { sent: [], hidden: [], deleted: [], reacted: [], options: [], stickers: [], pushed: [], toasts: [], loads: 0, subscribed: [], remembered: [], opened: [] };
   const noop = () => {};
   const store = outboxStore();
   calls.store = store;
@@ -38,8 +39,11 @@ function fixture({ send, search, mine = false, plus = false, messages, react, ca
       // 📷 A peek saved by its sender at the moment it was sent = a photo picked from Photos.
       isChatPhoto: m => m.kind === 'snap' && !!m.saved_at && m.saved_by === m.sender_id && m.saved_at === m.created_at,
       canReplay: () => false, canSave: () => false,
+      // 🖼️ Which picture is shown right in the chat (the real rule), and "seen" for a photo you can see there.
+      shownInChatPath: m => (m.kind !== 'snap' || !m.saved_at ? null : (m.media_type === 'video' ? m.poster_path : m.media_path) || null),
+      openSnap: async id => { calls.opened.push(id); },
     },
-    '@/lib/media': { useMediaUrl: () => null },
+    '@/lib/media': { useMediaUrl: () => null, useMediaUrls: paths => (links ? Object.fromEntries(paths.map(path => [path, `https://store.invalid/${path}`])) : {}) },
     '@/lib/friends': { fetchRelation: async () => ({ kind: relation }) },
     '@/lib/profiles': { fetchProfile: async () => ({ id: 'bob', username: 'bob', display_name: 'Bob' }) },
     '@/lib/screenshots': { useScreenshotNotice() {} },
@@ -284,6 +288,67 @@ test('a new photo from Photos says "New photo · tap to view" and opens in the v
     await act(() => openMenu(tree));
     const labels = [...tree.root.findByType('MessageActions').props.actions.map(action => action.label)];
     assert.ok(!labels.includes('Unsave'), JSON.stringify(labels));
+  } finally { await unmount(tree); }
+});
+
+// 🖼️ The owner (30 Nov): "when an image is saved to chat, make sure the image is viewable" – right in the chat, not
+// behind a "tap to view" pill.
+const pictures = tree => tree.root.findAllByType('ExpoImage').map(image => image.props.source).filter(source => source && String(source.uri).startsWith('https://store.invalid/'));
+
+test('🖼️ a photo from the camera roll shows as the picture itself, right in the chat; a tap still opens it full screen', async () => {
+  const { screen, calls } = fixture({ messages: [photo()], links: true });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(plain(pictures(tree)), [{ uri: 'https://store.invalid/bob/snaps/p.jpg', cacheKey: 'bob/snaps/p.jpg' }]);
+    assert.ok(!texts(tree).includes('New photo · tap to view'), 'no pill');
+    // You can see it without opening it, so it counts as opened (the sender sees "Opened").
+    assert.deepEqual(plain(calls.opened), ['message1']);
+    const bubble = tree.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === 'New photo · tap to view');
+    await act(() => bubble.props.onPress());
+    assert.deepEqual(plain(calls.pushed), [{ pathname: '/snap/[id]', params: { id: 'message1', path: 'bob/snaps/p.jpg', type: 'photo', from: 'bob' } }]);
+    // Hold it: the menu, as before (and still no Unsave for a photo).
+    await act(() => openMenu(tree));
+    assert.ok(![...tree.root.findByType('MessageActions').props.actions.map(action => action.label)].includes('Unsave'));
+  } finally { await unmount(tree); }
+});
+
+test('🖼️ a photo you sent, an opened one and a peek saved in the chat all show as pictures; nothing is marked opened for them', async () => {
+  const mine = photo({ id: 'mine', sender_id: 'alice', recipient_id: 'bob', saved_by: 'alice', media_path: 'alice/snaps/m.jpg' });
+  const seen = photo({ id: 'seen', opened_at: '2026-11-04T12:05:00Z', media_path: 'bob/snaps/s.jpg' });
+  // A peek from Bob that was opened, then saved in the chat by Alice a minute later.
+  const savedPeek = photo({ id: 'kept', opened_at: '2026-11-04T12:05:00Z', saved_at: '2026-11-04T12:06:00Z', saved_by: 'alice', media_path: 'bob/snaps/k.jpg' });
+  const { screen, calls } = fixture({ messages: [mine, seen, savedPeek], links: true });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(pictures(tree).map(source => source.cacheKey).sort(), ['alice/snaps/m.jpg', 'bob/snaps/k.jpg', 'bob/snaps/s.jpg']);
+    assert.deepEqual(plain(calls.opened), []);
+    const labels = tree.root.findAllByType('Pressable').map(node => node.props.accessibilityLabel).filter(Boolean);
+    for (const label of ['You sent a photo · tap to view', 'Photo · tap to view', 'Saved peek · tap to view']) assert.ok(labels.includes(label), label);
+  } finally { await unmount(tree); }
+});
+
+test('🖼️ a video that stays in the chat shows its still picture (it is not marked opened until you tap it); a peek that was not saved stays a pill', async () => {
+  const video = photo({ id: 'vid', media_type: 'video', media_path: 'bob/snaps/v.mp4', poster_path: 'bob/snaps/v.jpg' });
+  const peek = message({ id: 'peek', kind: 'snap', body: null, media_type: 'photo', media_path: 'bob/snaps/secret.jpg', poster_path: null, overlay_path: null, saved_at: null, saved_by: null, replayed_at: null });
+  const { screen, calls } = fixture({ messages: [video, peek], links: true });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(pictures(tree).map(source => source.cacheKey), ['bob/snaps/v.jpg'], 'the still picture, never the view-once peek');
+    assert.deepEqual(plain(calls.opened), []);
+    assert.ok(texts(tree).includes('New peek · tap to view'));
+  } finally { await unmount(tree); }
+});
+
+test('🖼️ the camera roll button sits next to the message box (for you and this friend) and steps aside while you type', async () => {
+  const { screen } = fixture({ plus: true });
+  const tree = await renderScreen(screen);
+  try {
+    const roll = () => tree.root.findAllByType('RollButton')[0];
+    assert.deepEqual(plain(roll().props), { me: 'alice', friendId: 'bob', plus: true });
+    await act(() => tree.root.findByType('TextInput').props.onChangeText('hi'));
+    assert.equal(roll(), undefined);
+    await act(() => tree.root.findByType('TextInput').props.onChangeText(''));
+    assert.ok(roll());
   } finally { await unmount(tree); }
 });
 

@@ -520,6 +520,10 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
     !dare && !drop && !guess && !forfeit && !groupGuessOn &&
     ((!!sendTo && !sendToGroup && !chatDare) || (!!sendToGroup && !sendTo && !groupDare && sendToGroup !== PUBLIC_CHAT));
 
+  // In a 1-on-1 chat the camera roll button is next to the message box (components/chat/RollButton.tsx), so this
+  // camera has none (the owner, 30 Nov). A dare's proof camera keeps it.
+  const rollIsInChat = !!sendTo && !sendToGroup && !chatDare;
+
   // Several picked: they all go straight to the chat as normal photos (they stay there – they're not peeks), in the
   // order you picked them. You're asked once first, because there's no editor in between.
   function sendSeveral(assets: Picked[]) {
@@ -733,7 +737,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
           </View>
         ) : null}
         <View style={styles.shutterRow}>
-          {liveOn || mainCharacterOn ? (
+          {liveOn || mainCharacterOn || rollIsInChat ? (
             <View style={styles.shutterSpacer} />
           ) : (
             // 🖼️ Your phone's Photos (the camera roll).

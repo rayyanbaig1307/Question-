@@ -543,6 +543,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       noteCheckInsChanged() {}, timeLeft: () => '23h left', checkInPhotoUrls: async () => ({}),
       fetchMapStats: async () => null, fetchRanking: async () => [],
     },
+    // 🖼️ The camera roll button next to the message box in a 1-on-1 chat (its own test is roll-button.test.cjs).
+    '@/components/chat/RollButton': { RollButton: host('RollButton') },
     '@/components/map/LocationIntro': { LocationIntro: host('LocationIntro') },
     // 🌍 The drawn 3D globe needs Skia: not on this download by default (like an older app), so the friend map shows
     // the whole world its old way. Tests for the globe pass their own.

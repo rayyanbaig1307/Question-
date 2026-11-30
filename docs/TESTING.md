@@ -2519,3 +2519,24 @@ app from TestFlight. (Android keeps its flat map: Google's map has no round Eart
 10. **Android** (if you have one): the map is the flat drawn one, 🌍 zooms it all the way out; the one **📍 Check-ins**
     button and no My map there too.
 
+## Step 87 – DMs: camera roll button next to the message box, and saved pictures shown right in the chat (30 Nov)
+
+Two phones, A and B, friends.
+
+1. **The button**: open A's chat with B. Next to the message box, on the right, there is a **🖼️** (left of the mic).
+   Type a letter → the 🖼️ steps aside for the Send button; clear it → it's back.
+2. **One photo**: tap 🖼️ → pick one photo → it opens in the editor → Send → it's in the chat.
+3. **Several**: tap 🖼️ → pick three (they get numbers 1, 2, 3) → "Send 3 photos?" → Send → all three arrive in that
+   order. Cancel sends nothing.
+4. **The picture is right there**: on both phones each of those photos shows as the picture itself in the chat – not
+   a "Photo · tap to view" pill. Tap one → it opens full screen as before. Hold one → the usual menu.
+5. **Opened**: when B has the chat open and the photo shows, A sees "Opened" under it without B tapping it.
+6. **A saved peek**: A sends B a normal peek with the camera (view once) → on B it's a "New peek · tap to view" pill
+   (NOT the picture). B opens it, holds it → **Save in chat 📌** → now it shows as the picture in the chat on both
+   phones, with a small bookmark in its corner. **Unsave** → it goes back to a pill.
+7. **A video from the camera roll**: shows its still picture with a ▶; tap → it plays full screen.
+8. **The chat camera**: tap the camera button in the DM → the camera has no camera roll button any more (it's next
+   to the message box now). A group chat's camera still has it.
+9. **Nothing else changed**: peeks stay view-once, double-tap ❤️, swipe to reply, stickers, dares and voice notes
+   work as before.
+

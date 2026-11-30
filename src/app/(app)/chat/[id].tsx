@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -31,6 +31,7 @@ import { ChatBackgroundPicker } from '@/components/chat/ChatBackgroundPicker';
 import { ChatSticker } from '@/components/chat/ChatSticker';
 import { PendingBubble } from '@/components/chat/PendingBubble';
 import { StickerPicker } from '@/components/editor/StickerPicker';
+import { RollButton } from '@/components/chat/RollButton';
 import { DareComposer } from '@/components/DareComposer';
 import { MessageActions, ReactionChips, ReplyQuote, type MessageAction } from '@/components/MessageActions';
 import { EmptyState } from '@/components/EmptyState';
@@ -57,15 +58,17 @@ import {
   hideMessage,
   isChatPhoto,
   markChatRead,
+  openSnap,
   type Message,
   rememberConversation,
   searchConversation,
   setSnapSaved,
+  shownInChatPath,
   subscribeToChat,
 } from '@/lib/chat';
 import { canSendSticker, isKnownSticker, stickerText, wordStickerId } from '@/lib/chatStickers';
 import { friendlyError } from '@/lib/errors';
-import { useMediaUrl } from '@/lib/media';
+import { useMediaUrl, useMediaUrls } from '@/lib/media';
 import { ackSent, discard, getVisibleScope, inScope, onOutboxDone, retry, sendLater, setVisibleScope, useOutbox, type Job } from '@/lib/outbox';
 import { fetchRelation } from '@/lib/friends';
 import { useFriendsOnline } from '@/lib/online';
@@ -284,6 +287,10 @@ export default function ChatScreen() {
 
   // 🏷️ Stickers. Peekaboo+ ones are locked in the picker without Peekaboo+ (and the server says no too).
   const plus = usePlus();
+  // 🖼️ Pictures that stay in the chat (photos from the camera roll, and peeks saved in the chat) are shown right in
+  // the chat – not as a "tap to view" pill. Their links are fetched here, all in one go.
+  const shownPaths = useMemo(() => (messages ?? []).map(shownInChatPath).filter((path): path is string => !!path), [messages]);
+  const photoUrls = useMediaUrls(shownPaths);
   const [stickersOpen, setStickersOpen] = useState(false);
   function sendStickerMessage(sticker: string) {
     setStickersOpen(false);
@@ -740,6 +747,7 @@ export default function ChatScreen() {
                           me={userId}
                           friendName={name}
                           showStatus={item.id === myLatestId}
+                          photoUrl={photoUrls[shownInChatPath(item) ?? '']}
                           dareActions={{ doDare, claimDare, confirmDare, dareBack: () => setDareOpen(true) }}
                           onLongPress={() => {
                             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -807,6 +815,8 @@ export default function ChatScreen() {
                     </>
                   )}
                 </View>
+                {/* 🖼️ Photos from your camera roll, right next to the message box. (It steps aside while you type.) */}
+                {text.trim() ? null : <RollButton me={userId} friendId={friendId} plus={plus} />}
                 {/* Nothing typed: hold the mic for a voice note. Typing: the send button. */}
                 {text.trim() || !Audio ? (
                   <IconButton
@@ -885,7 +895,9 @@ type DareActions = {
 };
 
 // `onTap`: every tap on the message (two quick ones ❤️ it). A peek or photo pill doesn't use it: one tap opens it.
-function MessageView({ message, me, friendName, showStatus, onLongPress, onTap, onReply, dareActions }: {
+// `photoUrl`: the link of the picture shown right in the chat (only for pictures that stay in the chat).
+function MessageView({ message, me, friendName, showStatus, photoUrl, onLongPress, onTap, onReply, dareActions }: {
+  photoUrl?: string;
   dareActions: DareActions;
   message: Message;
   me: string;
@@ -1033,6 +1045,41 @@ function MessageView({ message, me, friendName, showStatus, onLongPress, onTap, 
     const tappable = isNew || saved || replay;
     const tint = saved && !isNew ? colors.purple : colors.accent;
 
+    // 🖼️ A picture that stays in the chat (from the camera roll, or a saved peek): the picture itself, right here.
+    // A tap opens it full screen, as before. (A video shows its still picture with a ▶.)
+    const picturePath = shownInChatPath(message);
+    if (picturePath && photoUrl) {
+      return (
+        <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
+          <Pressable
+            {...reply}
+            onPress={() => router.push(peekRoute(message))}
+            onLongPress={onLongPress}
+            accessibilityRole="button"
+            accessibilityLabel={look.text}
+            style={({ pressed }) => [styles.picture, pressed && styles.snapPressed]}>
+            <Image source={{ uri: photoUrl, cacheKey: picturePath }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+            {message.media_type === 'video' ? (
+              <View style={styles.pictureBadge}>
+                <Ionicons name="play" size={14} color={colors.white} />
+              </View>
+            ) : !photo ? (
+              // A peek that was saved in the chat 📌 (a photo from the camera roll has no badge).
+              <View style={styles.pictureBadge}>
+                <Ionicons name="bookmark" size={13} color={colors.white} />
+              </View>
+            ) : null}
+          </Pressable>
+          {/* You can see a photo now without opening it, so it counts as opened (a video still waits for a tap). */}
+          {isNew && message.media_type !== 'video' ? <MarkSeen id={message.id} /> : null}
+          <View style={styles.metaRow}>
+            <Text style={[styles.time, ink]}>{time}</Text>
+            {statusLine(true)}
+          </View>
+        </View>
+      );
+    }
+
     return (
       <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
         <Pressable
@@ -1110,6 +1157,16 @@ function StoryThumb({ story }: { story: NonNullable<Message['story']> }) {
 }
 
 // Three little dots that bounce while your friend is typing.
+// A photo shown right in the chat was seen without being opened: tell the server once, so the sender sees "Opened".
+function MarkSeen({ id }: { id: string }) {
+  useEffect(() => {
+    openSnap(id).catch(() => {
+      // Not worth a message: it is marked the next time, or when the photo is opened.
+    });
+  }, [id]);
+  return null;
+}
+
 function TypingBubble() {
   return (
     <Animated.View
@@ -1502,6 +1559,25 @@ const styles = StyleSheet.create({
   },
   snapNew: {
     backgroundColor: colors.accent,
+  },
+  // 🖼️ A picture shown right in the chat.
+  picture: {
+    width: 190,
+    height: 250,
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+  },
+  pictureBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.overlayStrong,
   },
   snapPressed: {
     opacity: 0.7,

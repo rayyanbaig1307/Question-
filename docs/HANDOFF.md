@@ -39,6 +39,18 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **DMs (30 Nov, the owner): "instead of a camera roll button being on the camera, put it right beside the chat
+  bar… like Snapchat" and "when an image is saved to chat, make sure the image is viewable" (not only as a pill).**
+  - `src/components/chat/RollButton.tsx`: a 🖼️ next to the message box in `chat/[id].tsx` (hidden while typing). One
+    picked → the editor with `roll=1` and `to`; several (up to 10) → asked once → `chatPhoto` sends in order. The
+    1-on-1 chat camera has no gallery button any more (`rollIsInChat` in `CameraPage.tsx`); group chat cameras and
+    a dare's proof camera keep theirs. Only DMs were asked for – group chats are unchanged.
+  - Pictures that STAY in the chat (a photo from the camera roll, a peek saved in the chat) are drawn as the picture
+    itself in the DM (`shownInChatPath` in `lib/chat.ts`; links fetched once per screen with `useMediaUrls`; a video
+    shows its still picture). A peek that isn't saved stays a "tap to view" pill – it is view-once. A photo the
+    other person can now see without tapping is marked opened (`MarkSeen` → `open_snap`), so the sender sees
+    "Opened"; a video waits for a tap. While a link is still loading, the old pill shows.
+  - No database change. Where it is published: see the channel note below.
 - **Supabase free plan: Cached Egress was at 110% on 30 Nov (5.5 of 5 GB, cycle 7 Nov – 7 Dec; the organisation is
   billed through Vercel). The owner saw it on the usage page and asked what did it.** Found in the edge logs: about
   92% of the bytes were videos – in 24 hours two feed videos (15.5 MB and 12.5 MB `.mov`, picked from Photos, posted

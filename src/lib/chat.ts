@@ -449,6 +449,16 @@ export function isChatPhoto(message: Pick<Message, 'kind' | 'sender_id' | 'creat
 }
 
 // Marks a peek as opened. After this you only have your one replay left (unless it's saved).
+// 🖼️ The picture of this message that is shown right in the chat (its place in the photo store), or nothing.
+// Only pictures that STAY in the chat: a photo picked from Photos, and a peek someone saved in the chat. A peek
+// that wasn't saved stays a "tap to view" pill (it's view-once). A video shows its still picture.
+export function shownInChatPath(
+  message: Pick<Message, 'kind' | 'sender_id' | 'created_at' | 'saved_at' | 'saved_by' | 'media_path' | 'media_type' | 'poster_path'>,
+): string | null {
+  if (message.kind !== 'snap' || !message.saved_at) return null;
+  return (message.media_type === 'video' ? message.poster_path : message.media_path) || null;
+}
+
 export async function openSnap(messageId: string): Promise<void> {
   const { error } = await supabase.rpc('open_snap', { message_id: messageId });
   if (error) throw error;
