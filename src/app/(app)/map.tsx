@@ -9,7 +9,6 @@ import {
   PanResponder,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -74,15 +73,15 @@ const CHANGED_A_LOT = 40;
 const FINGER_MOVES = 10;
 const ZOOM_SETTLES_MS = 2500;
 
-// 🌍 The whole world: our own drawn 3D globe (components/globe) – a round Earth you spin, with friends' bubbles on
-// it. Tap a place on it and the normal map opens there.
-// Only where the globe can't be drawn (an older app without Skia, or it failed): the old way. On an iPhone the map
-// switches to Apple's satellite look, which is round when you're this far out; other phones zoom their flat map all
-// the way out.
+// 🌍 One 3D map (the owner, 30 Nov: "a full 3D map that zooms in and out, full Earth… remove the flat map"; picked
+// "Apple's own globe"). On an iPhone the map is ALWAYS Apple's 3D satellite map: a round Earth when you're far out,
+// and one smooth zoom from there down to the streets (tilt it with two fingers). Free, and already in the app.
+// Android's map (Google) has no round Earth, so it stays the flat drawn map there.
+const APPLE_GLOBE = Platform.OS === 'ios';
+// 🌍 flies this high: the whole Earth on screen.
 const GLOBE_HEIGHT_M = 22_000_000;
-// (The old way only.) Zoomed back in closer than this (degrees of latitude on screen), the map goes back to the
-// drawn look.
-const WORLD_ENDS_AT = 25;
+// Our own drawn globe (components/globe) is switched off (GlobeViewSafe.tsx) since the owner picked Apple's. The code
+// for it below only runs if it is switched on again; the next three are for it.
 // Pinch the normal map out until this many degrees of latitude are on screen, and the globe takes over.
 const GLOBE_FROM = 80;
 // Leaving the globe: how much shows on the normal map after tapping a place (about a country), or a friend's bubble
@@ -289,12 +288,10 @@ export default function FriendMap() {
     place.mapStopped(region);
     lookingAt.current = { latitude: region.latitude, longitude: region.longitude };
     if (drawnGlobe) {
-      // Pinched the map all the way out: the globe takes over, facing where you were looking.
+      // (Only with our own drawn globe.) Pinched the map all the way out: the globe takes over, facing where you
+      // were looking.
       const byHand = Platform.OS === 'android' ? details?.isGesture === true : pinched.current;
       if (!world && byHand && region.latitudeDelta >= GLOBE_FROM) openGlobe();
-    } else if (world && region.latitudeDelta < WORLD_ENDS_AT) {
-      // (The old way.) Zoomed back in from the whole world: the drawn map again.
-      setWorld(false);
     }
     const last = lastFit.current;
     if (!last) return;
@@ -365,8 +362,8 @@ export default function FriendMap() {
     mapRef.current?.animateToRegion({ ...spot, ...(close ? FROM_GLOBE_BUBBLE : FROM_GLOBE_PLACE) }, 600);
   }
 
-  // 🌍 The whole world: the globe (tap 🌍 again to go back to the map as it was). Where the globe can't be drawn, the
-  // map zooms all the way out. Where you moved the map stays yours afterwards.
+  // 🌍 The whole world: the map flies all the way out – on an iPhone to the round Earth, over where you are.
+  // Where you moved the map stays yours afterwards.
   function showWorld() {
     Haptics.selectionAsync();
     movedByHand.current = true;
@@ -377,8 +374,7 @@ export default function FriendMap() {
     }
     const mine = (spots ?? []).find((spot) => spot.user_id === userId);
     const centre = mine ? { latitude: mine.latitude, longitude: mine.longitude } : { latitude: WHOLE_WORLD.latitude, longitude: WHOLE_WORLD.longitude };
-    if (Platform.OS === 'ios') {
-      setWorld(true);
+    if (APPLE_GLOBE) {
       mapRef.current?.animateCamera({ center: centre, altitude: GLOBE_HEIGHT_M, pitch: 0, heading: 0 }, { duration: 900 });
     } else {
       mapRef.current?.animateToRegion(WHOLE_WORLD, 900);
@@ -499,7 +495,7 @@ export default function FriendMap() {
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         initialRegion={WHOLE_WORLD}
-        mapType={world && !drawnGlobe ? 'hybridFlyover' : 'standard'}
+        mapType={APPLE_GLOBE ? 'hybridFlyover' : 'standard'}
         userInterfaceStyle="dark"
         toolbarEnabled={false}
         onRegionChangeComplete={mapMoved}
@@ -556,12 +552,15 @@ export default function FriendMap() {
               anchor={{ x: 0.5, y: 0.5 }}
               onPress={() => !isMe && tapFriend(spot.user_id)}>
               <View style={styles.marker}>
+                {/* 🌫️ A rough area also gets a soft halo round the bubble itself (the 2 km blob isn't always drawn on
+                    Apple's 3D map). */}
                 <View
                   style={[
                     styles.markerRing,
                     isMe && styles.markerRingMe,
                     until ? styles.markerRingDown : null,
                     isPicked ? styles.markerRingPicked : null,
+                    spot.rough ? styles.markerRingRough : null,
                   ]}>
                   <Avatar path={spot.profile?.avatar_path} name={name} size={44} />
                   {isPicked ? (
@@ -667,26 +666,19 @@ export default function FriendMap() {
         style={[styles.bottom, { paddingBottom: insets.bottom }]}
         pointerEvents="box-none"
         onLayout={cardLaidOut}>
-        {/* 📍 Check-ins (hidden until the server has them): check in, see friends' check-ins, and My map 🏆. The row
-            scrolls sideways, so it fits a small phone and big text. */}
+        {/* 📍 Check-ins (hidden until the server has them): ONE button (the owner, 30 Nov: "two check in buttons that
+            do the same thing"). It opens the list, which has "New check-in" at the top. The 🏆 My map button is gone too
+            (the owner: "remove the my map button with the leaderboard and ranking"). */}
         {checkIns.available ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipRow}>
-            <Pressable
-              style={[styles.chip, styles.chipMain]}
-              onPress={() => router.push({ pathname: '/camera', params: { checkIn: '1' } })}
-              accessibilityRole="button"
-              accessibilityLabel="Check in">
-              <Text style={[styles.chipText, styles.chipMainText]}>📍 Check in</Text>
-            </Pressable>
-            <Pressable style={styles.chip} onPress={() => router.push('/check-ins')} accessibilityRole="button" accessibilityLabel={`Check-ins, ${checkIns.list?.length ?? 0}`}>
-              <Text style={styles.chipText}>
-                👀 Check-ins{(checkIns.list?.length ?? 0) > 0 ? ` · ${checkIns.list?.length}` : ''}
-              </Text>
-            </Pressable>
-            <Pressable style={styles.chip} onPress={() => router.push('/my-map')} accessibilityRole="button" accessibilityLabel="My map">
-              <Text style={styles.chipText}>🏆 My map</Text>
-            </Pressable>
-          </ScrollView>
+          <Pressable
+            style={styles.chip}
+            onPress={() => router.push('/check-ins')}
+            accessibilityRole="button"
+            accessibilityLabel={`Check-ins, ${checkIns.list?.length ?? 0}`}>
+            <Text style={styles.chipText}>
+              📍 Check-ins{(checkIns.list?.length ?? 0) > 0 ? ` · ${checkIns.list?.length}` : ''}
+            </Text>
+          </Pressable>
         ) : null}
         <Animated.View style={[styles.card, slim && styles.cardSlim, draggedStyle]} {...swipe.panHandlers}>
           {/* The handle: tap it to fold the card down (or to open it again). Folded with nobody picked, the whole slim
@@ -783,6 +775,10 @@ const styles = StyleSheet.create({
   },
   markerRingMe: {
     backgroundColor: colors.pink,
+  },
+  // 🌫️ A rough area: a soft see-through halo round the ring (it doesn't change the bubble's size).
+  markerRingRough: {
+    boxShadow: '0 0 0 9px rgba(155, 92, 255, 0.4)',
   },
   // Down now 🟢
   markerRingDown: {
@@ -947,16 +943,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: colors.white,
   },
-  chipRow: {
-    flexGrow: 0,
-    marginHorizontal: -space.lg,
-    marginBottom: space.sm,
-  },
-  chips: {
-    gap: space.sm,
-    paddingHorizontal: space.lg,
-  },
   chip: {
+    alignSelf: 'flex-start',
+    marginBottom: space.sm,
     minHeight: 40,
     justifyContent: 'center',
     paddingHorizontal: space.md,
@@ -964,15 +953,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.overlayStrong,
   },
-  chipMain: {
-    backgroundColor: colors.pink,
-  },
   chipText: {
     ...font.label,
     color: colors.white,
-  },
-  chipMainText: {
-    fontWeight: '900',
   },
   bottom: {
     position: 'absolute',

@@ -353,7 +353,9 @@ describe('the globe needs Skia, so it is only loaded through its guard', () => {
     // The real globe: only the guard file (a `require` behind the Skia check; its other mentions are types only).
     expect(users('/GlobeView')).toEqual(['src/components/globe/GlobeViewSafe.tsx', 'src/components/globe/GlobeViewSafe.web.tsx']);
     const safe = readFileSync('src/components/globe/GlobeViewSafe.tsx', 'utf8');
-    expect(safe).toMatch(/TurboModuleRegistry\.get\('RNSkiaModule'\)\s*\?[^:]*require\('\.\/GlobeView'\)\.GlobeView\s*:\s*null/);
+    expect(safe).toMatch(/DRAWN_GLOBE_ON && TurboModuleRegistry\.get\('RNSkiaModule'\)\s*\?[^:]*require\('\.\/GlobeView'\)\.GlobeView\s*:\s*null/);
+    // The owner picked Apple's own 3D map (30 Nov), so our drawn globe is switched off for now.
+    expect(safe).toMatch(/const DRAWN_GLOBE_ON: boolean = false;/);
     expect(safe).not.toMatch(/^import \{[^}]*\} from '\.\/GlobeView'/m);
     expect(safe).toMatch(/^import type \{[^}]*\} from '\.\/GlobeView'/m);
     expect(readFileSync('src/components/globe/GlobeViewSafe.web.tsx', 'utf8')).not.toMatch(/require\(/);

@@ -2441,6 +2441,10 @@ Things the phones can't easily show, so the automated tests check them instead:
 
 ## Step 85 – The drawn 3D globe 🌍 on the friend map, and 🌍 on the camera's map button (30 Nov)
 
+> **Switched off (30 Nov, later):** the owner picked Apple's own 3D map instead – see Step 86. The drawn globe below
+> is still in the code (`DRAWN_GLOBE_ON` in `GlobeViewSafe.tsx`), but 🌍 no longer opens it, so steps 2–16 here can't
+> be done on a phone right now. Step 1 (the 🌍 on the camera) still holds.
+
 Our own drawing (no pictures from anywhere else): a round Earth in space with a soft pink–purple glow, country
 names and your friends' bubbles on it. It needs the app from TestFlight or the App Store (not Expo Go on an old
 build). One phone is enough; two accounts A and B who are friends and both shown on the map make it nicer.
@@ -2489,4 +2493,29 @@ Things the phones can't easily show, so the automated tests check them instead (
 - A tap finds the right place under your finger; friends who are close together share a bubble.
 - The globe is only loaded where the app has Skia; if it can't be drawn, 🌍 shows the world the old way (an iPhone:
   Apple's satellite globe; other phones: the flat map zoomed all the way out).
+
+## Step 86 – One 3D map on iPhone (Apple's own globe), one check-in button, no My map button (30 Nov)
+
+The owner: "a full 3D map that zooms in and out, full Earth… remove the flat map" and "less UI". An iPhone with the
+app from TestFlight. (Android keeps its flat map: Google's map has no round Earth.)
+
+1. **Open the map** (🌍 on the camera). It is Apple's 3D satellite map now – not the flat drawn one. It opens far
+   out and flies in so everyone fits, as before.
+2. **One zoom, Earth to street**: pinch out and out → the Earth becomes a round ball in space; the title says
+   **Earth**. Pinch back in → down through the country and the city to your street, all in one go, no switch. The
+   title follows ("Earth" → "Canada" → "Milton").
+3. **Tilt and turn**: drag up or down with two fingers to tilt the map (buildings and hills stand up in places
+   where Apple has them); twist two fingers to turn it.
+4. **🌍** (top right) → flies all the way out to the whole Earth, over where you are. **◎** → flies back to you.
+5. **Friends**: your bubble and your friends' bubbles sit on the map at every zoom, with their name and how long
+   ago. Tapping a bubble still picks them for a Pull up 📍.
+6. **Rough area**: a friend on "Only my rough area" has a soft purple halo round their bubble and "rough area"
+   under their name. (The 2 km blob may or may not be drawn on Apple's 3D map – tell us which.)
+7. **Check-ins – one button**: above the card there is ONE button, **📍 Check-ins** (with how many). No "Check in"
+   button next to it and no **🏆 My map** button. Tap it → the list, with **New check-in** at the top.
+8. **Check-in pins** still show on the map and open the check-in when tapped.
+9. **Nothing else changed**: Pull up, Down now, Plans 📋, hiding on the map, the folding card and the intro pages
+   work as before.
+10. **Android** (if you have one): the map is the flat drawn one, 🌍 zooms it all the way out; the one **📍 Check-ins**
+    button and no My map there too.
 

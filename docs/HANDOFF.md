@@ -39,6 +39,26 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **The friend map is ONE 3D map on iPhone now (30 Nov, the owner: "I want a full 3D map that zooms in and out, full
+  Earth… remove the flat map entirely… less UI", with two pictures of another app's map).** Asked which engine;
+  the owner picked **"Apple's own globe"** (free, no new build) over Mapbox (paid past a free allowance, new native
+  build) and over the drawn globe + normal map. So, in `src/app/(app)/map.tsx`:
+  - iPhone: `mapType` is always `hybridFlyover` (`APPLE_GLOBE`) – Apple's 3D satellite map, a round Earth far out and
+    one zoom down to the streets. 🌍 flies the camera out to `GLOBE_HEIGHT_M`. Android: the flat `standard` map as
+    before (Google's map has no globe) – the owner was told.
+  - **Our own drawn globe is switched off** (`DRAWN_GLOBE_ON = false` in `components/globe/GlobeViewSafe.tsx`); its
+    code and tests stay. It looks like satellite photos, not the dark drawn look of the owner's pictures – they
+    were told that is what "Apple's own globe" means. If they want that dark look on both phones, it is Mapbox
+    (`@rnmapbox/maps`, globe projection): a paid service, a key, a new native build – ask first. MapLibre (free)
+    has no globe on phones yet (checked 30 Nov).
+  - Less UI (the owner's own words): "two check in buttons that do the same thing" → ONE `📍 Check-ins` button (opens
+    the list, which has "New check-in"); "remove the my map button with the leaderboard and ranking" → the 🏆 My map
+    button is gone. `my-map.tsx` and its database functions are still there, just not linked from anywhere. "Only
+    the map" – no other screen was changed.
+  - A rough spot's bubble has a halo of its own now (`markerRingRough`, a box shadow): not sure the `Circle` blob is drawn on Apple's
+    flyover map (not tried on a phone).
+  - Everything stays our own (the owner's rule): no copies of the other app's avatars, heat glow, wording or layout.
+  - Where it is published: see the channel note just below (updated when it goes out).
 - **Newest on each channel (30 Nov, later the same day):**
   - **`production` (App Store): update group `46cc09bd-7951-4a2e-bb92-57a88701ebf7`** (iOS
     `01a22d90-6d41-738c-b707-e84909afeb69`, Android `01a22d90-6d41-7c93-91a2-c02ca225ece6`) from commit `3f9ac06` =

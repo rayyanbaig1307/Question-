@@ -70,22 +70,24 @@ test('the map says where you are looking, big, and hands every stop of the map t
   } finally { await unmount(tree); }
 });
 
-test('🌍 on an iPhone: the map turns into the satellite globe, far out over where you are; zooming back in brings the drawn map back', async () => {
+test('on an iPhone the map is always Apple\'s 3D globe map (never the flat one); 🌍 flies out to the whole Earth over where you are', async () => {
   const { screen, calls } = mapScreen({ spots: [spot('alice', { latitude: 43.5, longitude: -79.9 })] });
   const tree = await render(screen);
   try {
     const map = () => tree.root.findByType('MapView');
-    assert.equal(map().props.mapType, 'standard');
-    await act(() => byLabel(tree, 'See the whole world').props.onPress());
+    // From the first moment, before any button.
     assert.equal(map().props.mapType, 'hybridFlyover');
+    await act(() => byLabel(tree, 'See the whole world').props.onPress());
     const [[camera]] = calls.camera;
     assert.deepEqual(plain(camera.center), { latitude: 43.5, longitude: -79.9 });
     assert.ok(camera.altitude >= 15_000_000, 'far enough out to see the whole globe');
-    // Still far out: it stays. Zoomed back in: the drawn map again.
+    // Far out or right down at the streets: it is the same 3D map all the way (one zoom, no switch).
     await act(() => map().props.onRegionChangeComplete({ latitude: 0, longitude: 0, latitudeDelta: 90, longitudeDelta: 90 }));
     assert.equal(map().props.mapType, 'hybridFlyover');
-    await act(() => map().props.onRegionChangeComplete({ latitude: 0, longitude: 0, latitudeDelta: 5, longitudeDelta: 5 }));
-    assert.equal(map().props.mapType, 'standard');
+    await act(() => map().props.onRegionChangeComplete({ latitude: 0, longitude: 0, latitudeDelta: 0.01, longitudeDelta: 0.01 }));
+    assert.equal(map().props.mapType, 'hybridFlyover');
+    // Our own drawn globe is not used.
+    assert.equal(tree.root.findAllByType('Globe').length, 0);
   } finally { await unmount(tree); }
 });
 
@@ -100,7 +102,8 @@ test('🌍 on other phones: the flat map zooms all the way out (no satellite swi
   } finally { await unmount(tree); }
 });
 
-// ---- The drawn 3D globe 🌍 (where the app has Skia) ----------------------------------------------------------------
+// ---- Our own drawn 3D globe 🌍. It is SWITCHED OFF in the app (the owner picked Apple's own 3D map, 30 Nov):
+// these keep it working for the day it is switched on again (they run with it on). ---------------------------------
 const globeOf = tree => tree.root.findAllByType('Globe')[0];
 const header = tree => tree.root.findAll(node => node.type === 'Text' && node.props.accessibilityRole === 'header')[0];
 
@@ -122,8 +125,8 @@ test('🌍 opens our own drawn globe: it faces you, has everyone on it (you firs
     assert.ok(globe.props.clearTop > 100, 'room for the close button and the title');
     assert.equal(textOf(header(tree)), 'Earth');
     assert.ok(texts(tree).includes('Spin it · Tap a place to go there'));
-    // The map itself: no satellite switch, no flying about.
-    assert.equal(tree.root.findByType('MapView').props.mapType, 'standard');
+    // The map under it: left alone, no flying about.
+    assert.equal(tree.root.findByType('MapView').props.mapType, 'hybridFlyover');
     assert.equal(calls.camera.length + calls.region.length, 0);
     // 🌍 again: back to the map as it was.
     await act(() => byLabel(tree, 'Back to the map').props.onPress());
@@ -215,9 +218,8 @@ test('🌍 "Back to me" on the globe closes it and flies to you; a globe that ca
     await act(() => byLabel(tree, 'See the whole world').props.onPress());
     await act(() => globeOf(tree).props.onBroken());
     assert.equal(globeOf(tree), undefined);
-    assert.equal(tree.root.findByType('MapView').props.mapType, 'standard');
     assert.ok(byLabel(tree, 'Hide options'), 'the card is back');
-    // 🌍 now does it the old way (an iPhone: Apple's satellite globe).
+    // 🌍 now does it the normal way (an iPhone: Apple's own globe, flown out to the whole Earth).
     await act(() => byLabel(tree, 'See the whole world').props.onPress());
     assert.equal(globeOf(tree), undefined);
     assert.equal(tree.root.findByType('MapView').props.mapType, 'hybridFlyover');
@@ -261,20 +263,23 @@ test('a rough area is drawn as a blob about 2 km wide, and its bubble says "roug
   } finally { await unmount(tree); }
 });
 
-test('check-ins are hidden until the server has them; then: Check in, Check-ins (with how many) and My map', async () => {
+test('check-ins are hidden until the server has them; then ONE button, Check-ins (with how many) – no second check-in button and no My map', async () => {
   const without = mapScreen({ spots: [spot('alice')] });
   let tree = await render(without.screen);
   try {
+    assert.equal(byLabel(tree, /^Check-ins/), undefined);
     assert.equal(byLabel(tree, 'Check in'), undefined);
     assert.equal(byLabel(tree, 'My map'), undefined);
   } finally { await unmount(tree); }
   const withThem = mapScreen({ spots: [spot('alice')], checkIns: [checkIn(), checkIn({ id: 'c2', latitude: null, longitude: null }), checkIn({ id: 'c3', rough: true, place_name: null })] });
   tree = await render(withThem.screen);
   try {
-    await act(() => byLabel(tree, 'Check in').props.onPress());
+    // The owner (30 Nov): "two check in buttons that do the same thing" and "remove the my map button".
+    assert.equal(byLabel(tree, 'Check in'), undefined);
+    assert.equal(byLabel(tree, 'My map'), undefined);
+    assert.ok(texts(tree).includes('📍 Check-ins · 3'));
     await act(() => byLabel(tree, /^Check-ins, 3$/).props.onPress());
-    await act(() => byLabel(tree, 'My map').props.onPress());
-    assert.deepEqual(plain(withThem.calls.pushed), [{ pathname: '/camera', params: { checkIn: '1' } }, '/check-ins', '/my-map']);
+    assert.deepEqual(plain(withThem.calls.pushed), ['/check-ins']);
     // On the map: only the ones with a spot. A tap opens it in the list.
     const pins = tree.root.findAllByType('Marker').filter(marker => /checked in at/.test(marker.props.accessibilityLabel ?? ''));
     assert.deepEqual(pins.map(pin => pin.props.accessibilityLabel), ['Bob checked in at Kelso Beach · Milton', 'Bob checked in at Milton']);
