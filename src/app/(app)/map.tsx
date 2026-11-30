@@ -101,6 +101,22 @@ function appleMarks(middle: number): { logo: number; legal: number } {
   const notZero = (value: number) => (Math.round(value) === 0 ? 1 : Math.round(value));
   return { logo: notZero(middle - APPLE_LOGO_TALL / 2 - APPLE_LOGO_LIFT), legal: notZero(middle - LEGAL_TALL / 2) };
 }
+// Taps on Apple's 3D map. That map doesn't pass a tap on to a friend's bubble the way the flat map did (the owner,
+// 30 Nov: "I cannot click on people"), so the app also works out itself what is under your finger.
+// A tap: the finger comes up within this long, without moving more than FINGER_MOVES.
+const TAP_MS = 450;
+// A bubble counts as tapped this close to its face (which sits a little above its spot: the name tag hangs under it).
+const BUBBLE_TAP = 42;
+const BUBBLE_ABOVE = 18;
+// A check-in pin stands on its spot: about this wide and tall.
+const PIN_HALF_WIDE = 80;
+const PIN_TALL = 40;
+// One tap can reach the app more than one way (the bubble itself, the map picking it, the map's own tap, the finger):
+// the same thing "tapped" again within this long, by ANOTHER way, is the same tap. (The same way twice is two taps.)
+const SAME_TAP_MS = 600;
+type TapWay = 'bubble' | 'picked' | 'map' | 'finger';
+// The time now (in a function of its own: it's only ever asked when a tap comes in).
+const nowMs = () => Date.now();
 // 🌍 flies this high: the whole Earth on screen.
 const GLOBE_HEIGHT_M = 22_000_000;
 // Our own drawn globe (components/globe) is switched off (GlobeViewSafe.tsx) since the owner picked Apple's. The code
@@ -187,6 +203,10 @@ export default function FriendMap() {
   const movedByHand = useRef(false);
   // Where a finger went down on the map (to notice it moving the map).
   const fingerAt = useRef<{ x: number; y: number } | null>(null);
+  // A tap that may be in the making: where and when one finger went down (nothing once it moved or a second came).
+  const tapping = useRef<{ x: number; y: number; at: number } | null>(null);
+  // The last thing a tap did, and when (see SAME_TAP_MS).
+  const lastTapped = useRef<{ what: string; way: TapWay; at: number } | null>(null);
   const [spots, setSpots] = useState<FriendLocation[] | null>(null);
   const [busy, setBusy] = useState(false);
   const sharing = profile?.location_sharing ?? false;
@@ -278,13 +298,17 @@ export default function FriendMap() {
     // A new touch starts with one finger; a second one makes it a pinch.
     pinched.current = (touches?.length ?? 0) > 1;
     if (pinched.current) movedByHand.current = true;
+    tapping.current = pinched.current ? null : { x: pageX, y: pageY, at: event.nativeEvent.timestamp };
   }
   function fingerMoved(event: GestureResponderEvent) {
     const { pageX, pageY, touches } = event.nativeEvent;
     const start = fingerAt.current;
     const far = start !== null && Math.hypot(pageX - start.x, pageY - start.y) > FINGER_MOVES;
     if ((touches?.length ?? 0) > 1) pinched.current = true;
-    if (far || pinched.current) movedByHand.current = true;
+    if (far || pinched.current) {
+      movedByHand.current = true;
+      tapping.current = null;
+    }
   }
 
   // The globe opens. The card at the bottom folds down for it, so the ball has room (not remembered: back on the
@@ -495,6 +519,69 @@ export default function FriendMap() {
     setPicked(next);
   }
 
+  // One tap can reach us several ways (see SAME_TAP_MS): the same thing, a moment later, by another way = the same tap.
+  function once(what: string, way: TapWay, run: () => void) {
+    const now = nowMs();
+    const last = lastTapped.current;
+    if (last && last.what === what && last.way !== way && now - last.at < SAME_TAP_MS) return;
+    lastTapped.current = { what, way, at: now };
+    run();
+  }
+  function pressFriend(friendId: string, way: TapWay) {
+    if (friendId !== userId) once(`friend:${friendId}`, way, () => tapFriend(friendId));
+  }
+  function pressCheckIn(id: string, way: TapWay) {
+    once(`check-in:${id}`, way, () => router.push({ pathname: '/check-ins', params: { open: id } }));
+  }
+
+  // A tap at this spot on the screen: the friend's bubble under it, or else the check-in pin under it.
+  // (Apple's 3D map only: there the bubbles don't get the tap themselves.)
+  async function tapOnMap(x: number, y: number, way: TapWay) {
+    const map = mapRef.current;
+    if (!map) return;
+    const onScreen = async (latitude: number, longitude: number) => {
+      try {
+        const point = await map.pointForCoordinate({ latitude, longitude });
+        return point && Number.isFinite(point.x) && Number.isFinite(point.y) ? point : null;
+      } catch {
+        return null;
+      }
+    };
+    const friends = (spots ?? []).filter((spot) => spot.user_id !== userId);
+    const faces = await Promise.all(friends.map((spot) => onScreen(spot.latitude, spot.longitude)));
+    let nearest: string | null = null;
+    let nearestFar = BUBBLE_TAP;
+    faces.forEach((point, index) => {
+      if (!point) return;
+      const far = Math.hypot(point.x - x, point.y - BUBBLE_ABOVE - y);
+      if (far <= nearestFar) {
+        nearest = friends[index].user_id;
+        nearestFar = far;
+      }
+    });
+    if (nearest !== null) {
+      pressFriend(nearest, way);
+      return;
+    }
+    const pins = (checkIns.list ?? []).filter((item) => item.latitude !== null && item.longitude !== null);
+    const feet = await Promise.all(pins.map((item) => onScreen(item.latitude as number, item.longitude as number)));
+    const pin = pins.find((_item, index) => {
+      const point = feet[index];
+      return !!point && Math.abs(point.x - x) <= PIN_HALF_WIDE && y >= point.y - PIN_TALL && y <= point.y + 8;
+    });
+    if (pin) pressCheckIn(pin.id, way);
+  }
+
+  // The finger came up again quickly without moving: a tap.
+  function fingerUp(event: GestureResponderEvent) {
+    const start = tapping.current;
+    tapping.current = null;
+    if (!APPLE_GLOBE || !start) return;
+    const { pageX, pageY, timestamp } = event.nativeEvent;
+    if (timestamp - start.at > TAP_MS || Math.hypot(pageX - start.x, pageY - start.y) > FINGER_MOVES) return;
+    void tapOnMap(pageX, pageY, 'finger');
+  }
+
   // "Pull up (2)": the invite, with the picked friends ticked.
   function startPullUp() {
     router.push({ pathname: '/pull-up/new', params: { friends: pickedSpots.map((spot) => spot.user_id).join(',') } });
@@ -539,6 +626,12 @@ export default function FriendMap() {
         onRegionChangeComplete={mapMoved}
         onTouchStart={fingerDown}
         onTouchMove={fingerMoved}
+        onTouchEnd={fingerUp}
+        // (Apple's 3D map) The map's own "tapped here" is used too, in case the finger isn't passed on.
+        onPress={(event) => {
+          const at = event.nativeEvent.position;
+          if (APPLE_GLOBE && at) void tapOnMap(at.x, at.y, 'map');
+        }}
         // Android moves the map to a bubble you tap. Tapping picks friends for a pull up now (you stay on the map),
         // so the map stays still – otherwise every pick slides the other friends away.
         moveOnMarkerPress={false}
@@ -568,7 +661,8 @@ export default function FriendMap() {
                 coordinate={{ latitude: item.latitude as number, longitude: item.longitude as number }}
                 anchor={{ x: 0.5, y: 1 }}
                 accessibilityLabel={`${who} checked in at ${words}`}
-                onPress={() => router.push({ pathname: '/check-ins', params: { open: item.id } })}>
+                onPress={() => pressCheckIn(item.id, 'bubble')}
+                onSelect={() => pressCheckIn(item.id, 'picked')}>
                 <View style={styles.checkInPin}>
                   <Text style={styles.checkInPinText} numberOfLines={1}>
                     📍 {item.rough ? '≈ ' : ''}
@@ -588,7 +682,9 @@ export default function FriendMap() {
               key={spot.user_id}
               coordinate={{ latitude: spot.latitude, longitude: spot.longitude }}
               anchor={{ x: 0.5, y: 0.5 }}
-              onPress={() => !isMe && tapFriend(spot.user_id)}>
+              onPress={() => pressFriend(spot.user_id, 'bubble')}
+              // (Apple's 3D map) Being picked by the map itself counts as a tap too.
+              onSelect={() => pressFriend(spot.user_id, 'picked')}>
               <View style={styles.marker}>
                 {/* 🌫️ A rough area also gets a soft halo round the bubble itself (the 2 km blob isn't always drawn on
                     Apple's 3D map). */}

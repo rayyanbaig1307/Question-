@@ -27,6 +27,8 @@ function mapScreen({ sharing = true, spots = [], os = 'ios', checkIns = null, se
     fitToCoordinates(...args) { calls.fits.push(args); }
     animateCamera(...args) { calls.camera.push(args); }
     animateToRegion(...args) { calls.region.push(args); }
+    // Where a place is on the screen (a simple pretend map: 1000 points for each degree).
+    async pointForCoordinate({ latitude, longitude }) { return { x: 100 + (longitude + 79.9) * 1000, y: 400 - (latitude - 43.5) * 1000 }; }
     render() { return React.createElement('MapView', this.props, this.props.children); }
   }
   const native = loadScreen('src/lib/time.ts').modules['react-native'];
@@ -299,6 +301,86 @@ test('"Back to me" flies to your spot; hidden, it uses where the phone is; with 
     await act(() => byLabel(tree, 'Back to me').props.onPress());
     assert.equal(nowhere.calls.region.length, 0);
     assert.match(nowhere.calls.toasts.at(-1), /Show yourself on the map first/);
+  } finally { await unmount(tree); }
+});
+
+// ---- Taps on Apple's 3D map. The owner (30 Nov): "how come I cannot click on people on the friend map?" – that map
+// doesn't pass a tap on to a bubble, so the app works out itself what is under your finger. ---------------------------
+// Bob's spot is at screen point (200, 300) on the pretend map; his face sits 18 points above it.
+const bobSpot = () => spot('bob', { latitude: 43.6, longitude: -79.8 });
+const touch = (x, y, at, touches = 1) => ({ nativeEvent: { pageX: x, pageY: y, timestamp: at, touches: Array(touches).fill({}) } });
+const fingerTap = async (tree, x, y, { held = 80, movedTo = null, fingers = 1 } = {}) => {
+  const map = tree.root.findByType('MapView');
+  await act(() => map.props.onTouchStart(touch(x, y, 1000, fingers)));
+  if (movedTo) await act(() => map.props.onTouchMove(touch(movedTo[0], movedTo[1], 1040, fingers)));
+  await act(async () => { map.props.onTouchEnd(touch(movedTo ? movedTo[0] : x, movedTo ? movedTo[1] : y, 1000 + held, 0)); await flush(); });
+};
+
+test('on the iPhone\'s 3D map a tap on a friend\'s bubble works again: the app finds the bubble under your finger', async () => {
+  const { screen, calls } = mapScreen({ spots: [spot('alice'), bobSpot()] });
+  const tree = await render(screen);
+  try {
+    // Right on Bob's face, and a little off it: his profile (Pull up isn't on in this test, so a tap opens the profile).
+    await fingerTap(tree, 200, 282);
+    assert.deepEqual(plain(calls.pushed), ['/profile/bob']);
+    await fingerTap(tree, 222, 300);
+    assert.deepEqual(plain(calls.pushed), ['/profile/bob', '/profile/bob']);
+    // Far from any bubble, or on your own bubble (at 100, 400): nothing.
+    await fingerTap(tree, 320, 600);
+    await fingerTap(tree, 100, 382);
+    assert.equal(calls.pushed.length, 2);
+  } finally { await unmount(tree); }
+});
+
+test('moving the map, holding a finger down, or two fingers is not a tap', async () => {
+  const { screen, calls } = mapScreen({ spots: [spot('alice'), bobSpot()] });
+  const tree = await render(screen);
+  try {
+    await fingerTap(tree, 200, 282, { movedTo: [240, 282] });
+    await fingerTap(tree, 200, 282, { held: 900 });
+    await fingerTap(tree, 200, 282, { fingers: 2 });
+    assert.deepEqual(plain(calls.pushed), []);
+  } finally { await unmount(tree); }
+});
+
+test('one tap that reaches the app several ways (the bubble, the map picking it, the map\'s own tap, the finger) counts once; the next tap counts again', async () => {
+  const { screen, calls } = mapScreen({ spots: [spot('alice'), bobSpot()] });
+  const tree = await render(screen);
+  try {
+    const map = tree.root.findByType('MapView');
+    const bob = tree.root.findAllByType('Marker').find(marker => textOf(marker).includes('BOB'));
+    await act(() => bob.props.onPress());
+    await act(() => bob.props.onSelect());
+    await act(async () => { map.props.onPress({ nativeEvent: { position: { x: 200, y: 282 } } }); await flush(); });
+    await fingerTap(tree, 200, 282);
+    assert.deepEqual(plain(calls.pushed), ['/profile/bob']);
+    // A real second tap on the bubble itself counts again straight away.
+    await act(() => bob.props.onPress());
+    assert.deepEqual(plain(calls.pushed), ['/profile/bob', '/profile/bob']);
+  } finally { await unmount(tree); }
+});
+
+test('a tap on a check-in pin on the 3D map opens that check-in (a bubble under the finger wins over a pin)', async () => {
+  const pin = checkIn({ id: 'c9', latitude: 43.2, longitude: -79.9 }); // stands on screen point (100, 700)
+  const { screen, calls } = mapScreen({ spots: [spot('alice'), bobSpot()], checkIns: [pin] });
+  const tree = await render(screen);
+  try {
+    await fingerTap(tree, 130, 685);
+    assert.deepEqual(plain(calls.pushed), [{ pathname: '/check-ins', params: { open: 'c9' } }]);
+    await fingerTap(tree, 200, 282);
+    assert.deepEqual(plain(calls.pushed.at(-1)), '/profile/bob');
+  } finally { await unmount(tree); }
+});
+
+test('on Android (the flat map passes taps to the bubbles itself) the finger is not used: a bubble tap still works, once', async () => {
+  const { screen, calls } = mapScreen({ os: 'android', spots: [spot('alice'), bobSpot()] });
+  const tree = await render(screen);
+  try {
+    await fingerTap(tree, 200, 282);
+    assert.deepEqual(plain(calls.pushed), []);
+    const bob = tree.root.findAllByType('Marker').find(marker => textOf(marker).includes('BOB'));
+    await act(() => bob.props.onPress());
+    assert.deepEqual(plain(calls.pushed), ['/profile/bob']);
   } finally { await unmount(tree); }
 });
 

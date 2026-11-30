@@ -39,6 +39,16 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **Tapping a friend's bubble on the iPhone map stopped working when the map became Apple's 3D one (`hybridFlyover`)
+  – the owner noticed on the live app (30 Nov): "I cannot click on people… click pull up from there".** It was not
+  taken out: on that map type the tap never reached the `Marker` (react-native-maps puts a tap recogniser on the
+  bubble's own view). Not seen on a phone here, so the fix does not rely on any one way: in `map.tsx` a tap now
+  counts from four places – the `Marker`'s `onPress`, its `onSelect` (the map picking it), the map's own `onPress`,
+  and the finger itself (`onTouchStart`/`onTouchEnd` → `tapOnMap`, which asks the map where each friend is on screen
+  with `pointForCoordinate` and takes the bubble or check-in pin under the finger). `once()` makes the same thing
+  reached by two different ways within 0.6 s one tap. The last two are only used on the iPhone (`APPLE_GLOBE`).
+  If the owner still can't tap bubbles after this, the next thing to try is the plain `standard` map type on iPhone
+  (it also turns into a globe when zoomed out on newer iPhones, but that is not confirmed).
 - **EVERYTHING ON THIS BRANCH IS LIVE (30 Nov, the owner: "send the map"): `production` update group
   `1d1c5961-a270-450b-b162-318026900fe1`** (iOS `01a22e64-7dcd-7d88-8f0a-7087d35661dd`, Android
   `01a22e64-7dcd-7b05-abc4-4a0bf12b2fc5`) from commit `986e4ba` – a commit that IS on GitHub (this branch), and the
