@@ -279,6 +279,8 @@ export default function StoryViewer() {
           overlayUri={story.overlay_path ? urls[story.overlay_path] : undefined}
           playing={running}
           loop={false}
+          // Kept on the phone once watched, so watching a story again doesn't download it again.
+          keepAs={story.media_path}
           onDuration={(length) => {
             setVideoLength({ id: story.id, seconds: length });
             setLoadedId(story.id);

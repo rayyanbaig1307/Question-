@@ -552,16 +552,25 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
   }
 
   async function pickFromGallery() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      // Guess Who in a group and a check-in are photos only.
-      mediaTypes: groupGuessOn || checkIn ? ['images'] : ['images', 'videos'],
-      quality: 0.9,
-      // The picker allows the Peekaboo+ length; a longer-than-free video is checked just below.
-      videoMaxDuration: PLUS_VIDEO_SECONDS,
-      allowsEditing: false,
-      // The numbers on the pictures show the order they'll be sent in.
-      ...(pickSeveral ? { allowsMultipleSelection: true, selectionLimit: PICK_AT_ONCE, orderedSelection: true } : {}),
-    });
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({
+        // Guess Who in a group and a check-in are photos only.
+        mediaTypes: groupGuessOn || checkIn ? ['images'] : ['images', 'videos'],
+        quality: 0.9,
+        // The picker allows the Peekaboo+ length; a longer-than-free video is checked just below.
+        videoMaxDuration: PLUS_VIDEO_SECONDS,
+        // A video from Photos is made smaller before it's sent (an iPhone does this itself), like the ones recorded
+        // here. A full-size one is many times heavier, and everyone who watches it has to download all of it.
+        videoExportPreset: ImagePicker.VideoExportPreset?.H264_960x540,
+        allowsEditing: false,
+        // The numbers on the pictures show the order they'll be sent in.
+        ...(pickSeveral ? { allowsMultipleSelection: true, selectionLimit: PICK_AT_ONCE, orderedSelection: true } : {}),
+      });
+    } catch {
+      Alert.alert("Couldn't get that ready", 'Please try again, or pick another one.');
+      return;
+    }
     if (result.canceled) return;
     if (pickSeveral && result.assets.length > 1) {
       sendSeveral(result.assets);

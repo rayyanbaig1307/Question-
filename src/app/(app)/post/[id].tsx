@@ -288,6 +288,8 @@ export default function PostViewer() {
               overlayUri={files?.overlay ? urls[files.overlay] : undefined}
               contentFit={post.overlay_path ? 'cover' : 'contain'}
               playing
+              // Kept on the phone once watched (the same copy the feed uses).
+              keepAs={files?.video}
               style={StyleSheet.absoluteFill}
             />
           </Pressable>

@@ -1,11 +1,12 @@
 import { useEvent, useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { TrackedEyes } from '@/components/TrackedEyes';
 import { readTrack, type EyeTrack } from '@/lib/eyeTrack';
+import { keepVideo, keptVideo } from '@/lib/videoKeep';
 
 export type VideoClipProps = {
   uri: string;
@@ -24,7 +25,19 @@ export type VideoClipProps = {
   onDuration?: (seconds: number) => void;
   onEnd?: () => void;
   style?: StyleProp<ViewStyle>;
+  // The video's place in the store (its path) – for videos people watch more than once (posts, stories).
+  // With it, once you've watched a bit of the video a copy is kept on the phone, so the next time costs no
+  // download (lib/videoKeep.ts). Leave it out for view-once things (peeks, snaps) and for videos that are on the
+  // phone already.
+  keepAs?: string | null;
+  // With `keepAs`, in a list (the Home feed): don't fetch the video until it is the one playing. Until then only
+  // its still picture shows. (Before, every video near the screen started downloading, played or not.)
+  // NOT for a screen that waits for the video to load before it starts playing it (stories): it would wait forever.
+  fetchOnlyWhilePlaying?: boolean;
 };
+
+// A video you've watched for this long is worth keeping (scrolling past one doesn't fetch all of it).
+export const KEEP_AFTER_MS = 2000;
 
 // Plays a short video (with its text/sticker layer on top). Use VideoClip from VideoClipSafe instead of this file.
 export function VideoClip({
@@ -39,8 +52,17 @@ export function VideoClip({
   onDuration,
   onEnd,
   style,
+  keepAs,
+  fetchOnlyWhilePlaying = false,
 }: VideoClipProps) {
-  const player = useVideoPlayer(uri, (created) => {
+  // The kept copy, if the phone has one. Looked up when the video starts or stops playing – never in the middle,
+  // or it would jump back to the start.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const kept = useMemo(() => (keepAs ? keptVideo(keepAs) : null), [keepAs, playing]);
+  // What the player opens: the kept copy if there is one, otherwise the store's link – or, in a list, nothing at
+  // all until it plays (just the still picture shows, and nothing is downloaded).
+  const source = kept ?? (keepAs && fetchOnlyWhilePlaying && !playing ? null : uri);
+  const player = useVideoPlayer(source, (created) => {
     created.loop = loop;
     created.muted = muted;
   });
@@ -50,10 +72,23 @@ export function VideoClip({
     if (playing) player.play();
     else player.pause();
   }, [player, playing]);
+  // The video was only given to the player when it started playing (a list, or a kept copy swapped in): once it
+  // has loaded, say "play" again, in case the first "play" came before there was anything to play.
+  useEffect(() => {
+    if (playing && status === 'readyToPlay') player.play();
+  }, [player, playing, status]);
 
   useEffect(() => {
     setMuted(player, muted);
   }, [player, muted]);
+
+  // Watched for a moment and not kept yet: keep a copy for next time (in the background; this play carries on
+  // from the store).
+  useEffect(() => {
+    if (!keepAs || kept || !playing) return;
+    const timer = setTimeout(() => void keepVideo(keepAs, uri), KEEP_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [keepAs, kept, playing, uri]);
 
   // Moving googly eyes hidden in the sticker layer picture (see lib/eyeTrack.ts).
   const [found, setFound] = useState<{ uri: string; track: EyeTrack | null } | null>(null);

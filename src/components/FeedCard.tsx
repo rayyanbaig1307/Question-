@@ -210,6 +210,9 @@ export function FeedCard({
               overlayUri={overlayUrl}
               playing={active}
               muted={muted}
+              // Only fetched while it's the post on screen, and kept on the phone once watched.
+              keepAs={post.media_path}
+              fetchOnlyWhilePlaying
               style={[styles.photo, { aspectRatio: cardShape }]}
             />
             <Bouncy
