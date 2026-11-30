@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useOverlays } from '@/components/Overlays';
 import { findHere, getCheckInDraft, setCheckInDraft, useCheckInDraft } from '@/lib/checkIns';
-import { fetchLocationSettings } from '@/lib/location';
+import { fetchLocationSettings } from '@/lib/worldMap';
 import { spotWords } from '@/lib/placeNames';
 import { colors, font, radius, space } from '@/theme';
 
@@ -15,39 +15,44 @@ import { colors, font, radius, space } from '@/theme';
 // knows for where you stand – never a street address, a school, a daycare, a playground or a hospital, and never
 // for under-18s (lib/placeNames.ts; the server checks again).
 // `dark`: on top of the camera (white words on a dark pill). Otherwise a card in the app's colours.
+type SpotState = 'finding' | 'no-permission' | 'not-found' | 'ready';
+
+// Finds where you are and picks the first spot (it's kept as the check-in being made). Says how it went.
+async function findSpot(): Promise<SpotState> {
+  try {
+    // Under 18 (or a server that can't say): only areas.
+    const adult = (await fetchLocationSettings().catch(() => null))?.canChoose === true;
+    const here = await findHere(adult);
+    if (!here) return 'no-permission';
+    if (here.choices.length === 0) return 'not-found';
+    setCheckInDraft({ here, spot: here.choices[0] });
+    return 'ready';
+  } catch {
+    return 'not-found';
+  }
+}
+
 export function CheckInSpotBar({ dark = false }: { dark?: boolean }) {
   const { showOptions } = useOverlays();
   const draft = useCheckInDraft();
   // 'finding' → then a draft is set, or one of the two problems.
-  const [state, setState] = useState<'finding' | 'no-permission' | 'not-found' | 'ready'>(draft ? 'ready' : 'finding');
-
-  const find = useCallback(async () => {
-    try {
-      // Under 18 (or a server that can't say): only areas.
-      const adult = (await fetchLocationSettings().catch(() => null))?.canChoose === true;
-      const here = await findHere(adult);
-      if (!here) {
-        setState('no-permission');
-        return;
-      }
-      if (here.choices.length === 0) {
-        setState('not-found');
-        return;
-      }
-      setCheckInDraft({ here, spot: here.choices[0] });
-      setState('ready');
-    } catch {
-      setState('not-found');
-    }
-  }, []);
+  const [state, setState] = useState<SpotState>(draft ? 'ready' : 'finding');
 
   // Look once when the bar first shows (it starts on "Finding where you are…").
   useEffect(() => {
-    if (!getCheckInDraft()) void find();
-  }, [find]);
+    let current = true;
+    if (!getCheckInDraft()) {
+      void findSpot().then((found) => {
+        if (current) setState(found);
+      });
+    }
+    return () => {
+      current = false;
+    };
+  }, []);
   function tryAgain() {
     setState('finding');
-    void find();
+    void findSpot().then(setState);
   }
 
   function change() {

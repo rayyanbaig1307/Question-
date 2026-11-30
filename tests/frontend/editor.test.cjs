@@ -539,3 +539,22 @@ test('Keeps viewer: a video goes to Photos as a video; Photos failing says so', 
     assert.equal(broken.screen.calls.alerts.at(-1)[0], 'Could not save');
   } finally { await unmount(tree); }
 });
+
+// 📍 A check-in (from the friend map's "Check in" camera): the finished photo goes to the check-in's "Post" step.
+// Nothing is sent from the editor itself.
+test('a check-in photo goes to its Post step with the finished picture; nothing is sent yet', async () => {
+  const { screen, calls } = fixture({ overrides: { 'expo-router': {
+    router: { dismissTo(path) { calls2.dismissedTo.push(path); }, push(to) { calls2.pushed.push(to); }, back() {} },
+    useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', checkIn: '1' }),
+  } } });
+  const tree = await renderScreen(screen);
+  try {
+    const next = tree.root.findAllByType('Pressable').find(node => node.props.accessibilityRole === 'button' && textOf(node) === 'Next');
+    assert.ok(next, 'the button says Next');
+    await act(() => next.props.onPress());
+    assert.deepEqual(plain(calls2.pushed), [{ pathname: '/check-ins/post', params: { uri: 'file:///qa-finished.jpg' } }]);
+    assert.deepEqual(calls2.dismissedTo, []);
+    assert.equal(calls.sends.length, 0);
+  } finally { await unmount(tree); }
+});
+const calls2 = { dismissedTo: [], pushed: [] };

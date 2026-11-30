@@ -1,0 +1,539 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { React, renderer, loadScreen, renderScreen, act, unmount, host, textOf, button } = require('./harness.cjs');
+
+// 🌍 World map, part 1: the friend map's place title, the whole-world and back-to-me buttons, rough areas, the
+// check-in entry points and the location intro; the rough-area switch in Settings; the intro pages themselves;
+// the check-in spot bar, the "Post" step, the Check-ins list and My map.
+const plain = value => JSON.parse(JSON.stringify(value));
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+const texts = tree => tree.root.findAllByType('Text').map(textOf);
+const byLabel = (tree, label) => tree.root.findAll(node => typeof node.type === 'string' && typeof node.props.onPress === 'function'
+  && (label instanceof RegExp ? label.test(node.props.accessibilityLabel ?? '') : node.props.accessibilityLabel === label))[0];
+const person = id => ({ id, username: id, display_name: id.toUpperCase(), avatar_path: null });
+const spot = (id, changes = {}) => ({ user_id: id, latitude: 43.5, longitude: -79.9, updated_at: '2026-11-30T10:00:00Z', profile: person(id), ...changes });
+const checkIn = (changes = {}) => ({
+  id: 'c1', user_id: 'bob', photo_path: 'bob/p.jpg', place_name: 'Kelso Beach', area_name: 'Milton', latitude: 43.5, longitude: -79.9, rough: false,
+  audience: null, created_at: '2026-11-30T10:00:00Z', expires_at: '2026-12-01T10:00:00Z', mine: false, username: 'bob', display_name: 'Bob',
+  avatar_path: null, my_reaction: null, reactions: null, ...changes,
+});
+
+// ---------------------------------------------------------------------------
+// The friend map
+// ---------------------------------------------------------------------------
+function mapScreen({ sharing = true, spots = [], os = 'ios', checkIns = null, settings = null, introSeen = true, neverAsked = false, title = 'Milton', here = null } = {}) {
+  const calls = { camera: [], region: [], fits: [], pushed: [], toasts: [], seen: [], stopped: [], shared: [] };
+  class MapView extends React.Component {
+    fitToCoordinates(...args) { calls.fits.push(args); }
+    animateCamera(...args) { calls.camera.push(args); }
+    animateToRegion(...args) { calls.region.push(args); }
+    render() { return React.createElement('MapView', this.props, this.props.children); }
+  }
+  const native = loadScreen('src/lib/time.ts').modules['react-native'];
+  let profile = { ...person('alice'), location_sharing: sharing };
+  const screen = loadScreen('src/app/(app)/map.tsx', {
+    'react-native': { ...native, Platform: { OS: os }, Linking: { openSettings() {} }, Dimensions: { get: () => ({ width: 390, height: 844 }) } },
+    'react-native-maps': { __esModule: true, default: MapView, Marker: host('Marker'), Circle: host('Circle') },
+    'expo-router': { router: { back() {}, push: to => calls.pushed.push(to) }, useFocusEffect: callback => React.useEffect(callback, [callback]) },
+    '@/components/IconButton': { IconButton: host('IconButton') },
+    '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
+    '@/components/DownNow': { DownNowRow: host('DownNowRow') },
+    '@/components/Overlays': { useOverlays: () => ({ showToast: message => calls.toasts.push(message), showOptions() {} }) },
+    '@/lib/auth': { useMe: () => ({ userId: 'alice', profile, setProfile: next => { profile = next; } }) },
+    '@/lib/location': { fetchMapLocations: async () => spots, setLocationSharing: async (me, share) => { calls.shared.push([me, share]); return { ...profile, location_sharing: share }; } },
+    '@/lib/worldMap': {
+      whereAmI: async () => here, locationNeverAsked: async () => neverAsked,
+      useLocationSettings: () => ({ settings, setSettings() {}, reload() {} }),
+    },
+    '@/lib/mapTitle': { useMapTitle: () => ({ title, mapStopped: region => calls.stopped.push(region) }) },
+    '@/lib/locationIntro': { mapIntroSeen: async () => introSeen, markMapIntroSeen: async id => { calls.seen.push(id); } },
+    '@/lib/checkIns': { useCheckIns: () => ({ list: checkIns, available: Array.isArray(checkIns), reload() {} }) },
+    '@/lib/supabase': { supabase: { channel() { return { on() { return this; }, subscribe() { return this; } }; }, removeChannel() {} } },
+    '@/lib/time': { timeAgo: () => '2m' },
+  });
+  return { screen, calls };
+}
+const render = async screen => { const tree = await renderScreen(screen); await act(flush); return tree; };
+
+test('the map says where you are looking, big, and hands every stop of the map to the place lookup', async () => {
+  const { screen, calls } = mapScreen({ spots: [spot('alice')] });
+  const tree = await render(screen);
+  try {
+    const title = tree.root.findAll(node => node.type === 'Text' && node.props.accessibilityRole === 'header')[0];
+    assert.equal(textOf(title), 'Milton');
+    assert.equal(title.props.accessibilityLabel, 'Looking at Milton');
+    await act(() => tree.root.findByType('MapView').props.onRegionChangeComplete({ latitude: 1, longitude: 2, latitudeDelta: 0.5, longitudeDelta: 0.5 }));
+    assert.deepEqual(plain(calls.stopped), [{ latitude: 1, longitude: 2, latitudeDelta: 0.5, longitudeDelta: 0.5 }]);
+  } finally { await unmount(tree); }
+});
+
+test('🌍 on an iPhone: the map turns into the satellite globe, far out over where you are; zooming back in brings the drawn map back', async () => {
+  const { screen, calls } = mapScreen({ spots: [spot('alice', { latitude: 43.5, longitude: -79.9 })] });
+  const tree = await render(screen);
+  try {
+    const map = () => tree.root.findByType('MapView');
+    assert.equal(map().props.mapType, 'standard');
+    await act(() => byLabel(tree, 'See the whole world').props.onPress());
+    assert.equal(map().props.mapType, 'hybridFlyover');
+    const [[camera]] = calls.camera;
+    assert.deepEqual(plain(camera.center), { latitude: 43.5, longitude: -79.9 });
+    assert.ok(camera.altitude >= 15_000_000, 'far enough out to see the whole globe');
+    // Still far out: it stays. Zoomed back in: the drawn map again.
+    await act(() => map().props.onRegionChangeComplete({ latitude: 0, longitude: 0, latitudeDelta: 90, longitudeDelta: 90 }));
+    assert.equal(map().props.mapType, 'hybridFlyover');
+    await act(() => map().props.onRegionChangeComplete({ latitude: 0, longitude: 0, latitudeDelta: 5, longitudeDelta: 5 }));
+    assert.equal(map().props.mapType, 'standard');
+  } finally { await unmount(tree); }
+});
+
+test('🌍 on other phones: the flat map zooms all the way out (no satellite switch)', async () => {
+  const { screen, calls } = mapScreen({ os: 'android', spots: [spot('alice')] });
+  const tree = await render(screen);
+  try {
+    await act(() => byLabel(tree, 'See the whole world').props.onPress());
+    assert.equal(tree.root.findByType('MapView').props.mapType, 'standard');
+    assert.equal(calls.camera.length, 0);
+    assert.ok(calls.region[0][0].latitudeDelta >= 100);
+  } finally { await unmount(tree); }
+});
+
+test('"Back to me" flies to your spot; hidden, it uses where the phone is; with neither it says how', async () => {
+  const shown = mapScreen({ spots: [spot('alice', { latitude: 10, longitude: 20 }), spot('bob')] });
+  let tree = await render(shown.screen);
+  try {
+    await act(() => byLabel(tree, 'Back to me').props.onPress());
+    assert.deepEqual([shown.calls.region.at(-1)[0].latitude, shown.calls.region.at(-1)[0].longitude], [10, 20]);
+    assert.ok(shown.calls.region.at(-1)[0].latitudeDelta < 0.5, 'close in');
+  } finally { await unmount(tree); }
+  const hidden = mapScreen({ sharing: false, spots: [spot('bob')], here: { latitude: 30, longitude: 40 } });
+  tree = await render(hidden.screen);
+  try {
+    await act(() => byLabel(tree, 'Back to me').props.onPress());
+    assert.deepEqual([hidden.calls.region.at(-1)[0].latitude, hidden.calls.region.at(-1)[0].longitude], [30, 40]);
+  } finally { await unmount(tree); }
+  const nowhere = mapScreen({ sharing: false, spots: [] });
+  tree = await render(nowhere.screen);
+  try {
+    await act(() => byLabel(tree, 'Back to me').props.onPress());
+    assert.equal(nowhere.calls.region.length, 0);
+    assert.match(nowhere.calls.toasts.at(-1), /Show yourself on the map first/);
+  } finally { await unmount(tree); }
+});
+
+test('a rough area is drawn as a blob about 2 km wide, and its bubble says "rough area"; an exact spot has no blob', async () => {
+  const { screen } = mapScreen({ spots: [spot('alice'), spot('bob', { rough: true, latitude: 43.51, longitude: -79.87 })] });
+  const tree = await render(screen);
+  try {
+    const blobs = tree.root.findAllByType('Circle');
+    assert.equal(blobs.length, 1);
+    assert.deepEqual(plain(blobs[0].props.center), { latitude: 43.51, longitude: -79.87 });
+    assert.ok(blobs[0].props.radius >= 900 && blobs[0].props.radius <= 1300, 'about 2 km across');
+    assert.ok(texts(tree).includes('rough area · 2m'));
+    assert.ok(texts(tree).includes('2m'), 'the exact one just says how long ago');
+  } finally { await unmount(tree); }
+});
+
+test('check-ins are hidden until the server has them; then: Check in, Check-ins (with how many) and My map', async () => {
+  const without = mapScreen({ spots: [spot('alice')] });
+  let tree = await render(without.screen);
+  try {
+    assert.equal(byLabel(tree, 'Check in'), undefined);
+    assert.equal(byLabel(tree, 'My map'), undefined);
+  } finally { await unmount(tree); }
+  const withThem = mapScreen({ spots: [spot('alice')], checkIns: [checkIn(), checkIn({ id: 'c2', latitude: null, longitude: null }), checkIn({ id: 'c3', rough: true, place_name: null })] });
+  tree = await render(withThem.screen);
+  try {
+    await act(() => byLabel(tree, 'Check in').props.onPress());
+    await act(() => byLabel(tree, /^Check-ins, 3$/).props.onPress());
+    await act(() => byLabel(tree, 'My map').props.onPress());
+    assert.deepEqual(plain(withThem.calls.pushed), [{ pathname: '/camera', params: { checkIn: '1' } }, '/check-ins', '/my-map']);
+    // On the map: only the ones with a spot. A tap opens it in the list.
+    const pins = tree.root.findAllByType('Marker').filter(marker => /checked in at/.test(marker.props.accessibilityLabel ?? ''));
+    assert.deepEqual(pins.map(pin => pin.props.accessibilityLabel), ['Bob checked in at Kelso Beach · Milton', 'Bob checked in at Milton']);
+    assert.match(textOf(pins[1]), /≈/, 'a rough one says so');
+    await act(() => pins[0].props.onPress());
+    assert.deepEqual(plain(withThem.calls.pushed.at(-1)), { pathname: '/check-ins', params: { open: 'c1' } });
+  } finally { await unmount(tree); }
+});
+
+test('the intro shows once, the first time you open the map while hidden; "Not now" closes it for good and shares nothing', async () => {
+  const first = mapScreen({ sharing: false, introSeen: false });
+  let tree = await render(first.screen);
+  try {
+    const intro = () => tree.root.findByType('LocationIntro');
+    assert.equal(intro().props.visible, true);
+    await act(() => intro().props.onNotNow());
+    assert.equal(intro().props.visible, false);
+    assert.deepEqual(first.calls.seen, ['alice']);
+    assert.deepEqual(first.calls.shared, []);
+  } finally { await unmount(tree); }
+  for (const options of [{ sharing: false, introSeen: true }, { sharing: true, introSeen: false }]) {
+    const again = mapScreen(options);
+    tree = await render(again.screen);
+    try { assert.equal(tree.root.findByType('LocationIntro').props.visible, false, JSON.stringify(options)); } finally { await unmount(tree); }
+  }
+});
+
+test('"Show me to my friends" before the phone ever asked about location: the intro comes first, and its Continue turns sharing on', async () => {
+  const { screen, calls } = mapScreen({ sharing: false, introSeen: true, neverAsked: true, settings: { roughArea: true, canChoose: false } });
+  const tree = await render(screen);
+  try {
+    await act(() => button(tree, 'Show me to my friends').props.onPress());
+    await act(flush);
+    const intro = tree.root.findByType('LocationIntro');
+    assert.equal(intro.props.visible, true);
+    assert.equal(intro.props.roughOnly, true, 'under 18: the pages say "only your rough area"');
+    assert.deepEqual(calls.shared, [], 'nothing is shared before Continue');
+    await act(() => intro.props.onContinue());
+    await act(flush);
+    assert.deepEqual(calls.shared, [['alice', true]]);
+  } finally { await unmount(tree); }
+  // The phone already asked once: no intro, straight to sharing.
+  const asked = mapScreen({ sharing: false, introSeen: true, neverAsked: false });
+  const second = await render(asked.screen);
+  try {
+    await act(() => button(second, 'Show me to my friends').props.onPress());
+    await act(flush);
+    assert.equal(second.root.findByType('LocationIntro').props.visible, false);
+    assert.deepEqual(asked.calls.shared, [['alice', true]]);
+  } finally { await unmount(second); }
+});
+
+// ---------------------------------------------------------------------------
+// The intro pages
+// ---------------------------------------------------------------------------
+async function renderIntro(props = {}) {
+  const calls = { notNow: 0, continued: 0 };
+  const native = loadScreen('src/lib/time.ts').modules['react-native'];
+  const screen = loadScreen('src/components/map/LocationIntro.tsx', {
+    'react-native': { ...native, useWindowDimensions: () => ({ width: 320, height: 568 }) },
+    'expo-linear-gradient': { LinearGradient: host('LinearGradient') },
+  });
+  let tree;
+  await act(async () => {
+    tree = renderer.create(React.createElement(screen.exports.LocationIntro, { visible: true, roughOnly: false, onNotNow: () => { calls.notNow += 1; }, onContinue: () => { calls.continued += 1; }, ...props }));
+  });
+  const buttons = () => tree.root.findAllByType('Pressable').map(node => textOf(node));
+  const tap = title => act(() => tree.root.findAllByType('Pressable').find(node => textOf(node) === title).props.onPress());
+  return { tree, calls, buttons, tap };
+}
+
+test('the intro: three pages in our words; "Not now" is on every one of them and always closes it', async () => {
+  const intro = await renderIntro();
+  try {
+    const words = texts(intro.tree).join(' | ');
+    for (const part of ['Your friends, on a map', 'never strangers', 'Exact spot or rough area', 'about 2 km wide', 'Hide any time', 'your spot is deleted']) {
+      assert.ok(words.includes(part), part);
+    }
+    assert.ok(!/allow/i.test(words), 'no button or line says "Allow"');
+    for (let page = 0; page < 3; page++) {
+      assert.deepEqual(intro.buttons(), [page < 2 ? 'Next' : 'Share my spot', 'Not now']);
+      if (page < 2) await intro.tap('Next');
+    }
+    await intro.tap('Not now');
+    assert.deepEqual(intro.calls, { notNow: 1, continued: 0 });
+  } finally { await unmount(intro.tree); }
+});
+
+test('the intro: the card right before the phone\'s pop-up has ONE button, and it says "Continue" (Apple\'s rule)', async () => {
+  const intro = await renderIntro();
+  try {
+    await intro.tap('Next');
+    await intro.tap('Next');
+    await intro.tap('Share my spot');
+    assert.deepEqual(intro.buttons(), ['Continue']);
+    assert.ok(texts(intro.tree).some(text => /Your phone will ask next/.test(text)));
+    assert.ok(texts(intro.tree).some(text => /Never in the\s+background/.test(text)));
+    assert.equal(intro.calls.continued, 0);
+    await intro.tap('Continue');
+    assert.deepEqual(intro.calls, { notNow: 0, continued: 1 });
+  } finally { await unmount(intro.tree); }
+});
+
+test('the intro for under-18s says friends only ever see a rough area (no "exact spot" choice)', async () => {
+  const intro = await renderIntro({ roughOnly: true });
+  try {
+    const words = texts(intro.tree).join(' | ');
+    assert.ok(words.includes('Only your rough area'));
+    assert.ok(words.includes('never your exact spot'));
+    assert.ok(!words.includes('Exact spot or rough area'));
+  } finally { await unmount(intro.tree); }
+});
+
+// ---------------------------------------------------------------------------
+// The check-in spot bar, and the "Post" step
+// ---------------------------------------------------------------------------
+const SPOTS = [{ place: 'Kelso Beach', area: 'Old Milton', city: 'Milton' }, { place: null, area: 'Old Milton', city: 'Milton' }, { place: null, area: 'Milton', city: 'Milton' }];
+function spotBar({ here = { latitude: 1, longitude: 2, choices: SPOTS }, adult = true } = {}) {
+  const calls = { asked: [], options: [], settingsOpened: 0 };
+  let draft = null;
+  const listeners = new Set();
+  const native = loadScreen('src/lib/time.ts').modules['react-native'];
+  const screen = loadScreen('src/components/map/CheckInSpotBar.tsx', {
+    'react-native': { ...native, Linking: { openSettings: () => { calls.settingsOpened += 1; } } },
+    '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions: request => calls.options.push(request) }) },
+    '@/lib/worldMap': { fetchLocationSettings: async () => ({ roughArea: !adult, canChoose: adult }) },
+    '@/lib/checkIns': {
+      findHere: async isAdult => { calls.asked.push(isAdult); return typeof here === 'function' ? here() : here; },
+      getCheckInDraft: () => draft,
+      setCheckInDraft: next => { draft = next; listeners.forEach(listener => listener()); },
+      useCheckInDraft: () => { const [, redraw] = React.useState(0); React.useEffect(() => { const l = () => redraw(n => n + 1); listeners.add(l); return () => listeners.delete(l); }, []); return draft; },
+    },
+  });
+  return { screen, calls, draft: () => draft };
+}
+async function renderBar(bar) {
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(bar.screen.exports.CheckInSpotBar, { dark: true })); });
+  await act(flush);
+  return tree;
+}
+
+test('the spot bar finds where you are, picks the first spot, and "Change spot" offers the place and "Just the area"', async () => {
+  const bar = spotBar();
+  const tree = await renderBar(bar);
+  try {
+    assert.deepEqual(bar.calls.asked, [true]);
+    assert.ok(texts(tree).some(text => text.includes('Kelso Beach · Old Milton')));
+    await act(() => byLabel(tree, 'Change spot').props.onPress());
+    const [sheet] = bar.calls.options;
+    assert.deepEqual(sheet.options.map(option => option.label), ['📍 Kelso Beach · Old Milton', '🌫️ Just the area: Old Milton', '🌫️ Just the area: Milton']);
+    await act(() => sheet.options[2].onPress());
+    assert.deepEqual(plain(bar.draft().spot), { place: null, area: 'Milton', city: 'Milton' });
+    assert.ok(texts(tree).some(text => /📍\s*Milton$/.test(text)));
+  } finally { await unmount(tree); }
+});
+
+test('the spot bar: under 18 asks for areas only; no permission opens Settings; nothing found offers "Try again"', async () => {
+  const teen = spotBar({ adult: false, here: { latitude: 1, longitude: 2, choices: [SPOTS[2]] } });
+  let tree = await renderBar(teen);
+  try {
+    assert.deepEqual(teen.calls.asked, [false]);
+    assert.equal(byLabel(tree, 'Change spot'), undefined, 'one choice: nothing to change');
+  } finally { await unmount(tree); }
+  const denied = spotBar({ here: null });
+  tree = await renderBar(denied);
+  try {
+    await act(() => byLabel(tree, /Allow location for Peekaboo to check in/).props.onPress());
+    assert.equal(denied.calls.settingsOpened, 1);
+  } finally { await unmount(tree); }
+  let answer = { latitude: 1, longitude: 2, choices: [] };
+  const lost = spotBar({ here: () => answer });
+  tree = await renderBar(lost);
+  try {
+    answer = { latitude: 1, longitude: 2, choices: SPOTS };
+    await act(() => byLabel(tree, /Couldn't find where you are/).props.onPress());
+    await act(flush);
+    assert.equal(lost.draft().spot.place, 'Kelso Beach');
+  } finally { await unmount(tree); }
+});
+
+function postScreen({ draft = { here: { latitude: 1, longitude: 2, choices: SPOTS }, spot: SPOTS[0] }, post } = {}) {
+  const calls = { posted: [], routes: [], cleared: 0, toasts: [] };
+  const screen = loadScreen('src/app/(app)/check-ins/post.tsx', {
+    'expo-image': { Image: host('ExpoImage') },
+    'expo-router': { router: { dismissTo: to => calls.routes.push(to) }, useLocalSearchParams: () => ({ uri: 'file:///qa-check-in.jpg' }) },
+    '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
+    '@/components/Overlays': { useOverlays: () => ({ showToast: message => calls.toasts.push(message) }) },
+    '@/lib/checkIns': {
+      newCheckInSend: (me, uri) => ({ id: 'send-1', photoPath: `${me}/p.jpg`, uri, uploaded: false }),
+      postCheckIn: async (...args) => { calls.posted.push(plain(args)); if (post) await post(); },
+      setCheckInDraft: next => { if (next === null) calls.cleared += 1; },
+      useCheckInDraft: () => draft,
+    },
+  });
+  return { screen, calls };
+}
+
+test('Post: your photo, the spot and who sees it – Friends unless you pick Close friends; then back to the map', async () => {
+  const { screen, calls } = postScreen();
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(tree.root.findByType('ExpoImage').props.source.uri, 'file:///qa-check-in.jpg');
+    assert.equal(tree.root.findAllByType('CheckInSpotBar').length, 1);
+    const radios = () => tree.root.findAllByType('Pressable').filter(node => node.props.accessibilityRole === 'radio');
+    assert.deepEqual(radios().map(radio => radio.props.accessibilityState.checked), [true, false]);
+    await act(() => radios()[1].props.onPress());
+    assert.deepEqual(radios().map(radio => radio.props.accessibilityState.checked), [false, true]);
+    await act(() => button(tree, 'Post check-in').props.onPress());
+    await act(flush);
+    const [[me, send, picked, audience]] = calls.posted;
+    assert.deepEqual([me, send.id, picked.spot.place, audience], ['alice', 'send-1', 'Kelso Beach', 'close_friends']);
+    assert.deepEqual(calls.routes, ['/map']);
+    assert.equal(calls.cleared, 1);
+    assert.match(calls.toasts[0], /Checked in/);
+  } finally { await unmount(tree); }
+});
+
+test('Post: a failed post says why and keeps the same id for "Post" again (never two check-ins); no spot, no posting', async () => {
+  let fail = true;
+  const { screen, calls } = postScreen({ post: async () => { if (fail) throw new Error('No internet'); } });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => button(tree, 'Post check-in').props.onPress());
+    await act(flush);
+    assert.deepEqual(screen.calls.alerts.at(-1).slice(0, 2), ['Could not check in', 'No internet']);
+    assert.deepEqual(calls.routes, []);
+    fail = false;
+    await act(() => button(tree, 'Post check-in').props.onPress());
+    await act(flush);
+    assert.deepEqual(calls.posted.map(([, send]) => send.id), ['send-1', 'send-1']);
+    assert.deepEqual(calls.routes, ['/map']);
+  } finally { await unmount(tree); }
+  const none = postScreen({ draft: null });
+  const second = await renderScreen(none.screen);
+  try { assert.equal(button(second, 'Post check-in').props.disabled, true); } finally { await unmount(second); }
+});
+
+// ---------------------------------------------------------------------------
+// The Check-ins list
+// ---------------------------------------------------------------------------
+function listScreen({ list = [], open, react, remove, report } = {}) {
+  const calls = { pushed: [], reacted: [], deleted: [], reported: [], options: [], toasts: [], changed: 0 };
+  const screen = loadScreen('src/app/(app)/check-ins/index.tsx', {
+    'expo-image': { Image: host('ExpoImage') },
+    'expo-router': { router: { push: to => calls.pushed.push(to) }, useFocusEffect: callback => React.useEffect(callback, [callback]), useLocalSearchParams: () => ({ open }) },
+    '@/components/Overlays': { useOverlays: () => ({ showToast: message => calls.toasts.push(message), showOptions: request => calls.options.push(request) }) },
+    '@/lib/checkIns': {
+      CHECK_IN_REACTIONS: ['❤️', '😂', '🔥', '😮', '😢', '👍'],
+      useCheckIns: () => ({ list, available: Array.isArray(list), reload() {} }),
+      checkInPhotoUrls: async paths => Object.fromEntries(paths.map(path => [path, `https://qa.invalid/${path}`])),
+      reactToCheckIn: async (...args) => { calls.reacted.push(args); if (react) await react(); },
+      deleteCheckIn: async (...args) => { calls.deleted.push(args); if (remove) await remove(); },
+      reportCheckIn: async (...args) => { calls.reported.push(args); if (report) await report(); },
+      noteCheckInsChanged: () => { calls.changed += 1; },
+      timeLeft: () => '23h left',
+    },
+    '@/lib/safety': { REPORT_REASONS: [{ code: 'spam', label: 'Spam 🗑️' }, { code: 'nudity', label: 'Nudity 🔞' }] },
+    '@/lib/time': { timeAgo: () => '5m' },
+  });
+  return { screen, calls };
+}
+
+test('the empty list says "Check in and show your friends what you\'re up to" with a "New check-in" button', async () => {
+  const { screen, calls } = listScreen();
+  const tree = await render(screen);
+  try {
+    const empty = tree.root.findByType('EmptyState');
+    assert.equal(empty.props.message, "Check in and show your friends what you're up to");
+    await act(() => button(tree, 'New check-in').props.onPress());
+    assert.deepEqual(plain(calls.pushed), [{ pathname: '/camera', params: { checkIn: '1' } }]);
+  } finally { await unmount(tree); }
+});
+
+test('the list: newest first (the one tapped on the map on top), with the spot, how long is left and the photo', async () => {
+  const { screen } = listScreen({ open: 'c2', list: [checkIn(), checkIn({ id: 'c2', user_id: 'cara', display_name: 'Cara', photo_path: 'cara/p.jpg', place_name: null, rough: true })] });
+  const tree = await render(screen);
+  try {
+    const list = tree.root.findByType('FlatList');
+    assert.deepEqual(plain(list.props.data.map(item => item.id)), ['c2', 'c1']);
+    assert.ok(texts(tree).some(text => /^📍\s*Kelso Beach · Milton$/.test(text)));
+    assert.ok(texts(tree).some(text => text === '5m · 23h left · rough area on the map'));
+    assert.deepEqual(plain(tree.root.findAllByType('ExpoImage').map(image => image.props.source?.uri)), ['https://qa.invalid/cara/p.jpg', 'https://qa.invalid/bob/p.jpg']);
+  } finally { await unmount(tree); }
+});
+
+test('a friend\'s check-in: react (shown at once, put back if refused), reply opens your chat, report asks why', async () => {
+  let refuse = false;
+  const { screen, calls } = listScreen({ list: [checkIn()], react: async () => { if (refuse) throw new Error('offline'); } });
+  const tree = await render(screen);
+  try {
+    const fire = () => byLabel(tree, /🔥/);
+    await act(() => fire().props.onPress());
+    assert.deepEqual(plain(calls.reacted), [['alice', 'c1', '🔥']]);
+    assert.equal(fire().props.accessibilityState.selected, true);
+    refuse = true;
+    await act(() => fire().props.onPress());
+    await act(flush);
+    assert.deepEqual(plain(calls.reacted.at(-1)), ['alice', 'c1', null], 'the same one again takes it back');
+    assert.equal(fire().props.accessibilityState.selected, true, 'refused: it is put back');
+    assert.match(calls.toasts.at(-1), /Couldn't react/);
+    await act(() => byLabel(tree, 'Reply to Bob in your chat').props.onPress());
+    assert.deepEqual(plain(calls.pushed), ['/chat/bob']);
+    // Report: the menu, then the reason.
+    await act(() => byLabel(tree, 'More').props.onPress());
+    assert.deepEqual(plain(calls.options[0].options.map(option => option.label)), ['👤 See profile', 'Report']);
+    await act(() => calls.options[0].options[1].onPress());
+    await act(() => calls.options[1].options[1].onPress());
+    assert.deepEqual(plain(calls.reported), [['alice', 'c1', 'nudity', null]]);
+    assert.ok(calls.deleted.length === 0);
+  } finally { await unmount(tree); }
+});
+
+test('your own check-in: who reacted, who it was shared with, and Delete (after "are you sure") – no react or report', async () => {
+  const mine = checkIn({ mine: true, user_id: 'alice', audience: 'close_friends', latitude: null, longitude: null, reactions: [{ user_id: 'bob', emoji: '🔥', name: 'Bob' }] });
+  const { screen, calls } = listScreen({ list: [mine] });
+  const tree = await render(screen);
+  try {
+    assert.ok(texts(tree).includes('🔥 Bob'));
+    assert.ok(texts(tree).some(text => text.includes('💚 Close friends only') && text.includes('not on the map')));
+    assert.equal(byLabel(tree, /^React/), undefined);
+    await act(() => byLabel(tree, 'More').props.onPress());
+    assert.deepEqual(plain(calls.options[0].options.map(option => option.label)), ['Delete check-in']);
+    await act(() => calls.options[0].options[0].onPress());
+    const [title, , choices] = screen.calls.alerts.at(-1);
+    assert.equal(title, 'Delete this check-in?');
+    await act(() => choices.find(choice => choice.text === 'Delete').onPress());
+    assert.deepEqual(plain(calls.deleted), [['alice', 'c1']]);
+    assert.equal(calls.changed, 1);
+  } finally { await unmount(tree); }
+});
+
+// ---------------------------------------------------------------------------
+// My map
+// ---------------------------------------------------------------------------
+function myMap({ stats = { week: 3, places: 2, cities: ['Toronto', 'Milton'], rank: 2, ranked: 5, leftToday: 7 }, ranking = [] } = {}) {
+  const calls = { cleared: [], toasts: [], back: 0 };
+  const screen = loadScreen('src/components/map/MyMapPanel.tsx', {
+    'expo-linear-gradient': { LinearGradient: host('LinearGradient') },
+    'expo-router': { router: { back: () => { calls.back += 1; } }, useFocusEffect: callback => React.useEffect(callback, [callback]) },
+    '@/components/Overlays': { useOverlays: () => ({ showToast: message => calls.toasts.push(message) }) },
+    '@/lib/checkIns': { fetchMapStats: async () => stats, fetchRanking: async () => ranking, clearMyPlaces: async me => { calls.cleared.push(me); } },
+  });
+  return { screen, calls };
+}
+async function renderMyMap(panel) {
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(panel.screen.exports.MyMapPanel, { title: 'Milton' })); });
+  await act(flush);
+  return tree;
+}
+
+test('My map: the place, and three counters – check-ins this week, places, and your rank among friends', async () => {
+  const panel = myMap();
+  const tree = await renderMyMap(panel);
+  try {
+    assert.ok(texts(tree).includes('Milton'));
+    const labels = tree.root.findAll(node => typeof node.type === 'string' && /check-ins this week|places\.|number 2 of 5/.test(node.props.accessibilityLabel ?? '')).map(node => node.props.accessibilityLabel);
+    assert.deepEqual(labels, ['3 check-ins this week', '2 places. Shows the list', 'You are number 2 of 5 among your friends. Shows the ranking']);
+    assert.ok(texts(tree).includes('#2'));
+  } finally { await unmount(tree); }
+});
+
+test('My map: the ranking lists you and your friends with their counts; the places list can be cleared', async () => {
+  const row = (id, check_ins, place, me = false) => ({ user_id: id, check_ins, place, me, username: id, display_name: id.toUpperCase(), avatar_path: null });
+  const panel = myMap({ ranking: [row('bob', 5, 1), row('alice', 3, 2, true), row('cara', 0, 3)] });
+  const tree = await renderMyMap(panel);
+  try {
+    await act(() => byLabel(tree, /Shows the ranking/).props.onPress());
+    await act(flush);
+    const rows = tree.root.findAll(node => typeof node.type === 'string' && /^Number \d/.test(node.props.accessibilityLabel ?? '')).map(node => node.props.accessibilityLabel);
+    assert.deepEqual(rows, ['Number 1: BOB, 5 check-ins', 'Number 2: You, 3 check-ins', 'Number 3: CARA, 0 check-ins']);
+    await act(() => byLabel(tree, /places\. Shows the list/).props.onPress());
+    assert.ok(texts(tree).some(text => /📍\s*Toronto/.test(text)));
+    assert.ok(texts(tree).some(text => /never tracks where you go/.test(text)));
+    await act(() => button(tree, 'Clear my places').props.onPress());
+    const [, , choices] = panel.screen.calls.alerts.at(-1);
+    await act(() => choices.find(choice => choice.text === 'Clear').onPress());
+    assert.deepEqual(plain(panel.calls.cleared), ['alice']);
+  } finally { await unmount(tree); }
+});
+
+test('My map while hidden from the map: no rank ("–"), and it says why', async () => {
+  const panel = myMap({ stats: { week: 1, places: 1, cities: ['Milton'], rank: null, ranked: 0, leftToday: 9 } });
+  const tree = await renderMyMap(panel);
+  try {
+    assert.ok(texts(tree).includes('–'));
+    assert.ok(texts(tree).some(text => /hidden on the map, so you're not in the ranking/.test(text)));
+  } finally { await unmount(tree); }
+});

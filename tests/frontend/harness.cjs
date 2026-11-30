@@ -527,6 +527,24 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/lensDiagnostics': loadPure('src/lib/lensDiagnostics.ts'),
     // How long and how big a video can be (no imports, so the real file is used).
     '@/lib/videoLimits': loadPure('src/lib/videoLimits.ts'),
+    // 🌍 World map: by default the server has none of it (like the App Store app before the database update), so
+    // every older screen looks the way it did. Tests for the new parts pass their own.
+    '@/lib/placeNames': loadPure('src/lib/placeNames.ts'),
+    '@/lib/worldMap': {
+      fetchLocationSettings: async () => null, setRoughArea: async () => false, whereAmI: async () => null, locationNeverAsked: async () => false,
+      useLocationSettings: () => ({ settings: null, setSettings() {}, reload() {} }),
+    },
+    '@/lib/mapTitle': { useMapTitle: () => ({ title: 'Earth', mapStopped() {} }) },
+    '@/lib/locationIntro': { mapIntroSeen: async () => true, markMapIntroSeen: async () => {} },
+    '@/lib/checkIns': {
+      CHECK_IN_REACTIONS: ['❤️', '😂', '🔥', '😮', '😢', '👍'], CHECK_INS_A_DAY: 10,
+      useCheckIns: () => ({ list: null, available: false, reload() {} }), fetchCheckIns: async () => null,
+      useCheckInDraft: () => null, getCheckInDraft: () => null, setCheckInDraft() {}, findHere: async () => null,
+      noteCheckInsChanged() {}, timeLeft: () => '23h left', checkInPhotoUrls: async () => ({}),
+      fetchMapStats: async () => null, fetchRanking: async () => [],
+    },
+    '@/components/map/LocationIntro': { LocationIntro: host('LocationIntro') },
+    '@/components/map/CheckInSpotBar': { CheckInSpotBar: host('CheckInSpotBar') },
     // 📷📷 Picking several photos at once in a chat: the real rules (which ones can go, and the words).
     '@/lib/pickedMedia': loadPure('src/lib/pickedMedia.ts', { './videoLimits': loadPure('src/lib/videoLimits.ts') }),
     // Sending pictures out of the app (share sheet, Save to Photos): not possible here unless a test says so.

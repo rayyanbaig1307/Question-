@@ -336,3 +336,54 @@ test('Settings shows the version of the download itself, not the one an update c
     } finally { await unmount(tree); }
   }
 });
+
+// ---------------------------------------------------------------------------
+// 🌫️ Rough area: "Only my rough area", next to "Hide me on the map" (src/lib/worldMap.ts).
+// ---------------------------------------------------------------------------
+function roughHarness(settings, { save } = {}) {
+  const fixture = settingsHarness();
+  const calls = { saved: [] };
+  let shown = settings;
+  let redraw = () => {};
+  // (The screen already holds this stand-in, so its parts are swapped, not the whole thing.)
+  Object.assign(fixture.screen.modules['@/lib/worldMap'], {
+    useLocationSettings: () => { const [, set] = React.useState(0); redraw = () => set(n => n + 1); return { settings: shown, setSettings: next => { shown = next; redraw(); }, reload() {} }; },
+    setRoughArea: async (...args) => { calls.saved.push(args); if (save) return save(...args); return args[1]; },
+  });
+  return { ...fixture, calls, now: () => shown };
+}
+const roughSwitch = tree => tree.root.findAllByType('Switch').find(node => node.props.accessibilityLabel === 'Only my rough area');
+
+test('Settings: no rough-area switch until the server has it', async () => {
+  const { screen } = roughHarness(null);
+  const tree = await renderScreen(screen);
+  try { assert.equal(roughSwitch(tree), undefined); } finally { await unmount(tree); }
+});
+
+test('Settings: an adult switches rough area on and off; a save that fails puts it back', async () => {
+  let fail = false;
+  const { screen, calls, now } = roughHarness({ roughArea: false, canChoose: true }, { save: async (_me, rough) => { if (fail) throw new Error('offline'); return rough; } });
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(roughSwitch(tree).props.value, false);
+    assert.ok(textOf(tree.toJSON()).includes('Off: friends see your exact spot'));
+    assert.ok(textOf(tree.toJSON()).indexOf('Hide me on the map') < textOf(tree.toJSON()).indexOf('Only my rough area'), 'right after the hide switch');
+    await act(() => roughSwitch(tree).props.onValueChange(true));
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.saved)), [['alice', true, false]]);
+    assert.equal(roughSwitch(tree).props.value, true);
+    assert.ok(textOf(tree.toJSON()).includes('On: friends see a soft area about 2 km wide, not your exact spot'));
+    fail = true;
+    await act(() => roughSwitch(tree).props.onValueChange(false));
+    assert.equal(now().roughArea, true, 'put back');
+    assert.equal(screen.calls.alerts.at(-1)[0], 'Could not save');
+  } finally { await unmount(tree); }
+});
+
+test('Settings: under 18 the switch is on and can\'t be changed, and it says why', async () => {
+  const { screen } = roughHarness({ roughArea: true, canChoose: false });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual([roughSwitch(tree).props.value, roughSwitch(tree).props.disabled], [true, true]);
+    assert.ok(textOf(tree.toJSON()).includes("That's how it is for everyone under 18."));
+  } finally { await unmount(tree); }
+});

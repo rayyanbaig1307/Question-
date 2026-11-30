@@ -6,7 +6,8 @@ import MapView, { Circle, Marker } from 'react-native-maps';
 import { Avatar } from '@/components/Avatar';
 import { MyMapPanel } from '@/components/map/MyMapPanel';
 import { useMe } from '@/lib/auth';
-import { fetchMapLocations, whereAmI } from '@/lib/location';
+import { fetchMapLocations } from '@/lib/location';
+import { whereAmI } from '@/lib/worldMap';
 import { useMapTitle } from '@/lib/mapTitle';
 import { colors } from '@/theme';
 

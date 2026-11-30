@@ -292,3 +292,36 @@ test('on the web (no question box there) several picked photos go straight away'
     assert.deepEqual(calls.dismissed, ['/groups/chat/squad']);
   } finally { await unmount(tree); }
 });
+
+// ---------------------------------------------------------------------------
+// 📍 The check-in camera (from the friend map's "Check in"): "What are you up to?", your spot under the shutter,
+// photos only, and the editor is told it's a check-in.
+// ---------------------------------------------------------------------------
+test('the check-in camera: its words, the spot bar, photos only (also from Photos), and checkIn=1 for the editor', async () => {
+  const { tree, calls, shutter } = await renderCamera({ checkIn: true }, { picked: { uri: 'file:///qa-roll.jpg', type: 'image' } });
+  try {
+    const words = tree.root.findAllByType('Text').map(node => node.children.join(''));
+    assert.ok(words.includes('What are you up to?'));
+    assert.equal(tree.root.findAllByType('CheckInSpotBar').length, 1);
+    assert.equal(tree.root.findAllByType('ModeDial').length, 0, 'no lenses or other modes');
+    assert.equal(shutter().props.accessibilityLabel, 'Take your check-in photo');
+    assert.equal(shutter().props.onLongPress, shutter().props.onPress, 'holding it takes a photo too');
+    await act(() => shutter().props.onPress());
+    assert.deepEqual(plain(calls.pushed[0].params), { uri: 'file:///qa-shot.jpg', fit: 'cover', checkIn: '1' });
+    await act(() => gallery(tree).props.onPress());
+    assert.deepEqual(plain(calls.pickers[0].mediaTypes), ['images']);
+    assert.equal(calls.pickers[0].allowsMultipleSelection, undefined, 'one photo');
+    assert.equal(plain(calls.pushed[1].params).checkIn, '1');
+  } finally { await unmount(tree); }
+});
+
+test('every other camera has no spot bar and no check-in words', async () => {
+  for (const props of [{}, { sendTo: 'bob' }, { sendToGroup: 'squad' }, { dare: true }, { drop: true }]) {
+    const { tree, calls, shutter } = await renderCamera(props);
+    try {
+      assert.equal(tree.root.findAllByType('CheckInSpotBar').length, 0, JSON.stringify(props));
+      await act(() => shutter().props.onPress());
+      assert.equal(calls.pushed[0]?.params?.checkIn, undefined);
+    } finally { await unmount(tree); }
+  }
+});
