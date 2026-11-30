@@ -39,18 +39,21 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **See who's online 🟢, Friends' birthdays 🎂 and Swipe to reply ↩ (29 Nov) – on `testing`, both migrations LIVE, NOT
-  on `production` yet.** Commit `81b714a` (all three, plus the 23 review fixes). Owner tapped Allow (29 Nov) on
+- **See who's online 🟢, Friends' birthdays 🎂 and Swipe to reply ↩ (29 Nov) – LIVE on the App Store (`production`) and
+  on `testing`, both migrations LIVE.** Production (30 Nov, owner: "send it to the live app store"): update group
+  `d37fc11a-08c1-4c12-bc2b-7c55f400db1f` (iOS `01a22a22-5373-7f1d-…`, Android `01a22a22-5373-7937-…`) from `ae286bf`
+  (same app code as `81b714a`; only HANDOFF changed). Bundle checked (real project URL, `appl_` in iOS, both new
+  functions inside) and the `production` manifest serves it on both platforms. `LIVE_FOR_EVERYONE` is still false, so
+  lives stay hidden. This also carried the 3 release-check fixes (`1adca73`).
+  Commit `81b714a` (all three, plus the 23 review fixes). Owner tapped Allow (29 Nov) on
   `20270108000000_online.sql` and `20270109000000_birthdays.sql` after a read-only preflight (every helper they use
   exists live with the same signature; no name or cron clash). Checked after: all 12 functions match the md5 list in
   "Review fixes" below, `peekaboo-online-tidy` is scheduled at `37 * * * *` and active, and `anon` can't run any of
   them. OTA on `testing`: update group `6cb33e40-2295-4d0e-8545-75cc634b0a8c` (iOS `01a22808-9f2e-7748-…`), bundle
   checked (real project URL, `appl_` in iOS, `friends_online` and `friends_birthdays_today` inside); the manifest
-  serves it. **Next:** the owner tries it on TestFlight, then (owner: "to the live app") publish the same commit to
-  `production` – not while Apple is reviewing. That also carries the 3 release-check fixes (`1adca73`) and swipe to
-  reply. Two things for the owner to decide are listed under "Review fixes" below.
+  serves it. Two things for the owner to decide are listed under "Review fixes" below.
 
-- **App Store (`production`) – 29 Nov, owner: "send the new pull-up feature and all the features we've been adding to the
+- **(Replaced on 30 Nov by `d37fc11a` above.) App Store (`production`) – 29 Nov, owner: "send the new pull-up feature and all the features we've been adding to the
   live app … except live stream":** update group `435e7c6d-eafd-407a-8f65-9e8487a0b8c4` from commit `2f0a1a5` (JS = `1041cf8`,
   tried on `testing`), iOS `01a224d8-452b-7c66-8206-968262c4b561`, Android `01a224d8-452b-7878-a771-f1be82642192`. App Store
   users now have Down now, Pull up, Plans, polls, comment counts, public chat messages, instant sends, the invite share
