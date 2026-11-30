@@ -21,6 +21,7 @@ import { Button } from '@/components/Button';
 import { DareBanner, DarePill } from '@/components/DareBanner';
 import { DropPill, DropTimer } from '@/components/DropPill';
 import { IconButton } from '@/components/IconButton';
+import { CheckInSpotBar } from '@/components/map/CheckInSpotBar';
 import { SafeEdge } from '@/components/SafeEdge';
 import { GoLiveSheet } from '@/components/live/GoLiveSheet';
 import { useMe } from '@/lib/auth';
@@ -101,7 +102,7 @@ function nowMs(): number {
   return Date.now();
 }
 
-export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup, groupDare, groupGuess = false, groupGuessOk = false, dare = false, drop = false, guess = false, forfeit, forfeitText }: {
+export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup, groupDare, groupGuess = false, groupGuessOk = false, dare = false, drop = false, guess = false, checkIn = false, forfeit, forfeitText }: {
   // The camera only runs while you're looking at it (saves battery).
   active: boolean;
   // You're swiping towards the camera: start it early so it's ready when you get there.
@@ -124,6 +125,8 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
   drop?: boolean;
   // Taking a photo for Guess Who (posted anonymously).
   guess?: boolean;
+  // 📍 Checking in from the friend map ("What are you up to?"): a photo with your spot, for friends, for 24 hours.
+  checkIn?: boolean;
   // Paying a forfeit: its id and words.
   forfeit?: string;
   forfeitText?: string;
@@ -138,7 +141,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
   const zoomStart = useSharedValue(0);
   const [flash, setFlash] = useState<'off' | 'on'>('off');
   const [busy, setBusy] = useState(false);
-  const isHome = !sendTo && !sendToGroup && !dare && !drop && !guess && !forfeit;
+  const isHome = !sendTo && !sendToGroup && !dare && !drop && !guess && !forfeit && !checkIn;
   // The googly lens works on the home camera and on the camera inside a chat.
   const lensesHere = isHome || ((!!sendTo || !!sendToGroup) && !dare && !drop && !guess && !forfeit);
   const requestCount = useIncomingRequestCount(userId, active && isHome);
@@ -327,6 +330,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
         ...(dareOn ? { dare: '1' } : {}),
         ...(dropOn ? { drop: '1' } : {}),
         ...(guessOn ? { guess: '1' } : {}),
+        ...(checkIn ? { checkIn: '1' } : {}),
         ...(forfeit ? { forfeit } : {}),
       },
     });
@@ -549,8 +553,8 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
 
   async function pickFromGallery() {
     const result = await ImagePicker.launchImageLibraryAsync({
-      // Guess Who in a group is photos only.
-      mediaTypes: groupGuessOn ? ['images'] : ['images', 'videos'],
+      // Guess Who in a group and a check-in are photos only.
+      mediaTypes: groupGuessOn || checkIn ? ['images'] : ['images', 'videos'],
       quality: 0.9,
       // The picker allows the Peekaboo+ length; a longer-than-free video is checked just below.
       videoMaxDuration: PLUS_VIDEO_SECONDS,
@@ -661,6 +665,13 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
           ) : (
             <IconButton icon="close" label="Close camera" onPress={() => router.back()} />
           )}
+          {/* 📍 Checking in: what the photo is for */}
+          {checkIn ? (
+            <View style={styles.forfeitNote}>
+              <Text style={[styles.forfeitLabel, styles.checkInLabel]}>📍 CHECK IN</Text>
+              <Text style={styles.forfeitText}>What are you up to?</Text>
+            </View>
+          ) : null}
           {/* Paying a forfeit: a reminder of what you owe */}
           {forfeit ? (
             <View style={styles.forfeitNote}>
@@ -721,8 +732,8 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
           {/* The big shutter button: tap for a photo, hold for a video. It squishes when you press it. */}
           <Bouncy
             onPress={takePhoto}
-            // Guess Who in a group is photos only: holding the shutter just takes a photo.
-            onLongPress={groupGuessOn ? takePhoto : startRecording}
+            // Guess Who in a group and a check-in are photos only: holding the shutter just takes a photo.
+            onLongPress={groupGuessOn || checkIn ? takePhoto : startRecording}
             delayLongPress={250}
             onPressOut={stopRecording}
             disabled={!permission?.granted || (busy && !recording)}
@@ -736,7 +747,9 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
                     ? 'Take your Peekaboo drop photo'
                     : groupGuessOn
                       ? 'Take your Guess Who photo'
-                      : 'Take photo, or hold to record a video'
+                      : checkIn
+                        ? 'Take your check-in photo'
+                        : 'Take photo, or hold to record a video'
             }
             pressScale={0.82}
             style={[
@@ -752,6 +765,8 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
             <View style={styles.shutterSpacer} />
           )}
         </View>
+        {/* 📍 Under the shutter: your spot, picked from where you are, with "Change spot". */}
+        {checkIn ? <CheckInSpotBar dark /> : null}
       </SafeEdge>
       {isHome && liveBubble ? (
         <GoLiveSheet visible={goLiveOpen && liveOn} facing={facing === 'back' ? 'back' : 'front'} onClose={() => setGoLiveOpen(false)} />
@@ -825,6 +840,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.5,
+  },
+  checkInLabel: {
+    color: colors.pink,
   },
   forfeitText: {
     color: colors.white,

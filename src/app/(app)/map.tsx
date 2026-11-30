@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Dimensions,
@@ -9,6 +9,7 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -16,7 +17,7 @@ import {
   type LayoutChangeEvent,
   type PanResponderGestureState,
 } from 'react-native';
-import MapView, { Marker, type Details, type LatLng, type Region } from 'react-native-maps';
+import MapView, { Circle, Marker, type Details, type LatLng, type Region } from 'react-native-maps';
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,13 +25,18 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { DownNowRow } from '@/components/DownNow';
 import { IconButton } from '@/components/IconButton';
+import { LocationIntro } from '@/components/map/LocationIntro';
 import { useOverlays } from '@/components/Overlays';
 import { PullUpMapRow } from '@/components/PullUp';
 import { SafeEdge } from '@/components/SafeEdge';
 import { useMe } from '@/lib/auth';
 import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
 import { friendlyError } from '@/lib/errors';
-import { fetchMapLocations, setLocationSharing, type FriendLocation } from '@/lib/location';
+import { useCheckIns } from '@/lib/checkIns';
+import { fetchMapLocations, locationNeverAsked, setLocationSharing, useLocationSettings, whereAmI, type FriendLocation } from '@/lib/location';
+import { mapIntroSeen, markMapIntroSeen } from '@/lib/locationIntro';
+import { useMapTitle } from '@/lib/mapTitle';
+import { spotWords } from '@/lib/placeNames';
 import { usePlans } from '@/lib/plans';
 import { PULL_UP_MAX_FRIENDS, usePullUps } from '@/lib/pullUp';
 import { supabase } from '@/lib/supabase';
@@ -65,6 +71,16 @@ const CHANGED_A_LOT = 40;
 // after our own zoom counts as you too (in case the phone doesn't pass the finger on).
 const FINGER_MOVES = 10;
 const ZOOM_SETTLES_MS = 2500;
+
+// 🌍 The whole world. On an iPhone the map switches to Apple's satellite look for this, which is a round globe when
+// you're this far out (the drawn map stays flat). Other phones zoom their flat map all the way out.
+const GLOBE_HEIGHT_M = 22_000_000;
+// Zoomed back in closer than this (degrees of latitude on screen), the map goes back to the drawn look.
+const WORLD_ENDS_AT = 25;
+// "Back to me": about a small town on screen.
+const NEAR_ME = { latitudeDelta: 0.06, longitudeDelta: 0.06 };
+// A rough area is about 2 km wide (the server's squares): the blob drawn for it.
+const ROUGH_AREA_RADIUS_M = 1100;
 
 const pointsOf = (spots: FriendLocation[]): LatLng[] => spots.map((spot) => ({ latitude: spot.latitude, longitude: spot.longitude }));
 
@@ -138,6 +154,15 @@ export default function FriendMap() {
   const [spots, setSpots] = useState<FriendLocation[] | null>(null);
   const [busy, setBusy] = useState(false);
   const sharing = profile?.location_sharing ?? false;
+  // 🌍 The big title ("Earth" → country → city), the whole-world view, and check-ins 📍 (hidden until the server has
+  // them).
+  const place = useMapTitle();
+  const [world, setWorld] = useState(false);
+  const checkIns = useCheckIns(userId);
+  const location = useLocationSettings(userId);
+  // The intro pages: on your first visit while hidden ('first'), or because you tapped "Show me" before the phone
+  // ever asked about location ('share').
+  const [intro, setIntro] = useState<'first' | 'share' | null>(null);
   const down = useDownNow(userId);
   const pull = usePullUps(userId);
   // Plans 📋: a button at the top right opens the Plans board (only once the server has it).
@@ -213,7 +238,10 @@ export default function FriendMap() {
 
   // The map stopped moving. Android's map says whether it was a finger. The iPhone's doesn't: there a move that ends
   // long after our own zoom was you (a finger was noticed above already).
-  function mapMoved(_region: Region, details?: Details) {
+  function mapMoved(region: Region, details?: Details) {
+    place.mapStopped(region);
+    // Zoomed back in from the whole world: the drawn map again.
+    if (world && region.latitudeDelta < WORLD_ENDS_AT) setWorld(false);
     const last = lastFit.current;
     if (!last) return;
     if (Platform.OS === 'android') {
@@ -256,7 +284,61 @@ export default function FriendMap() {
     [folded, dragged, swipeStart, foldCard],
   );
 
-  async function toggleSharing() {
+  // The intro pages, once per account on this phone: the first time you open the map while you're hidden.
+  useEffect(() => {
+    if (!profile || profile.location_sharing) return;
+    let current = true;
+    void mapIntroSeen(userId).then((seen) => {
+      if (current && !seen) setIntro('first');
+    });
+    return () => {
+      current = false;
+    };
+    // Only when the map opens (not each time the profile changes).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, profile === null]);
+
+  function closeIntro() {
+    setIntro(null);
+    void markMapIntroSeen(userId);
+  }
+
+  // 🌍 Zoom all the way out. Where you moved the map stays yours afterwards.
+  function showWorld() {
+    Haptics.selectionAsync();
+    movedByHand.current = true;
+    const mine = (spots ?? []).find((spot) => spot.user_id === userId);
+    const centre = mine ? { latitude: mine.latitude, longitude: mine.longitude } : { latitude: WHOLE_WORLD.latitude, longitude: WHOLE_WORLD.longitude };
+    if (Platform.OS === 'ios') {
+      setWorld(true);
+      mapRef.current?.animateCamera({ center: centre, altitude: GLOBE_HEIGHT_M, pitch: 0, heading: 0 }, { duration: 900 });
+    } else {
+      mapRef.current?.animateToRegion(WHOLE_WORLD, 900);
+    }
+  }
+
+  // ◎ Fly back to where you are: your spot on the map, or (if you're hidden) where the phone is – that is only
+  // used to move the map, nothing is saved.
+  async function backToMe() {
+    Haptics.selectionAsync();
+    movedByHand.current = true;
+    setWorld(false);
+    const mine = (spots ?? []).find((spot) => spot.user_id === userId);
+    const here = mine ? { latitude: mine.latitude, longitude: mine.longitude } : await whereAmI();
+    if (!here) {
+      showToast('Show yourself on the map first, then this takes you back to you');
+      return;
+    }
+    mapRef.current?.animateToRegion({ ...here, ...NEAR_ME }, 700);
+  }
+
+  async function toggleSharing(fromIntro = false) {
+    // Turning it on before the phone ever asked about location: the intro pages come first (their last card leads
+    // to the phone's pop-up).
+    if (!sharing && !fromIntro && (await locationNeverAsked())) {
+      setIntro('share');
+      return;
+    }
     setBusy(true);
     try {
       const updated = await setLocationSharing(userId, !sharing);
@@ -333,6 +415,7 @@ export default function FriendMap() {
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         initialRegion={WHOLE_WORLD}
+        mapType={world ? 'hybridFlyover' : 'standard'}
         userInterfaceStyle="dark"
         toolbarEnabled={false}
         onRegionChangeComplete={mapMoved}
@@ -342,6 +425,41 @@ export default function FriendMap() {
         // so the map stays still – otherwise every pick slides the other friends away.
         moveOnMarkerPress={false}
         showsMyLocationButton={false}>
+        {/* 🌫️ A rough area: a soft blob about 2 km wide, with the bubble in its middle (not where they really are). */}
+        {(spots ?? [])
+          .filter((spot) => spot.rough)
+          .map((spot) => (
+            <Circle
+              key={`area-${spot.user_id}`}
+              center={{ latitude: spot.latitude, longitude: spot.longitude }}
+              radius={ROUGH_AREA_RADIUS_M}
+              fillColor="rgba(155, 92, 255, 0.22)"
+              strokeColor="rgba(255, 79, 154, 0.75)"
+              strokeWidth={1.5}
+            />
+          ))}
+        {/* 📍 Check-ins that have a spot (their owner is on the map). A tap opens it in the Check-ins list. */}
+        {(checkIns.list ?? [])
+          .filter((item) => item.latitude !== null && item.longitude !== null)
+          .map((item) => {
+            const who = item.mine ? 'You' : item.display_name || item.username || 'Friend';
+            const words = spotWords({ place: item.place_name, area: item.area_name });
+            return (
+              <Marker
+                key={`check-in-${item.id}`}
+                coordinate={{ latitude: item.latitude as number, longitude: item.longitude as number }}
+                anchor={{ x: 0.5, y: 1 }}
+                accessibilityLabel={`${who} checked in at ${words}`}
+                onPress={() => router.push({ pathname: '/check-ins', params: { open: item.id } })}>
+                <View style={styles.checkInPin}>
+                  <Text style={styles.checkInPinText} numberOfLines={1}>
+                    📍 {item.rough ? '≈ ' : ''}
+                    {words}
+                  </Text>
+                </View>
+              </Marker>
+            );
+          })}
         {(spots ?? []).map((spot) => {
           const isMe = spot.user_id === userId;
           const name = isMe ? 'You' : spot.profile?.display_name || spot.profile?.username || 'Friend';
@@ -372,7 +490,7 @@ export default function FriendMap() {
                   <Text style={styles.labelName} numberOfLines={1}>
                     {name}
                   </Text>
-                  <Text style={styles.labelTime}>{timeAgo(spot.updated_at)}</Text>
+                  <Text style={styles.labelTime}>{spot.rough ? `rough area · ${timeAgo(spot.updated_at)}` : timeAgo(spot.updated_at)}</Text>
                   {until ? (
                     <Text style={styles.labelDown} numberOfLines={1}>
                       {downLabel(until, true)}
@@ -416,6 +534,24 @@ export default function FriendMap() {
         )}
       </SafeEdge>
 
+      {/* 🌍 Under the top bar: where you're looking, big, on the left ("Earth" → "Canada" → "Milton"); the whole-world
+          and back-to-me buttons on the right. Only the buttons take taps – the map under the title still moves. */}
+      <View style={[styles.under, { top: insets.top + 64 }]} pointerEvents="box-none">
+        <Text style={styles.place} numberOfLines={2} accessibilityRole="header" accessibilityLabel={`Looking at ${place.title}`} pointerEvents="none">
+          {place.title}
+        </Text>
+        <View style={styles.mapButtons}>
+          <Pressable onPress={showWorld} hitSlop={6} accessibilityRole="button" accessibilityLabel="See the whole world" style={styles.mapButton}>
+            <Text style={styles.plansEmoji} allowFontScaling={false}>
+              🌍
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => void backToMe()} hitSlop={6} accessibilityRole="button" accessibilityLabel="Back to me" style={styles.mapButton}>
+            <Ionicons name="locate" size={22} color={colors.white} />
+          </Pressable>
+        </View>
+      </View>
+
       {/* The card at the bottom. It slides when it folds or opens (the whole box moves, so it never jumps). Under it,
           only the home bar's space, as before it could fold. */}
       <Animated.View
@@ -423,6 +559,27 @@ export default function FriendMap() {
         style={[styles.bottom, { paddingBottom: insets.bottom }]}
         pointerEvents="box-none"
         onLayout={cardLaidOut}>
+        {/* 📍 Check-ins (hidden until the server has them): check in, see friends' check-ins, and My map 🏆. The row
+            scrolls sideways, so it fits a small phone and big text. */}
+        {checkIns.available ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipRow}>
+            <Pressable
+              style={[styles.chip, styles.chipMain]}
+              onPress={() => router.push({ pathname: '/camera', params: { checkIn: '1' } })}
+              accessibilityRole="button"
+              accessibilityLabel="Check in">
+              <Text style={[styles.chipText, styles.chipMainText]}>📍 Check in</Text>
+            </Pressable>
+            <Pressable style={styles.chip} onPress={() => router.push('/check-ins')} accessibilityRole="button" accessibilityLabel={`Check-ins, ${checkIns.list?.length ?? 0}`}>
+              <Text style={styles.chipText}>
+                👀 Check-ins{(checkIns.list?.length ?? 0) > 0 ? ` · ${checkIns.list?.length}` : ''}
+              </Text>
+            </Pressable>
+            <Pressable style={styles.chip} onPress={() => router.push('/my-map')} accessibilityRole="button" accessibilityLabel="My map">
+              <Text style={styles.chipText}>🏆 My map</Text>
+            </Pressable>
+          </ScrollView>
+        ) : null}
         <Animated.View style={[styles.card, slim && styles.cardSlim, draggedStyle]} {...swipe.panHandlers}>
           {/* The handle: tap it to fold the card down (or to open it again). Folded with nobody picked, the whole slim
               bar is the handle. It's the same button every way, so a screen reader stays on it. */}
@@ -465,13 +622,15 @@ export default function FriendMap() {
             <>
               {/* Down now 🟢 (hidden until the server has it). */}
               <DownNowRow hiddenOnMap={!sharing} plain />
-              <Pressable style={styles.cardRow} onPress={toggleSharing} disabled={busy}>
+              <Pressable style={styles.cardRow} onPress={() => void toggleSharing()} disabled={busy}>
                 <Text style={styles.cardEmoji}>{sharing ? '👀' : '🙈'}</Text>
                 <View style={styles.cardText}>
                   <Text style={styles.cardTitle}>{sharing ? 'Friends can see you' : "You're hidden"}</Text>
                   <Text style={styles.cardSubtitle}>
                     {sharing
-                      ? 'Only your friends can see your spot. It updates when you open the app.'
+                      ? location.settings?.roughArea
+                        ? 'Only your friends can see you, and only your rough area (about 2 km wide).'
+                        : 'Only your friends can see your spot. It updates when you open the app.'
                       : 'Nobody can see where you are.'}
                   </Text>
                 </View>
@@ -481,12 +640,22 @@ export default function FriendMap() {
                 icon={sharing ? 'eye-off' : 'location'}
                 variant={sharing ? 'secondary' : 'primary'}
                 loading={busy}
-                onPress={toggleSharing}
+                onPress={() => void toggleSharing()}
               />
             </>
           )}
         </Animated.View>
       </Animated.View>
+
+      <LocationIntro
+        visible={intro !== null}
+        roughOnly={location.settings ? !location.settings.canChoose : false}
+        onNotNow={closeIntro}
+        onContinue={() => {
+          closeIntro();
+          void toggleSharing(true);
+        }}
+      />
     </View>
   );
 }
@@ -609,6 +778,77 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
   // (The space under it is the home bar's, added where it's drawn.)
+  under: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+  },
+  // Always white with a dark edge: the map under it is dark (or a satellite picture) in every theme.
+  place: {
+    ...font.title,
+    flex: 1,
+    color: colors.white,
+    textShadowColor: 'rgba(0,0,0,0.85)',
+    textShadowRadius: 8,
+    textShadowOffset: { width: 0, height: 1 },
+  },
+  mapButtons: {
+    gap: space.sm,
+  },
+  mapButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.overlayStrong,
+  },
+  checkInPin: {
+    maxWidth: 180,
+    paddingHorizontal: space.sm,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.pink,
+    borderWidth: 2,
+    borderColor: colors.white,
+  },
+  checkInPinText: {
+    ...font.small,
+    fontWeight: '800',
+    color: colors.white,
+  },
+  chipRow: {
+    flexGrow: 0,
+    marginHorizontal: -space.lg,
+    marginBottom: space.sm,
+  },
+  chips: {
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+  },
+  chip: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.pill,
+    backgroundColor: colors.overlayStrong,
+  },
+  chipMain: {
+    backgroundColor: colors.pink,
+  },
+  chipText: {
+    ...font.label,
+    color: colors.white,
+  },
+  chipMainText: {
+    fontWeight: '900',
+  },
   bottom: {
     position: 'absolute',
     bottom: 0,

@@ -45,7 +45,7 @@ const PICTURE_NOT_ON_WEB = "Sending and saving from the web isn't ready yet. Ple
 // Decorate your photo or video: swipe left/right for a color filter (photos), add text and stickers, move them
 // around, then send it.
 export default function Editor() {
-  const { uri, fit, video, roll, to, chatDare, group, groupDare, groupGuess, dare, drop, guess, forfeit, eyes, lens, filter: startFilter } = useLocalSearchParams<{
+  const { uri, fit, video, roll, to, chatDare, group, groupDare, groupGuess, dare, drop, guess, checkIn, forfeit, eyes, lens, filter: startFilter } = useLocalSearchParams<{
     // A peek from a chat camera that's the proof for the friend's dare (marks the dare as done for you).
     chatDare?: string;
     // From a group chat's camera: send it to that group (as proof for `groupDare` if set).
@@ -64,6 +64,8 @@ export default function Editor() {
     dare?: string;
     drop?: string;
     guess?: string;
+    // '1' from the friend map's "Check in" camera: after decorating, it goes to the check-in's "Post" step.
+    checkIn?: string;
     forfeit?: string;
     // From the googly lens: where the eyes were on each face (JSON). (Older copies of the app.)
     eyes?: string;
@@ -401,6 +403,16 @@ export default function Editor() {
         router.dismissTo(`/chat/${friend}`);
         return;
       }
+      // 📍 A check-in: the finished photo goes to its "Post" step (the spot, who sees it, then Post).
+      if (checkIn === '1') {
+        if (isVideo) {
+          Alert.alert('Photos only', 'A check-in is a photo – take one with the camera.');
+          return;
+        }
+        const finished = await snapshot({ format: 'jpg', quality: 0.9, result: 'tmpfile' });
+        router.push({ pathname: '/check-ins/post', params: { uri: finished } });
+        return;
+      }
       if (isVideo) {
         // Videos keep their text and stickers as a see-through picture that's shown on top while it plays.
         const overlay = (await videoLayer()) ?? undefined;
@@ -544,6 +556,8 @@ export default function Editor() {
                               ? 'Send snap'
                             : straightToGroup
                               ? 'Send to group'
+                            : checkIn === '1'
+                              ? 'Next'
                             : 'Send to'}
                 </Text>
                 <Ionicons name="send" size={18} color={colors.onAccent} />

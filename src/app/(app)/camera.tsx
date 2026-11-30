@@ -14,9 +14,10 @@ import { CameraPage } from '@/components/home/CameraPage';
 // - opened from the Daily Dare (?dare=1): your photo becomes your answer to today's dare;
 // - opened for the Peekaboo drop (?drop=1): your photo becomes today's drop;
 // - opened from Guess Who (?guess=1): your photo is posted anonymously for friends to guess;
+// - opened from the friend map's "Check in" (?checkIn=1): your photo becomes a check-in 📍 with your spot;
 // - opened to pay a forfeit (?forfeit=<id>&ftext=…): your photo pays that forfeit.
 export default function SoloCamera() {
-  const { to, chatDare, group, groupDare, groupGuess, groupGuessOk, dare, drop, guess, forfeit, ftext } = useLocalSearchParams<{
+  const { to, chatDare, group, groupDare, groupGuess, groupGuessOk, dare, drop, guess, checkIn, forfeit, ftext } = useLocalSearchParams<{
     to?: string;
     group?: string;
     groupDare?: string;
@@ -26,6 +27,7 @@ export default function SoloCamera() {
     dare?: string;
     drop?: string;
     guess?: string;
+    checkIn?: string;
     forfeit?: string;
     ftext?: string;
   }>();
@@ -44,6 +46,7 @@ export default function SoloCamera() {
         dare={dare === '1'}
         drop={drop === '1'}
         guess={guess === '1'}
+        checkIn={checkIn === '1'}
         forfeit={forfeit}
         forfeitText={ftext}
       />

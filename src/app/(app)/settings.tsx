@@ -17,7 +17,7 @@ import { inviteFriends } from '@/lib/invite';
 import { contactEmail, type LegalPage } from '@/lib/legal';
 import { LEGAL_DOCS } from '@/lib/legalDocs';
 import { liveMaybeAvailable } from '@/lib/liveAccess';
-import { setLocationSharing } from '@/lib/location';
+import { setLocationSharing, setRoughArea, useLocationSettings } from '@/lib/location';
 import { ALL_ON, fetchNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
 import { scheduleDropNotifications } from '@/lib/notifications';
 import { fetchShowOnline, setShowOnline } from '@/lib/online';
@@ -51,6 +51,7 @@ function appVersion(): string {
 export default function Settings() {
   const { userId, profile, setProfile, signOut, currentUserId, refreshProfile } = useMe();
   const { showToast, showOptions } = useOverlays();
+  const location = useLocationSettings(userId);
   const [scratchToReveal, setScratchToReveal] = useScratchToReveal();
   const plus = usePlus();
   // The App Store says you pay for Peekaboo+ (Delete account warns that deleting doesn't stop it).
@@ -252,6 +253,22 @@ export default function Settings() {
     });
   }
 
+  // 🌫️ Rough area: friends see a soft area about 2 km wide instead of your exact spot. The server makes it rough.
+  // Shown at once; if the server says no, it's put back.
+  async function setRough(rough: boolean) {
+    const before = location.settings;
+    if (!before) return;
+    location.setSettings({ ...before, roughArea: rough });
+    try {
+      const now = await setRoughArea(userId, rough, profile?.location_sharing ?? false);
+      location.setSettings({ ...before, roughArea: now });
+      showToast(now ? '🌫️ Friends only see your rough area now' : '📍 Friends see your exact spot now');
+    } catch (error) {
+      location.setSettings(before);
+      Alert.alert('Could not save', friendlyError(error));
+    }
+  }
+
   async function setHidden(hidden: boolean) {
     const request = ++locationRequest.current;
     try {
@@ -374,6 +391,31 @@ export default function Settings() {
               />
             }
           />
+          {/* 🌫️ Next to the hide switch (hidden until the server has it). Under 18: always on, and it says why. */}
+          {location.settings ? (
+            <Row
+              icon="navigate-circle"
+              color={colors.purple}
+              title="Only my rough area"
+              subtitle={
+                !location.settings.canChoose
+                  ? "Friends only ever see a soft area about 2 km wide. That's how it is for everyone under 18."
+                  : location.settings.roughArea
+                    ? 'On: friends see a soft area about 2 km wide, not your exact spot'
+                    : 'Off: friends see your exact spot'
+              }
+              right={
+                <Switch
+                  value={location.settings.roughArea}
+                  onValueChange={setRough}
+                  disabled={!location.settings.canChoose}
+                  accessibilityLabel="Only my rough area"
+                  trackColor={{ true: colors.purple, false: colors.border }}
+                  thumbColor={colors.white}
+                />
+              }
+            />
+          ) : null}
           <Row
             icon="hand-right"
             color={colors.accent}
