@@ -92,7 +92,13 @@ test('on an iPhone the map is always Apple\'s 3D globe map (never the flat one);
   } finally { await unmount(tree); }
 });
 
-test('Apple\'s logo and its Legal link are out of the way: in the strip under the card by the home line; with no home line, just above the card', async () => {
+// Where the logo's letters and the word "Legal" really are for a box placed `bottom` points up (measured on an
+// iPhone: the logo's letters are 12.5 tall and float 13.5 above the bottom of their box; "Legal" is 8.5 tall and
+// sits on the bottom of its box).
+const logoLetters = bottom => ({ from: bottom + 13.5, to: bottom + 13.5 + 12.5, middle: bottom + 13.5 + 6.25 });
+const legalWord = bottom => ({ from: bottom, to: bottom + 8.5, middle: bottom + 4.25 });
+
+test('Apple\'s logo and its Legal link: one in each bottom corner under the card, the same distance from each side and on the same line', async () => {
   // A phone with a home line (34 points under the card).
   const tall = mapScreen({ spots: [spot('alice')], checkIns: [checkIn()], insets: { top: 47, bottom: 34, left: 0, right: 0 } });
   let tree = await render(tall.screen);
@@ -102,30 +108,38 @@ test('Apple\'s logo and its Legal link are out of the way: in the strip under th
     await act(() => card().props.onLayout({ nativeEvent: { layout: { height: 300 } } }));
     const logo = map().props.appleLogoInsets;
     const legal = map().props.legalLabelInsets;
-    // Both inside the 34-point strip (the logo is about 18 tall), one in each corner.
-    assert.ok(logo.bottom >= 4 && logo.bottom + 18 <= 34, `logo ${logo.bottom} points up`);
-    assert.equal(legal.bottom, logo.bottom);
+    // Symmetrical: the Legal link as far from the left as the logo is from the right.
     assert.ok(logo.right > 0 && !logo.left, 'the logo on the right');
     assert.ok(legal.left > 0 && !legal.right, 'the Legal link on the left');
+    assert.equal(legal.left, logo.right);
+    // On one line: what you SEE of each is centred in the middle of the 34-point strip (to within a point)…
+    assert.ok(Math.abs(logoLetters(logo.bottom).middle - 17) <= 1, `logo centred at ${logoLetters(logo.bottom).middle}`);
+    assert.ok(Math.abs(legalWord(legal.bottom).middle - 17) <= 1, `Legal centred at ${legalWord(legal.bottom).middle}`);
+    // …and all of it inside the strip: clear of the card above (it starts 34 up) and of the screen's edge.
+    for (const seen of [logoLetters(logo.bottom), legalWord(legal.bottom)]) assert.ok(seen.from >= 4 && seen.to <= 30);
+    // The map reads 0 as "not set": never 0.
+    assert.ok(logo.bottom !== 0 && legal.bottom !== 0);
     // They stay there whatever the card does.
     await act(() => card().props.onLayout({ nativeEvent: { layout: { height: 130 } } }));
     assert.deepEqual(plain(map().props.appleLogoInsets), plain(logo));
+    assert.deepEqual(plain(map().props.legalLabelInsets), plain(legal));
   } finally { await unmount(tree); }
-  // A phone with no home line: nothing under the card, so just above it on the right, moving with it.
+  // A phone with no home line: nothing under the card, so side by side just above it on the right, on one line,
+  // moving with the card.
   const small = mapScreen({ spots: [spot('alice')], checkIns: [checkIn()] });
   tree = await render(small.screen);
   try {
     const map = () => tree.root.findByType('MapView');
     const card = () => tree.root.findAll(node => typeof node.props.onLayout === 'function' && node.props.pointerEvents === 'box-none')[0];
-    assert.ok(map().props.appleLogoInsets.bottom >= 8);
     await act(() => card().props.onLayout({ nativeEvent: { layout: { height: 300 } } }));
     const logo = map().props.appleLogoInsets;
     const legal = map().props.legalLabelInsets;
-    assert.ok(logo.bottom > 200 && logo.bottom < 300, `logo ${logo.bottom} points up`);
-    assert.equal(legal.bottom, logo.bottom);
+    // In the Check-ins button's row (its middle is 36 under the top of the 300-point bottom area).
+    assert.ok(Math.abs(logoLetters(logo.bottom).middle - 264) <= 1);
+    assert.ok(Math.abs(legalWord(legal.bottom).middle - 264) <= 1);
     assert.ok(legal.right > logo.right + 40, 'the Legal link sits to the left of the logo, not on it');
     await act(() => card().props.onLayout({ nativeEvent: { layout: { height: 130 } } }));
-    assert.ok(map().props.appleLogoInsets.bottom < 130 && map().props.appleLogoInsets.bottom > 60);
+    assert.ok(Math.abs(logoLetters(map().props.appleLogoInsets.bottom).middle - 94) <= 1, 'it follows the card down');
   } finally { await unmount(tree); }
 });
 

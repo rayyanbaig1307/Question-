@@ -78,14 +78,29 @@ const ZOOM_SETTLES_MS = 2500;
 // and one smooth zoom from there down to the streets (tilt it with two fingers). Free, and already in the app.
 // Android's map (Google) has no round Earth, so it stays the flat drawn map there.
 const APPLE_GLOBE = Platform.OS === 'ios';
-// The Check-ins button's row above the card is this tall (the button and the space under it).
-const CHIP_ROW = 48;
-// Apple's logo: this far in from the right edge, and about this wide (its "Legal" link sits to the left of it).
+// The middle of the Check-ins button's row is this far under the top of the bottom area (the space above the
+// button, then half the button).
+const CHIP_ROW_MIDDLE = 36;
+// With no Check-ins row: Apple's marks sit this far above the bottom area's top.
+const APPLE_MARKS_ABOVE_CARD = 4;
+// Apple's logo and "Legal" link: this far in from the side, and the logo is about this wide (on a phone with no
+// home line the Legal link sits to the left of it).
 const APPLE_LOGO_SIDE = 16;
 const APPLE_LOGO_ROOM = 56;
-// The logo is about this tall. The strip under the card (the phone's home-line area) fits it from this height.
-const APPLE_LOGO_TALL = 18;
+// The strip under the card (the phone's home-line area) fits them from this height.
 const HOME_STRIP = 28;
+// Their real sizes, measured on an iPhone (30 Nov): the logo's letters are 12.5 points tall and sit 13.5 points
+// ABOVE the bottom of its own box (the box has empty room under them); the word "Legal" is 8.5 points tall and
+// sits right on the bottom of its box. The map places each BOX, so to put both on one line each needs its own number.
+const APPLE_LOGO_TALL = 12.5;
+const APPLE_LOGO_LIFT = 13.5;
+const LEGAL_TALL = 8.5;
+// Where each box's bottom goes (points up from the bottom of the screen) so that the logo and the Legal link are
+// both centred on a line `middle` points up. (Never exactly 0: the map takes 0 as "not set".)
+function appleMarks(middle: number): { logo: number; legal: number } {
+  const notZero = (value: number) => (Math.round(value) === 0 ? 1 : Math.round(value));
+  return { logo: notZero(middle - APPLE_LOGO_TALL / 2 - APPLE_LOGO_LIFT), legal: notZero(middle - LEGAL_TALL / 2) };
+}
 // 🌍 flies this high: the whole Earth on screen.
 const GLOBE_HEIGHT_M = 22_000_000;
 // Our own drawn globe (components/globe) is switched off (GlobeViewSafe.tsx) since the owner picked Apple's. The code
@@ -499,11 +514,12 @@ export default function FriendMap() {
 
   // Apple's own map must show Apple's logo and its "Legal" link (Apple's rule – they can't be taken off). By
   // themselves they sit in the bottom corners, half hidden behind the card. The owner: "put it somewhere out of the
-  // way". So they go in the thin strip under the card, beside the phone's home line: the Legal link on the left, the
-  // logo on the right – off the map and clear of every button. A phone with no home line has no such strip: there
-  // they sit just above the card on the right, and move with it when it folds or opens.
+  // way… make it symmetrical and professional". So they go in the thin strip under the card, beside the phone's home
+  // line: the Legal link in the left corner, the logo in the right corner, the same distance from each side and
+  // centred on the same line (appleMarks). A phone with no home line has no such strip: there they sit side by side
+  // just above the card on the right, and move with it when it folds or opens.
   const stripUnderCard = insets.bottom >= HOME_STRIP;
-  const logoBottom = stripUnderCard ? Math.round((insets.bottom - APPLE_LOGO_TALL) / 2) : Math.max(8, cardHeight - (checkIns.available ? CHIP_ROW : 0) - 8);
+  const marks = appleMarks(stripUnderCard ? insets.bottom / 2 : cardHeight - (checkIns.available ? CHIP_ROW_MIDDLE : -APPLE_MARKS_ABOVE_CARD));
 
   return (
     <View style={styles.fill}>
@@ -512,11 +528,11 @@ export default function FriendMap() {
         style={StyleSheet.absoluteFill}
         initialRegion={WHOLE_WORLD}
         mapType={APPLE_GLOBE ? 'hybridFlyover' : 'standard'}
-        appleLogoInsets={{ top: 0, left: 0, right: APPLE_LOGO_SIDE, bottom: logoBottom }}
+        appleLogoInsets={{ top: 0, left: 0, right: APPLE_LOGO_SIDE, bottom: marks.logo }}
         legalLabelInsets={
           stripUnderCard
-            ? { top: 0, right: 0, left: APPLE_LOGO_SIDE, bottom: logoBottom }
-            : { top: 0, left: 0, right: APPLE_LOGO_SIDE + APPLE_LOGO_ROOM, bottom: logoBottom }
+            ? { top: 0, right: 0, left: APPLE_LOGO_SIDE, bottom: marks.legal }
+            : { top: 0, left: 0, right: APPLE_LOGO_SIDE + APPLE_LOGO_ROOM, bottom: marks.legal }
         }
         userInterfaceStyle="dark"
         toolbarEnabled={false}
