@@ -67,7 +67,12 @@ and the owner's standing preferences.
     manifest serves these ids; both bundles have the project URL and key, iOS has `appl_`, no World map or globe code.
     `3f9ac06` and `79689ff` are NOT on GitHub (see below for how to rebuild them: `81b714a` + those parts of this
     branch).
-  - **`testing` (TestFlight): update group `579b2d76-85cb-4a71-8ff2-ecc32e2845c4`** (iOS
+  - **`testing` (TestFlight), NEWEST: update group `442ed209-67b9-4bfc-9a25-35164981a283`** (iOS
+    `01a22da0-61cf-775a-b499-73584340b291`, Android `01a22da0-61cf-7eda-8729-257f6ce19f55`) from commit `ab2540a`:
+    the one 3D map on iPhone (Apple's globe), one 📍 Check-ins button, no My map button, and the 🖼️ camera-roll
+    button. The manifest serves these ids; both bundles have the project URL and key, iOS has `appl_`. Not tried on a
+    phone before publishing. The one before it:
+  - `testing` before that: update group `579b2d76-85cb-4a71-8ff2-ecc32e2845c4` (iOS
     `01a22d8c-15aa-7c0a-847d-3f8d533706f3`, Android `01a22d8c-15aa-7f94-9083-2f3062d7e835`) from commit `50d5d7d`:
     everything on this branch up to there, with **the drawn 3D globe 🌍** (the owner: "show me the 3d world map on
     testflight"). It has the 🌍 camera button but still the old camera-roll icon – the 🖼️ (`b99d4a3`) comes with the
