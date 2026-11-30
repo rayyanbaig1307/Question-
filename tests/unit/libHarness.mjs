@@ -5,6 +5,9 @@ import { webcrypto } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
 
+// The same file is only turned from TypeScript into JavaScript once (some tests load a library many times).
+const compiledOnce = new Map();
+
 // Loads actual library code without starting Expo or contacting a service.
 export function loadLibrary(name, { supabase = {}, mocks = {}, globals = {} } = {}) {
   const loaded = new Map();
@@ -13,9 +16,11 @@ export function loadLibrary(name, { supabase = {}, mocks = {}, globals = {} } = 
     const source = process.env.QA_ORIGINAL === '1'
       ? execFileSync('git', ['show', `a9e5ddf88e785bd8378b2b7d9dcd7e341df439b1:${relative(process.cwd(), path).split('\\').join('/')}`], { encoding: 'utf8' })
       : readFileSync(path, 'utf8');
-    const compiled = ts.transpileModule(source, {
+    const cacheKey = `${path}\n${source}`;
+    const compiled = compiledOnce.get(cacheKey) ?? ts.transpileModule(source, {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
     }).outputText;
+    compiledOnce.set(cacheKey, compiled);
     const output = {};
     loaded.set(path, output);
     vm.runInNewContext(compiled, {

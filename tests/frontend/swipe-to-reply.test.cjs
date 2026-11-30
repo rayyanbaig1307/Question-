@@ -1,113 +1,222 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { React, renderer, loadScreen, act, unmount, host } = require('./harness.cjs');
+const { React, renderer, loadScreen, act, unmount, readSource, gestureStandIn, workletsStandIn } = require('./harness.cjs');
 
-// ↩ Swipe a chat message to the right to reply (src/components/chat/SwipeToReply.tsx). The message follows your
-// finger; pulled far enough, the phone buzzes once and letting go starts the reply.
-async function renderSwipe(props = {}) {
-  const gesture = {};
-  const calls = { replies: 0, buzzes: 0 };
-  let styles = [];
-  const screen = loadScreen('src/components/chat/SwipeToReply.tsx', {
-    'expo-haptics': { impactAsync: async () => { calls.buzzes += 1; }, ImpactFeedbackStyle: { Light: 'light' } },
-    'react-native-gesture-handler': { GestureDetector: host('GestureDetector'), usePanGesture: (config) => { Object.assign(gesture, config); return {}; } },
-    'react-native-reanimated': {
-      __esModule: true, default: { View: host('AnimatedView') },
-      useSharedValue: (initial) => React.useRef({ value: initial, get() { return this.value; }, set(next) { this.value = next; } }).current,
-      useAnimatedStyle: (updater) => { styles.push(updater); return updater(); },
-      withTiming: (to) => to,
+// ↩ Swipe to reply (src/components/SwipeToReply.tsx), used around every message in the one-on-one and group chats.
+// The finger is played by calling the gesture's own callbacks (onUpdate while it moves, onDeactivate + onFinalize
+// when it lets go), the way react-native-gesture-handler calls them on the phone.
+
+// Values made inside the component come from its own little world: compare them as plain data.
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+function load() {
+  const haptics = [];
+  const screen = loadScreen('src/components/SwipeToReply.tsx', {
+    'react-native-gesture-handler': gestureStandIn(),
+    'react-native-worklets': workletsStandIn(),
+    'expo-haptics': {
+      impactAsync: async (style) => { haptics.push(`impact:${style}`); },
+      selectionAsync: async () => { haptics.push('selection'); },
+      notificationAsync: async () => { haptics.push('notification'); },
+      ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+      NotificationFeedbackType: { Success: 'success' },
     },
-    'react-native-worklets': { scheduleOnRN: (fn, ...args) => fn(...args) },
   });
-  let tree;
-  const element = (more = {}) => React.createElement(screen.exports.SwipeToReply, { onReply: () => { calls.replies += 1; }, ...props, ...more }, React.createElement('Message'));
-  await act(async () => { tree = renderer.create(element()); });
-  const [slide] = styles;
-  // How far the message has moved right now.
-  const moved = () => slide().transform[0].translateX;
-  // One whole swipe: finger down at `from`, moved `by` points to the right, then lifted (or taken away by the phone).
-  const swipe = (by, { from = 200, canceled = false, lift = true } = {}) => {
-    gesture.onBegin({ absoluteX: from });
-    gesture.onUpdate({ translationX: by });
-    const far = moved();
-    if (lift) { gesture.onDeactivate({ canceled }); gesture.onFinalize({ canceled }); }
-    return far;
-  };
-  return { tree, gesture, calls, moved, swipe, element, at: screen.exports.SWIPE_REPLY_AT };
+  return { screen, haptics, ...screen.exports };
 }
 
-test('the swipe only starts on a clear move to the right, and gives way to scrolling up and down', async () => {
-  const s = await renderSwipe();
-  assert.ok(s.gesture.activeOffsetX > 0, 'to the right only');
-  assert.deepEqual(Array.from(s.gesture.failOffsetY, Math.sign), [-1, 1]);
-  await unmount(s.tree);
+// A message to swipe. `draw()` draws it again (the moving parts are worked out each time it's drawn).
+async function open({ enabled } = {}) {
+  const loaded = load();
+  const replies = [];
+  const Message = ({ n }) => React.createElement(loaded.SwipeToReply, { enabled, onReply: () => replies.push(n) }, React.createElement('Text', null, 'Hello 👋'));
+  let tree;
+  let n = 0;
+  await act(() => { tree = renderer.create(React.createElement(Message, { n })); });
+  const gesture = () => tree.root.findByType('GestureDetector').props.gesture;
+  const draw = () => act(() => { n += 1; tree.update(React.createElement(Message, { n })); });
+  // [the ↩ spot, the moving message]
+  const parts = () => tree.root.findByType('GestureDetector').findByType('AnimatedView').children;
+  const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+  const moved = () => plain(flat(parts()[1].props.style)).transform[0].translateX;
+  const icon = () => plain(flat(parts()[0].props.style));
+  const move = (translationX) => act(() => gesture().onUpdate({ translationX, translationY: 0, velocityX: 0, velocityY: 0 }));
+  const letGo = (translationX, canceled = false) => act(() => {
+    gesture().onDeactivate({ translationX, translationY: 0, velocityX: 0, velocityY: 0, canceled });
+    gesture().onFinalize({ canceled });
+  });
+  return { ...loaded, tree, replies, gesture, draw, moved, icon, move, letGo };
+}
+
+test('it only starts on a clear drag to the right, and leaves up and down for scrolling the list', async () => {
+  const swipe = await open();
+  try {
+    const config = swipe.gesture();
+    // Right only: a single positive number starts it after 15 points to the right, never to the left.
+    assert.equal(config.activeOffsetX, 15);
+    // Gives up if the finger goes left first…
+    assert.ok(config.failOffsetX < 0 && config.failOffsetX >= -15, String(config.failOffsetX));
+    // …or up or down (that's the list scrolling).
+    assert.deepEqual(plain(config.failOffsetY), [-12, 12]);
+    // Never a minDistance (it can't be used with the offsets above).
+    assert.equal(config.minDistance, undefined);
+    assert.equal(config.enabled, true);
+  } finally { await unmount(swipe.tree); }
 });
 
-test('pulled far enough and let go: one buzz, one reply, and the message goes back', async () => {
-  const s = await renderSwipe();
-  const far = s.swipe(120);
-  assert.ok(far >= s.at, 'it followed the finger past the reply point');
-  assert.ok(far <= 84, 'and never further than its limit');
-  assert.equal(s.calls.buzzes, 1);
-  assert.equal(s.calls.replies, 1);
-  assert.equal(s.moved(), 0);
-  await unmount(s.tree);
+test('letting go past the reply point replies once; short of it, left, or stopped by the phone does nothing', async () => {
+  const swipe = await open();
+  try {
+    assert.equal(swipe.REPLY_SWIPE_DISTANCE, 60);
+    await swipe.move(40);
+    await swipe.letGo(40);
+    assert.deepEqual(swipe.replies, [], 'a short swipe');
+    await swipe.move(-120);
+    await swipe.letGo(-120);
+    assert.deepEqual(swipe.replies, [], 'a swipe to the left');
+    await swipe.move(90);
+    await swipe.letGo(90, true);
+    assert.deepEqual(swipe.replies, [], 'the phone stopped the swipe (e.g. a call came in)');
+    await swipe.move(90);
+    await swipe.letGo(30);
+    assert.deepEqual(swipe.replies, [], 'past it, then back before letting go');
+    await swipe.move(75);
+    await swipe.letGo(75);
+    assert.deepEqual(swipe.replies, [0], 'past the reply point');
+    await swipe.move(60);
+    await swipe.letGo(60);
+    assert.deepEqual(swipe.replies, [0, 0], 'right at the reply point counts');
+  } finally { await unmount(swipe.tree); }
 });
 
-test('a short pull follows the finger but does nothing when you let go', async () => {
-  const s = await renderSwipe();
-  const far = s.swipe(40);
-  assert.ok(far > 0 && far < s.at);
-  assert.deepEqual(s.calls, { replies: 0, buzzes: 0 });
-  assert.equal(s.moved(), 0);
-  await unmount(s.tree);
+test('a light tick when the finger passes the reply point – once, and again only after going back', async () => {
+  const swipe = await open();
+  try {
+    await swipe.move(30);
+    await swipe.move(59);
+    assert.deepEqual(swipe.haptics, []);
+    await swipe.move(61);
+    await swipe.move(90);
+    await swipe.move(140);
+    assert.deepEqual(swipe.haptics, ['impact:light'], 'one tick, not one per move');
+    await swipe.move(50);
+    await swipe.move(70);
+    assert.deepEqual(swipe.haptics, ['impact:light', 'impact:light'], 'back under, then past again');
+    await swipe.letGo(70);
+    // A new swipe ticks again.
+    await swipe.move(80);
+    assert.deepEqual(swipe.haptics, ['impact:light', 'impact:light', 'impact:light']);
+    await swipe.letGo(80);
+  } finally { await unmount(swipe.tree); }
 });
 
-test('pulling far and then back before letting go does not reply; the buzz comes once each time you get there', async () => {
-  const s = await renderSwipe();
-  s.gesture.onBegin({ absoluteX: 200 });
-  s.gesture.onUpdate({ translationX: 120 });
-  s.gesture.onUpdate({ translationX: 130 });
-  assert.equal(s.calls.buzzes, 1, 'not a buzz for every little move');
-  s.gesture.onUpdate({ translationX: 30 });
-  s.gesture.onDeactivate({ canceled: false });
-  s.gesture.onFinalize({ canceled: false });
-  assert.equal(s.calls.replies, 0);
-  await unmount(s.tree);
+test('the message follows the finger a little, never further than 80 points, never left, and springs back', async () => {
+  const swipe = await open();
+  try {
+    await swipe.draw();
+    assert.equal(swipe.moved(), 0);
+    assert.equal(swipe.icon().opacity, 0, 'the ↩ is hidden at rest');
+    await swipe.move(30);
+    await swipe.draw();
+    assert.equal(swipe.moved(), 15, 'it keeps up with the finger once the swipe has started');
+    await swipe.move(60);
+    await swipe.draw();
+    assert.equal(swipe.moved(), 45);
+    assert.equal(swipe.icon().opacity, 1, 'the ↩ is all there at the reply point');
+    await swipe.move(400);
+    await swipe.draw();
+    assert.ok(swipe.moved() > 45 && swipe.moved() < 80, `pulled hard it slows down and stops short of 80 (${swipe.moved()})`);
+    await swipe.move(-200);
+    await swipe.draw();
+    assert.equal(swipe.moved(), 0, 'left: it does not move');
+    await swipe.move(120);
+    await swipe.letGo(120);
+    await swipe.draw();
+    assert.equal(swipe.moved(), 0, 'let go: back where it was');
+    assert.equal(swipe.icon().opacity, 0);
+  } finally { await unmount(swipe.tree); }
 });
 
-test('a swipe to the left never moves the message', async () => {
-  const s = await renderSwipe();
-  assert.equal(s.swipe(-150), 0);
-  assert.deepEqual(s.calls, { replies: 0, buzzes: 0 });
-  await unmount(s.tree);
+test('the ↩ turns pink at the reply point (easy to see in Dark too), and back when the finger goes back', async () => {
+  const swipe = await open();
+  const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+  // The pink circle with a white ↩ that sits on top of the plain one.
+  const pink = () => {
+    const spot = swipe.tree.root.findByType('GestureDetector').findByType('AnimatedView').children[0];
+    const ready = spot.findAllByType('AnimatedView').find((node) => node.findAllByType('Ionicons').length === 1 && node !== spot);
+    return plain(flat(ready.props.style));
+  };
+  try {
+    await swipe.draw();
+    assert.equal(pink().opacity, 0, 'not pink at rest');
+    await swipe.move(50);
+    await swipe.draw();
+    assert.equal(pink().opacity, 0, 'not pink before the reply point');
+    await swipe.move(60);
+    await swipe.draw();
+    assert.equal(pink().opacity, 1, 'pink at the reply point: let go now to reply');
+    assert.equal(pink().backgroundColor, swipe.screen.modules['@/theme'].colors.accent);
+    await swipe.move(40);
+    await swipe.draw();
+    assert.equal(pink().opacity, 0, 'back under it: not pink any more');
+    await swipe.letGo(40);
+  } finally { await unmount(swipe.tree); }
 });
 
-test('a swipe from the left edge of the screen (the iPhone\'s "go back") is left alone', async () => {
-  const s = await renderSwipe();
-  assert.equal(s.swipe(150, { from: 10 }), 0);
-  assert.deepEqual(s.calls, { replies: 0, buzzes: 0 });
-  // The next swipe, from the middle, works as usual.
-  s.swipe(150);
-  assert.equal(s.calls.replies, 1);
-  await unmount(s.tree);
+test('pullFor: nothing at first or to the left, as far as the finger up to the reply point, then less and less', () => {
+  const { pullFor } = load();
+  assert.equal(pullFor(-50), 0);
+  assert.equal(pullFor(0), 0);
+  assert.equal(pullFor(15), 0);
+  assert.equal(pullFor(Number.NaN), 0);
+  assert.equal(pullFor(40), 25);
+  assert.equal(pullFor(60), 45);
+  let last = { dx: 60, pull: 45 };
+  for (const dx of [61, 70, 90, 150, 300, 1000, 100000]) {
+    const pull = pullFor(dx);
+    assert.ok(pull > last.pull && pull < 80, `${dx} → ${pull}`);
+    // Harder to pull: the message moves less than the finger did.
+    assert.ok(pull - last.pull < dx - last.dx, `${last.dx} → ${dx}: ${last.pull} → ${pull}`);
+    last = { dx, pull };
+  }
+  assert.ok(pullFor(300) - pullFor(200) < 10, 'far out it hardly moves');
 });
 
-test('a swipe the phone takes away (cancelled) does not reply', async () => {
-  const s = await renderSwipe();
-  s.swipe(150, { canceled: true });
-  assert.equal(s.calls.replies, 0);
-  assert.equal(s.moved(), 0);
-  await unmount(s.tree);
+test('a message that cannot be replied to does not swipe', async () => {
+  const swipe = await open({ enabled: false });
+  try {
+    assert.equal(swipe.gesture().enabled, false);
+  } finally { await unmount(swipe.tree); }
 });
 
-test('switched off (enabled=false) is passed on to the gesture; and the newest onReply is the one that runs', async () => {
-  const s = await renderSwipe({ enabled: false });
-  assert.equal(s.gesture.enabled, false);
-  let second = 0;
-  await act(async () => { s.tree.update(s.element({ enabled: true, onReply: () => { second += 1; } })); });
-  assert.equal(s.gesture.enabled, true);
-  s.swipe(150);
-  assert.deepEqual([s.calls.replies, second], [0, 1]);
-  await unmount(s.tree);
+test('the ↩ is hidden from screen readers; they get a "Reply" action on the bubble instead', async () => {
+  const swipe = await open();
+  try {
+    const spot = swipe.tree.root.findByType('GestureDetector').findByType('AnimatedView').children[0];
+    assert.equal(spot.props.accessibilityElementsHidden, true);
+    assert.equal(spot.props.importantForAccessibility, 'no-hide-descendants');
+    assert.equal(spot.props.pointerEvents, 'none', 'it never takes a tap meant for the message');
+    assert.deepEqual(spot.findAllByType('Ionicons').map((icon) => icon.props.name), ['arrow-undo', 'arrow-undo']);
+  } finally { await unmount(swipe.tree); }
+  const { replyActionProps } = load();
+  assert.deepEqual(plain(replyActionProps(undefined)), {}, 'nothing for a message that cannot be replied to');
+  const replies = [];
+  const props = replyActionProps(() => replies.push('reply'));
+  assert.deepEqual(plain(props.accessibilityActions), [{ name: 'reply', label: 'Reply' }]);
+  props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } });
+  assert.deepEqual(replies, [], 'a plain double tap still opens the message (not a reply)');
+  props.onAccessibilityAction({ nativeEvent: { actionName: 'reply' } });
+  assert.deepEqual(replies, ['reply']);
+});
+
+// No new native code: an update over the air must run on App Store builds 10 and 12, which already have all of these.
+test('the swipe only uses packages every build already has', () => {
+  const source = readSource('src/components/SwipeToReply.tsx');
+  const imports = [...source.matchAll(/from '([^']+)'/g)].map((match) => match[1]).sort();
+  assert.deepEqual(imports, [
+    '@/theme', '@expo/vector-icons/Ionicons', 'expo-haptics', 'react', 'react-native', 'react-native-gesture-handler',
+    'react-native-reanimated', 'react-native-worklets',
+  ].sort());
+  // react-native-gesture-handler 3.3's own hooks, the same ones the editor uses.
+  assert.match(source, /import \{ GestureDetector, usePanGesture \} from 'react-native-gesture-handler';/);
 });

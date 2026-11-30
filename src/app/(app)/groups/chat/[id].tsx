@@ -16,6 +16,7 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,7 +25,6 @@ import { Button } from '@/components/Button';
 import { ChatBackground, ChatInkProvider, chatInk } from '@/components/chat/ChatBackground';
 import { ChatBackgroundPicker } from '@/components/chat/ChatBackgroundPicker';
 import { ChatSticker } from '@/components/chat/ChatSticker';
-import { SwipeToReply } from '@/components/chat/SwipeToReply';
 import { PendingBubble } from '@/components/chat/PendingBubble';
 import { StickerPicker } from '@/components/editor/StickerPicker';
 import { DareComposer } from '@/components/DareComposer';
@@ -44,6 +44,7 @@ import { MicButton, VoiceBubble, type Recording } from '@/components/VoiceNote';
 import { PollComposer } from '@/components/PollComposer';
 import { KeyboardSafeView } from '@/components/KeyboardSafeView';
 import { StoryAvatar } from '@/components/StoryAvatar';
+import { SwipeToReply, replyActionProps } from '@/components/SwipeToReply';
 import { useMe } from '@/lib/auth';
 import { groupChatKey, useChatBackground } from '@/lib/chatBackgrounds';
 import { canSendSticker, isKnownSticker, stickerText, wordStickerId } from '@/lib/chatStickers';
@@ -177,6 +178,8 @@ export default function GroupChat() {
   const lastTap = useRef<{ id: string; at: number; timer?: ReturnType<typeof setTimeout> } | null>(null);
   useEffect(() => () => clearTimeout(lastTap.current?.timer), []);
   const listRef = useRef<FlatList<ChatItem>>(null);
+  // The message box (swiping a message to reply puts the keyboard up in it).
+  const inputRef = useRef<TextInputInstance>(null);
   // Reactions, the message you're holding (its menu), and the message you're replying to.
   const [reactions, setReactions] = useState<Map<string, Reaction[]>>(new Map());
   const [menuFor, setMenuFor] = useState<{ message: GroupMessage; actions: MessageAction[] } | null>(null);
@@ -972,6 +975,14 @@ export default function GroupChat() {
     }
   }
 
+  // ↩ Swipe a message to the right (or "Reply" for screen readers): the same as "↩ Reply" in the hold menu below
+  // (every message has it there – a Guess Who isn't a message, so it has neither), and the keyboard comes up so you
+  // can type your answer straight away.
+  function replyBySwipe(message: GroupMessage) {
+    setReplyTo(message);
+    inputRef.current?.focus();
+  }
+
   function openMessageMenu(message: GroupMessage) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const sender = people.get(message.sender_id);
@@ -1351,184 +1362,186 @@ export default function GroupChat() {
                   const openSnap = freshSnap || snapLook === 'replay' ? () => router.push(`/snap/${item.id}?group=1`) : undefined;
                   const showMedia = !snapLook && !!item.media_path && item.kind !== 'voice';
                   return (
-                    // ↩ Swipe the message to the right to reply to it (holding it still works too).
-                    <SwipeToReply onReply={() => setReplyTo(item)}>
-                    <View style={[styles.row, mine ? styles.right : styles.left]}>
-                      {!mine ? (
-                        <View style={styles.avatarSlot}>
-                          {/* Their picture: their story if they have one, otherwise their profile. */}
-                          {firstOfRun ? (
-                            <StoryAvatar
-                              person={sender}
-                              size={28}
-                              onPress={sender ? () => router.push(`/profile/${sender.id}`) : undefined}
-                              label={sender ? `${name}'s profile` : undefined}
-                            />
-                          ) : null}
-                        </View>
-                      ) : null}
-                      <View style={[styles.bubbleWrap, (item.kind === 'dare' || poll !== null) && styles.dareWrap, mine ? styles.alignRight : styles.alignLeft]}>
-                        {/* Their name: a tap opens their profile. (Someone who isn't in the group any more has no
-                            profile to open from here.) */}
-                        {!mine && firstOfRun ? (
-                          sender ? (
-                            <Pressable
-                              onPress={() => router.push(`/profile/${sender.id}`)}
-                              hitSlop={6}
-                              accessibilityRole="link"
-                              accessibilityLabel={`${name}'s profile`}>
-                              <Text style={[styles.sender, ink]}>{name}</Text>
-                            </Pressable>
-                          ) : (
-                            <Text style={[styles.sender, ink]}>{name}</Text>
-                          )
-                        ) : null}
-                        {replied ? (
-                          <ReplyQuote name={replied.sender_id === userId ? 'You' : nameOf(replied.sender_id)} text={previewOf(replied)} mine={mine} />
-                        ) : null}
-                        <Pressable
-                          onLongPress={() => openMessageMenu(item)}
-                          // A poll's options are buttons of their own: if this were one button for screen readers
-                          // (VoiceOver groups everything inside it), they couldn't be reached to vote.
-                          accessible={poll ? false : undefined}
-                          // A snap's pill opens it on the first tap (or does nothing once it's used up). Everything
-                          // else: two quick taps ❤️ it; one tap opens a photo or video.
-                          onPress={
-                            snapLook
-                              ? openSnap
-                              : () => tapMessage(item, showMedia ? () => setViewing({ key: item.id, media: item }) : undefined)
-                          }
-                          accessibilityRole={openSnap || showMedia ? 'button' : undefined}
-                          accessibilityLabel={
-                            snapLook ? SNAP_WORDS[snapLook] : showMedia ? `Open ${item.media_type === 'video' ? 'video' : 'photo'}` : undefined
-                          }
-                          // A dare card or a poll fills its space. Everything else is only as wide as it needs to
-                          // be – so a short reply doesn't stretch to the width of the quote above it.
-                          style={item.kind === 'dare' || poll !== null ? styles.stretch : undefined}>
-                          {poll ? (
-                            <GroupPollCard
-                              poll={poll}
-                              myChoice={myPollVotes.get(item.id) ?? null}
-                              busy={busyPolls.get(item.id) ?? null}
-                              onVote={(choice) => void votePoll(item, choice)}
-                              onHold={() => openMessageMenu(item)}
-                            />
-                          ) : item.kind === 'sticker' && item.sticker && isKnownSticker(item.sticker) ? (
-                            <ChatSticker id={item.sticker} />
-                          ) : item.kind === 'text' || item.kind === 'sticker' ? (
-                            <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
-                              <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.body}</Text>
-                            </View>
-                          ) : item.kind === 'voice' ? (
-                            <VoiceBubble path={item.media_path} durationMs={item.audio_ms ?? 0} waveform={item.waveform} mine={mine} />
-                          ) : item.kind === 'dare' && proofs ? (
-                            <View style={[styles.dareCard, proofs.size >= memberCount && memberCount > 0 && styles.dareCardDone]}>
-                              <Text style={styles.dareLabel}>
-                                🎯 {mine ? 'YOU DARED THE GROUP' : `${name.toUpperCase()} DARED THE GROUP`}
-                              </Text>
-                              <Text style={styles.dareText}>{item.body}</Text>
-                              <Text style={styles.dareNote}>
-                                {proofs.size >= memberCount && memberCount > 0
-                                  ? '🔥 Everyone did it!'
-                                  : proofs.size === 0
-                                    ? 'Nobody has done it yet'
-                                    : `${proofs.size} of ${memberCount} did it: ${[...proofs].map((id) => (id === userId ? 'you' : nameOf(id))).join(', ')}`}
-                              </Text>
-                              {myProof && !proofs.has(userId) ? <Text style={styles.dareNote}>{myProofNote(myProof)}</Text> : null}
-                              {proofs.has(userId) ? (
-                                <Text style={styles.dareDone}>✅ You did it</Text>
-                              ) : (
-                                <Pressable
-                                  onPress={() => openCamera(item.id)}
-                                  style={({ pressed }) => [styles.dareButton, pressed && styles.pressed]}
-                                  accessibilityRole="button"
-                                  accessibilityLabel="Do it and post proof">
-                                  <Ionicons name="camera" size={16} color={colors.onAccent} />
-                                  <Text style={styles.dareButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                                    Do it · post proof
-                                  </Text>
-                                </Pressable>
-                              )}
-                            </View>
-                          ) : snapLook ? (
-                            <View style={[styles.snap, freshSnap && styles.snapNew]}>
-                              <Ionicons name={SNAP_ICONS[snapLook]} size={16} color={freshSnap ? colors.white : colors.accent} />
-                              <Text style={[styles.snapText, freshSnap && styles.snapTextNew]} numberOfLines={1}>
-                                {SNAP_WORDS[snapLook]}
-                              </Text>
-                            </View>
-                          ) : item.media_path ? (
-                            <View>
-                              {item.kind === 'snap' ? (
-                                <Text style={[styles.proofTag, styles.savedTag]}>
-                                  📌 {item.saved_by === userId ? 'Saved by you' : item.saved_by && people.has(item.saved_by) ? `Saved by ${nameOf(item.saved_by)}` : 'Saved snap'}
-                                </Text>
-                              ) : null}
-                              {item.kind === 'proof' ? (
-                                <Text style={[styles.proofTag, !proofCounts(item) && (proofOutcome(item) === 'cap' ? styles.proofTagCap : styles.proofTagOpen)]}>
-                                  {proofLabel(item)}
-                                </Text>
-                              ) : null}
-                              {item.media_type === 'video' ? (
-                                <VideoClip
-                                  uri={urls[item.media_path] ?? ''}
-                                  posterUri={item.poster_path ? urls[item.poster_path] : null}
-                                  overlayUri={item.overlay_path ? urls[item.overlay_path] : null}
-                                  playing={false}
-                                  muted
-                                  style={styles.media}
-                                />
-                              ) : (
-                                <Image source={{ uri: urls[item.media_path] }} style={styles.media} contentFit="cover" transition={150} />
-                              )}
-                            </View>
-                          ) : null}
-                        </Pressable>
-                    {/* Votes on a proof: the totals, and Legit / Cap for everyone who was in the group when it was
-                        posted, except the poster. */}
-                        {item.kind === 'proof' && item.proof_legit !== undefined && (!mine || item.proof_legit + (item.proof_cap ?? 0) > 0) ? (
-                          <View style={styles.voteRow}>
-                            {(item.proof_legit ?? 0) + (item.proof_cap ?? 0) > 0 ? (
-                              <Text style={styles.voteTotals}>
-                                🔥 {item.proof_legit ?? 0} · 🧢 {item.proof_cap ?? 0}
-                              </Text>
+                    <SwipeToReply onReply={() => replyBySwipe(item)}>
+                      <View style={[styles.row, mine ? styles.right : styles.left]}>
+                        {!mine ? (
+                          <View style={styles.avatarSlot}>
+                            {/* Their picture: their story if they have one, otherwise their profile. */}
+                            {firstOfRun ? (
+                              <StoryAvatar
+                                person={sender}
+                                size={28}
+                                onPress={sender ? () => router.push(`/profile/${sender.id}`) : undefined}
+                                label={sender ? `${name}'s profile` : undefined}
+                              />
                             ) : null}
-                        {mine ? null : !canVoteOnProof(item, userId, joinedAt) ? (
-                          <Text style={styles.voteNote}>You joined after this was posted, so you can&apos;t vote on it</Text>
-                        ) : (
-                          ([true, false] as const).map((legit) => {
-                                  const chosen = myVotes.get(item.id) === legit;
-                                  const busy = busyVotes.has(item.id);
-                                  return (
-                                    <Pressable
-                                      key={legit ? 'legit' : 'cap'}
-                                      onPress={() => voteOn(item, legit)}
-                                      disabled={busy}
-                                      style={({ pressed }) => [styles.voteButton, chosen && styles.voteButtonChosen, (pressed || busy) && styles.pressed]}
-                                      accessibilityRole="button"
-                                      accessibilityState={{ selected: chosen, disabled: busy }}
-                                      accessibilityLabel={
-                                        chosen ? `You said ${legit ? 'legit' : 'cap'}. Tap to take your vote back` : legit ? 'Vote legit' : 'Vote cap'
-                                      }>
-                                      <Text style={[styles.voteText, chosen && styles.voteTextChosen]}>{legit ? 'Legit 🔥' : 'Cap 🧢'}</Text>
-                                    </Pressable>
-                                  );
-                                })
-                        )}
                           </View>
                         ) : null}
-                        <ReactionChips reactions={reactions.get(item.id)} me={userId} onToggle={(emoji) => react(item, emoji)} />
-                        <Text style={[styles.time, ink]}>
-                          {pinnedId === item.id ? '📌 ' : ''}
-                          {timeAgo(item.created_at)}
-                          {/* (A snap you sent says Delivered / Opened by instead, like a one-on-one peek.) */}
-                          {mine && item.id === myLatest?.id && snapLook !== 'sent' && seenBy.length > 0
-                            ? ` · 👁 Seen by ${seenBy.length === memberCount - 1 ? 'everyone' : seenBy.join(', ')}`
-                            : ''}
-                          {snapLook === 'sent' ? ` · ${sentSnapStatus(item)}` : ''}
-                        </Text>
+                        <View style={[styles.bubbleWrap, (item.kind === 'dare' || poll !== null) && styles.dareWrap, mine ? styles.alignRight : styles.alignLeft]}>
+                          {/* Their name: a tap opens their profile. (Someone who isn't in the group any more has no
+                              profile to open from here.) */}
+                          {!mine && firstOfRun ? (
+                            sender ? (
+                              <Pressable
+                                onPress={() => router.push(`/profile/${sender.id}`)}
+                                hitSlop={6}
+                                accessibilityRole="link"
+                                accessibilityLabel={`${name}'s profile`}>
+                                <Text style={[styles.sender, ink]}>{name}</Text>
+                              </Pressable>
+                            ) : (
+                              <Text style={[styles.sender, ink]}>{name}</Text>
+                            )
+                          ) : null}
+                          {replied ? (
+                            <ReplyQuote name={replied.sender_id === userId ? 'You' : nameOf(replied.sender_id)} text={previewOf(replied)} mine={mine} />
+                          ) : null}
+                          <Pressable
+                            // A poll puts its "Reply" action on its question instead (this one isn't reachable then).
+                            {...(poll ? {} : replyActionProps(() => replyBySwipe(item)))}
+                            onLongPress={() => openMessageMenu(item)}
+                            // A poll's options are buttons of their own: if this were one button for screen readers
+                            // (VoiceOver groups everything inside it), they couldn't be reached to vote.
+                            accessible={poll ? false : undefined}
+                            // A snap's pill opens it on the first tap (or does nothing once it's used up). Everything
+                            // else: two quick taps ❤️ it; one tap opens a photo or video.
+                            onPress={
+                              snapLook
+                                ? openSnap
+                                : () => tapMessage(item, showMedia ? () => setViewing({ key: item.id, media: item }) : undefined)
+                            }
+                            accessibilityRole={openSnap || showMedia ? 'button' : undefined}
+                            accessibilityLabel={
+                              snapLook ? SNAP_WORDS[snapLook] : showMedia ? `Open ${item.media_type === 'video' ? 'video' : 'photo'}` : undefined
+                            }
+                            // A dare card or a poll fills its space. Everything else is only as wide as it needs to
+                            // be – so a short reply doesn't stretch to the width of the quote above it.
+                            style={item.kind === 'dare' || poll !== null ? styles.stretch : undefined}>
+                            {poll ? (
+                              <GroupPollCard
+                                poll={poll}
+                                myChoice={myPollVotes.get(item.id) ?? null}
+                                busy={busyPolls.get(item.id) ?? null}
+                                onVote={(choice) => void votePoll(item, choice)}
+                                onHold={() => openMessageMenu(item)}
+                                onReply={() => replyBySwipe(item)}
+                              />
+                            ) : item.kind === 'sticker' && item.sticker && isKnownSticker(item.sticker) ? (
+                              <ChatSticker id={item.sticker} />
+                            ) : item.kind === 'text' || item.kind === 'sticker' ? (
+                              <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
+                                <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.body}</Text>
+                              </View>
+                            ) : item.kind === 'voice' ? (
+                              <VoiceBubble path={item.media_path} durationMs={item.audio_ms ?? 0} waveform={item.waveform} mine={mine} />
+                            ) : item.kind === 'dare' && proofs ? (
+                              <View style={[styles.dareCard, proofs.size >= memberCount && memberCount > 0 && styles.dareCardDone]}>
+                                <Text style={styles.dareLabel}>
+                                  🎯 {mine ? 'YOU DARED THE GROUP' : `${name.toUpperCase()} DARED THE GROUP`}
+                                </Text>
+                                <Text style={styles.dareText}>{item.body}</Text>
+                                <Text style={styles.dareNote}>
+                                  {proofs.size >= memberCount && memberCount > 0
+                                    ? '🔥 Everyone did it!'
+                                    : proofs.size === 0
+                                      ? 'Nobody has done it yet'
+                                      : `${proofs.size} of ${memberCount} did it: ${[...proofs].map((id) => (id === userId ? 'you' : nameOf(id))).join(', ')}`}
+                                </Text>
+                                {myProof && !proofs.has(userId) ? <Text style={styles.dareNote}>{myProofNote(myProof)}</Text> : null}
+                                {proofs.has(userId) ? (
+                                  <Text style={styles.dareDone}>✅ You did it</Text>
+                                ) : (
+                                  <Pressable
+                                    onPress={() => openCamera(item.id)}
+                                    style={({ pressed }) => [styles.dareButton, pressed && styles.pressed]}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Do it and post proof">
+                                    <Ionicons name="camera" size={16} color={colors.onAccent} />
+                                    <Text style={styles.dareButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                      Do it · post proof
+                                    </Text>
+                                  </Pressable>
+                                )}
+                              </View>
+                            ) : snapLook ? (
+                              <View style={[styles.snap, freshSnap && styles.snapNew]}>
+                                <Ionicons name={SNAP_ICONS[snapLook]} size={16} color={freshSnap ? colors.white : colors.accent} />
+                                <Text style={[styles.snapText, freshSnap && styles.snapTextNew]} numberOfLines={1}>
+                                  {SNAP_WORDS[snapLook]}
+                                </Text>
+                              </View>
+                            ) : item.media_path ? (
+                              <View>
+                                {item.kind === 'snap' ? (
+                                  <Text style={[styles.proofTag, styles.savedTag]}>
+                                    📌 {item.saved_by === userId ? 'Saved by you' : item.saved_by && people.has(item.saved_by) ? `Saved by ${nameOf(item.saved_by)}` : 'Saved snap'}
+                                  </Text>
+                                ) : null}
+                                {item.kind === 'proof' ? (
+                                  <Text style={[styles.proofTag, !proofCounts(item) && (proofOutcome(item) === 'cap' ? styles.proofTagCap : styles.proofTagOpen)]}>
+                                    {proofLabel(item)}
+                                  </Text>
+                                ) : null}
+                                {item.media_type === 'video' ? (
+                                  <VideoClip
+                                    uri={urls[item.media_path] ?? ''}
+                                    posterUri={item.poster_path ? urls[item.poster_path] : null}
+                                    overlayUri={item.overlay_path ? urls[item.overlay_path] : null}
+                                    playing={false}
+                                    muted
+                                    style={styles.media}
+                                  />
+                                ) : (
+                                  <Image source={{ uri: urls[item.media_path] }} style={styles.media} contentFit="cover" transition={150} />
+                                )}
+                              </View>
+                            ) : null}
+                          </Pressable>
+                      {/* Votes on a proof: the totals, and Legit / Cap for everyone who was in the group when it was
+                          posted, except the poster. */}
+                          {item.kind === 'proof' && item.proof_legit !== undefined && (!mine || item.proof_legit + (item.proof_cap ?? 0) > 0) ? (
+                            <View style={styles.voteRow}>
+                              {(item.proof_legit ?? 0) + (item.proof_cap ?? 0) > 0 ? (
+                                <Text style={styles.voteTotals}>
+                                  🔥 {item.proof_legit ?? 0} · 🧢 {item.proof_cap ?? 0}
+                                </Text>
+                              ) : null}
+                          {mine ? null : !canVoteOnProof(item, userId, joinedAt) ? (
+                            <Text style={styles.voteNote}>You joined after this was posted, so you can&apos;t vote on it</Text>
+                          ) : (
+                            ([true, false] as const).map((legit) => {
+                                    const chosen = myVotes.get(item.id) === legit;
+                                    const busy = busyVotes.has(item.id);
+                                    return (
+                                      <Pressable
+                                        key={legit ? 'legit' : 'cap'}
+                                        onPress={() => voteOn(item, legit)}
+                                        disabled={busy}
+                                        style={({ pressed }) => [styles.voteButton, chosen && styles.voteButtonChosen, (pressed || busy) && styles.pressed]}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected: chosen, disabled: busy }}
+                                        accessibilityLabel={
+                                          chosen ? `You said ${legit ? 'legit' : 'cap'}. Tap to take your vote back` : legit ? 'Vote legit' : 'Vote cap'
+                                        }>
+                                        <Text style={[styles.voteText, chosen && styles.voteTextChosen]}>{legit ? 'Legit 🔥' : 'Cap 🧢'}</Text>
+                                      </Pressable>
+                                    );
+                                  })
+                          )}
+                            </View>
+                          ) : null}
+                          <ReactionChips reactions={reactions.get(item.id)} me={userId} onToggle={(emoji) => react(item, emoji)} />
+                          <Text style={[styles.time, ink]}>
+                            {pinnedId === item.id ? '📌 ' : ''}
+                            {timeAgo(item.created_at)}
+                            {/* (A snap you sent says Delivered / Opened by instead, like a one-on-one peek.) */}
+                            {mine && item.id === myLatest?.id && snapLook !== 'sent' && seenBy.length > 0
+                              ? ` · 👁 Seen by ${seenBy.length === memberCount - 1 ? 'everyone' : seenBy.join(', ')}`
+                              : ''}
+                            {snapLook === 'sent' ? ` · ${sentSnapStatus(item)}` : ''}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
                     </SwipeToReply>
                   );
                 }}
@@ -1554,6 +1567,7 @@ export default function GroupChat() {
               <IconButton icon="camera" label="Send a photo or video" background={colors.accent} color={colors.onAccent} onPress={() => openCamera()} />
               <View style={[styles.field, compact && styles.fieldCompact]}>
                 <TextInput
+                  ref={inputRef}
                   value={text}
                   onChangeText={(value) => {
                     draft.current = value;

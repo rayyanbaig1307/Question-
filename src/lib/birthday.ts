@@ -3,7 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 
 // ---------------------------------------------------------------------------
-// Your birthday: saved once, only you see it, and it can't be changed. Hit ups use it: they're only for
+// Your birthday: saved once, only you see the date (friends only see a 🎂 on the day, and only if you turn on "Let
+// friends know when it's my birthday" – lib/birthdays.ts), and it can't be changed. Hit ups use it: they're only for
 // people 18 and over.
 // ---------------------------------------------------------------------------
 

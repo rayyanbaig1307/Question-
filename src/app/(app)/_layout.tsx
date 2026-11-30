@@ -13,6 +13,7 @@ import { useNeedsHeardAbout } from '@/lib/heardAbout';
 import { useShareLocationWhileOpen } from '@/lib/location';
 import { fetchNotificationPrefs } from '@/lib/notificationPrefs';
 import { registerForPush, scheduleDropNotifications, useNotificationTaps } from '@/lib/notifications';
+import { useOnlinePings } from '@/lib/online';
 import { restoreOutbox } from '@/lib/outbox';
 import { configurePurchases } from '@/lib/plus';
 import { usePlusLapse } from '@/lib/plusLapse';
@@ -28,6 +29,10 @@ export default function AppLayout() {
   const later = useStartupDone();
   // If you share your location, keep your spot on the friend map fresh while the app is open.
   useShareLocationWhileOpen(later ? userId : null, profile?.location_sharing ?? false);
+  // See who's online 🟢: while the app is open, tell the server "I'm here" every minute, so friends see the green
+  // dot (the server ignores it while your "Show when I'm online" switch is off). One timer for the whole app; it
+  // stops in the background and when you log out.
+  useOnlinePings(later ? userId : null);
 
   // Notifications: set this week's Peekaboo drop alerts (unless switched off), sign this phone up for
   // push notifications, and open the right screen when a notification is tapped (that one straight away).

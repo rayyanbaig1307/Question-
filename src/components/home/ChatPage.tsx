@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -9,10 +9,14 @@ import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { FriendButton } from '@/components/FriendButton';
 import { GroupFaces } from '@/components/GroupFaces';
+import { OnlineDot } from '@/components/OnlineDot';
 import { useOverlays } from '@/components/Overlays';
 import { PersonRow } from '@/components/PersonRow';
 import { StoryAvatar } from '@/components/StoryAvatar';
+import { BirthdayAskCard, BirthdaysToday } from '@/components/home/BirthdayCards';
+import { OnlineNoticeCard } from '@/components/home/OnlineNoticeCard';
 import { useMe } from '@/lib/auth';
+import { localDay, refreshFriendsBirthdays, useFriendsBirthdays } from '@/lib/birthdays';
 import { MAX_PINS, pinKeyForFriend, pinKeyForGroup, sortByPins, useChatPins } from '@/lib/chatPins';
 import { clearChat, fetchRecentMessages, isChatPhoto, subscribeToMyMessages, type Message } from '@/lib/chat';
 import { fetchCloseFriendIds, setCloseFriend } from '@/lib/closeFriends';
@@ -23,6 +27,7 @@ import { fetchGroupChats, subscribeToGroupChat, type GroupChatSummary } from '@/
 import { subscribeToGroupGuesses } from '@/lib/groupGuess';
 import { counting, fetchGroups, stillToPost, type PeekGroup } from '@/lib/groups';
 import { inviteFriends } from '@/lib/invite';
+import { refreshFriendsOnline, useFriendsOnline, type Presence } from '@/lib/online';
 import { usePullUps } from '@/lib/pullUp';
 import { timeAgo } from '@/lib/time';
 import type { Profile } from '@/lib/types';
@@ -69,6 +74,17 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   const publicChat = usePublicChatStatus();
   // Pull up 📍: the friend menu can start one (only once the server has it; loaded elsewhere).
   const pullUps = usePullUps(userId, false);
+  // See who's online 🟢: a green dot on friends who have Peekaboo open, and a small grey "● 5m", "● 3h" or "● 1d"
+  // next to the name of friends who were on in the last 2 days. Asked (and drawn again as the times count up) only
+  // while this page is the one on screen; nothing at all until the server has it.
+  const focused = useIsFocused();
+  const online = useFriendsOnline(userId, visible && focused, { draw: visible && focused });
+  // Friends' birthdays 🎂: friends who said yes to "Let friends know when it's my birthday" and whose birthday it is
+  // today (on this phone's date). Nothing at all until the server has it.
+  const birthdays = useFriendsBirthdays(userId, visible && focused);
+  // The one-time "friends can now see when you're on Peekaboo" card is up: the birthday card waits for another time
+  // (only one of these cards at once).
+  const [onlineNoticeUp, setOnlineNoticeUp] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   // Your pinned chats (Peekaboo+ ⭐, up to 3), kept on this phone.
   const { pins, plus, toggle: togglePinned } = useChatPins();
@@ -143,10 +159,12 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
     refresh();
   };
 
-  // Pull down: fresh chats, groups and Inbox.
+  // Pull down: fresh chats, groups, Inbox, who's online and whose birthday it is.
   async function pullToRefresh() {
     setRefreshing(true);
     onRefreshInbox();
+    void refreshFriendsOnline(userId, true);
+    void refreshFriendsBirthdays(userId, localDay(), true);
     fetchGroups()
       .then(setGroups)
       .catch(() => {});
@@ -341,6 +359,12 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
               matching.length > 0 ? <Text style={styles.sectionTitle}>💬 Chats</Text> : undefined
             ) : (
             <>
+              {/* 🎂 Friends whose birthday it is today (only friends who said yes), then at most one one-time card: "friends
+                  can now see when you're on Peekaboo" first, then "Let your friends know when it's your birthday?" (only
+                  if you saved a birthday and haven't answered). */}
+              <BirthdaysToday people={rows.filter((row) => birthdays.has(row.friend.id)).map((row) => row.friend)} />
+              <OnlineNoticeCard me={userId} watch={visible && focused} onShowing={setOnlineNoticeUp} />
+              {onlineNoticeUp ? null : <BirthdayAskCard me={userId} watch={visible && focused} />}
               {/* The public chat (18+: photos, messages and stickers). People under 18 never see this row. */}
               {publicChat === 'ok' || publicChat === 'no_birthday' ? (
                 <Pressable style={styles.inboxRow} onPress={() => router.push('/public-chat')} accessibilityRole="button" accessibilityLabel="Public chat, 18 and over">
@@ -406,6 +430,8 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
               me={userId}
               pinned={pins.includes(pinKeyForFriend(item.friend.id))}
               muted={!!settings.get(item.friend.id)?.mute_messages}
+              presence={online.get(item.friend.id) ?? null}
+              birthday={birthdays.has(item.friend.id)}
               onMenu={() => openFriendMenu(item.friend)}
             />
           )}
@@ -587,19 +613,40 @@ function describe(row: ChatRow, me: string): {
   return { icon: last.kind === 'snap' ? 'square-outline' : 'chatbubble-outline', color, label: 'Received', bold: false };
 }
 
-function ChatRowView({ row, me, pinned, muted, onMenu }: {
+// How much the 🎂, the "3h" and the 📌 next to a name may grow with the phone's text size.
+const BADGE_MAX_SCALE = 1.4;
+
+function ChatRowView({ row, me, pinned, muted, presence, birthday, onMenu }: {
   row: ChatRow;
   me: string;
   pinned: boolean;
   muted: boolean;
+  // See who's online 🟢: they have Peekaboo open right now (a small green dot on their picture), or how long ago
+  // they had it open (a small grey dot and "5m", "3h" or "1d" next to their name, up to 2 days). null: nothing.
+  presence: Presence | null;
+  // It's their birthday today (and they said friends may know): a 🎂 next to their name.
+  birthday: boolean;
   onMenu: () => void;
 }) {
   const status = describe(row, me);
   // Screen readers treat the row as one button, so their story is offered as an extra action on it.
   const story = useStoryBadge(me, row.friend.id);
+  const name = row.friend.display_name || row.friend.username;
+  const statusLine = `${status.label}${row.last ? ` · ${timeAgo(row.last.created_at)}` : ''}`;
+  const online = presence?.online === true;
+  // The green dot, the 🎂, the 📌 and the muted bell can't be heard (or are read out as "pushpin"), and a bare "3h"
+  // makes no sense, so the row says them itself: "Online now" or "Active 3 hours ago" first (otherwise it reads the
+  // row's words).
+  const extras = [
+    presence ? presence.spoken : null,
+    birthday ? 'Birthday today' : null,
+    pinned ? 'Pinned' : null,
+    muted ? 'Muted' : null,
+  ].filter(Boolean);
   return (
     <Pressable
       onPress={() => router.push(`/chat/${row.friend.id}`)}
+      accessibilityLabel={extras.length > 0 ? `${name}. ${extras.join('. ')}. ${statusLine}` : undefined}
       accessibilityActions={story ? [{ name: 'watchStory', label: 'Watch their story' }] : undefined}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'watchStory') {
@@ -613,28 +660,52 @@ function ChatRowView({ row, me, pinned, muted, onMenu }: {
       accessibilityHint="Hold for options"
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
       {/* With a story: a ring, and tapping the picture opens the story. Otherwise it opens the chat like the row. */}
-      <StoryAvatar
-        person={row.friend}
-        size={52}
-        onPress={() => router.push(`/chat/${row.friend.id}`)}
-        onLongPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          onMenu();
-        }}
-      />
+      <View>
+        <StoryAvatar
+          person={row.friend}
+          size={52}
+          onPress={() => router.push(`/chat/${row.friend.id}`)}
+          onLongPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            onMenu();
+          }}
+        />
+        {online ? <OnlineDot size={52} /> : null}
+      </View>
       <View style={styles.rowText}>
         <View style={styles.nameRow}>
           <Text style={[styles.name, styles.nameText]} numberOfLines={1}>
-            {row.friend.display_name || row.friend.username}
+            {name}
           </Text>
-          {pinned ? <Text style={styles.pin}>📌</Text> : null}
+          {/* The 🎂, the "3h" and the 📌 grow with big text only a little, so the name gives way first and they
+              can never push the 📌 and the bell off. */}
+          {birthday ? (
+            <Text style={styles.cake} maxFontSizeMultiplier={BADGE_MAX_SCALE}>
+              🎂
+            </Text>
+          ) : null}
+          {/* How long ago they were on: a small grey dot (the green dot, gone grey) and "3h" – so it doesn't look like
+              the time of the last message on the line below. Quiet, and it never gets smaller (the name ends in "…"
+              instead). Screen readers hear "Active 3 hours ago" from the row itself. */}
+          {presence && !presence.online && presence.ago ? (
+            <View style={styles.agoBox} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <View style={styles.agoDot} />
+              <Text style={styles.ago} numberOfLines={1} maxFontSizeMultiplier={BADGE_MAX_SCALE}>
+                {presence.ago}
+              </Text>
+            </View>
+          ) : null}
+          {pinned ? (
+            <Text style={styles.pin} maxFontSizeMultiplier={BADGE_MAX_SCALE}>
+              📌
+            </Text>
+          ) : null}
           {muted ? <Ionicons name="notifications-off" size={14} color={colors.textMuted} /> : null}
         </View>
         <View style={styles.status}>
           <Ionicons name={status.icon} size={14} color={status.color} />
           <Text style={[styles.statusText, status.bold && { color: status.color, fontWeight: '900' }]}>
-            {status.label}
-            {row.last ? ` · ${timeAgo(row.last.created_at)}` : ''}
+            {statusLine}
           </Text>
         </View>
       </View>
@@ -703,6 +774,27 @@ const styles = StyleSheet.create({
   },
   pin: {
     fontSize: 12,
+  },
+  // "● 3h" next to the name: never cut.
+  agoBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flexShrink: 0,
+  },
+  agoDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: colors.textFaint,
+  },
+  ago: {
+    ...font.small,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  cake: {
+    fontSize: 15,
   },
   status: {
     flexDirection: 'row',

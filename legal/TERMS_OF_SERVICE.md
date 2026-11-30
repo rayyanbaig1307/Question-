@@ -1,7 +1,7 @@
 # Peekaboo – Terms of Service
 
 **Effective date:** 6 November 2026
-**Last updated:** 22 November 2026 (new section 6.5, the public chat: photos, messages and stickers)
+**Last updated:** 29 November 2026 (6.2: friends can see 🎂 on your birthday, only if you turn that on; before that, 22 November 2026: new section 6.5, the public chat: photos, messages and stickers)
 **Operator:** 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net ("Peekaboo", "we", "us")
 
 Please read these Terms carefully. They are a legal agreement between you and the operator of the Peekaboo app. By creating an account or using Peekaboo you agree to them, to our [Privacy Policy](PRIVACY_POLICY.md), our [Community Guidelines](COMMUNITY_GUIDELINES.md) and our [Dare Safety Rules](DARE_SAFETY_RULES.md), which are all part of these Terms. If you do not agree, do not use Peekaboo.
@@ -74,7 +74,7 @@ Peekaboo suggests light-hearted dares, daily "drops", forfeits and friend challe
 
 6.1 A **hit up** lets you reach out to someone you are not friends with yet, with an optional short message. They can **hit back** (you become friends and can chat) or **ignore** it (we do not tell you). You cannot send them anything else until they hit back.
 
-6.2 To use hit ups you must be **18 or older** and give your **real birthday**. It is saved once, only you can see it, and it cannot be changed. A birthday must be a real date: not in the future, not more than 100 years ago, and showing you are at least 13. Giving a false birthday to use hit ups, or to reach people of a different age, is a serious breach and leads to a permanent ban.
+6.2 To use hit ups you must be **18 or older** and give your **real birthday**. It is saved once, only you can see the date, and it cannot be changed. If you turn on "Let friends know when it's my birthday", your friends see 🎂 next to your name on your birthday – never the year or your age. A birthday must be a real date: not in the future, not more than 100 years ago, and showing you are at least 13. Giving a false birthday to use hit ups, or to reach people of a different age, is a serious breach and leads to a permanent ban.
 
 6.3 You can send up to **10 hit ups a day**, and one per person. You choose who can hit you up in **Settings → Who can hit me up** (everyone, friends of friends, or nobody). Blocking someone stops all hit ups between you, and every hit up can be reported.
 

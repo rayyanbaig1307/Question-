@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { React, loadScreen, renderScreen, act, unmount, host, outboxStore, textOf } = require('./harness.cjs');
+const { React, renderer, loadScreen, renderScreen, act, unmount, host, outboxStore, textOf } = require('./harness.cjs');
 // Values made inside the screen come from its own little world: compare them as plain data.
 const plain = value => JSON.parse(JSON.stringify(value));
 const message = changes => ({ id: 'message1', sender_id: 'bob', recipient_id: 'alice', kind: 'text', body: 'Hello 👋', opened_at: null, saved_at: null, media_path: null, created_at: '2026-11-04T12:00:00Z', ...changes });
@@ -10,7 +10,8 @@ const message = changes => ({ id: 'message1', sender_id: 'bob', recipient_id: 'a
 // `calls.stickers` list what was handed to it.
 // cached: the chat's last list remembered from earlier (lib/chat.ts cachedConversation). load: what loading the chat
 // returns (by default `messages`). calls.subscribed: what the screen listens to (subscribeToChat's arguments).
-function fixture({ send, search, mine = false, plus = false, messages, react, cached = null, load } = {}) {
+// relation: what you and this person are (by default friends).
+function fixture({ send, search, mine = false, plus = false, messages, react, cached = null, load, relation = 'friends' } = {}) {
   const calls = { sent: [], hidden: [], deleted: [], reacted: [], options: [], stickers: [], pushed: [], toasts: [], loads: 0, subscribed: [], remembered: [] };
   const noop = () => {};
   const store = outboxStore();
@@ -39,7 +40,7 @@ function fixture({ send, search, mine = false, plus = false, messages, react, ca
       canReplay: () => false, canSave: () => false,
     },
     '@/lib/media': { useMediaUrl: () => null },
-    '@/lib/friends': { fetchRelation: async () => ({ kind: 'friends' }) },
+    '@/lib/friends': { fetchRelation: async () => ({ kind: relation }) },
     '@/lib/profiles': { fetchProfile: async () => ({ id: 'bob', username: 'bob', display_name: 'Bob' }) },
     '@/lib/screenshots': { useScreenshotNotice() {} },
     '@/lib/reactions': { fetchReactions: async () => new Map(), subscribeToReactions: () => noop, toggleReaction: async (...args) => { calls.reacted.push(args); if (react) await react(...args); } },
@@ -399,16 +400,106 @@ test('tapping the name at the top of a direct chat opens their profile', async (
   } finally { await unmount(tree); }
 });
 
-test('swiping a direct message starts a reply to it; a "took a screenshot" line can\'t be swiped', async () => {
-  const { screen, calls } = fixture({ messages: [message({ id: 'shot', kind: 'screenshot', body: 'chat', created_at: '2026-11-04T13:00:00Z' }), message()] });
-  const tree = await renderScreen(screen);
+// ---------------------------------------------------------------------------
+// ↩ Swipe a message to the right to reply (the real src/components/SwipeToReply.tsx; the finger is played by calling
+// its gesture's callbacks, see tests/frontend/swipe-to-reply.test.cjs).
+// ---------------------------------------------------------------------------
+// Draws the chat with a message box that counts how often the keyboard was put up in it.
+async function renderWithKeyboard(screen) {
+  const keyboard = { focused: 0 };
+  let tree;
+  await renderer.act(async () => {
+    tree = renderer.create(React.createElement(screen.Component), {
+      createNodeMock: (element) => (element.type === 'TextInput' ? { focus: () => { keyboard.focused += 1; } } : null),
+    });
+  });
+  return { tree, keyboard };
+}
+const swipeRows = (tree, screen) => tree.root.findAllByType(screen.modules['@/components/SwipeToReply'].SwipeToReply);
+// Drags message number `index` (newest first) `dx` points to the right (a negative dx: to the left) and lets go.
+async function swipe(tree, screen, index, dx) {
+  const gesture = swipeRows(tree, screen)[index].findByType('GestureDetector').props.gesture;
+  await act(() => {
+    gesture.onUpdate({ translationX: dx, translationY: 0, velocityX: 0, velocityY: 0 });
+    gesture.onDeactivate({ translationX: dx, translationY: 0, velocityX: 0, velocityY: 0, canceled: false });
+    gesture.onFinalize({ canceled: false });
+  });
+}
+const replyBar = tree => tree.root.findAllByType('Text').map(textOf).find(text => text.startsWith('↩ Replying to'));
+
+test('↩ swiping their message to the right replies to it, puts the keyboard up, and the reply goes with the text', async () => {
+  const { screen, calls } = fixture();
+  const { tree, keyboard } = await renderWithKeyboard(screen);
   try {
-    const [shot, text] = tree.root.findAllByType('SwipeToReply');
-    assert.equal(shot.props.enabled, false);
-    assert.equal(text.props.enabled, true);
-    await act(() => text.props.onReply());
-    await act(() => tree.root.findByType('TextInput').props.onChangeText('on it'));
+    assert.equal(replyBar(tree), undefined);
+    assert.equal(swipeRows(tree, screen)[0].props.enabled, true);
+    await swipe(tree, screen, 0, 80);
+    assert.equal(replyBar(tree), '↩ Replying to Bob');
+    assert.equal(keyboard.focused, 1, 'the keyboard comes up in the message box');
+    await act(() => tree.root.findByType('TextInput').props.onChangeText('swiped 👋'));
     await act(() => sendButton(tree).props.onPress());
-    assert.deepEqual(plain(calls.sent.at(-1)), ['alice', 'bob', 'on it', 'message1']);
+    assert.deepEqual(plain(calls.sent[0]), ['alice', 'bob', 'swiped 👋', 'message1']);
+    assert.equal(replyBar(tree), undefined, 'sent: the reply bar goes away');
+  } finally { await unmount(tree); }
+});
+
+test('↩ a short swipe, or a swipe to the left, does not reply', async () => {
+  const { screen } = fixture();
+  const { tree, keyboard } = await renderWithKeyboard(screen);
+  try {
+    await swipe(tree, screen, 0, 40);
+    assert.equal(replyBar(tree), undefined, 'short of the reply point');
+    await swipe(tree, screen, 0, -120);
+    assert.equal(replyBar(tree), undefined, 'to the left');
+    assert.equal(keyboard.focused, 0);
+  } finally { await unmount(tree); }
+});
+
+test('↩ your own messages swipe too, and the newest swipe wins', async () => {
+  const { screen } = fixture({ messages: [
+    message({ id: 'mine1', sender_id: 'alice', recipient_id: 'bob', body: 'on my way', created_at: '2026-11-04T12:05:00Z' }),
+    message(),
+  ] });
+  const { tree } = await renderWithKeyboard(screen);
+  try {
+    await swipe(tree, screen, 0, 90);
+    assert.equal(replyBar(tree), '↩ Replying to yourself');
+    await swipe(tree, screen, 1, 90);
+    assert.equal(replyBar(tree), '↩ Replying to Bob');
+  } finally { await unmount(tree); }
+});
+
+test('↩ the same messages as "↩ Reply" in the hold menu: not a screenshot notice, and not without a message box', async () => {
+  const notice = message({ id: 'shot1', kind: 'screenshot', body: 'chat' });
+  const { screen } = fixture({ messages: [notice, message()] });
+  const { tree } = await renderWithKeyboard(screen);
+  try {
+    const [shotRow, textRow] = swipeRows(tree, screen);
+    assert.equal(shotRow.props.enabled, false, 'a screenshot notice has no hold menu, so no swipe');
+    assert.equal(textRow.props.enabled, true);
+    // Even if a swipe got through, it would do nothing.
+    await swipe(tree, screen, 0, 90);
+    assert.equal(replyBar(tree), undefined);
+  } finally { await unmount(tree); }
+
+  // Not friends any more: there's no message box to reply in.
+  const strangers = fixture({ relation: 'none' });
+  const other = await renderWithKeyboard(strangers.screen);
+  try {
+    assert.equal(swipeRows(other.tree, strangers.screen)[0].props.enabled, false);
+  } finally { await unmount(other.tree); }
+});
+
+test('↩ screen readers: the bubble has a "Reply" action, and the hold menu still has "↩ Reply"', async () => {
+  const { screen } = fixture();
+  const { tree, keyboard } = await renderWithKeyboard(screen);
+  try {
+    const bubble = tree.root.findAllByType('Pressable').find(node => node.props.onLongPress);
+    assert.deepEqual(plain(bubble.props.accessibilityActions), [{ name: 'reply', label: 'Reply' }]);
+    await act(() => bubble.props.onAccessibilityAction({ nativeEvent: { actionName: 'reply' } }));
+    assert.equal(replyBar(tree), '↩ Replying to Bob');
+    assert.equal(keyboard.focused, 1);
+    await act(() => openMenu(tree));
+    assert.ok(tree.root.findByType('MessageActions').props.actions.some(action => action.label === '↩ Reply'));
   } finally { await unmount(tree); }
 });

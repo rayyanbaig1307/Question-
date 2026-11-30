@@ -403,7 +403,12 @@ try {
       const second=await Promise.race([secondDelete,new Promise(r=>setTimeout(()=>r('waiting'),300))]);
       await deleter.query('commit');deleter.release();
       const final=await upload;
-      assert.ok(held<=400,`held ${held} lock table entries`);assert.equal(early,'waiting');assert.match(final,/expired/);
+      // The budget for one account deletion. PostgreSQL's shared lock table has room for max_locks_per_transaction (64)
+      // × max_connections entries – 6,400 here, about 3,800 on Supabase's smallest computer – so ~400 for one deletion
+      // is about a tenth of it. It was 400 until See who's online (29 Nov): its two tables (each with only its key) add
+      // 4, which made it 403; Friends' birthdays (29 Nov) adds one more such table (2), which makes it 405. The rest is
+      // room for one or two more features; past that, look at it again.
+      assert.ok(held<=420,`held ${held} lock table entries`);assert.equal(early,'waiting');assert.match(final,/expired/);
       assert.equal(second,'deleted','two deletes of the same file must not wait for each other');
       return {held,early,final,second};
     });
@@ -1213,6 +1218,37 @@ try {
           assert.equal((await db.query('select count(*)::int as n from private.plan_join_pushes where user_id=$1',[guests[6]])).rows[0].n,0,`round ${round}: the deleted account's lines are gone`);
         }
         assert.deepEqual(errors,[]);
+        return {rounds};
+      });
+    }
+    // See who's online 🟢 (20270108000000_online.sql). "I'm here" and turning the switch off at the same moment: the
+    // switch always wins in the end – no saved time is ever left behind for someone whose switch is off – and many
+    // "I'm here"s at once from one person keep one row. Saving the time is slowed down on purpose (0.1 s), so without
+    // the per-person lock "I'm here" would save its time after the switch had already deleted it.
+    if(includeFixes&&(await db.query("select to_regprocedure('public.i_am_here()') as f")).rows[0].f){
+      const [person,pal]=await invitePeople('online',2);
+      await friend(db,person,pal);
+      const here=(id)=>asUser(db,id,tx=>tx.query('select i_am_here() as shown')).then(r=>r.rows[0].shown,e=>`ERR ${e.message}`);
+      const setShow=(id,show)=>asUser(db,id,tx=>tx.query('select set_show_online($1,$2) as s',[show,id])).then(r=>r.rows[0].s,e=>`ERR ${e.message}`);
+      const saved=async(id)=>(await db.query('select count(*)::int as n from private.last_seen where user_id=$1',[id])).rows[0].n;
+      await check('See who\'s online: "I\'m here" racing the switch going off never leaves a time behind; parallel "I\'m here"s keep one row',async()=>{
+        await pause('private.last_seen',true);
+        const rounds=8;
+        try{
+          for(let round=0;round<rounds;round++){
+            await setShow(person,true);
+            await db.query('delete from private.last_seen where user_id=$1',[person]);
+            const answers=await Promise.all([here(person),setShow(person,false),here(person)]);
+            for(const a of answers)assert.ok(typeof a==='boolean',`round ${round}: ${a}`);
+            assert.equal(await saved(person),0,`round ${round}: a time was left behind with the switch off`);
+            const seen=(await asUser(db,pal,tx=>tx.query('select friend_id from friends_online()'))).rows;
+            assert.deepEqual(seen,[],`round ${round}`);
+          }
+          await setShow(person,true);
+          const many=await Promise.all(Array.from({length:12},()=>here(person)));
+          assert.ok(many.every((a)=>a===true),JSON.stringify(many));
+          assert.equal(await saved(person),1);
+        }finally{await pause('private.last_seen',false);}
         return {rounds};
       });
     }

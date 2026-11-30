@@ -861,6 +861,138 @@ try {
       assert.equal(map.status, 200, JSON.stringify(map.data));
     });
   }
+  // 🟢 See who's online (supabase/migrations/20270108000000_online.sql) over real HTTP/JWT: users[12] has the app open,
+  // users[13] (a friend) sees it, users[32] (not a friend) doesn't, the private tables can't be reached, and the
+  // "Show when I'm online" switch hides it both ways. Then the same through the app's own src/lib/online.ts.
+  if (!original && existsSync(new URL('../../src/lib/online.ts', import.meta.url))) {
+    await check("See who's online over HTTP: friends only, private tables unreachable, the switch hides it both ways, how long ago for 2 days", async () => {
+      await friend(db, users[12], users[13]);
+      const rpc = (name, user, body = {}) => request(`rpc/${name}`, { user, method: 'POST', body });
+      const here = await rpc('i_am_here', 12);
+      assert.equal(here.status, 200, JSON.stringify(here.data));
+      assert.equal(here.data, true);
+      const friendView = await rpc('friends_online', 13);
+      assert.equal(friendView.status, 200, JSON.stringify(friendView.data));
+      assert.deepEqual(friendView.data.map((row) => row.friend_id), [users[12]]);
+      assert.deepEqual(Object.keys(friendView.data[0]).sort(), ['friend_id', 'seconds_ago', 'seen_at']);
+      assert.ok(friendView.data[0].seconds_ago >= 0 && friendView.data[0].seconds_ago < 60, String(friendView.data[0].seconds_ago));
+      assert.ok(Math.abs(Date.parse(friendView.data[0].seen_at) - Date.now()) < 60_000, friendView.data[0].seen_at);
+      const stranger = await rpc('friends_online', 32);
+      assert.equal(stranger.status, 200); assert.deepEqual(stranger.data, []);
+      // Visitors can run none of it.
+      for (const name of ['i_am_here', 'friends_online', 'my_show_online']) assert.equal((await rpc(name, null)).status, 401, name);
+      assert.equal((await rpc('set_show_online', null, { show: false, expected_user_id: users[12] })).status, 401);
+      // The two tables live in the private part of the database: the API doesn't have them at all.
+      for (const table of ['last_seen', 'online_settings']) {
+        const direct = await request(`${table}?select=*`, { user: 12 });
+        assert.notEqual(direct.status, 200, `${table}: ${direct.status} ${JSON.stringify(direct.data)}`);
+      }
+      // The switch: on by default; another account's screen can't change it; off hides it both ways.
+      assert.equal((await rpc('my_show_online', 12)).data, true);
+      const wrong = await rpc('set_show_online', 13, { show: false, expected_user_id: users[12] });
+      assert.equal(wrong.status, 400); assert.equal(wrong.data.message, 'Your login has changed - please try again');
+      const off = await rpc('set_show_online', 12, { show: false, expected_user_id: users[12] });
+      assert.equal(off.status, 200, JSON.stringify(off.data)); assert.equal(off.data, false);
+      assert.equal((await rpc('my_show_online', 12)).data, false);
+      assert.deepEqual((await rpc('friends_online', 13)).data, [], 'friends no longer see you');
+      assert.equal((await rpc('i_am_here', 13)).data, true);
+      assert.deepEqual((await rpc('friends_online', 12)).data, [], 'and you no longer see them');
+      assert.equal((await rpc('i_am_here', 12)).data, false, 'nothing is saved while it is off');
+      assert.equal((await db.query('select count(*)::int as n from private.last_seen where user_id = $1', [users[12]])).rows[0].n, 0);
+      // The app's own library, through supabase-js.
+      const appAs = (user) => {
+        const supabase = createClient('http://local.invalid', 'local-test-key', {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          global: { headers: { Authorization: `Bearer ${token(user)}` }, fetch: (url, init) => fetch(String(url).replace('http://local.invalid/rest/v1', runtime.base), init) },
+        });
+        const AppState = { currentState: 'active', addEventListener: () => ({ remove() {} }) };
+        return loadLibrary('online', { supabase, mocks: { 'react-native': { AppState } } });
+      };
+      const mine = appAs(12);
+      assert.equal(await mine.fetchShowOnline(), false);
+      assert.equal(await mine.setShowOnline(users[12], true), true);
+      assert.equal(await mine.fetchShowOnline(), true);
+      await mine.sayIAmHere();
+      const seenByFriend = await appAs(13).fetchFriendsOnline();
+      assert.deepEqual([...seenByFriend.keys()], [users[12]]);
+      assert.equal(appAs(13).presenceFor(seenByFriend.get(users[12])).label, 'Online now');
+      assert.deepEqual([...(await appAs(32).fetchFriendsOnline()).keys()], []);
+      await assert.rejects(() => appAs(13).setShowOnline(users[12], false), (error) => /login has changed/.test(error.message));
+      // How long ago, for up to 2 days (20270110000000_online_two_days.sql): 3 hours and 46 hours ago come over HTTP
+      // with the right seconds_ago, and the app says "Active 3h ago" / "Active 1d ago" (screen readers: "Active 3 hours
+      // ago" / "Active 1 day ago"). 47 hours ago doesn't come.
+      for (const [hours, words, spoken] of [[3, 'Active 3h ago', 'Active 3 hours ago'], [46, 'Active 1d ago', 'Active 1 day ago']]) {
+        await db.query('update private.last_seen set seen_at = now() - make_interval(hours => $2) where user_id = $1', [users[12], hours]);
+        const view = await rpc('friends_online', 13);
+        assert.equal(view.status, 200, JSON.stringify(view.data));
+        assert.deepEqual(view.data.map((row) => row.friend_id), [users[12]]);
+        assert.ok(Math.abs(view.data[0].seconds_ago - hours * 3600) <= 5, String(view.data[0].seconds_ago));
+        const app = appAs(13);
+        const shown = app.presenceFor((await app.fetchFriendsOnline()).get(users[12]));
+        assert.equal(shown.label, words);
+        assert.equal(shown.spoken, spoken);
+      }
+      await db.query("update private.last_seen set seen_at = now() - interval '47 hours 1 second' where user_id = $1", [users[12]]);
+      assert.deepEqual((await rpc('friends_online', 13)).data, []);
+    });
+  }
+  // 🎂 Friends' birthdays (supabase/migrations/20270109000000_birthdays.sql) over real HTTP/JWT: users[33] saved a
+  // birthday on today's date and turned "Let friends know when it's my birthday" on; users[34] (a friend) sees only
+  // their id, users[32] (not a friend) sees nothing, a date more than a day away is refused, the private table can't be
+  // reached, and the friend still can't read the birthday itself. Then the same through the app's own
+  // src/lib/birthdays.ts.
+  if (!original && existsSync(new URL('../../src/lib/birthdays.ts', import.meta.url))) {
+    await check("Friends' birthdays over HTTP: only if they said yes, friends only, only today, never the year", async () => {
+      await friend(db, users[33], users[34]);
+      await db.query(`insert into public.age_checks(user_id, birthday) values ($1, make_date(2001,
+        extract(month from (now() at time zone 'utc'))::int, extract(day from (now() at time zone 'utc'))::int))`, [users[33]]);
+      const today = (await db.query("select (now() at time zone 'utc')::date::text as d")).rows[0].d;
+      const farAway = (await db.query("select ((now() at time zone 'utc')::date + 5)::text as d")).rows[0].d;
+      const rpc = (name, user, body = {}) => request(`rpc/${name}`, { user, method: 'POST', body });
+      // Off unless they turn it on.
+      const before = await rpc('friends_birthdays_today', 34, { local_day: today });
+      assert.equal(before.status, 200, JSON.stringify(before.data)); assert.deepEqual(before.data, []);
+      const status = await rpc('birthday_sharing_status', 33);
+      assert.equal(status.status, 200, JSON.stringify(status.data));
+      assert.deepEqual(status.data, { sharing: false, asked: false, has_birthday: true });
+      // Another account's screen can't turn it on.
+      const wrong = await rpc('set_birthday_sharing', 34, { turn_on: true, expected_user_id: users[33] });
+      assert.equal(wrong.status, 400); assert.equal(wrong.data.message, 'Your login has changed - please try again');
+      const on = await rpc('set_birthday_sharing', 33, { turn_on: true, expected_user_id: users[33] });
+      assert.equal(on.status, 200, JSON.stringify(on.data)); assert.equal(on.data, true);
+      const seen = await rpc('friends_birthdays_today', 34, { local_day: today });
+      assert.equal(seen.status, 200, JSON.stringify(seen.data));
+      assert.deepEqual(seen.data, [{ friend_id: users[33] }], 'only the id – no date, no year');
+      assert.deepEqual((await rpc('friends_birthdays_today', 32, { local_day: today })).data, []);
+      const scan = await rpc('friends_birthdays_today', 34, { local_day: farAway });
+      assert.equal(scan.status, 400); assert.equal(scan.data.code, '22023');
+      // Visitors can run none of it.
+      assert.equal((await rpc('friends_birthdays_today', null, { local_day: today })).status, 401);
+      assert.equal((await rpc('birthday_sharing_status', null)).status, 401);
+      assert.equal((await rpc('set_birthday_sharing', null, { turn_on: true, expected_user_id: users[33] })).status, 401);
+      // The switch lives in the private part of the database; the friend can't read the birthday itself either.
+      assert.notEqual((await request('birthday_sharing?select=*', { user: 33 })).status, 200);
+      const ages = await request('age_checks?select=*', { user: 34 });
+      assert.equal(ages.status, 200); assert.deepEqual(ages.data, []);
+      // The app's own library, through supabase-js.
+      const appAs = (user) => {
+        const supabase = createClient('http://local.invalid', 'local-test-key', {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          global: { headers: { Authorization: `Bearer ${token(user)}` }, fetch: (url, init) => fetch(String(url).replace('http://local.invalid/rest/v1', runtime.base), init) },
+        });
+        const AppState = { currentState: 'active', addEventListener: () => ({ remove() {} }) };
+        return loadLibrary('birthdays', { supabase, mocks: { 'react-native': { AppState } } });
+      };
+      assert.deepEqual([...(await appAs(34).fetchFriendsBirthdaysToday(today))], [users[33]]);
+      assert.deepEqual([...(await appAs(32).fetchFriendsBirthdaysToday(today))], []);
+      assert.deepEqual([...(await appAs(34).fetchFriendsBirthdaysToday(farAway))], [], 'a far-off date shows nothing, quietly');
+      const mine = appAs(33);
+      assert.deepEqual({ ...(await mine.fetchBirthdaySharing()) }, { sharing: true, asked: true, hasBirthday: true });
+      assert.equal(await mine.setBirthdaySharing(users[33], false), false);
+      assert.deepEqual([...(await appAs(34).fetchFriendsBirthdaysToday(today))], []);
+      await assert.rejects(() => appAs(34).setBirthdaySharing(users[33], true), (error) => /login has changed/.test(error.message));
+    });
+  }
   // 📍 Pull up (supabase/migrations/20270105000000_pull_up.sql) over real HTTP/JWT/RLS: users[23] invites users[24]
   // and users[25] (friends of 23, but not of each other); users[26] is a stranger and is left out quietly. The app's
   // own select with its three foreign-key hints works, each person gets only what the rules allow, and nobody can

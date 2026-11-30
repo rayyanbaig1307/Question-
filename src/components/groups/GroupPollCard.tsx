@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { replyActionProps } from '@/components/SwipeToReply';
 import { pollShare, pollTotal, votesWord, type GroupPoll } from '@/lib/groupPolls';
 import { colors, font, radius, space } from '@/theme';
 
@@ -10,8 +11,9 @@ import { colors, font, radius, space } from '@/theme';
 // gets a quiet grey border, and the option with the most votes gets a 🏆 (so it never looks like just your own pick).
 // Press and hold the card for the message menu (Reply, Pin, Close poll, Delete, Report…): the chat screen puts it on
 // the bubble around this card, and `onHold` puts it on the options too – so holding an option opens the menu
-// instead of voting when you let go.
-export function GroupPollCard({ poll, myChoice, busy, onVote, onHold }: {
+// instead of voting when you let go. `onReply`: screen readers get a "Reply" action on the question (the chat screen
+// can't put it on the bubble around the card, because the options must stay reachable one by one).
+export function GroupPollCard({ poll, myChoice, busy, onVote, onHold, onReply }: {
   poll: GroupPoll;
   // Your vote (0 = the first option), or null.
   myChoice: number | null;
@@ -19,6 +21,7 @@ export function GroupPollCard({ poll, myChoice, busy, onVote, onHold }: {
   busy: number | null;
   onVote: (index: number) => void;
   onHold?: () => void;
+  onReply?: () => void;
 }) {
   const closed = poll.closedAt !== null;
   const total = pollTotal(poll.counts);
@@ -37,7 +40,9 @@ export function GroupPollCard({ poll, myChoice, busy, onVote, onHold }: {
       <Text style={[styles.label, closed && styles.labelClosed]} accessibilityLabel={closed ? 'Poll, closed' : 'Poll'}>
         {closed ? '📊 POLL · CLOSED' : '📊 POLL'}
       </Text>
-      <Text style={styles.question}>{poll.question}</Text>
+      <Text style={styles.question} {...replyActionProps(onReply)}>
+        {poll.question}
+      </Text>
       {poll.options.map((option, index) => {
         const count = poll.counts[index] ?? 0;
         const mine = myChoice === index;

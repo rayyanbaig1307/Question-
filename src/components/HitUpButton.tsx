@@ -70,7 +70,7 @@ export function HitUpButton({ person, onConnected }: {
         title="👋 Hit up"
         variant="secondary"
         onPress={() =>
-          Alert.alert('Add your birthday first 🎂', 'Hit ups are only for people 18 and over. Only you see your birthday.', [
+          Alert.alert('Add your birthday first 🎂', 'Hit ups are only for people 18 and over. Only you see the date.', [
             { text: 'Not now', style: 'cancel' },
             { text: 'Add birthday', onPress: () => router.push('/birthday') },
           ])

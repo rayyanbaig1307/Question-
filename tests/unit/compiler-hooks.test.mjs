@@ -233,3 +233,40 @@ it('src/components/FeedCard.tsx DropLockAction is not memoised by the React Comp
   const withoutOptOut = source.replace(/^\s*['"]use no memo['"];?\s*$/gm, '');
   expect(body(compiledText(withoutOptOut, file), 'DropLockAction')).toMatch(/_compilerRuntime\.c\)\(/);
 });
+
+// See who's online 🟢: useFriendsOnline turns "Online now" into "Active 2m ago" by the phone's clock, while the times
+// from the server stay the same – so with the compiler's memory a friend would say "Online now" for as long as the
+// screen was open. It opts out with 'use no memo'. This also checks the compiler WOULD memoise it without the line
+// (otherwise "not memoised" would prove nothing).
+it('src/lib/online.ts useFriendsOnline is not memoised by the React Compiler', () => {
+  const file = 'src/lib/online.ts';
+  expect(body(compiled(file), 'useFriendsOnline')).not.toMatch(/_compilerRuntime\.c\)\(/);
+  const source = readFileSync(file, 'utf8');
+  const start = source.indexOf('export function useFriendsOnline(');
+  expect(start).toBeGreaterThan(-1);
+  const firstLine = source.slice(source.indexOf(' {\n', start) + 3).split('\n').find((line) => !line.trim().startsWith('//'));
+  expect(firstLine.trim(), "useFriendsOnline starts with the 'use no memo' line").toBe("'use no memo';");
+  const withoutOptOut = source.replace(/^\s*['"]use no memo['"];?\s*$/gm, '');
+  expect(body(compiledText(withoutOptOut, file), 'useFriendsOnline')).toMatch(/_compilerRuntime\.c\)\(/);
+});
+
+// Friends' birthdays 🎂: useLocalDay gives back the phone's date, which changes at midnight without anything React can
+// see; useFriendsBirthdays drops yesterday's 🎂 by that date; useBirthdaySharing reads a shared copy that changes
+// behind the scenes (you answered in Settings, so the Chat page's card must go). All three opt out with 'use no memo'
+// – otherwise a phone left open overnight would keep yesterday's 🎂. This also checks the compiler WOULD memoise them
+// without the line (otherwise "not memoised" would prove nothing).
+it.each([
+  ['src/lib/birthdays.ts', 'useLocalDay', 'export function useLocalDay('],
+  ['src/lib/birthdays.ts', 'useFriendsBirthdays', 'export function useFriendsBirthdays('],
+  ['src/lib/birthdays.ts', 'useBirthdaySharing', 'export function useBirthdaySharing('],
+])('%s %s is not memoised by the React Compiler', (file, name, declaration) => {
+  expect(body(compiled(file), name)).not.toMatch(/_compilerRuntime\.c\)\(/);
+  const source = readFileSync(file, 'utf8');
+  const start = source.indexOf(declaration);
+  expect(start).toBeGreaterThan(-1);
+  // The first line inside it (after any comment lines).
+  const firstLine = source.slice(source.indexOf(' {\n', start) + 3).split('\n').find((line) => !line.trim().startsWith('//'));
+  expect(firstLine.trim(), `${name} starts with the 'use no memo' line`).toBe("'use no memo';");
+  const withoutOptOut = source.replace(/^\s*['"]use no memo['"];?\s*$/gm, '');
+  expect(body(compiledText(withoutOptOut, file), name)).toMatch(/_compilerRuntime\.c\)\(/);
+});

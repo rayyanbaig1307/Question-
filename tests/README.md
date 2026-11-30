@@ -254,6 +254,48 @@ Database (PGlite, part of `npm test`):
   20261231/20270102/20270104/20270105/20270106 (posting, voting, leaving, reporting, closing, account deletions and
   the tidy-up all run there), and running it again changes nothing. `review-media.test.mjs` allows
   `close_group_poll`, `post_group_poll` and `vote_group_poll` for app users.
+- `online.test.mjs` (`20270108000000_online.sql`, See who's online 🟢, 29 Nov): `i_am_here` saves the server's time
+  and saves again only once the last save is 30 seconds old (a call 25 seconds after changes nothing), one row per
+  person; friends see each other in `friends_online` with just `friend_id`, `seen_at` and `seconds_ago` (whole
+  seconds by the server's clock: 95 after a time 95 seconds old), never themselves, and
+  strangers, pending requests either way and friendships with a block either way see nothing; blocking or
+  unfriending hides it at once both ways; an older one-tap add a teen never said yes to doesn't see the teen (the
+  lives rule) while the teen still sees them; a banned account (or one without a profile) saves nothing, a
+  friend banned with a time saved is no longer handed out, and a banned account sees nobody (review round); only the
+  last 47 hours are handed out since `20270110000000_online_two_days.sql` (30 Nov: an hour yes, 46 hours yes with the
+  right `seconds_ago`, a second under 47 hours yes, a second over no; it was 60 minutes before); the switch is on by default, only your own screen can change it, and off hides you from
+  friends AND friends from you, deletes your time at once and saves nothing while off (back on works again); a
+  friend whose switch is off is never handed out even with a time left over, and the hourly tidy-up deletes it;
+  the tidy-up deletes times older than 47 hours (so, running every hour, none is kept longer than 2 days); deleting an account deletes both rows; logged out gets "Please log in
+  again", visitors get nothing, the two private tables and private helpers can't be read or run by app users; a
+  big friends list is answered with index lookups; the emergency off switch (42501) and running the file again
+  (then the 2-day file again: running 20270108000000 alone brings back the 1-hour version; the 2-day file on its own
+  also gives `friends_online` back); safe on its own without 20261231; running it twice changes nothing (one job,
+  every hour at :37, a minute no other job uses). The 2-day file (30 Nov): the new `friends_online()` is the old one
+  with only `'60 minutes'` → `'47 hours'` (same answer columns, `security definer`, search path, `stable`, grants –
+  app users yes, visitors and "everyone" no – and one copy only); a 2-hour-old time is handed out only after it; running
+  it twice changes nothing; on a database without 20270108000000 it stops with "Run 20270108000000_online.sql first"
+  and changes nothing; every rule (strangers, requests, blocks, banned either way, the switch both ways, the teen
+  rule) still holds for a time 30 hours old. `birthdays.test.mjs` leaves the 2-day file out of its "without See
+  who's online" database (it needs 20270108000000). `review-media.test.mjs` allows `friends_online`, `i_am_here`, `my_show_online` and `set_show_online` for
+  app users.
+- `birthdays.test.mjs` (`20270109000000_birthdays.sql`, Friends' birthdays 🎂, 29 Nov): off unless the friend turned
+  "Let friends know when it's my birthday" on ("No thanks", never answered and switched off all hide it; on without a
+  saved birthday shows nothing); the status (`sharing`, `asked` once for either answer – the first answer's time is
+  kept – and `has_birthday`); only your own screen can change it, an empty answer or a missing profile is refused;
+  strangers, pending requests either way and friendships with a block either way never see it, never yourself, and
+  blocking or unfriending hides it at once; a teen's birthday only to friends the teen said yes to (not an older
+  one-tap add, a request or a stranger); a banned account's is hidden, and a banned account sees nobody's (review
+  round); the phone's date is taken from 1 day behind to
+  1 day ahead of the server's date and refused further away (code 22023, also a whole year away, and empty); 29 Feb
+  shows on 28 Feb in 2027 and 2100 but on 29 Feb in 2028; only `friend_id` comes back (the return type is
+  `TABLE(friend_id uuid)`) and the status is only booleans; the public chat and hit up answers are the same with the
+  switch on or off and `age_checks` is untouched; deleting an account deletes the row; logged out gets "Please log in
+  again", visitors get nothing, the table and private helpers can't be read or run by app users (also the helper
+  without the date check); a big friends list is answered with index lookups; the emergency off switch (42501) and
+  running the file again; safe on its own without 20261231 and 20270108; running it twice changes nothing.
+  `review-media.test.mjs` allows `birthday_sharing_status`, `friends_birthdays_today` and `set_birthday_sharing` for
+  app users.
 
 API and library (Vitest, part of `npm test`):
 
@@ -585,6 +627,91 @@ Frontend (rendered screens, part of `npm test`):
   (question → Option 1, Next down the options, Done on the last, the cursor in a new option).
 - `chat-list.test.cjs` (added to): a vote (a message `UPDATE`) doesn't reload the Chat list; a new message
   does.
+- ↩ Swipe right to reply (29 Nov): `swipe-to-reply.test.cjs` plays the finger by calling the gesture's own
+  callbacks (onUpdate, onDeactivate, onFinalize). Only a drag to the right starts it (`activeOffsetX: 15`; left or
+  up/down first gives up), letting go at 60 points or more replies once, a shorter one, one to the left, one the phone
+  stopped or one that came back first never does; one light tick each time the finger passes 60; the message moves
+  at most 80 points, never left, and springs back; the ↩ is hidden from screen readers, which get a "Reply" action
+  on the bubble (`replyActionProps`) instead. `chat.test.cjs` and `group-chat.test.cjs` (added to), with the real
+  component (the harness loads it like `PendingBubble`, with `gestureStandIn()`): a swipe on their message or yours
+  shows "↩ Replying to …", puts the keyboard up (`createNodeMock` counts `focus()`), and the sent text carries the
+  message's id; a short or left swipe does nothing; a screenshot notice, a chat with someone who isn't your friend
+  any more and a group Guess Who can't be swiped; the bubble's "Reply" action works and the hold menu still has
+  "↩ Reply". Review round: the ↩ turns pink (`colors.accent`) at the reply point and back when the finger goes back;
+  a group poll's bubble has no "Reply" action (it isn't reachable) and the poll card puts it on its question instead
+  (`group-chat.test.cjs`, `group-poll-card.test.cjs`).
+- 🟢 See who's online (29 Nov): `tests/unit/online-client.test.mjs` runs the real `src/lib/online.ts` with a stand-in
+  clock, timers and AppState: "Online now" under 3 minutes, then "Active 5m ago", "Active 3h ago" and "Active 1d
+  ago" up to 47 hours, then nothing – every edge (2m59s, 3m, 59m59s, 1h, 23h59m59s, 24h, 46h59m59s, 47h, 48h, 3 days;
+  never "2d"; a time a little ahead of the phone is "now"; 30 Nov); screen readers get whole words ("Active 5 minutes
+  ago", "Active 1 hour ago", "Active 1 day ago", never "5m"); each time knows exactly when its words change (over 300
+  ages: the same words up to a millisecond before, new words right then); the screen gets one timer for the next
+  change, never sooner than 30 seconds (review fix: with 1, 5, 20 or 40 friends at most 20 redraws in 10 minutes, and
+  every change shown at most 30¼ seconds late), at most an hour, none when nobody is shown or the screen isn't shown
+  (`draw: false`), and for a one-on-one chat only that friend's words (`only`); a copy with no new answer for 10
+  minutes isn't shown (no signal: "Active 9m ago" up to then, nothing after, back with the next answer); the App Store app's code
+  (`git show 81b714a:src/lib/online.ts`, skipped if that commit isn't in the copy) shows nothing older than an hour
+  from a 47-hour answer, so the server change can go first; a phone a day behind or 2 hours ahead still shows "3h"
+  and "1d" right; the app's numbers and the server's (47 hours in the 2-day file and the tidy-up, 30 seconds, the
+  arguments of the four functions) agree, and "Online now" lasts longer than a minute's "I'm here" + the server's 30 seconds + a
+  minute's asking + 20 seconds; "two phones": the real file runs on a friend's phone and yours against a pretend
+  server that skips saves under 30 seconds, second by second for 6 minutes, over 800 timings of opening the Chat list
+  and pulling down Control Center – the friend never blinks to "Active Xm ago"; with your clock 3 minutes fast or 10
+  minutes slow the words are still right, and "Online now" goes within a few minutes of the friend closing the app
+  (`seconds_ago` from the server, counted from when the answer arrived; `seen_at` only for an older server);
+  turning the switch back on says "I'm here" at once; a "not there" answer the last account got doesn't hold up the
+  next login; "I'm here" goes out at once and every minute only while the app is open,
+  stops in the background and after logging out, and waits 10 minutes after a "no such function" answer without
+  logging anything; screens share one copy and one 60-second timer, which stops when the last screen goes and in the
+  background; a late answer from before the switch went off (or from another account) can't bring dots back.
+  `tests/frontend/online.test.cjs`: the dot (bottom-right, hidden from taps and screen readers); `PersonRow`'s `online`
+  prop and its label; My friends puts the dot only on accepted friends who are online now and asks while it's
+  open; the Chat list's dot, its "Online now" label and that it only asks while it's the page on screen with Home in
+  front (pulling down asks at once), and is drawn again only while it's on screen; the Chat list's small grey dot +
+  "5m" / "3h" / "1d" next to the name (30 Nov: not for online friends or group rows, the row says "Active 3 hours ago"
+  to screen readers, the theme's grey, a small `textFaint` dot before it, the dot + "3h" one piece that never shrinks
+  and that screen readers skip, one line, the name gives way first, the "3h", 🎂 and 📌 grow only a little with big
+  text, the order name 🎂 3h 📌 bell; My friends never shows it); the chat header's "Online now" (green), "Active 5m
+  ago" / "Active 3h ago" / "Active 1d ago" (grey, read out in whole words), asked and drawn again only for that
+  friend, the streak on the same line as just "· 🔥 12" (its own Text that never shrinks, read out as "12 dare
+  streak", in a row that wraps so big text moves it to the next line instead of cutting it; "🔥 12 dare streak"
+  alone as before), "typing…" first, nothing when not friends; group chats untouched; Settings' switch (hidden before the server
+  has it, its words, saving for this account, a failed save put back, two quick flicks); the (app) layout starts the
+  one timer and no screen calls the server for it itself. Review round: the chat's top bar can get narrower (a long
+  name or "Active 5m ago · 🔥 3 dare streak" ends in "…", never under •••); a Chat list row's label also says
+  "Pinned" / "Muted"; the one-time card "🟢 New: friends can see when you're on Peekaboo" (Got it keeps it on and is
+  remembered, Turn it off saves off, says so and is remembered, a failed save keeps the card, nothing when there's
+  nothing to tell or the Chat page isn't on screen) and the birthday card waits while it's up. 30 Nov review fix: the
+  card and the Settings line also say "how long ago you were on (up to 2 days)", and someone who tapped "Got it" on
+  the first card sees it once more titled "🟢 New: friends can see how long ago you were on"
+  (`tests/unit/online-notice.test.mjs`: the first card, the card again after the first one's "Got it" (old key
+  `peekaboo-online-notice:`, new key `peekaboo-online-notice-2:`), nothing once the new one is seen – without asking
+  the server – nothing with the switch off (and remembered) or before the server has it, each account its own). `compiler-hooks.test.mjs`: `useFriendsOnline` isn't
+  memoised. `legal-docs.test.mjs`: the Privacy Policy (29 Nov) says what the migration does.
+- 🎂 Friends' birthdays (29 Nov): `tests/unit/birthdays-client.test.mjs` runs the real `src/lib/birthdays.ts` with a
+  stand-in clock, timers and AppState: the phone's own date as YYYY-MM-DD; the next day planned one second after
+  midnight; `useLocalDay` draws again at midnight and when the app comes back, and stops when the screen goes; the
+  arguments match the server functions; "no such function" (or the off switch) means "not there"; screens share one
+  copy that's asked again only after 15 minutes (pulling down always asks, an ask on its way is shared); a new day
+  forgets yesterday's 🎂 and drops a late answer for yesterday; another account never sees the first one's; before the
+  server has it nothing is shown or logged for 10 minutes; a date the server refuses shows nothing quietly and no
+  signal keeps what's on screen; the card's status is asked at most once a minute and never again once answered; a
+  failed save throws and changes nothing; a check read before your answer was saved can't bring the card back,
+  whichever comes back first (review round). `tests/frontend/birthdays.test.cjs`: the card (only with a saved birthday
+  and no answer; Yes, No thanks and ✕ save for this account and hide it; a failed Yes comes back with "Could not
+  save"; a double tap saves once); "Birthdays today" (one line per friend: picture, name and 🎂 and a short
+  "🎉 Say hi" that says "Say happy birthday to …" to screen readers and opens `/chat/[id]` with `say: 'birthday'`, the
+  picture opens the profile); the Chat page puts them above the chats, only
+  for friends in the list, a 🎂 and "Birthday today" on their row, asks only while it's the page on screen with Home
+  in front, pulling down asks at once; `PersonRow`'s `birthday` prop; My friends only on accepted friends; the chat
+  header's 🎂 (friends only); "Happy birthday! 🎂" typed in the box and not sent, only once, only for `say: 'birthday'`;
+  Settings' switch (hidden before the server has it, off by default, its words, saving, a failed save put back, the
+  "Add your birthday first" line – and with no birthday the switch asks for one instead of saving – the Birthday
+  row's words); screens never call the server themselves, group chats
+  untouched. `compiler-hooks.test.mjs`: `useLocalDay`, `useFriendsBirthdays` and `useBirthdaySharing` aren't
+  memoised (and would be without the line). `legal-docs.test.mjs`: the Privacy Policy says what the migration does and
+  the old "never shown" promises are gone; the Terms 6.2 and the app's words say only the date is yours alone
+  (review round), with `TERMS_VERSION` unchanged.
 - Changed: `terms.test.cjs` (one pop-up only: a plain cover while checking, the Terms page only when agreeing
   is needed, "Couldn't check" after 15 seconds), `social-setup.test.cjs` (the Apple/Google setup check with
   Try again), `settings.test.cjs` (queued privacy saves, deletion after leaving Settings, switch rows not
@@ -748,6 +875,17 @@ and the count can't be forged; taking it back counts down; the notification sett
 `src/lib/plans.ts`, through supabase-js: friends' plans, your own, and a plan by its id) gives the friend and the poster
 the plan once and a stranger nothing; `/rpc/report_plan` saves the server's copy (a stranger gets
 "This plan is over or was deleted."); `/rpc/delete_plan` removes it for everyone, and the report keeps its copy.
+See who's online 🟢 over HTTP: `/rpc/i_am_here` saves the time, a friend gets it from `/rpc/friends_online` (just
+`friend_id`, `seen_at` and `seconds_ago`) and a stranger gets nothing; visitors get 401 on all four functions; `last_seen` and
+`online_settings` can't be reached through the API at all; another account's screen can't change the switch; off
+hides it both ways and deletes the time; then the same through the app's own `src/lib/online.ts` with supabase-js.
+On 29 Nov: 77 passed, 0 failed. 30 Nov: times 3 hours and 46 hours old come with the right `seconds_ago` and the app
+says "Active 3h ago" / "Active 1d ago"; 47 hours and a second old doesn't come (78 passed, 0 failed).
+Friends' birthdays 🎂 over HTTP: off until the person turns it on; another account's screen can't turn it on; then a
+friend gets just `[{friend_id}]` from `/rpc/friends_birthdays_today` and a stranger nothing; a date 5 days away gets
+400 with code 22023; visitors get 401 on all three functions; `birthday_sharing` can't be reached through the API and
+the friend still can't read `age_checks`; then the same through the app's own `src/lib/birthdays.ts` with supabase-js
+(a far-off date shows nothing, quietly). On 29 Nov: 78 passed, 0 failed.
 
 Newer concurrency scenarios: ten people voting on one proof at once while changing and taking back votes, and
 the voter whose account is deleted at that moment voting too (the totals equal the votes table, no deadlock,
@@ -786,8 +924,20 @@ maker deleting their account, a poster deleting their poll and then their accoun
 someone makes a poll – never a deadlock, the totals of open polls always equal the votes, and no deleted account
 still has a vote (people who left keep theirs). On 28 Nov: qa_fixed 53 passed, 0 failed; after the review fixes the
 same day (two new Pull up checks) qa_fixed 55 passed, 0 failed. The lock-table check "A
-keeper waits for a big delete of the same file…" uses 399 of its 400 entries since polls (the poll tables add about
-16 to deleting an account): the next table that keeps rows for an account will probably need that limit looked at.
+keeper waits for a big delete of the same file…" used 399 of its 400 entries after polls (the poll tables add about
+16 to deleting an account).
+
+See who's online 🟢 concurrency (29 Nov): 8 rounds of "I'm here" twice and the switch going off at the same moment
+(saving the time slowed down on purpose) never leave a time behind with the switch off – this fails without the
+per-person lock – and 12 "I'm here"s at once keep one row. Its two tables (each with only its key) made the
+lock-table check above use 403 entries, so its budget is now 420 (the reason is in the test: PostgreSQL's shared lock
+table has room for 64 × max_connections entries). It sits before the poll checks on purpose: as the very last check
+it once left a closing connection that the server's shutdown then cut, which crashed the script after every check
+had passed. On 29 Nov (twice): qa_fixed 56 passed, 0 failed.
+
+Friends' birthdays 🎂 (29 Nov) adds no concurrency check of its own (one upsert per person, nothing to race), but its
+one table (only its key) makes the lock-table check above use 405 of its 420 entries. On 29 Nov: qa_fixed 56 passed,
+0 failed.
 
 ### On Linux: run as a normal user
 

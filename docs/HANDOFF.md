@@ -39,50 +39,51 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **LIVE on the App Store channel (`production`), 29 Nov, owner: "send everything to the live app store … skip
-  testing because its minor and only bug fixes":** update group `4e2fb400-2b34-48a7-b0cd-bc6fdac7341a` from commit
-  `8e97000` on branch `claude/dare-vote-group-chats-7tc910` (iOS `01a225ec-a7dd-7bb2-9ee7-a71e67a91504`, Android
-  `01a225ec-a7dd-770c-98e7-0989bd250bf3`). Strings check OK (project URL and publishable key in both bundles,
-  RevenueCat key in iOS); u.expo.dev `production` serves those two ids. **To undo:** republish the group before it,
-  `435e7c6d-eafd-407a-8f65-9e8487a0b8c4`.
-  - It was **not tried on a phone first** (the owner chose to skip `testing`), and App Store Connect was not checked
-    for a build in review (can't be seen from a session). `npm test`, typecheck and lint passed; the browser run had
-    71 passed and 10 failed, and the same 10 fail on `7d62337` without these changes (the website's `index.html` /
-    404 checks and the web "bottom tabs" check) – worth fixing separately.
-  - It also carried `1adca73` (the three release-check fixes) to `production`; until now they were on `testing` only.
-  - **`testing` does NOT have these chat changes** (it still serves `8ddab685`): TestFlight builds 11 and 13 won't
-    show them until someone publishes this commit to `testing` (`--branch testing --environment preview`).
-  - **This branch is not merged into `claude/mobile-social-app-expo-h090jm` yet.** Merge it before the next publish
-    from that branch, or the next update takes these changes away again.
+- **"How long ago" for 2 days (30 Nov, owner: "it should show how long ago the user was on the app") – on `testing`,
+  migration LIVE, NOT on `production` yet.** Commit `950faa4`. Migration `20270110000000_online_two_days.sql` applied
+  30 Nov (version `20261130032339`): live `md5(prosrc)` of `public.friends_online` = `c028dda91ec0c3a357d98ac4ab118efe`
+  (was `15eec388dc04dab99f0717bda7e87088`), one copy, `security definer`, stable, empty search path, anon can't run
+  it, authenticated can, `peekaboo-online-tidy` still `37 * * * *` and active. `testing` update group
+  `faca8e78-499d-4faa-8d85-af480d6aeff6` (iOS `01a22a7d-d4ce-7b84-…`, Android `01a22a7d-d4ce-730d-…`); both bundles
+  have the project URL, iOS has `appl_`, and the live manifests serve these ids. Friends now see "Active 3h ago" /
+  "Active 1d ago" (up to 2 days) in the chat, and a small grey dot + "5m" / "3h" / "1d" next to the name in the Chat
+  list. The Settings line and the one-time card now say it too, and the card shows once more to people who already
+  tapped "Got it" (owner can say no – see the open questions). The App Store app (`d37fc11a`) still hides anything
+  older than an hour, so nothing changes there until `production` gets this. Next: TESTING Step 81 checks 3, 8,
+  11–14 and 17–23 on TestFlight, then `production` only on the owner's say-so (never during App Review). Details:
+  "How long ago, for 2 days" below.
+
+- **See who's online 🟢, Friends' birthdays 🎂 and Swipe to reply ↩ (29 Nov) – LIVE on the App Store (`production`) and
+  on `testing`, both migrations LIVE.** Production (30 Nov, owner: "send it to the live app store"): update group
+  `d37fc11a-08c1-4c12-bc2b-7c55f400db1f` (iOS `01a22a22-5373-7f1d-…`, Android `01a22a22-5373-7937-…`) from `ae286bf`
+  (same app code as `81b714a`; only HANDOFF changed). Bundle checked (real project URL, `appl_` in iOS, both new
+  functions inside) and the `production` manifest serves it on both platforms. `LIVE_FOR_EVERYONE` is still false, so
+  lives stay hidden. This also carried the 3 release-check fixes (`1adca73`).
+  Commit `81b714a` (all three, plus the 23 review fixes). Owner tapped Allow (29 Nov) on
+  `20270108000000_online.sql` and `20270109000000_birthdays.sql` after a read-only preflight (every helper they use
+  exists live with the same signature; no name or cron clash). Checked after: all 12 functions match the md5 list in
+  "Review fixes" below, `peekaboo-online-tidy` is scheduled at `37 * * * *` and active, and `anon` can't run any of
+  them. OTA on `testing`: update group `6cb33e40-2295-4d0e-8545-75cc634b0a8c` (iOS `01a22808-9f2e-7748-…`), bundle
+  checked (real project URL, `appl_` in iOS, `friends_online` and `friends_birthdays_today` inside); the manifest
+  serves it. Two things for the owner to decide are listed under "Review fixes" below.
+
+- **(Replaced on 30 Nov by `d37fc11a` above.) App Store (`production`) – 29 Nov, owner: "send the new pull-up feature and all the features we've been adding to the
+- **Chat changes from the branch `claude/dare-vote-group-chats-7tc910` (29 Nov) – were live for a day, then replaced:**
+  keyboard swipe fix (`keyboardDismissMode="on-drag"` in the chats, comments and public chat), several photos at
+  once from the chat cameras (`lib/pickedMedia.ts`), double-tap ❤️ on messages / the full-screen post / comments (one
+  tap takes a message's heart back), names open profiles in group chats, and a short reply no longer stretching to
+  its quote's width. They went to `production` as `4e2fb400` on 29 Nov (owner: "skip testing"), but `d37fc11a`
+  (30 Nov, from this branch without them) replaced that update, so the App Store app lost them. They are merged
+  back in with the World map work (TESTING Step 83) and go out with its next update. That session's own swipe to
+  reply was dropped in favour of `components/SwipeToReply.tsx` here.
   - Publishing from a cloud session: the environment "Question- Peekaboo" allows the Expo hosts and holds the Expo
     access token as a network secret for `api.expo.dev` (run `eas` with `EXPO_TOKEN=proxy-injected`). `.env` isn't
     in the repo: its two values come from the Supabase tool (project URL, `sb_publishable_…` key).
-  - Seven small chat changes the owner asked for, JS only (no migration, no new native code). TESTING Step 80.
-  - Keyboard swipe bug (owner's screenshots from a group chat): with the keyboard up, swiping the chat moved the
-    keyboard under the finger but the message box stayed up with an empty block under it until the finger let go.
-    The chats, comments and public chat now use `keyboardDismissMode="on-drag"` (the keyboard closes at once and the
-    box slides down with it – `KeyboardSafeView` can't follow a keyboard that is being dragged). A message box that
-    follows the finger would need `react-native-keyboard-controller` (a native build).
-  - Several photos at once: the chat and group chat cameras' Photos picker takes up to 10 (`lib/pickedMedia.ts`,
-    `CameraPage.pickFromGallery`). One picked → the editor as before. More → asked once ("Send 3 photos?"), then each
-    goes through the outbox as a normal photo (`chatPhoto` / `groupMedia` with `snap: false`), chained with `after`
-    so they arrive in order. Dare proofs, Guess Who and the public chat still pick one.
-  - Double-tap ❤️: messages in group chats and one-on-one chats (once a message has your ❤️, ONE tap on it takes it
-    back – the owner asked for that; snap/peek pills still open on the first tap; a group photo opens 250 ms after
-    a single tap, hearted or not), the full-screen post (`ZoomableImage` `onDoubleTap` – pinch still zooms; a second
-    double tap never unlikes) and comments (same). Home's feed card already had it.
-  - Names open profiles: the name (and picture, when there's no story) above a group message; the one-on-one header
-    already did.
-  - Swipe to reply (a tester asked in the group chat): `components/chat/SwipeToReply.tsx` wraps each message in both
-    chats – a pan to the right (gesture-handler, so scrolling still works; swipes from the left screen edge are left
-    to "go back"). Holding a message → Reply still works.
-  - Reply bubble bug (owner's screenshot): in a group chat a short reply stretched to the width of the quote above
-    it, because every message's Pressable had `alignSelf: 'stretch'`. Now only dare cards and polls stretch.
-  - **Dare Vote (group chats) is planned, not built:** the owner asked for a plan first and hasn't said OK yet. The
-    database half of the plan was given (columns on `group_messages` like polls + a `group_dare_vote_ballots`
-    table, server functions to start / vote / close, one open vote per chat, `pg_cron` for the 5-minute end). The
-    app half (screens and components) still has to be written up for the owner.
-- **App Store (`production`) – 29 Nov, owner: "send the new pull-up feature and all the features we've been adding to the
+  - The browser run has 10 failures that are also there without these changes (the website's `index.html` / 404
+    checks and the web "bottom tabs" check) – worth fixing separately.
+  - **Dare Vote (group chats) is planned, not built:** the owner asked for a plan first and hasn't said OK yet
+    (`20270111000000` is kept for it).
+
   live app … except live stream":** update group `435e7c6d-eafd-407a-8f65-9e8487a0b8c4` from commit `2f0a1a5` (JS = `1041cf8`,
   tried on `testing`), iOS `01a224d8-452b-7c66-8206-968262c4b561`, Android `01a224d8-452b-7878-a771-f1be82642192`. App Store
   users now have Down now, Pull up, Plans, polls, comment counts, public chat messages, instant sends, the invite share
@@ -141,6 +142,380 @@ and the owner's standing preferences.
 - **History note:** the hotfix commit `f2dc7fb` (the older `testing` update `01a216cf`) was never pushed and is gone;
   its changes are all on this branch (`5dd5b6f`, `add3160`, `e40284a`, `813a82b`), so nothing was lost.
 - **Owner to test next:** `docs/TESTING.md` Step 8 (comment count), Steps 76–79, and Step 77 checks 17–18 (map card, Who's invited).
+
+## How long ago, for 2 days (30 Nov, owner: "it should show how long ago the user was on the app") – on `testing`, migration live
+
+JS only (no new package, no native change), plus one small migration. The owner picked: up to 2 days, and also in the
+Chat list. On `testing` (`950faa4`, update group `faca8e78`), migration live; not on `production` yet.
+
+- **What friends see:** "Online now" (green dot) as before, under 3 minutes. After that, in a one-on-one chat under
+  the name: **Active 5m ago** (under an hour), **Active 3h ago** (under a day), **Active 1d ago** (from 24 hours up to
+  47 hours), then nothing. In the **Chat list**, a friend who isn't online now but was on in the last 2 days gets a
+  small, quiet grey dot and **5m** / **3h** / **1d** right after the name (after the 🎂, before the 📌 and the muted
+  bell) – the grey dot is "the green dot, gone grey", so it doesn't read like the last message's time on the line
+  below. Screen readers hear whole words: "Active 5 minutes ago", "Active 3 hours ago", "Active 1 day ago" (with
+  "Pinned" / "Muted" as before), in the Chat list and in the chat. Online friends keep only the green dot. Group chat
+  rows and **My friends** don't change (dots only).
+- **Server (`supabase/migrations/20270110000000_online_two_days.sql`):** re-makes only `public.friends_online()`,
+  exactly as in `20270108000000_online.sql` except the window: `interval '47 hours'` (everything the hourly tidy-up
+  keeps) instead of `'60 minutes'`. Same name, same three columns, same rules, `security definer`, empty search path,
+  `stable`; app users only (`revoke … from public, anon, authenticated; grant … to authenticated`). No new table,
+  no new data, the tidy-up and cron job untouched. `begin`/`commit`, `lock_timeout 15s`, safe to run twice; it stops
+  with "Run 20270108000000_online.sql first" (changing nothing) on a database without See who's online. No `\u` in
+  it (the only non-ASCII is in comments), so the `@@BSU@@` trick isn't needed. `20270108000000_online.sql` is
+  unchanged. **Undoing the emergency off switch** (its three `revoke` lines): give them back with
+  `grant execute on function public.friends_online() to authenticated;`, the same for `public.i_am_here()` and
+  `public.my_show_online()` – don't run `20270108000000_online.sql` again for that, because it brings back the 1-hour
+  `friends_online()` (if someone does, run `20270110000000` again after it). To go back to 1 hour on purpose, run
+  part 4 of `20270108000000` again. (The new file's header says the same.)
+- **App (`src/lib/online.ts`):** `ACTIVE_FOR_MS` is now 47 hours (was 1 hour). `presenceFor` gives "Active 5m ago" /
+  "Active 3h ago" / "Active 1d ago", a new `ago` field ("5m" / "3h" / "1d", null while online) and a new `spoken`
+  field (the same in whole words, for screen readers). The words still count from the server's `seconds_ago`, so a
+  wrong phone clock is fine. The "counts up on screen" timer is one `setTimeout` for the next time any shown words
+  change (`nextChangeIn` / `nextRedrawIn`: the next minute for minutes, the next hour for hours, 47 hours for "1d"),
+  **never sooner than 30 seconds** (`SHORTEST_WAIT_MS`: with many friends each one's next minute falls on a different
+  second; now at most 2 redraws a minute, words at most 30 s late – the same as the App Store app) and at most 1 hour.
+  `useFriendsOnline(me, watch, { only, draw })`: `draw: false` stops the redraws while the screen isn't shown (the Chat
+  page behind the Camera), `only` makes a one-on-one chat redraw only for that friend. **A copy with no new answer
+  for 10 minutes isn't shown** (`KEEP_COPY_FOR_MS`; no signal, or coming back to the Chat page after a while) – the
+  friend may have been on since; the next answer brings it back. The 60-second asking is unchanged.
+  `src/components/home/ChatPage.tsx`: `ChatRowView` takes the whole `presence` (was `online: boolean`) and shows the
+  grey dot + label (`styles.agoBox` / `agoDot` (`textFaint`) / `ago` (`font.small` grey, 12 pt, bold); one piece that
+  never shrinks and that screen readers skip, since the row says it); the 🎂, the "3h" and the 📌 have
+  `maxFontSizeMultiplier` 1.4, so big text can't push the 📌 and bell off and the name keeps a few letters. The 1:1
+  chat header (`src/app/(app)/chat/[id].tsx`): next to "Online now" / "Active 3h ago" the streak is now just
+  "· 🔥 12" (screen readers: "12 dare streak"), its own Text that never shrinks, in a row that wraps – with big text
+  it moves to the line below instead of being cut. Before, a small phone showed "🔥 1…" for a streak of 12; keeping
+  the words and cutting them gave "🔥 3 d…" ("3 days"?), so the words "dare streak" now only show when there's no
+  presence line (as before). The "Active …" words carry `accessibilityLabel` = `spoken`.
+- **Old apps:** checked `git show 81b714a:src/lib/online.ts` (the App Store app, `d37fc11a`): `ACTIVE_FOR_MS = 60 *
+  60_000` and `presenceFor` returns null for anything an hour old or more, the Chat list and My friends only use
+  `.online`, and the chat header only shows a non-null presence. So with the new server it shows exactly what it
+  shows today – the migration can go first. A unit test loads that old file and feeds it a 47-hour answer. Side
+  effects on old apps after the migration: the answer is a little bigger (one row per friend seen in 2 days, every
+  minute while a screen is on), and its 30-second redraw runs whenever any friend was on in the last 2 days (before:
+  the last hour) – a tiny redraw of the Chat page, nothing visible. A new app on a server without the migration
+  shows "Active …" for the last hour only (with no new answer it may count on to "Active 1h ago" for at most 10
+  minutes – then the 10-minute rule hides it; while a screen asks every minute, at most a minute).
+- **Legal:** Privacy Policy effective date now **30 November 2026** (the file's rule: change it whenever what it says
+  changes). Section 2's "Online status" row: "… a green dot when you're on Peekaboo ("Online now"), and how long ago
+  you were on (like "Active 3h ago") for up to 2 days." Section 3: "For up to 2 days after you last had Peekaboo open,
+  they see how long ago you were on: like "Active 3h ago" in your chat with them, and a short "3h" next to your name
+  in their Chat list." Retention (2 days) unchanged. App Store checklist (date, the 5.1.1 line, Product Interaction:
+  same data type, no new App Privacy answer) and `legal/README.md` updated; synced to `src/lib/legalDocs.ts` and
+  `website/privacy.html` (upload the new `website/` with the next website update). Terms unchanged, `TERMS_VERSION`
+  stays. **The app's own words now say it too** (the policy promises "If we change how the app works, we update this
+  policy and tell you in the app"): Settings → "Friends see a green dot on your picture when you're on Peekaboo, and
+  how long ago you were on (up to 2 days). Turn it off and you won't see theirs either."; the one-time card → "Your
+  friends see a green dot on your picture while you have Peekaboo open, and how long ago you were on (like "Active 3h
+  ago") for up to 2 days. …". `src/lib/onlineNotice.ts` now remembers "Got it" under a new key
+  (`peekaboo-online-notice-2:<id>`), so the card shows **once more** to people who tapped "Got it" on the first card
+  (old key `peekaboo-online-notice:<id>`), with the title "🟢 New: friends can see how long ago you were on"; people
+  who never saw it get the first title. Switch off: never shown.
+- **Tests:** `tests/database/online.test.mjs` (20 pass: the 47-hour edge, `seconds_ago` at 3 h and 46 h, the same
+  function as before except the window – columns, grants, no anon, one copy – running twice, the stop on a database
+  without 20270108, every rule for a 30-hour-old time), `birthdays.test.mjs` (leaves the new file out with 20270108),
+  `tests/unit/online-client.test.mjs` (31 pass: every label edge, the spoken words, the redraw timer – at most 20
+  redraws in 10 minutes with 40 friends, every change at most 30¼ s late, `only` / `draw` – the 10-minute rule,
+  wrong clocks, the old App Store file), `tests/unit/online-notice.test.mjs` (new, 4: the first card, the card once
+  more after the first one's "Got it", nothing after the new one, switch off / server without it),
+  `tests/frontend/online.test.cjs` (28 pass: the Chat list's grey dot + label shown / not shown, its screen-reader
+  words, the 🎂 / "3h" / 📌 caps, the layout order and shrinking, group rows, drawing only while on screen, the
+  header's "Active 3h ago" / "Active 1d ago" and "· 🔥 12" never cut, the card's and Settings' new words),
+  `tests/unit/legal-docs.test.mjs`, `tests/integration/postgrest.mjs` (3 h and 46 h over real HTTP and through the
+  app's own file, now also its spoken words; 78 passed, 0 failed). The DB, unit and frontend tests fail on the old
+  code (checked by putting `'60 minutes'` back / the old files back – also for every review fix). Phone checks:
+  TESTING Step 81 checks 3, 8, 11–14 and 17–23. `npm test` and the concurrency run: see "Review round" below.
+  `tests/database/concurrency.mjs` (as the `claude` user), builder's runs: the online race passes every time, but
+  **"Plans: joins racing … never deadlock" failed in 3 of 4 runs with "deadlock detected"** (rounds 1 and 9 – both
+  the case where the poster deletes their account while guests join; 55 of 56 passed) and passed in the 4th, and in
+  1 run without the new file. In the review round's run it passed (56 of 56). The new file only changes a
+  function's text, nothing Plans touches, so this looks like an older, timing-dependent deadlock in Plans account
+  deletion (live since 28 Nov) – worth its own look.
+- **Before Allow (read-only preflight, done once on 30 Nov by the reviewer):** live `friends_online` md5 was
+  `15eec388dc04dab99f0717bda7e87088` (the 20270108 version), and
+  `md5(replace(prosrc, 'interval ''60 minutes''', 'interval ''47 hours'''))` on live gave
+  `c028dda91ec0c3a357d98ac4ab118efe` – the new file changes nothing else. Run that again right before Allow (live
+  may have moved).
+- **After the owner taps Allow:** (1) `md5(prosrc)` on live vs a local build (re-checked after the review fixes – the
+  only change to the SQL file was its header comment): `public.friends_online`
+  **c028dda91ec0c3a357d98ac4ab118efe** (was 15eec388dc04dab99f0717bda7e87088); the other five online functions
+  don't change (`private.shows_online` 7f7fa288…, `public.i_am_here` 0a20a5ed…, `public.my_show_online` 44aa6f0b…,
+  `public.set_show_online` 370598ff…, `private.online_tidy` 314f41bb…). (2) Only one `public.friends_online`, and its
+  `proacl` has `authenticated` (and `service_role`) but no `anon`. (3) `peekaboo-online-tidy` still `37 * * * *`.
+- **Review round (30 Nov, a code + database reviewer and a look reviewer with screenshots; all fixed except where
+  it says):**
+  - *Words in the app* (high): Settings and the one-time card only spoke of the green dot, though the switch now also
+    shares how long ago you were on → both say it now, and the card shows once more to people who saw the first one
+    (see Legal above; owner question (a)).
+  - *Too many redraws* (medium): with N friends active in the last hour the Chat page was drawn about N times a
+    minute (each friend's next minute at a different second), also behind the Camera → at most every 30 seconds,
+    not at all while the page isn't shown, and a one-on-one chat only for its friend.
+  - *Two times on one row* (medium): "Priya 5m" over "Received · 7m" read like two message times → a small grey dot
+    before it ("● 5m"; owner question (b)).
+  - *Streak cut to "🔥 1…"* (low): see the header above.
+  - *Big text* (low): the 🎂 and 📌 now grow at most 1.4× like the "3h"; at the biggest text on a 320-wide phone names
+    still drop to 1–5 letters (they did before this change too – everything else still fits).
+  - *Old copy* (low): with no signal (or back on the Chat page after a while) the times kept counting from an old
+    answer for up to 47 hours → not shown after 10 minutes without an answer.
+  - *Screen readers* (low): "Active 5m ago" could be read as "5 meters" → whole words everywhere.
+  - *Undoing the emergency off switch* (nit): the three `grant` lines (see Server above).
+  - Checks after the fixes: `npm test` 1518 (node) + 1645 (Vitest, 101 files) passed, 0 failed; typecheck and lint
+    clean; `tests/integration/postgrest.mjs` 78 passed, 0 failed; `tests/database/concurrency.mjs` 56 of 56
+    `qa_fixed` passed (the Plans deadlock check too, this time); md5 unchanged.
+  - Left as is: the small gap between a cut name's "…" and the "● 3h" in the web build (web only, mostly the
+    truncation's own space); the App Store app's 30-second redraw running more often after the migration (nothing
+    visible, the App Store app's own timer). New screenshots (light and dark, 320 and 390 wide, big and huge text)
+    were checked one by one on a contact sheet (a scratch file, sent with this round's report).
+- **Open questions for the owner (plain words):** (a) The "🟢 New" card now shows once more to people who already
+  tapped "Got it", to tell them friends can also see how long ago they were on (our privacy policy promises to tell
+  people in the app). OK, or would you rather not show it again? (b) In the Chat list the "3h" has a small grey dot in
+  front of it, so it doesn't look like the time of the last message. If you'd rather have it on the picture (like a
+  small "5m" bubble where the green dot sits), say so. (c) In a chat, next to "Active 3h ago" the dare streak now
+  shows as just "🔥 12" (the words "dare streak" didn't fit on smaller phones and got cut to things like "🔥 3 d…").
+  Without an "Active …" line it still says "🔥 12 dare streak". OK?
+
+## Review fixes: online, birthdays and swipe (29 Nov, reviewers' findings) – on `testing`, migrations live (see status)
+
+Reviewers looked at real screenshots (light and dark, 320–390 wide, big text), the server code and the app code. All
+of it is in commit `81b714a` (on `testing`), and both migrations went live as they are in that commit. JS only,
+no new package. Each fix has a test that fails on the code from before this round.
+
+- **Online – no more blinking (should-fix):** "Online now" now lasts **3 minutes** (`ONLINE_FOR_MS`, was 2). A friend
+  with the app open could show "Active 2m ago" for up to ~27 s after Control Center, Notification Center, Face ID or
+  the app switcher: one "I'm here" that the server skipped (it saves at most every 30 s) plus a minute before your phone
+  asks again could make a time 2½ minutes old. A test runs the real `src/lib/online.ts` on two pretend phones, second
+  by second, over 800 timings (`tests/unit/online-client.test.mjs`, "two phones").
+- **Online – a wrong phone clock (should-fix):** `friends_online()` now also gives back `seconds_ago` (by the server's
+  clock), and the app counts from when the answer arrived. A phone 3 minutes fast still shows "Online now"; one 10
+  minutes slow no longer shows a friend who left 9 minutes ago as online.
+- **Online – the tidy-up (should-fix):** it now runs **every hour at :37** (`'37 * * * *'`, no other job uses minute 37)
+  and deletes times older than 47 hours, so the Privacy Policy's "2 days" is always true (before: once a night, so up
+  to ~3 days).
+- **Online – told once (should-fix, owner's call – see below):** the switch starts ON for everyone, and the Privacy
+  Policy promises "we … tell you in the app". A one-time card at the top of the Chat page (`OnlineNoticeCard`,
+  `src/lib/onlineNotice.ts`): "🟢 New: friends can see when you're on Peekaboo" with **Got it** / **Turn it off**.
+  Only shown once the server has the feature and the switch is on; remembered per account on the phone; never shown if
+  you already changed the switch in Settings. The birthday card waits while it's up (one card at a time).
+- **Online – smaller ones:** a banned account sees nobody online (and nobody's 🎂); turning the switch back on says
+  "I'm here" at once (no minute without a dot); a "not there" answer the last account got no longer holds up the next
+  login's "I'm here" for 10 minutes; the Settings line now says "a green dot **on your picture**" (so it isn't mixed up
+  with "🟢 Down now"); a Chat list row with a screen-reader label also says "Pinned" / "Muted".
+- **Chat top bar (should-fix):** a long name now ends in "…" with the 🎂 right after it, and "Active 5m ago · 🔥 3 dare
+  streak" ends in "…" on a small phone – never under the ••• button, and the picture never covers the back button.
+- **Birthdays – the switch with no birthday (should-fix):** turning it on with no birthday saved no longer saves or
+  says "friends see 🎂": it asks "Add your birthday first 🎂" (**Not now** / **Add birthday**).
+- **Birthdays – the words (should-fix):** the Terms 6.2 said the birthday is something "only you can see". Now: "only
+  you can see the date … If you turn on "Let friends know when it's my birthday", your friends see 🎂 next to your name
+  on your birthday – never the year or your age." Same idea in the app (the birthday screen, hit ups, Settings). It's a
+  wording fix with nothing new to agree to, so the Terms' effective date and `TERMS_VERSION` stay (the "Last updated"
+  line says 29 Nov). The Privacy Policy's "never … the date on any other day" is now "only see the 🎂 around your
+  birthday … (never more than a day)" – the server takes the phone's date ±1 day for time zones. Synced and the
+  website rebuilt (`website/terms.html`, `website/privacy.html` – upload `website/` with the next website update).
+- **Birthdays – looks:** "Birthdays today" is one short line per friend (picture, name 🎂, a small pink **🎉 Say hi**),
+  so 3 birthdays and the card take far less room on a small phone (with very big text the button moves under the
+  name, so the name still shows), and big text can't strand the 🎉; each
+  button says "Say happy birthday to …" to screen readers (new optional `accessibilityLabel` on `Button`); **No thanks**
+  on the card has an outline (it looked like plain words); the switch's title lost its 🎂 (the row has its gift icon).
+- **Birthdays – the card coming back:** answering in Settings and going straight back to Chat could bring the card
+  back for a minute (an older check won the race). The save now counts as newer, and "answered" never goes back.
+- **Swipe:** the ↩ circle has a firmer edge and turns **pink** (white ↩) at the reply point – easy to see in Dark. A
+  poll's "Reply" action for screen readers is now on its question (the bubble around a poll can't be reached).
+- **Left as they are (and why):** your own message slides toward the right edge when you swipe it, with the ↩ far
+  left (works; like WhatsApp; TESTING Step 80 check 12 asks the owner to look). My friends with very big text on a
+  small phone leaves room for only a letter or two of a name next to the 🎂 (low priority; it was already tight with
+  the Friends button). A changed app can see friends online without ever saying "I'm here", and could see a 🎂 up to a
+  day early – the usual limits, and the policy words still hold. Nothing limits how often the two switches can be
+  flicked (only your own row is touched, like "Show me in Profile views"). Down now keeps its 🟢 (it's live and used on
+  the map, the button and toasts) – the Settings line was made clearer instead.
+- **Owner to decide:** (1) keep the one-time "friends can now see when you're on Peekaboo" card, or not; and whether
+  under-18s should start with "Show when I'm online" OFF (not done – it would also hide their friends from them,
+  because off is fair both ways). (2) Whether a wording-only change to the Terms (6.2) should ask everyone to agree
+  again – it doesn't now (`TERMS_VERSION` stays).
+- **After the owner taps Allow on the two migrations:** (1) compare `md5(prosrc)` on live with a local build:
+  `private.shows_online` 7f7fa288fe3d881a254a49319af2cd7c, `public.i_am_here` 0a20a5ed9a4c363f4cc3d678accf6353,
+  `public.friends_online` 15eec388dc04dab99f0717bda7e87088, `public.my_show_online` 44aa6f0baa27e4d86c4ceb64e15e24f0,
+  `public.set_show_online` 370598ff10f53f6528cffd12f8d29326, `private.online_tidy` 314f41bbdf25afc2537874e16485bdbd,
+  `private.shares_birthday` ea7f78dd6fb0b708e1c075bccda0187a, `private.birthday_on` 939a8a1ac8c1b0b764534aed7fd85dcb,
+  `private.friends_birthdays_on` 50fc4511e37649b73d3ec2df4d08eb3d, `public.friends_birthdays_today`
+  5d0596594e9f6921b53cbfe57069f7ee, `public.birthday_sharing_status` 23379b76c643a844bf7e31abcb8aa958,
+  `public.set_birthday_sharing` 4f2982b55190aa980b71658e55f1cfde. (2) `cron.job` has `peekaboo-online-tidy` with
+  schedule `37 * * * *`, active. (3) `proacl` on the 7 public functions has no `anon`. There are no `\u` escapes in
+  either file (the only non-ASCII in SQL strings is an en dash), so the `@@BSU@@` trick isn't needed.
+- **Tests:** `tests/database/online.test.mjs` and `birthdays.test.mjs` (banned viewers, `seconds_ago`, the hourly
+  47-hour tidy-up), `tests/integration/postgrest.mjs` (`seconds_ago` over real HTTP), `tests/unit/online-client.test.mjs`
+  (3 minutes, the two-phone blink run, a wrong clock, the next login, the switch back on), `birthdays-client.test.mjs`
+  (the card race), `tests/frontend/online.test.cjs` (the top bar shrinking, Pinned/Muted, the one-time card),
+  `birthdays.test.cjs` (one line per friend, "Say happy birthday to …", the no-birthday switch), `swipe-to-reply.test.cjs`
+  (the pink ↩), `group-chat.test.cjs` / `group-poll-card.test.cjs` (a poll's Reply action) and `legal-docs.test.mjs`
+  (Terms 6.2, the policy line, the app's words). `tests/unit/libHarness.mjs` now turns each file into JavaScript only
+  once (the two-phone run loads `online.ts` 1,600 times). Phone checks: TESTING Step 80 checks 12 and 14, Step 81
+  checks 1, 4, 8 and 12–16, Step 82 checks 3–5, 9 and 12–14.
+
+## Friends' birthdays 🎂 (29 Nov, owner: "feature to see whos birthday it is") – on `testing`, migration live (see status)
+
+JS only (no new package, no native change), plus one new migration, `supabase/migrations/20270109000000_birthdays.sql`,
+which is **live** (29 Nov; see status). Commit `81b714a`, on `testing`. Without the migration (an older server) the app
+shows nothing new and logs nothing: the server says "no such function" (PGRST202 / 42883 / 404), and the app then
+waits 10 minutes before asking again. The migration only uses things that are live – it does NOT need
+`20270108000000_online.sql` (or `20261231000000_main_character.sql`), so it can go live before, after or without it.
+
+- **Privacy first (the design):** birthdays are private (`public.age_checks`, many users are under 18), so it's
+  **opt-in**. Nothing is shown unless the person turns on **Let friends know when it's my birthday** (Settings →
+  Privacy & safety, OFF by default; line: "On your birthday, your friends see 🎂 next to your name. They never see the
+  year or your age."). Only "it's their birthday today" ever leaves the server – the function gives back friend ids
+  only (`returns table (friend_id uuid)`), never the date, year or age, and never for other days.
+- **The one-time card** (`src/components/home/BirthdayCards.tsx`, `BirthdayAskCard`): at the top of the Chat page,
+  only for people who saved a birthday and haven't answered: "🎂 Let your friends know when it's your birthday?" with
+  **Yes, show it** / **No thanks** / ✕ (✕ = No thanks). Both answers are saved on the server, so it never asks again on
+  any phone. A "Yes" that fails to save brings the card back with "Could not save"; a "No" that fails just hides it for
+  now (it stays off, as by default).
+- **On the day** (`BirthdaysToday` in the same file): a **🎂 Birthdays today** box at the top of the Chat page (above
+  the card and the chats) – one line per friend: picture, "Name 🎂" and **🎉 Say hi**, which opens the chat with
+  `say: 'birthday'` → "Happy birthday! 🎂" is typed in the box once (only if the box is empty), never sent by itself.
+  Plus a small 🎂 next to the name in the Chat list, My friends (`PersonRow` has a new `birthday` prop) and the
+  one-on-one chat's top bar. Screen readers hear "Birthday today". Group chats: nothing.
+- **"Today"** is the viewer's phone date (`localDay()`, sent as YYYY-MM-DD). The server only takes a date within 1 day
+  of its own UTC date (error `22023` otherwise – the app then quietly shows nothing), so nobody can look up every day
+  of the year. 29 Feb birthdays show on 28 Feb in years without one. `useLocalDay` (`'use no memo'`) draws again just
+  after midnight and when the app comes back to the front; a new day forgets yesterday's 🎂 at once.
+- **Server (`20270109000000_birthdays.sql`):** one private table `private.birthday_sharing` (user_id → profiles
+  `on delete cascade`, `share_birthday` default false, `birthday_asked_at`, `updated_at`; only people who answered
+  have a row; nobody can read it through the app). Functions, logged-in only (visitors get 401):
+  `friends_birthdays_today(local_day date)` (accepted friends via `private.live_friends` – so no blocks either way, and
+  older one-tap adds of under-18s don't see the teen's – not banned, the friend switched it on, day+month match),
+  `birthday_sharing_status()` → `{sharing, asked, has_birthday}`, and `set_birthday_sharing(turn_on, expected_user_id)`
+  (the task said `on boolean`, but `on` is a reserved word in SQL, so it's `turn_on`, plus the usual account check).
+  Private helpers `private.shares_birthday`, `private.birthday_on` (the 29 Feb rule) and `private.friends_birthdays_on`
+  (no date check – server only). No tidy-up job, nothing on live updates, no push. `age_checks`, `set_birthday`,
+  `private.age_group`, the public chat and hit ups are untouched – the 18+ rules use the birthday exactly as before
+  (a test checks the answers are the same with the switch on or off). Emergency off switch in the file's header.
+- **App (`src/lib/birthdays.ts`):** one shared copy per account and day (`useFriendsBirthdays(me, watch)`; asks again
+  only after 15 minutes, pulling down the Chat list always asks), and the switch (`useBirthdaySharing`,
+  `fetchBirthdaySharing`, `setBirthdaySharing`). The Chat page asks while it's the page on screen; My friends while
+  it's open; a chat while it's on screen between friends. No realtime channel (so no new channel names).
+- **Legal:** Privacy Policy (still dated **29 November 2026**): the old promises "Your birthday (only you see it)" and
+  "Your birthday is never shown to anyone" are replaced – the section 2 row now says it's never shown unless you turn
+  on "Let friends know when it's my birthday", and then friends only see 🎂 on the day, never the year or age (legal
+  basis adds consent for that switch); a new "Your birthday 🎂" bullet in section 3 (who sees it, the time zone note,
+  29 Feb, blocks, the teen rule, that hit ups and the public chat don't change); section 6 (the setting is deleted with
+  the account) and section 7 (the switch). Synced to the app and the website (`website/privacy.html` – upload the new
+  `website/` with the next website update). App Store checklist (the privacy policy line and App Privacy → Other Data
+  Types: it's the existing Birthday answer, no new data type) and `legal/README.md` updated. The Guidelines only
+  mention birthdays for the 18+ rules, so they didn't change. The Terms' 6.2 wording was fixed in the review round
+  ("only you can see the date", and friends see 🎂 if you turn it on) – nothing new to agree to, so `TERMS_VERSION`
+  stays and nobody has to agree again.
+- **Tests:** `tests/database/birthdays.test.mjs` (new, 16: opt-in, strangers/requests/blocks/banned never see it, the
+  teen rule, the ±1 day window, 29 Feb in 2027/2028/2100, only ids come back (the return type is checked), the status,
+  the account check, the 18+ rules unchanged, account deletion, index lookups, and safe without the online and Main
+  Character migrations), the function allow-list in `review-media.test.mjs`, a real-HTTP check in
+  `tests/integration/postgrest.mjs` (78 passed), `tests/unit/birthdays-client.test.mjs` (new, 15),
+  `tests/frontend/birthdays.test.cjs` (new, 18), `compiler-hooks.test.mjs` (3 hooks) and `legal-docs.test.mjs`. The
+  concurrency check still passes (qa_fixed 56 passed, 0 failed); one account deletion now holds **405** lock entries
+  (budget 420 – the new table adds 2). Phone checks: TESTING Step 82.
+- **Known limits:** "today" follows each phone's date, so a friend in another time zone sees the 🎂 a few hours earlier
+  or later than you. You need a test account whose birthday is today to check it on a phone (the birthday can't be
+  changed in the app). Showing a friend's 🎂 tells them your day and month (that's the point) – only to friends, only
+  if you said yes.
+- **Release order:** (1) the owner OKs and applies the migration (read-only preflight first, as usual); (2) publish a
+  `testing` update (load `.env`, clear the cache and check the bundle, as in CLAUDE.md); (3) TESTING Step 82 on
+  phones; (4) `production` only from a commit already tried on `testing`, and never while Apple is reviewing.
+
+## See who's online 🟢 (29 Nov, owner: "feature see whos online") – on `testing`, migration live (see status)
+
+JS only (no new package: it uses React Native's own AppState, so it runs on App Store builds 10 and 12 over the air),
+plus one new migration, `supabase/migrations/20270108000000_online.sql`, which is **live** (29 Nov; see status). Commit
+`81b714a`, on `testing`. Without the migration (an older server) the app shows nothing new and logs nothing: the server
+says "no such function" (PGRST202 / 42883 / 404), and the app then waits 10 minutes before asking again.
+
+- **What friends see:** a small green dot on your picture in their **Chat list** and **My friends** while your app
+  was open in the last 3 minutes; in a one-on-one chat, **Online now** (green) under your name, or **Active 5m ago**
+  (grey) for up to an hour, then nothing. A dare streak shares that line ("Online now · 🔥 3 dare streak"); "typing…"
+  still wins. Group chats: no change. Only accepted friends get a dot (never requests or strangers).
+- **The switch:** Settings → Privacy & safety → **Show when I'm online** (on by default), help line "Friends see a
+  green dot on your picture when you're on Peekaboo. Turn it off and you won't see theirs either." Off = fair both ways: the server
+  never shows you to anyone and never shows anyone to you, and your saved time is deleted at once. The switch is
+  hidden until the server has the feature. Ghost mode (friend map) is a separate switch – not tied together.
+- **Server (`20270108000000_online.sql`):** two private tables nobody can read through the app –
+  `private.last_seen` (one row per person: `seen_at`) and `private.online_settings` (only people who changed the
+  switch) – both `on delete cascade` from `profiles`. Four functions, only for logged-in users (visitors get 401):
+  `i_am_here()` (saves the server's time at most every 30 s; nothing while the switch is off or for a banned account;
+  gives back true/false), `friends_online()` (accepted friends via `private.live_friends` – so no blocks either way,
+  and older one-tap adds of under-18s don't see the teen – not banned, both switches on, seen in the last 60 minutes),
+  `my_show_online()` and `set_show_online(show, expected_user_id)`. `i_am_here` and `set_show_online` take the same
+  per-person lock (`pg_advisory_xact_lock`), so turning the switch off at the same moment as a save can never leave a
+  time behind (the concurrency test fails without it). Hourly tidy-up `peekaboo-online-tidy` at :37 deletes times
+  older than 47 hours, so none is kept longer than 2 days (minute 37 isn't used by any other job). `friends_online()`
+  also gives back `seconds_ago` (the server's clock) and sees nothing for a banned account. Emergency off switch in the
+  file's header.
+- **App (`src/lib/online.ts`):** `useOnlinePings` in `(app)/_layout.tsx` is the ONE "I'm here" timer for the whole
+  app: straight away when the app comes to the front, then every 60 s; it stops in the background and when you log
+  out (it starts with the other "later" jobs, about 2 s after Home is drawn). Screens read one shared copy:
+  `useFriendsOnline(me, watch)` – the Chat page watches while it's the page on screen and Home is in front
+  (`visible && useIsFocused()`), a chat while it's on screen between friends; My friends calls `watchFriendsOnline`
+  from its focus effect. One shared 60 s timer asks `friends_online()` while at least one of them is on screen and the
+  app is open; pulling down the Chat list asks at once. The words come from `seen_at` and the phone's clock
+  (`presenceFor`), so the hook has `'use no memo'` (`compiler-hooks.test.mjs`). No realtime channel at all (so no new
+  channel names). New `src/components/OnlineDot.tsx`; `PersonRow` has a new `online` prop (the row's screen-reader
+  label adds "Online now"), and a Chat list row with the dot says "Online now" in its label.
+- **Legal:** Privacy Policy (effective date now **29 November 2026**): a new "Online status" row in section 2 (the
+  last time you had the app open, kept 2 days), who sees it in section 3 (only friends, only while both have the
+  switch on, deleted when you turn it off), the retention row in section 6 and the switch in section 7. Synced to the
+  app and the website (`website/privacy.html` – upload the new `website/` with the next website update). App Store
+  checklist and `legal/README.md` updated (App Privacy: it's the existing Usage Data → Product Interaction answer, no
+  new data type). Terms unchanged, so `TERMS_VERSION` stays and nobody has to agree again.
+- **Tests:** `tests/database/online.test.mjs` (new, 16: friends see each other; strangers, requests and blocks either
+  way don't; the teen rule; banned accounts; the switch off hides it both ways and clears the row; the 30 s throttle;
+  the 60-minute window; the hourly tidy-up; deleting an account; index lookups), the function allow-list in
+  `review-media.test.mjs`, a real-HTTP check in `tests/integration/postgrest.mjs` (77 passed), a race check in
+  `tests/database/concurrency.mjs` (qa_fixed 56 passed, 0 failed), `tests/unit/online-client.test.mjs` (new, 19),
+  `tests/frontend/online.test.cjs` (new, 18) and `tests/unit/legal-docs.test.mjs`. Phone checks: TESTING Step 81.
+- **Lock budget raised (look here first if it fails again):** the concurrency check "A keeper waits for a big delete of
+  the same file…" counts the locks one account deletion holds. It was 399 of a 400 budget; the two new tables add 4
+  (each has only its key – the `seen_at` index was left out on purpose) → 403. The budget is now **420**, with the
+  reason in the test: PostgreSQL's shared lock table holds 64 × max_connections entries (6,400 in the test, about
+  3,800 on Supabase's smallest computer), so ~400 for one deletion is about a tenth. Re-look at it after one or two
+  more tables tied to accounts.
+- **Known limits:** an App Store user without the update never says "I'm here", so they never show as online to
+  friends who have it. (A phone with a wrong clock is fine since the review round: "how long ago" comes from the
+  server.)
+- **Release order:** (1) the owner OKs and applies the migration (read-only preflight first, as usual); (2) publish a
+  `testing` update (load `.env`, clear the cache and check the bundle, as in CLAUDE.md); (3) TESTING Step 81 on
+  phones; (4) `production` only from a commit already tried on `testing`, and never while Apple is reviewing.
+
+## Swipe right to reply ↩ (29 Nov, owner: "add a feature when a user swipes to the right it replies to their messages") – on `testing` (see status)
+
+JS only: no new package (react-native-gesture-handler 3.3, Reanimated 4.7 and expo-haptics are already in builds 10
+and 12), no native change and no database change – there is no migration for this one, so nothing to make live. It
+is in the code but not committed or published yet; once the owner says so it goes to `testing` first, as usual.
+
+- **What it does:** in a one-on-one chat and in a group chat, drag a message to the right (WhatsApp style) → it follows
+  the finger, then gets harder to pull (it never moves more than 80 points), a ↩ in a circle fades in on the left, and
+  at 60 points the phone gives a light tick (`Haptics.impactAsync(Light)`). Let go past that → the same as **↩ Reply**
+  in the hold menu (the reply bar shows) and the keyboard comes up in the message box. The message springs back. Left
+  does nothing. Works on your own messages and theirs.
+- **One shared component:** `src/components/SwipeToReply.tsx` (`SwipeToReply`, `pullFor`, `REPLY_SWIPE_DISTANCE`,
+  `replyActionProps`). The pan only starts on a clear drag to the right (`activeOffsetX: 15` – one positive number
+  means right only), and gives up if the finger went left (`failOffsetX: -12`) or up/down (`failOffsetY: [-12, 12]`)
+  first, so the list still scrolls and holding a message still opens its menu (a swipe cancels the hold). Taps on
+  peeks, photos, voice notes, stickers, polls, dare buttons and Guess Who cards are untouched. The ↩ has
+  `pointerEvents="none"` and is hidden from screen readers.
+- **Same rules as the hold menu:** one-on-one chat (`src/app/(app)/chat/[id].tsx`): `canReply()` is now the one rule
+  for both – not a screenshot notice, and theirs only once their profile has loaded – and `openMenu` uses it too.
+  The swipe is also off when you're not friends (there's no message box to reply in). Group chat
+  (`src/app/(app)/groups/chat/[id].tsx`): every message has ↩ Reply, so every message swipes; a Guess Who isn't a
+  message, so it isn't wrapped. Both screens' `replyBySwipe()` = `setReplyTo` + `inputRef.current?.focus()`. The hold
+  menu's ↩ Reply didn't change (it still doesn't put the keyboard up).
+- **Screen readers:** the bubble's Pressable gets a "Reply" accessibility action (`replyActionProps`), so VoiceOver and
+  TalkBack can reply without swiping; ↩ Reply in the hold menu is still there. (A poll's Pressable is `accessible={false}`
+  so its options can be reached; there the hold menu is the way.)
+- **Tests:** `tests/frontend/swipe-to-reply.test.cjs` (new) and `chat.test.cjs` / `group-chat.test.cjs` (added to). The
+  harness now loads the real `SwipeToReply` for every screen, like `PendingBubble`, with `gestureStandIn()` (a pan is
+  just its settings and callbacks) and `workletsStandIn()`; a test plays the finger by calling `onUpdate` /
+  `onDeactivate` / `onFinalize`. What they cover is in `tests/README.md`. Phone checks: TESTING Step 80.
+- **Still to check on a phone (can't be tested here):** how it feels (the pull, the tick), that up/down scrolling
+  and slanted scrolls never start a swipe, the iPhone back swipe from the left edge and Android's back gesture still
+  win, and how the ↩ looks on chat backgrounds and in Light (TESTING Step 80, checks 6, 11 and 12).
 
 ## The map's card folds down, and a simpler Pull up screen (28 Nov, owner's ask) – on `testing` (commit `1041cf8`)
 
