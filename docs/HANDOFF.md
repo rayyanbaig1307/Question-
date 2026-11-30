@@ -39,16 +39,19 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **"How long ago" for 2 days (30 Nov, owner: "it should show how long ago the user was on the app") – built,
-  reviewed and fixed, NOT committed or published; the migration `20270110000000_online_two_days.sql` is NOT live.**
-  Friends now see "Active 3h ago" / "Active 1d ago" (up to 2 days) in the chat, and a small grey dot + "5m" / "3h" /
-  "1d" next to the name in the Chat list. The Settings line and the one-time card now say it too, and the card shows
-  once more to people who already tapped "Got it" (owner can say no – see the open questions). Release order: (1) the
-  migration first (read-only preflight, then the owner taps Allow) – safe before the app update, because the App
-  Store app (`81b714a`, `d37fc11a`) still hides anything older than an hour (checked in the code and by a unit test
-  that runs that old file); (2) a `testing` update; (3) TESTING Step 81 checks 3, 8, 11–14 and 17–23; (4) `production`
-  only from a commit tried on `testing`. After Allow, `md5(prosrc)` of `public.friends_online` must be
-  `c028dda91ec0c3a357d98ac4ab118efe` (local build). Details: "How long ago, for 2 days" below.
+- **"How long ago" for 2 days (30 Nov, owner: "it should show how long ago the user was on the app") – on `testing`,
+  migration LIVE, NOT on `production` yet.** Commit `950faa4`. Migration `20270110000000_online_two_days.sql` applied
+  30 Nov (version `20261130032339`): live `md5(prosrc)` of `public.friends_online` = `c028dda91ec0c3a357d98ac4ab118efe`
+  (was `15eec388dc04dab99f0717bda7e87088`), one copy, `security definer`, stable, empty search path, anon can't run
+  it, authenticated can, `peekaboo-online-tidy` still `37 * * * *` and active. `testing` update group
+  `faca8e78-499d-4faa-8d85-af480d6aeff6` (iOS `01a22a7d-d4ce-7b84-…`, Android `01a22a7d-d4ce-730d-…`); both bundles
+  have the project URL, iOS has `appl_`, and the live manifests serve these ids. Friends now see "Active 3h ago" /
+  "Active 1d ago" (up to 2 days) in the chat, and a small grey dot + "5m" / "3h" / "1d" next to the name in the Chat
+  list. The Settings line and the one-time card now say it too, and the card shows once more to people who already
+  tapped "Got it" (owner can say no – see the open questions). The App Store app (`d37fc11a`) still hides anything
+  older than an hour, so nothing changes there until `production` gets this. Next: TESTING Step 81 checks 3, 8,
+  11–14 and 17–23 on TestFlight, then `production` only on the owner's say-so (never during App Review). Details:
+  "How long ago, for 2 days" below.
 
 - **See who's online 🟢, Friends' birthdays 🎂 and Swipe to reply ↩ (29 Nov) – LIVE on the App Store (`production`) and
   on `testing`, both migrations LIVE.** Production (30 Nov, owner: "send it to the live app store"): update group
@@ -115,8 +118,7 @@ and the owner's standing preferences.
   the database, so 3 functions first landed with real characters instead of `\u` escapes (same behaviour, different
   text). They were re-created with the exact repo text by writing `@@BSU@@` and `replace(…, '@@BSU@@', chr(92) || 'u')`
   inside a DO block. Do the same (or check md5s against a local build) for any SQL with `\u` sent through those tools.
-- **Still NOT live:** `20261231000000_main_character.sql` (optional), and `20270110000000_online_two_days.sql` (30 Nov,
-  see the first bullet). Nothing on `production` changed: App Store users get nothing new
+- **Still NOT live:** `20261231000000_main_character.sql` (optional). Nothing on `production` changed: App Store users get nothing new
   until the owner says "push it to the App Store" (only from a commit tried on `testing`, never during review).
 - **Known limits while only `testing` has it:** an App Store user invited to a pull up by a TestFlight friend gets
   the notification but can't open or answer it; a poll shows to them as text ending in "Reopen or update Peekaboo to
@@ -125,10 +127,10 @@ and the owner's standing preferences.
   its changes are all on this branch (`5dd5b6f`, `add3160`, `e40284a`, `813a82b`), so nothing was lost.
 - **Owner to test next:** `docs/TESTING.md` Step 8 (comment count), Steps 76–79, and Step 77 checks 17–18 (map card, Who's invited).
 
-## How long ago, for 2 days (30 Nov, owner: "it should show how long ago the user was on the app") – NOT published, migration NOT live
+## How long ago, for 2 days (30 Nov, owner: "it should show how long ago the user was on the app") – on `testing`, migration live
 
 JS only (no new package, no native change), plus one small migration. The owner picked: up to 2 days, and also in the
-Chat list. Not committed, not on `testing` or `production` yet.
+Chat list. On `testing` (`950faa4`, update group `faca8e78`), migration live; not on `production` yet.
 
 - **What friends see:** "Online now" (green dot) as before, under 3 minutes. After that, in a one-on-one chat under
   the name: **Active 5m ago** (under an hour), **Active 3h ago** (under a day), **Active 1d ago** (from 24 hours up to
