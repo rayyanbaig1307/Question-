@@ -39,7 +39,26 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **World map 🌍, part 1 (30 Nov, owner: "OK to all 5, build Part 1") – see the lines below for what is live.**
+- **World map 🌍, part 1 (30 Nov, owner: "OK to all 5, build Part 1") – on `testing`, both migrations LIVE, NOT on
+  `production`.** `testing` update group `6f734ba1-e8e1-4439-9952-c03376cd687f` from commit `b4ff558` (iOS
+  `01a22aee-40f3-7f4d-a701-90cb0a8fa3bc`, Android `01a22aee-40f3-74bc-9b9c-8d31a6d60554`); both bundles have the
+  project URL and the new screens, iOS has `appl_`, and the `testing` manifest serves these ids. `production` still
+  serves `d37fc11a`. The App Store only on the owner's "send it" (never during App Review) – and that update also
+  brings back this branch's chat changes that `d37fc11a` dropped.
+  **Database (owner tapped Allow, 30 Nov):** `20270112000000_world_map.sql` and `20270113000000_check_ins.sql`
+  applied with the Supabase tool (history names `world_map`, `check_ins`). Checked after: all 23 functions match the
+  repo files by `md5(prosrc)` (compared with a local build – `rough_spot` `ee32330d…`, `prepare_location`
+  `fad603f3…`, `post_check_in` `5691a828…`, `check_ins_feed` `2002da5b…`), `anon` can run none of them, the four
+  tables are closed to the app's roles, the `check-ins` bucket is private (5 MB, JPEG), both tidy jobs are scheduled
+  and active (`peekaboo-world-map-tidy` :11, `peekaboo-check-ins-tidy` :29), and the two spots that were saved were
+  left alone (both adults). A read-only preflight first found every name free and every helper live.
+  **`cleanup-media` v8 is deployed** (it now also deletes check-in photos nothing uses). **`delete-account` is NOT
+  redeployed**: its repo version also removes the account's check-in photos at once, but the live one is unchanged
+  – the daily cleanup removes them within a day anyway (nobody can open them once the account is gone). Deploy it
+  with the next server change.
+  The App Store app keeps working with this database: it shows a rough spot as a normal bubble in the middle of
+  its area, and has no check-ins. Until the App Store has this update, under-18s (and accounts with no birthday)
+  are already saved as rough areas.
   Branch `claude/dare-vote-group-chats-7tc910` (built on `57dfcb8`, with this branch's earlier chat changes merged
   back in). TESTING Step 84. What it adds:
   - **Friend map** (`map.tsx`): a big place title top left ("Earth" → country → city; `lib/mapTitle.ts` uses the
