@@ -39,6 +39,27 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **LIVE on the App Store channel since 30 Nov: update group `43be29d4-0d7d-4e88-b99a-48d6588ebef4`** (iOS
+  `01a22b15-21d1-7d06-8ab5-f9568ef7f0ce`, Android `01a22b15-21d1-7cc5-85f0-40c666e735fe`; the `production` manifest
+  serves these ids; both bundles have the project URL and the key, iOS has `appl_`, no World map code in them).
+  The owner asked for five things only, "right now", on top of what was live (`d37fc11a` = commit `81b714a`):
+  double-tap ❤️ on messages (DMs and group chats, one tap takes it back), double-tap to like a full-screen post,
+  several photos at once from Photos in chats and group chats, the keyboard swipe fix (chat, group chat, public
+  chat, comments), and names/pictures in a group chat open the profile.
+  - It was published from commit `79689ff` = `81b714a` + only those changes, taken unchanged from this branch
+    (`src/lib/pickedMedia.ts`, the `pickSeveral`/`sendSeveral` part of `CameraPage.tsx`, `ZoomableImage.tsx`,
+    `post/[id].tsx`, `MessageActions.tsx`, the `tapMessage`/`onTap` parts and `keyboardDismissMode="on-drag"` in the
+    chat screens, and the name/avatar links in `groups/chat/[id].tsx`). **`79689ff` is NOT on GitHub** (this session
+    may only push to its own branch): to rebuild it, start from `81b714a` and take those parts from this branch.
+  - NOT in it (still only on `testing`): the reply-bubble width fix, double-tap to like a comment, "Active 3h ago"
+    (`950faa4`), all of World map part 1, and the globe.
+  - Checked before publishing: tsc and eslint clean on that commit; its own screen tests pass except five that
+    expect the old behaviour (a photo opening on the instant of a tap; an old reanimated stand-in), and this
+    branch's newer chat, group chat, post, camera and zoom tests pass on it except the two for features left out
+    (reply width, check-in camera). Not checked: whether a build was with Apple for review (can't be seen from
+    here) – the owner said to publish now.
+  - **Watch out:** a later `production` update from `claude/mobile-social-app-expo-h090jm` drops these five again
+    (that is how they were lost the first time). Merge this branch there first, or publish from this branch.
 - **The drawn 3D globe 🌍 (30 Nov, owner: "build the drawn 3D globe", with a picture of another app's globe) – see
   the note below this list for where it is published.** JS only, no new package (Skia 2.14.0 was already in the
   builds). 🌍 on the friend map now opens our own drawn globe over the map; the old way (iPhone `hybridFlyover`,
