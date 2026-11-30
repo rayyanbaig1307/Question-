@@ -2369,3 +2369,73 @@ Needs two phones (A and B, friends) and a group chat "Squad" with both in it. No
     as wide as "ok", on your side, under the quote. It is not stretched to the quote's width. Dare cards and polls
     are still full width.
 
+## Step 84 – World map 🌍, part 1: place title, whole world, rough area, the intro, check-ins 📍 and My map 🏆 (30 Nov)
+
+Needs the two database changes (`20270112000000_world_map.sql`, `20270113000000_check_ins.sql`) and the app update.
+Use two phones that are friends: **A** is 18 or over (birthday saved), **B** is under 18 (birthday saved, 13–17).
+Add a third account **C** that is nobody's friend for the "stranger" checks. Start with both A and B **hidden** on
+the map.
+
+1. **Intro (once)**: on A, open the friend map for the first time → three pages on the pink → purple background:
+   "Your friends, on a map", "Exact spot or rough area", "Hide any time". Swipe or tap **Next**. **Not now** is on
+   every page → tap it → the map shows, you're still hidden, and the phone never asked about location. Close the map
+   and open it again → no intro.
+2. **Intro before the phone asks**: on A, tap **Show me to my friends** → the pages show again → **Share my spot** →
+   one card "Your phone will ask next" with only a **Continue** button → the phone's own location question → allow
+   it → "👀 Your friends can see you now".
+3. **Under 18**: on B, the second page says "Only your rough area". Go through it and share.
+4. **Place title**: on A, the top left says the city you're in. Zoom out → the country → all the way out → **Earth**.
+   Drag the map somewhere else and let go → the name changes about a second later. (Airplane mode: the last name
+   stays.)
+5. **Whole world 🌍**: tap 🌍 (top right) → the map zooms all the way out. On an iPhone it turns into a satellite
+   picture of the Earth – **tell me whether it is a round globe**. Friends' bubbles are still on it. Tap ◎ → it
+   flies back to you and the normal map is back. On A while hidden (and location allowed): ◎ still flies to you.
+6. **Rough area (B)**: on A, look at B → a soft purple blob about 2 km wide with B's picture in the middle and
+   "rough area · 5m" under the name – not where B really is. On B: Settings → **Only my rough area** is on and
+   can't be switched; it says "That's how it is for everyone under 18."
+7. **Rough area (A)**: on A, Settings → **Only my rough area** → on → "🌫️ Friends only see your rough area now". On
+   B, A is now a blob too. Switch it off again → A is a dot at the real spot within a few seconds.
+8. **Old spots**: (wait a day, or ask me to age one) a friend whose app wasn't opened for 24 hours is gone from the
+   map, and comes back when they open the app.
+9. **Check in (A)**: on the map tap **📍 Check in** → the camera says "CHECK IN · What are you up to?" and under the
+   shutter is your spot (a place name, or your area) with **Change spot** → the list offers the place and "Just the
+   area". It never offers a street address, a school, a daycare, a playground or a hospital. Take a photo (holding
+   the shutter takes a photo too – no videos) → the editor → **Next** → "Check in": your photo, the spot, **Friends**
+   or **Close friends** → **Post check-in** → back on the map with "📍 Checked in!".
+10. **Check in (B)**: the same on B → **Change spot** only ever offers areas (no place names).
+11. **Seeing it**: on B, the map has a pink "📍 …" pin for A's check-in (with "≈" if it's a rough one) → tap it →
+    **Check-ins** opens with A's on top: the photo, "📍 place · area", "5m · 23h left". React with 🔥 → it's circled;
+    tap it again → gone. **Reply** opens the chat with A. On A, the check-in says "🔥 B".
+12. **Hidden**: on A, hide on the map, then check in → on B it's in the Check-ins list ("not on the map") with no
+    pin on the map.
+13. **Close friends**: on A, check in for **Close friends** with B not on the list → B doesn't see it at all.
+14. **Stranger and blocked**: C sees no check-ins and no pins. On B, block A → A's check-ins are gone on B, and B's
+    on A. Unblock and add each other again.
+15. **Delete and report**: on A, **⋯** on your check-in → **Delete check-in** → gone on B straight away. On B, **⋯**
+    on A's check-in → **Report** → pick a reason → "Thanks – we'll take a look 🙏" (it's in the reports as a report
+    about A, with the check-in in the notes).
+16. **10 a day**: the 11th check-in in 24 hours says "You've checked in 10 times today – try again tomorrow. 🙏".
+17. **Empty list**: on C, open Check-ins → "Check in and show your friends what you're up to" with **New check-in**.
+18. **My map 🏆**: on A tap **🏆 My map** → your own pink–purple map with your bubble, and three boxes: 📍 this week,
+    🏙️ places, 🏆 ranking. Tap **places** → the cities of your check-ins, with **Clear my places**. Tap **ranking** →
+    you and your friends on the map with this week's counts (C is not in it; a hidden friend is not in it). Hide A
+    on the map → the ranking box shows "–" and "You're hidden on the map, so you're not in the ranking."
+19. **After 24 hours**: yesterday's check-ins are gone from the list and the map.
+20. **Light mode, big text, small phone**: Settings → Theme → Light, and the phone's largest text size → the intro,
+    Check-ins, the Post step and My map still fit and can be read (things scroll instead of being cut off).
+21. **VoiceOver** (an iPhone): the map title reads "Looking at Milton"; 🌍 is "See the whole world", ◎ is "Back to
+    me"; a check-in pin reads "Bob checked in at …"; the ranking rows read "Number 1: Bob, 6 check-ins".
+22. **Nothing else changed**: Pull up, Down now, Plans, the folding card, hiding on the map, chat cameras, stories
+    and the online dots work as before.
+
+Things the phones can't easily show, so the automated tests check them instead:
+- With rough area on, the exact spot is never stored – not the one saved before, and none saved after – also when
+  an older app writes the table itself (`tests/database/world-map.test.mjs`).
+- A stranger, a waiting friend request, a blocked person (either way) and a banned account see no spot, no check-in
+  and no check-in photo; the under-18 friends rule holds (`tests/database/world-map.test.mjs`,
+  `tests/database/check-ins.test.mjs`).
+- Under-18s: always rough, never a place name, and the server refuses "exact" (`tests/database/*.test.mjs`).
+- Check-ins end after 24 hours, the photo then can't be opened, and the tidy-up and the daily cleanup remove the
+  row and the file; the 10 a day; a send tried twice stays one check-in (`tests/database/check-ins.test.mjs`).
+- The app and the database agree on which place names are fine (`tests/unit/place-names.test.mjs`).
+

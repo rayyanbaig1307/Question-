@@ -39,6 +39,36 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **World map 🌍, part 1 (30 Nov, owner: "OK to all 5, build Part 1") – see the lines below for what is live.**
+  Branch `claude/dare-vote-group-chats-7tc910` (built on `57dfcb8`, with this branch's earlier chat changes merged
+  back in). TESTING Step 84. What it adds:
+  - **Friend map** (`map.tsx`): a big place title top left ("Earth" → country → city; `lib/mapTitle.ts` uses the
+    phone's own reverse geocode, only after the map stops, at most every 1.5 s – on Android only once location is
+    allowed); 🌍 zooms all the way out (iPhone: `mapType="hybridFlyover"`, Apple's satellite look, which should be a
+    round globe that far out – **not seen on a phone yet**; other phones: the flat map); ◎ back to me; rough areas
+    drawn as a ~2 km blob; check-in pins; a chip row (Check in / Check-ins / My map) that only shows when the server
+    has check-ins; the intro pages (`components/map/LocationIntro.tsx`, once per account per phone,
+    `lib/locationIntro.ts`).
+  - **Rough area** (`20270112000000_world_map.sql`, `lib/worldMap.ts`, Settings → "Only my rough area"): a trigger on
+    `public.locations` snaps the spot to a fixed ~2 km grid before it is saved (also for the App Store app, which
+    writes the table itself). Under 18 or no birthday: always rough, can't be switched (owner's choice). Spots older
+    than 24 hours are hidden and deleted hourly (`peekaboo-world-map-tidy`, :11). The map's read rule is now the
+    full friends rule (`private.can_see_location`: friends, no blocks, no banned, the lives rule).
+  - **Check-ins 📍** (`20270113000000_check_ins.sql`, `lib/checkIns.ts`, `check-ins/index.tsx`, `check-ins/post.tsx`,
+    `CameraPage` `checkIn`, `components/map/CheckInSpotBar.tsx`): photos only, 24 hours, friends or Close friends,
+    10 a day, reactions, report (filed as a report about the person; the check-in is held 14 days), own private
+    bucket `check-ins`. The server decides the spot (exact only for an adult sharing exact who picked a place;
+    nothing at all while hidden). Place names come from the phone's one reverse-geocode name – never an address,
+    school, daycare, playground or hospital (`lib/placeNames.ts` and `private.check_in_place_ok`, kept the same by
+    `tests/unit/place-names.test.mjs`). Tidy-up `peekaboo-check-ins-tidy` at :29; `cleanup-media` deletes the files.
+  - **My map 🏆** (`my-map.tsx`, `components/map/MyMapPanel.tsx`): three counters and the friends ranking
+    (Monday 00:00 Toronto; only people on the map; only check-ins shared with all friends count).
+  - **No `\u` in either SQL file** (plain characters only), so they can go through the Supabase tool as they are.
+  - **For the next native build:** `app.json`'s location words now mention rough areas and check-ins (they only
+    count in a new build). Until then the check-in camera says what the location is for before the phone asks.
+  - **Not built (plans only):** Part 2 (steps 👟, a drawn 3D globe) and Part 3 (new people nearby). A real list of
+    nearby places needs native code (Part 2).
+
 - **"How long ago" for 2 days (30 Nov, owner: "it should show how long ago the user was on the app") – on `testing`,
   migration LIVE, NOT on `production` yet.** Commit `950faa4`. Migration `20270110000000_online_two_days.sql` applied
   30 Nov (version `20261130032339`): live `md5(prosrc)` of `public.friends_online` = `c028dda91ec0c3a357d98ac4ab118efe`
