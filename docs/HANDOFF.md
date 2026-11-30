@@ -47,6 +47,10 @@ and the owner's standing preferences.
   and the finger itself (`onTouchStart`/`onTouchEnd` → `tapOnMap`, which asks the map where each friend is on screen
   with `pointForCoordinate` and takes the bubble or check-in pin under the finger). `once()` makes the same thing
   reached by two different ways within 0.6 s one tap. The last two are only used on the iPhone (`APPLE_GLOBE`).
+  **LIVE on `production`: update group `fcc93a78-0f5e-41dc-8520-5ef899769d2a`** (iOS
+  `01a22e7e-0227-74e6-b6d9-f9c9922f3e6e`, Android `01a22e7e-0227-7dbe-ae2c-6b7263e4bb71`) from commit `360e7a8` on this
+  branch (the owner: "get it back on the live app"); the manifest serves these ids, both bundles checked. All 1031
+  screen tests pass. **`testing` does NOT have this fix yet** (still `353c815b`) – the next `testing` update brings it.
   If the owner still can't tap bubbles after this, the next thing to try is the plain `standard` map type on iPhone
   (it also turns into a globe when zoomed out on newer iPhones, but that is not confirmed).
 - **EVERYTHING ON THIS BRANCH IS LIVE (30 Nov, the owner: "send the map"): `production` update group
