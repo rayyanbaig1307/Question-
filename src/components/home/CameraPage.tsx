@@ -727,7 +727,8 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
           {liveOn || mainCharacterOn ? (
             <View style={styles.shutterSpacer} />
           ) : (
-            <IconButton icon="images" label="Pick from gallery" onPress={pickFromGallery} />
+            // 🖼️ Your phone's Photos (the camera roll).
+            <IconButton emoji="🖼️" label="Pick from gallery" onPress={pickFromGallery} />
           )}
           {/* The big shutter button: tap for a photo, hold for a video. It squishes when you press it. */}
           <Bouncy
@@ -761,19 +762,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
           </Bouncy>
           {isHome ? (
             // 🌍 The friend map (a globe: it's the world map now).
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                router.push('/map');
-              }}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Friend map"
-              style={({ pressed }) => [styles.mapButton, pressed && styles.mapButtonPressed]}>
-              <Text style={styles.mapEmoji} allowFontScaling={false}>
-                🌍
-              </Text>
-            </Pressable>
+            <IconButton emoji="🌍" label="Friend map" onPress={() => router.push('/map')} />
           ) : (
             <View style={styles.shutterSpacer} />
           )}
@@ -960,20 +949,5 @@ const styles = StyleSheet.create({
   },
   shutterSpacer: {
     width: 44,
-  },
-  mapButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.overlay,
-  },
-  mapButtonPressed: {
-    opacity: 0.6,
-    transform: [{ scale: 0.9 }],
-  },
-  mapEmoji: {
-    fontSize: 26,
   },
 });

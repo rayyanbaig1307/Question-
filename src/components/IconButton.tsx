@@ -1,13 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef } from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Bouncy } from '@/components/Bouncy';
 import { colors } from '@/theme';
 
 type Props = {
-  icon: keyof typeof Ionicons.glyphMap;
+  // The picture on the button: an icon, or an emoji (🌍, 🖼️). Give one of the two.
+  icon?: keyof typeof Ionicons.glyphMap;
+  emoji?: string;
   onPress: () => void;
   size?: number;
   color?: string;
@@ -28,9 +30,10 @@ function stopHolding(holding: Holding) {
   holding.current = null;
 }
 
-// A round button with just an icon (used over the camera and photos).
+// A round button with just an icon or an emoji (used over the camera and photos).
 export function IconButton({
   icon,
+  emoji,
   onPress,
   size = 44,
   color,
@@ -85,7 +88,14 @@ export function IconButton({
       }
       onPressOut={repeat ? () => stopHolding(holding) : undefined}
       style={[styles.base, { width: size, height: size, borderRadius: size / 2, backgroundColor: background }, style]}>
-      <Ionicons name={icon} size={size * 0.5} color={iconColor} />
+      {emoji ? (
+        // The emoji keeps its size with big text (the button stays the same size too).
+        <Text style={{ fontSize: size * 0.55 }} allowFontScaling={false}>
+          {emoji}
+        </Text>
+      ) : (
+        <Ionicons name={icon ?? 'ellipse'} size={size * 0.5} color={iconColor} />
+      )}
     </Bouncy>
   );
 }
