@@ -39,6 +39,19 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **Newest on each channel (30 Nov, later the same day):**
+  - **`production` (App Store): update group `46cc09bd-7951-4a2e-bb92-57a88701ebf7`** (iOS
+    `01a22d90-6d41-738c-b707-e84909afeb69`, Android `01a22d90-6d41-7c93-91a2-c02ca225ece6`) from commit `3f9ac06` =
+    the five chat and post changes below (`79689ff`) + the camera's two emoji buttons: 🌍 for the friend map and 🖼️
+    for the camera roll (`IconButton` takes an `emoji` now). The owner: "push it to the live app immediately". The
+    manifest serves these ids; both bundles have the project URL and key, iOS has `appl_`, no World map or globe code.
+    `3f9ac06` and `79689ff` are NOT on GitHub (see below for how to rebuild them: `81b714a` + those parts of this
+    branch).
+  - **`testing` (TestFlight): update group `579b2d76-85cb-4a71-8ff2-ecc32e2845c4`** (iOS
+    `01a22d8c-15aa-7c0a-847d-3f8d533706f3`, Android `01a22d8c-15aa-7f94-9083-2f3062d7e835`) from commit `50d5d7d`:
+    everything on this branch up to there, with **the drawn 3D globe 🌍** (the owner: "show me the 3d world map on
+    testflight"). It has the 🌍 camera button but still the old camera-roll icon – the 🖼️ (`b99d4a3`) comes with the
+    next `testing` update. Not tried on a phone before publishing.
 - **LIVE on the App Store channel since 30 Nov: update group `43be29d4-0d7d-4e88-b99a-48d6588ebef4`** (iOS
   `01a22b15-21d1-7d06-8ab5-f9568ef7f0ce`, Android `01a22b15-21d1-7cc5-85f0-40c666e735fe`; the `production` manifest
   serves these ids; both bundles have the project URL and the key, iOS has `appl_`, no World map code in them).
