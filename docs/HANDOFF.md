@@ -39,6 +39,25 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **EVERYTHING ON THIS BRANCH IS LIVE (30 Nov, the owner: "send the map"): `production` update group
+  `1d1c5961-a270-450b-b162-318026900fe1`** (iOS `01a22e64-7dcd-7d88-8f0a-7087d35661dd`, Android
+  `01a22e64-7dcd-7b05-abc4-4a0bf12b2fc5`) from commit `986e4ba` – a commit that IS on GitHub (this branch), and the
+  same code that `testing` has (`353c815b`). So the App Store app now has, on top of what was live: the one 3D map on
+  iPhone (Apple's globe), one 📍 Check-ins button and no My map button, World map part 1 (place title, 🌍/◎, rough
+  area, the intro, check-ins), the reply-bubble width fix, double-tap to like a comment, and "Active 3h ago".
+  Before publishing: tsc and eslint clean, 1639 screen and database tests and 1683 vitest tests all passing. After:
+  both bundles have the project URL and key, iOS has `appl_`, and the manifest serves these ids.
+  - The earlier live hotfix commits (`79689ff`, `3f9ac06`, `e8dde40`, `63797d5`) are no longer needed: this branch has
+    all of what they had. **Publish `production` from this branch from now on** – a `production` update from
+    `claude/mobile-social-app-expo-h090jm` would take all of this away again until this branch is merged there.
+  - Still to do for the World map going live (told the owner): upload the `website/` folder (the public Privacy
+    Policy there doesn't mention check-ins and rough area yet; the in-app one does); App Store Connect privacy answers
+    need "Coarse Location: Yes"; `delete-account` is not redeployed (check-in rows go with the account and their
+    photos are removed by the daily cleanup, so nothing is left behind); the location permission wording changes
+    only with the next native build.
+  - Not checked: whether a build was with Apple for review. The Supabase tool refused a read-only check of the
+    functions just before publishing ("You do not have permission") – they were all checked live earlier the same
+    day, and the app hides a feature whose function is missing.
 - **DMs (30 Nov, the owner): "instead of a camera roll button being on the camera, put it right beside the chat
   bar… like Snapchat" and "when an image is saved to chat, make sure the image is viewable" (not only as a pill).**
   - `src/components/chat/RollButton.tsx`: a 🖼️ next to the message box in `chat/[id].tsx` (hidden while typing). One
