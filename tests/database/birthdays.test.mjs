@@ -14,8 +14,9 @@ import {
 } from './local-db.mjs';
 
 const MIGRATION = '20270109000000_birthdays.sql';
-// Not live yet when this update goes out, so this migration must work without them.
-const NOT_LIVE = ['20261231000000_main_character.sql', '20270108000000_online.sql'];
+// Not live yet when this update goes out, so this migration must work without them. (20270110000000 is the 2-day
+// change to See who's online: it needs 20270108000000, so it is left out with it.)
+const NOT_LIVE = ['20261231000000_main_character.sql', '20270108000000_online.sql', '20270110000000_online_two_days.sql'];
 
 let db;
 let users;

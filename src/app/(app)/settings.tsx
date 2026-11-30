@@ -402,7 +402,7 @@ export default function Settings() {
               icon="radio-button-on"
               color={colors.green}
               title="Show when I'm online"
-              subtitle="Friends see a green dot on your picture when you're on Peekaboo. Turn it off and you won't see theirs either."
+              subtitle="Friends see a green dot on your picture when you're on Peekaboo, and how long ago you were on (up to 2 days). Turn it off and you won't see theirs either."
               right={
                 <Switch
                   value={showOnline}

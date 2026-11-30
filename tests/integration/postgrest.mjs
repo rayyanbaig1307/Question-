@@ -865,7 +865,7 @@ try {
   // users[13] (a friend) sees it, users[32] (not a friend) doesn't, the private tables can't be reached, and the
   // "Show when I'm online" switch hides it both ways. Then the same through the app's own src/lib/online.ts.
   if (!original && existsSync(new URL('../../src/lib/online.ts', import.meta.url))) {
-    await check("See who's online over HTTP: friends only, private tables unreachable, the switch hides it both ways", async () => {
+    await check("See who's online over HTTP: friends only, private tables unreachable, the switch hides it both ways, how long ago for 2 days", async () => {
       await friend(db, users[12], users[13]);
       const rpc = (name, user, body = {}) => request(`rpc/${name}`, { user, method: 'POST', body });
       const here = await rpc('i_am_here', 12);
@@ -918,6 +918,22 @@ try {
       assert.equal(appAs(13).presenceFor(seenByFriend.get(users[12])).label, 'Online now');
       assert.deepEqual([...(await appAs(32).fetchFriendsOnline()).keys()], []);
       await assert.rejects(() => appAs(13).setShowOnline(users[12], false), (error) => /login has changed/.test(error.message));
+      // How long ago, for up to 2 days (20270110000000_online_two_days.sql): 3 hours and 46 hours ago come over HTTP
+      // with the right seconds_ago, and the app says "Active 3h ago" / "Active 1d ago" (screen readers: "Active 3 hours
+      // ago" / "Active 1 day ago"). 47 hours ago doesn't come.
+      for (const [hours, words, spoken] of [[3, 'Active 3h ago', 'Active 3 hours ago'], [46, 'Active 1d ago', 'Active 1 day ago']]) {
+        await db.query('update private.last_seen set seen_at = now() - make_interval(hours => $2) where user_id = $1', [users[12], hours]);
+        const view = await rpc('friends_online', 13);
+        assert.equal(view.status, 200, JSON.stringify(view.data));
+        assert.deepEqual(view.data.map((row) => row.friend_id), [users[12]]);
+        assert.ok(Math.abs(view.data[0].seconds_ago - hours * 3600) <= 5, String(view.data[0].seconds_ago));
+        const app = appAs(13);
+        const shown = app.presenceFor((await app.fetchFriendsOnline()).get(users[12]));
+        assert.equal(shown.label, words);
+        assert.equal(shown.spoken, spoken);
+      }
+      await db.query("update private.last_seen set seen_at = now() - interval '47 hours 1 second' where user_id = $1", [users[12]]);
+      assert.deepEqual((await rpc('friends_online', 13)).data, []);
     });
   }
   // 🎂 Friends' birthdays (supabase/migrations/20270109000000_birthdays.sql) over real HTTP/JWT: users[33] saved a

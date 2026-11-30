@@ -135,9 +135,10 @@ export default function ChatScreen() {
   // Screenshot this chat → your friend sees a notice. (Only while you're looking at it, not a peek on top of it.)
   const focused = useIsFocused();
   useScreenshotNotice(userId, friendId, 'chat', focused && areFriends);
-  // See who's online 🟢: "Online now" or "Active 5m ago" under their name (friends only; asked while this chat is on
-  // screen, and every minute then). Nothing at all until the server has it.
-  const presence = useFriendsOnline(userId, focused && areFriends).get(friendId) ?? null;
+  // See who's online 🟢: "Online now", or how long ago they were on ("Active 5m ago", "Active 3h ago", "Active 1d
+  // ago", up to 2 days) under their name (friends only; asked while this chat is on screen, and every minute then).
+  // Nothing at all until the server has it. Only this friend's words draw the chat again as they count up.
+  const presence = useFriendsOnline(userId, focused && areFriends, { only: friendId, draw: focused }).get(friendId) ?? null;
   // Friends' birthdays 🎂: a 🎂 next to their name on their birthday (only if they said friends may know).
   const birthday = useFriendsBirthdays(userId, focused && areFriends).has(friendId) && areFriends;
   // "🎉 Say hi": typed in the box once when the chat opens (only if the box is empty). Not sent – you
@@ -532,8 +533,8 @@ export default function ChatScreen() {
           friend ? (
             <Pressable style={styles.headerTitle} onPress={() => router.push(`/profile/${friend.id}`)}>
               <StoryAvatar person={friend} size={32} />
-              {/* Can get narrower than its words: a long name ends in "…" (the 🎂 stays next to it), and so does a long
-                  "Active 5m ago · 🔥 3 dare streak" on a small phone – never under the ••• button. */}
+              {/* Can get narrower than its words: a long name ends in "…" (the 🎂 stays next to it), and so does
+                  "Active 3h ago" with very big text on a small phone – never under the ••• button. */}
               <View style={styles.headerText}>
                 <View style={styles.headerNameRow}>
                   <Text style={[styles.headerName, styles.headerNameText]} numberOfLines={1}>
@@ -548,11 +549,27 @@ export default function ChatScreen() {
                 {friendTyping ? (
                   <Text style={styles.headerTyping}>typing…</Text>
                 ) : presence && areFriends ? (
-                  // "Online now" (green) or "Active 5m ago", then the dare streak on the same line.
-                  <Text style={styles.headerStreak} numberOfLines={1}>
-                    <Text style={presence.online ? styles.headerOnline : styles.headerActive}>{presence.label}</Text>
-                    {streak > 0 ? ` · 🔥 ${streak} dare streak` : null}
-                  </Text>
+                  // "Online now" (green) or "Active 3h ago" (grey), then the dare streak as just "· 🔥 12" (the words
+                  // "dare streak" don't fit next to it on a small phone, and a cut "🔥 3 d…" reads like "3 days").
+                  // With big text, "· 🔥 12" moves to the next line instead of being cut (a cut "🔥 1…" would read as
+                  // a streak of 1); only "Active 3h ago" on its own can end in "…". Screen readers hear "12 dare
+                  // streak".
+                  <View style={styles.headerStatus}>
+                    <Text
+                      style={[styles.headerStreak, presence.online ? styles.headerOnline : styles.headerActive, styles.headerGivesWay]}
+                      numberOfLines={1}
+                      accessibilityLabel={presence.spoken}>
+                      {presence.label}
+                    </Text>
+                    {streak > 0 ? (
+                      <Text
+                        style={[styles.headerStreak, styles.headerKeep]}
+                        numberOfLines={1}
+                        accessibilityLabel={`${streak} dare streak`}>
+                        · 🔥 {streak}
+                      </Text>
+                    ) : null}
+                  </View>
                 ) : streak > 0 ? (
                   <Text style={styles.headerStreak} numberOfLines={1}>
                     🔥 {streak} dare streak
@@ -1266,6 +1283,21 @@ const styles = StyleSheet.create({
   headerActive: {
     color: colors.textMuted,
     fontWeight: '700',
+  },
+  // "Active 3h ago · 🔥 12": when it doesn't fit, "· 🔥 12" goes to the next line (it's never cut).
+  headerStatus: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 4,
+    minWidth: 0,
+  },
+  headerGivesWay: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  headerKeep: {
+    flexShrink: 0,
   },
   fill: {
     flex: 1,

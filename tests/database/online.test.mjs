@@ -1,8 +1,9 @@
 // See who's online 🟢 (supabase/migrations/20270108000000_online.sql): while the app is open it tells the server
 // "I'm here" (i_am_here, saved at most every 30 seconds), and friends_online hands out when your friends last had
-// the app open (the last 60 minutes only). Friends only: no strangers, no requests, nobody in a block (either way),
-// no banned accounts, and the lives rule for older one-tap adds of under-18s. The "Show when I'm online" switch is
-// on unless you turn it off; off hides you AND hides everyone from you, and deletes your saved time.
+// the app open – the last 47 hours since 20270110000000_online_two_days.sql (the last 60 minutes before it). Friends
+// only: no strangers, no requests, nobody in a block (either way), no banned accounts, and the lives rule for older
+// one-tap adds of under-18s. The "Show when I'm online" switch is on unless you turn it off; off hides you AND hides
+// everyone from you, and deletes your saved time.
 // Every check runs all migrations in a local, in-memory PostgreSQL (PGlite) with invented users.
 // Nothing here talks to a live project.
 import { after, before, beforeEach, test } from 'node:test';
@@ -13,6 +14,8 @@ import {
 } from './local-db.mjs';
 
 const MIGRATION = '20270108000000_online.sql';
+// "How long ago" for up to 2 days: re-makes friends_online() with a 47-hour window (nothing else changes).
+const TWO_DAYS = '20270110000000_online_two_days.sql';
 // Not live yet when this update goes out, so this update must work without it.
 const NOT_LIVE = ['20261231000000_main_character.sql'];
 
@@ -31,7 +34,7 @@ const loggedOut = (sql, args = []) => asUser(db, null, (tx) => tx.query(sql, arg
 const outcome = (run) => run.then(() => 'ok', (error) => error.message);
 // Person i's app says "I'm here" (gives back whether friends can see them).
 const here = async (i) => (await rpc(i, 'select i_am_here() as shown')).rows[0].shown;
-// What person i's app gets back: the friends who had the app open in the last hour.
+// What person i's app gets back: the friends who had the app open in the last 47 hours.
 const online = async (i) => (await rpc(i, 'select friend_id, seen_at from friends_online() order by friend_id')).rows;
 const onlineWho = async (i) => (await online(i)).map((r) => r.friend_id);
 // Person i's switch.
@@ -57,6 +60,8 @@ test('Running the migration again changes nothing: two private tables, four func
   const settingsBefore = (await db.query('select user_id, show_online from private.online_settings order by user_id')).rows;
   await applyMigrationFile(db, MIGRATION);
   await applyMigrationFile(db, MIGRATION);
+  // Running 20270108000000 again brings back its 1-hour friends_online(), so the 2-day file is run after it again.
+  await applyMigrationFile(db, TWO_DAYS);
   assert.deepEqual((await db.query('select * from private.last_seen order by user_id')).rows, before);
   assert.deepEqual((await db.query('select user_id, show_online from private.online_settings order by user_id')).rows, settingsBefore);
   assert.equal(await count("pg_tables where schemaname = 'private' and tablename in ('last_seen', 'online_settings')"), 2);
@@ -115,18 +120,28 @@ test('The emergency off switch hides it from the app (code 42501), and running t
     assert.equal(error?.code, '42501');
   } finally {
     await applyMigrationFile(db, MIGRATION);
+    await applyMigrationFile(db, TWO_DAYS);
   }
   assert.deepEqual(await onlineWho(1), [users[0]]);
+  // The 2-day file on its own also gives friends_online back (it has the same grant).
+  try {
+    await db.exec('revoke execute on function public.friends_online() from authenticated;');
+    await applyMigrationFile(db, TWO_DAYS);
+    assert.deepEqual(await onlineWho(1), [users[0]]);
+  } finally {
+    await applyMigrationFile(db, TWO_DAYS);
+  }
 });
 
 test('Safe on its own: it works on a database without the Main Character update', async () => {
   const other = await initializeDatabase(await PGlite.create(), { includeFixes: false });
   try {
     for (const name of await remainingMigrations()) {
-      if (name !== MIGRATION && !NOT_LIVE.includes(name)) await applyMigrationFile(other, name);
+      if (name !== MIGRATION && name !== TWO_DAYS && !NOT_LIVE.includes(name)) await applyMigrationFile(other, name);
     }
     await applyMigrationFile(other, MIGRATION);
     await applyMigrationFile(other, MIGRATION);
+    await applyMigrationFile(other, TWO_DAYS);
     const people = await seedUsers(other, 3);
     await friend(other, people[0], people[1]);
     const as = (i, sql) => asUser(other, people[i], (tx) => tx.query(sql));
@@ -249,23 +264,129 @@ test('"How long ago" comes from the server\'s clock (so a phone with a wrong clo
   await goBack(0, 41 * 60);
   const later = await ago();
   assert.ok(later >= 41 * 60 + 95 && later <= 41 * 60 + 96, String(later));
+  // Hours and days ago too (up to 47 hours): "Active 3h ago", "Active 1d ago".
+  await goBack(0, 3 * 3600 - 41 * 60 - 95);
+  assert.ok([3 * 3600, 3 * 3600 + 1].includes(await ago()), 'three hours ago');
+  await goBack(0, 43 * 3600);
+  assert.ok([46 * 3600, 46 * 3600 + 1].includes(await ago()), '46 hours ago');
   // Whole seconds, never less than 0 (a time saved in this same moment).
   const { rows: [type] } = await db.query(`select format_type(t, null) as t from pg_proc p, unnest(p.proallargtypes) t
     where p.proname = 'friends_online' offset 2 limit 1`);
   assert.equal(type.t, 'integer');
 });
 
-test('Only the last 60 minutes are handed out', async () => {
+test('Only the last 47 hours are handed out (everything the server still keeps), with the right "how long ago"', async () => {
   await friend(db, users[0], users[1]);
   await here(0);
-  await goBack(0, 59 * 60);
-  assert.deepEqual(await onlineWho(1), [users[0]], '59 minutes ago: still there ("Active 59m ago")');
-  await goBack(0, 61);
-  assert.deepEqual(await onlineWho(1), [], 'just over an hour ago: gone');
+  const ago = async () => (await rpc(1, 'select seconds_ago from friends_online()')).rows.map((r) => r.seconds_ago);
+  await goBack(0, 61 * 60);
+  assert.deepEqual(await onlineWho(1), [users[0]], 'an hour ago: still there now ("Active 1h ago")');
+  await goBack(0, 46 * 3600 - 61 * 60);
+  assert.deepEqual(await onlineWho(1), [users[0]], '46 hours ago: still there ("Active 1d ago")');
+  const [at46] = await ago();
+  assert.ok(at46 >= 46 * 3600 && at46 <= 46 * 3600 + 1, String(at46));
+  // A second under 47 hours: still there. 47 hours: gone.
+  await goBack(0, 3600 - 2);
+  assert.deepEqual(await onlineWho(1), [users[0]], 'just under 47 hours ago');
+  await goBack(0, 3);
+  assert.deepEqual(await onlineWho(1), [], 'just over 47 hours ago: gone');
   assert.ok(await seenRow(0), 'still stored until the hourly tidy-up');
   // Opening the app again brings it back.
   await here(0);
   assert.deepEqual(await onlineWho(1), [users[0]]);
+});
+
+test('Two days: the same friends_online() as before (same answer, rules and grants), only the window is 47 hours', async () => {
+  const fn = async (database = db) => (await database.query(`select p.prosrc, p.prosecdef, p.proconfig, p.provolatile,
+      l.lanname, pg_get_function_result(p.oid) as result, pg_get_function_identity_arguments(p.oid) as args,
+      md5(p.prosrc) as md5, has_function_privilege('anon', p.oid, 'execute') as anon,
+      has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+      has_function_privilege('public', p.oid, 'execute') as everyone
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang
+    where n.nspname = 'public' and p.proname = 'friends_online'`)).rows;
+  const now = await fn();
+  assert.equal(now.length, 1, 'one friends_online(), no second copy');
+  const [two] = now;
+  // A database with only the first file: the 1-hour version, with everything else the same.
+  const other = await initializeDatabase(await PGlite.create(), { includeFixes: false });
+  try {
+    for (const name of await remainingMigrations()) {
+      if (name !== TWO_DAYS && !NOT_LIVE.includes(name)) await applyMigrationFile(other, name);
+    }
+    const [one] = await fn(other);
+    assert.equal(two.prosrc, one.prosrc.replace("interval '60 minutes'", "interval '47 hours'"), 'only the window changed');
+    assert.notEqual(two.prosrc, one.prosrc);
+    for (const key of ['prosecdef', 'proconfig', 'provolatile', 'lanname', 'result', 'args', 'anon', 'authenticated', 'everyone']) {
+      assert.deepEqual(two[key], one[key], key);
+    }
+    // Before the 2-day file a 2-hour-old time isn't handed out; after it, it is. Running it twice changes nothing.
+    const people = await seedUsers(other, 2);
+    await friend(other, people[0], people[1]);
+    await asUser(other, people[0], (tx) => tx.query('select i_am_here()'));
+    await other.query("update private.last_seen set seen_at = seen_at - interval '2 hours'");
+    const seen = async () => (await asUser(other, people[1], (tx) => tx.query('select friend_id, seconds_ago from friends_online()'))).rows;
+    assert.deepEqual(await seen(), []);
+    await applyMigrationFile(other, TWO_DAYS);
+    assert.deepEqual((await seen()).map((r) => r.friend_id), [people[0]]);
+    const once = await fn(other);
+    await applyMigrationFile(other, TWO_DAYS);
+    assert.deepEqual(await fn(other), once, 'running it again changes nothing');
+    assert.deepEqual(once, now, 'the same as on the full database');
+  } finally { await other.close(); }
+  assert.equal(two.anon, false, 'visitors can never run it');
+  assert.equal(two.everyone, false);
+  assert.equal(two.authenticated, true);
+  assert.equal(two.result, 'TABLE(friend_id uuid, seen_at timestamp with time zone, seconds_ago integer)');
+  assert.equal(two.args, '');
+  assert.equal(two.prosecdef, true);
+  assert.deepEqual(two.proconfig, ['search_path=""']);
+  assert.equal(two.provolatile, 's');
+  // The tidy-up is untouched: still every hour, still 47 hours.
+  assert.deepEqual((await db.query("select schedule, command from cron.job where jobname = 'peekaboo-online-tidy'")).rows,
+    [{ schedule: '37 * * * *', command: 'select private.online_tidy()' }]);
+});
+
+test('Two days: on a database without See who\'s online, the 2-day file stops with a clear message and changes nothing', async () => {
+  const other = await initializeDatabase(await PGlite.create(), { includeFixes: false });
+  try {
+    for (const name of await remainingMigrations()) {
+      if (name !== MIGRATION && name !== TWO_DAYS && !NOT_LIVE.includes(name)) await applyMigrationFile(other, name);
+    }
+    await assert.rejects(() => applyMigrationFile(other, TWO_DAYS), /Run 20270108000000_online\.sql first/);
+    assert.equal((await other.query("select to_regprocedure('public.friends_online()') as f")).rows[0].f, null);
+  } finally { await other.close(); }
+});
+
+test('Two days: every rule still holds for older times – strangers, requests, blocks, banned, the switch and the teen rule', async () => {
+  const birthday = (i, years) => rpc(i, 'select set_birthday((current_date - make_interval(years => $1))::date)', [years]);
+  await friend(db, users[0], users[1]);
+  await friend(db, users[0], users[2]);
+  await friend(db, users[0], users[3]);
+  await friend(db, users[0], users[4]);
+  await friend(db, users[5], users[0]);
+  assert.equal((await rpc(6, 'select send_friend_request($1) as s', [users[0]])).rows[0].s, 'pending');
+  // 2: blocked by person 0. 3: banned. 4: switch off. 5: a teen who never said yes to person 0's one-tap add.
+  await birthday(0, 30);
+  await birthday(5, 14);
+  await db.query('insert into private.live_unconfirmed_friends(teen, other) values($1, $2)', [users[5], users[0]]);
+  for (const i of [0, 1, 2, 3, 4, 5, 6, 7]) await here(i);
+  await db.query('insert into blocks(blocker_id, blocked_id) values($1, $2)', [users[0], users[2]]);
+  await db.query("update auth.users set banned_until = now() + interval '30 days' where id = $1", [users[3]]);
+  await db.query('insert into private.online_settings(user_id, show_online) values($1, false)', [users[4]]);
+  // Everyone was last on 30 hours ago ("Active 1d ago").
+  await db.query("update private.last_seen set seen_at = now() - interval '30 hours'");
+  assert.deepEqual(await onlineWho(0), [users[1]], 'only the real friend, never the blocked, banned, hidden or a request');
+  const [row] = (await rpc(0, 'select seconds_ago from friends_online()')).rows;
+  assert.equal(row.seconds_ago, 30 * 3600);
+  for (const i of [2, 6, 7]) assert.deepEqual(await online(i), [], `person ${i}`);
+  // The teen still sees the adult; the adult doesn't see the teen.
+  assert.deepEqual(await onlineWho(5), [users[0]]);
+  // A banned account sees nobody either.
+  assert.deepEqual(await online(3), []);
+  // Your own switch off: you see nobody (fair both ways), and your time is gone at once.
+  await setShow(1, false);
+  assert.deepEqual(await online(1), []);
+  assert.deepEqual(await onlineWho(0), []);
 });
 
 // ---------------------------------------------------------------------------

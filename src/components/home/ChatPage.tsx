@@ -27,7 +27,7 @@ import { fetchGroupChats, subscribeToGroupChat, type GroupChatSummary } from '@/
 import { subscribeToGroupGuesses } from '@/lib/groupGuess';
 import { counting, fetchGroups, stillToPost, type PeekGroup } from '@/lib/groups';
 import { inviteFriends } from '@/lib/invite';
-import { refreshFriendsOnline, useFriendsOnline } from '@/lib/online';
+import { refreshFriendsOnline, useFriendsOnline, type Presence } from '@/lib/online';
 import { usePullUps } from '@/lib/pullUp';
 import { timeAgo } from '@/lib/time';
 import type { Profile } from '@/lib/types';
@@ -74,10 +74,11 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   const publicChat = usePublicChatStatus();
   // Pull up 📍: the friend menu can start one (only once the server has it; loaded elsewhere).
   const pullUps = usePullUps(userId, false);
-  // See who's online 🟢: a green dot on friends who have Peekaboo open. Asked while this page is the one on screen
-  // (and every minute then); nothing at all until the server has it.
+  // See who's online 🟢: a green dot on friends who have Peekaboo open, and a small grey "● 5m", "● 3h" or "● 1d"
+  // next to the name of friends who were on in the last 2 days. Asked (and drawn again as the times count up) only
+  // while this page is the one on screen; nothing at all until the server has it.
   const focused = useIsFocused();
-  const online = useFriendsOnline(userId, visible && focused);
+  const online = useFriendsOnline(userId, visible && focused, { draw: visible && focused });
   // Friends' birthdays 🎂: friends who said yes to "Let friends know when it's my birthday" and whose birthday it is
   // today (on this phone's date). Nothing at all until the server has it.
   const birthdays = useFriendsBirthdays(userId, visible && focused);
@@ -429,7 +430,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
               me={userId}
               pinned={pins.includes(pinKeyForFriend(item.friend.id))}
               muted={!!settings.get(item.friend.id)?.mute_messages}
-              online={online.get(item.friend.id)?.online === true}
+              presence={online.get(item.friend.id) ?? null}
               birthday={birthdays.has(item.friend.id)}
               onMenu={() => openFriendMenu(item.friend)}
             />
@@ -612,13 +613,17 @@ function describe(row: ChatRow, me: string): {
   return { icon: last.kind === 'snap' ? 'square-outline' : 'chatbubble-outline', color, label: 'Received', bold: false };
 }
 
-function ChatRowView({ row, me, pinned, muted, online, birthday, onMenu }: {
+// How much the 🎂, the "3h" and the 📌 next to a name may grow with the phone's text size.
+const BADGE_MAX_SCALE = 1.4;
+
+function ChatRowView({ row, me, pinned, muted, presence, birthday, onMenu }: {
   row: ChatRow;
   me: string;
   pinned: boolean;
   muted: boolean;
-  // They have Peekaboo open right now: a small green dot on their picture.
-  online: boolean;
+  // See who's online 🟢: they have Peekaboo open right now (a small green dot on their picture), or how long ago
+  // they had it open (a small grey dot and "5m", "3h" or "1d" next to their name, up to 2 days). null: nothing.
+  presence: Presence | null;
   // It's their birthday today (and they said friends may know): a 🎂 next to their name.
   birthday: boolean;
   onMenu: () => void;
@@ -628,10 +633,12 @@ function ChatRowView({ row, me, pinned, muted, online, birthday, onMenu }: {
   const story = useStoryBadge(me, row.friend.id);
   const name = row.friend.display_name || row.friend.username;
   const statusLine = `${status.label}${row.last ? ` · ${timeAgo(row.last.created_at)}` : ''}`;
-  // The green dot, the 🎂, the 📌 and the muted bell can't be heard (or are read out as "pushpin"), so the row says
-  // them itself (otherwise it reads the row's words).
+  const online = presence?.online === true;
+  // The green dot, the 🎂, the 📌 and the muted bell can't be heard (or are read out as "pushpin"), and a bare "3h"
+  // makes no sense, so the row says them itself: "Online now" or "Active 3 hours ago" first (otherwise it reads the
+  // row's words).
   const extras = [
-    online ? 'Online now' : null,
+    presence ? presence.spoken : null,
     birthday ? 'Birthday today' : null,
     pinned ? 'Pinned' : null,
     muted ? 'Muted' : null,
@@ -670,8 +677,29 @@ function ChatRowView({ row, me, pinned, muted, online, birthday, onMenu }: {
           <Text style={[styles.name, styles.nameText]} numberOfLines={1}>
             {name}
           </Text>
-          {birthday ? <Text style={styles.cake}>🎂</Text> : null}
-          {pinned ? <Text style={styles.pin}>📌</Text> : null}
+          {/* The 🎂, the "3h" and the 📌 grow with big text only a little, so the name gives way first and they
+              can never push the 📌 and the bell off. */}
+          {birthday ? (
+            <Text style={styles.cake} maxFontSizeMultiplier={BADGE_MAX_SCALE}>
+              🎂
+            </Text>
+          ) : null}
+          {/* How long ago they were on: a small grey dot (the green dot, gone grey) and "3h" – so it doesn't look like
+              the time of the last message on the line below. Quiet, and it never gets smaller (the name ends in "…"
+              instead). Screen readers hear "Active 3 hours ago" from the row itself. */}
+          {presence && !presence.online && presence.ago ? (
+            <View style={styles.agoBox} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <View style={styles.agoDot} />
+              <Text style={styles.ago} numberOfLines={1} maxFontSizeMultiplier={BADGE_MAX_SCALE}>
+                {presence.ago}
+              </Text>
+            </View>
+          ) : null}
+          {pinned ? (
+            <Text style={styles.pin} maxFontSizeMultiplier={BADGE_MAX_SCALE}>
+              📌
+            </Text>
+          ) : null}
           {muted ? <Ionicons name="notifications-off" size={14} color={colors.textMuted} /> : null}
         </View>
         <View style={styles.status}>
@@ -746,6 +774,24 @@ const styles = StyleSheet.create({
   },
   pin: {
     fontSize: 12,
+  },
+  // "● 3h" next to the name: never cut.
+  agoBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flexShrink: 0,
+  },
+  agoDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: colors.textFaint,
+  },
+  ago: {
+    ...font.small,
+    fontSize: 12,
+    fontWeight: '700',
   },
   cake: {
     fontSize: 15,

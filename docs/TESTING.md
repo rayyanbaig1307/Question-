@@ -941,8 +941,9 @@ says that new accounts use Apple or Google (Step 2); very old downloads still sh
    - **Confirm** → the card turns green "✅ DARE COMPLETED"; B gets "✅ Dare completed!"; B's card shows
      **Dare A back 🎯**.
    - **Nope** → B sees "A says that didn't count – try again!" and can do it again.
-4. **Dare streak:** each dare you two complete adds to "🔥 N dare streak" under the name at the top of the chat.
-   More than 3 days without a completed dare resets it.
+4. **Dare streak:** each dare you two complete adds to "🔥 N dare streak" under the name at the top of the chat
+   (next to "Online now" or "Active 3h ago" it's just "· 🔥 N", since 30 Nov). More than 3 days without a completed
+   dare resets it.
 5. Nobody can confirm their own dare or fake a completed one.
 
 ## Step 58 – Dare them back, live Inbox, drop reminder ⏰
@@ -2148,11 +2149,15 @@ Things the phones can't easily show, so the automated tests check them instead:
 - Both chats reply to the swiped message, put the keyboard up, send the reply with the text, and only let you swipe
   the messages the hold menu lets you reply to (`tests/frontend/chat.test.cjs`, `tests/frontend/group-chat.test.cjs`).
 
-## Step 81 – See who's online 🟢 (29 Nov)
+## Step 81 – See who's online 🟢 (29 Nov; how long ago for 2 days: 30 Nov)
 
 Only after the owner has OK'd and applied `20270108000000_online.sql`, and with the update that has it (not
 published yet – it goes to `testing` first). Before the database change, the new update shows nothing new at all: no
 green dots, nothing under names in chats, and no "Show when I'm online" switch in Settings – check that too if you can.
+
+Checks 17–23 (30 Nov, owner: "it should show how long ago the user was on the app") also need
+`20270110000000_online_two_days.sql` applied, and the update that has it. Without that file the new update shows
+"Active …" for the last hour only, as before.
 
 Use two phones that are friends (A and B), plus a third account C that is NOT a friend of A.
 
@@ -2162,11 +2167,13 @@ Use two phones that are friends (A and B), plus a third account C that is NOT a 
 2. **My friends**: on B, open Settings (profile → ⚙️) → **My friends** → A's picture has the green dot there too.
    Friend requests and "Waiting for them" never have one.
 3. **In the chat**: on B, open the chat with A → under A's name at the top it says **Online now** in green. If you
-   two have a dare streak, it's on the same line ("Online now · 🔥 3 dare streak"). When A is typing, it says
-   "typing…" instead, as before.
+   two have a dare streak, it's on the same line as just "· 🔥 3" ("Online now · 🔥 3"; since 30 Nov the words "dare
+   streak" only show when there's no "Online now" / "Active …" line). When A is typing, it says "typing…" instead,
+   as before.
 4. **Going away**: on A, close Peekaboo (or go to the home screen). Keep B's chat with A open → within about 4
    minutes "Online now" turns into a grey **Active 3m ago**, and it keeps counting ("Active 4m ago"…) while you look.
-   The green dot in B's Chat list goes too. After an hour, nothing shows under A's name at all.
+   The green dot in B's Chat list goes too. After an hour it says **Active 1h ago** (then 2h, 3h…), from the next day
+   **Active 1d ago**, and 2 days after A last had Peekaboo open, nothing shows under A's name at all.
 5. **Coming back**: open Peekaboo on A again → within about a minute B sees "Online now" and the dot again (B's
    screen asks every minute; pull down the Chat list to see it at once).
 6. **Group chats**: open a group chat with A in it → nothing about who's online (no change).
@@ -2174,7 +2181,8 @@ Use two phones that are friends (A and B), plus a third account C that is NOT a 
    the request case: on A, turn on Settings → **Private account**. On C, find A and tap **Add** → "Requested". C still
    sees no dot for A. On A, decline C's request and turn **Private account** off again.
 8. **The switch**: on A, Settings → **Privacy & safety** → **Show when I'm online** is on, with the line "Friends see
-   a green dot on your picture when you're on Peekaboo. Turn it off and you won't see theirs either." Turn it off →
+   a green dot on your picture when you're on Peekaboo, and how long ago you were on (up to 2 days). Turn it off and
+   you won't see theirs either." (the words before 30 Nov stopped after "on Peekaboo"). Turn it off →
    "🙈 You're hidden – and you won't see who's online". Now, with Peekaboo open on both phones:
    - on B, A has no dot and nothing under the name in the chat (within about a minute);
    - on A, B has no dot either, and B's chat shows nothing under the name – fair both ways.
@@ -2186,28 +2194,68 @@ Use two phones that are friends (A and B), plus a third account C that is NOT a 
 10. **Blocking**: on B, block A (A's profile → **•••** → Block) → B sees nothing about A any more, and A sees nothing
     about B. Unblock and add each other again afterwards.
 11. **Looks**: in the Light theme, with a Peekaboo+ theme and with a story ring on the picture, the dot is easy to see
-    and sits on the edge of the picture (not hiding the face). With a bigger text size (phone settings), "Online now"
-    and the streak stay on one line (cut off with "…" if they don't fit).
+    and sits on the edge of the picture (not hiding the face). With a bigger text size (phone settings), if "Online
+    now · 🔥 3" doesn't fit on one line, "· 🔥 3" moves to the line below (never cut).
 12. **Screen readers** (if you can): with VoiceOver or TalkBack on, a chat row with the dot reads "… Online now …",
     and in My friends "Open @… . Online now". A pinned chat with the dot still says "Pinned" (a muted one "Muted").
+    A chat row with a small "3h" reads "… Active 3 hours ago …" (never just "3h", and never "5 meters" for "5m"), and in
+    the chat the line under the name reads "Active 3 hours ago".
 13. **Small phone** (an iPhone SE, or the smallest Android you have), in B's chat with A while you two have a dare
-    streak: "Active 5m ago · 🔥 3 dare streak" stays between A's picture and the **•••** button – cut off with "…" if
-    it doesn't fit, never under the button – and A's picture never covers the back button.
+    streak of 10 or more: "Active 23h ago · 🔥 12" stays between A's picture and the **•••** button, whole (never
+    "🔥 1…", never "12 d…"). With the biggest text size, "· 🔥 12" moves to a line of its own under "Active 23h ago"
+    (which may end in "…"), never under the button – and A's picture never covers the back button.
 14. **The one-time card**: the first time each account opens the Chat page after the update (once the database change
     is live), a card at the top says "🟢 New: friends can see when you're on Peekaboo" with **Got it** and **Turn it
     off**. **Got it** → the card goes and the switch stays on. On a second account: **Turn it off** → "🙈 You're hidden
     – and you won't see who's online", and in Settings the switch is off. Close and reopen Peekaboo → the card never
-    comes back on that phone. If you already changed the switch in Settings, the card never shows.
+    comes back on that phone. If you already changed the switch in Settings, the card never shows. Its words (30 Nov):
+    "Your friends see a green dot on your picture while you have Peekaboo open, and how long ago you were on (like
+    "Active 3h ago") for up to 2 days…". **Shown once more**: on an account that tapped **Got it** on the first card
+    (29 Nov) with the switch still on, after the update the card comes back once with the title "🟢 New: friends can
+    see how long ago you were on" – **Got it** and it never comes back. An account with the switch off never sees it.
 15. **Control Center doesn't blink**: with B's chat with A open, on A pull down Control Center (or Notification
     Center) for a second and let it go, a few times over 5 minutes → B keeps showing **Online now** the whole time.
 16. **A wrong clock**: on B, turn off automatic date & time and set the clock 5 minutes fast → A (with Peekaboo open)
     still shows **Online now** on B. Put the clock back to automatic.
+17. **How long ago in the Chat list** (30 Nov): on A, close Peekaboo. On B, about 4 minutes later, A's row in the
+    Chat list has no green dot on the picture, and a small grey dot and a small grey **4m** right after A's name (after
+    the 🎂 on A's birthday, before the 📌 and the muted bell). It counts up while you look (5m, 6m… – a new number can
+    come up to half a minute late). The grey line under the name ("Received · 2d") is still about the last message,
+    as before; the grey dot makes the "4m" read as "on Peekaboo 4 minutes ago", not as the message's time.
+18. **Hours and days**: leave Peekaboo closed on A. A few hours later B's Chat list shows **3h** next to A's name and
+    the chat says **Active 3h ago** under it; the next day **1d** and **Active 1d ago**. Two days after A last had
+    Peekaboo open, nothing at all (no "1d", nothing under the name). Open Peekaboo on A → within about a minute B sees
+    the dot and "Online now" again, and the "1d" is gone.
+19. **Only where it should be**: a friend with the green dot never has a "3h" next to the name. Group chat rows never
+    show one. **My friends** only ever shows dots – never "3h". Strangers and requests (check 7) see nothing, and with
+    **Show when I'm online** off (check 8) there's no "3h" either way.
+20. **Looks**: on the smallest phone you have, with the biggest text size, a friend with a long name, 🎂, 📌 and muted:
+    the name ends in "…" (and still shows a few letters), and the "● 3h", 📌 and bell all stay in the row (never
+    pushed off or under the ›; the 🎂, "3h" and 📌 grow only a little with big text). In Light and in Dark the "● 3h"
+    is quiet grey and still easy to read, and it doesn't look like part of the name.
+21. **The App Store app** (if you have a phone with it, after the database change): it still shows "Active 5m ago" for
+    the last hour only, and nothing older – nothing breaks.
+22. **No signal**: on B, with the Chat list open and some friends showing a dot or "3h", turn on airplane mode for 11
+    minutes (stay on the Chat page) → after 10 minutes the dots and the "3h"s go (B can't know any more – a friend
+    might be on right now). Turn airplane mode off → within about a minute they're back.
+23. **Camera page stays smooth**: with 10+ friends who were on in the last hour, swipe to the Camera page and use a
+    face filter for a minute → nothing stutters (the Chat list isn't drawn again while it's not on screen).
 
 Things the phones can't easily show, so the automated tests check them instead:
 - Friends only, never strangers, requests, blocks (either way), banned accounts or older one-tap adds of under-18s;
-  the switch off hides it both ways and deletes the saved time; at most one save every 30 seconds; only the last 60
-  minutes; deleting an account deletes both rows (`tests/database/online.test.mjs`, and over real HTTP in
+  the switch off hides it both ways and deletes the saved time; at most one save every 30 seconds; only the last 47
+  hours (60 minutes before `20270110000000_online_two_days.sql`), with every rule the same for older times; deleting
+  an account deletes both rows (`tests/database/online.test.mjs`, and over real HTTP in
   `tests/integration/postgrest.mjs`).
+- Every label at its edge: "Online now" up to 2m59s, "3m" at 3 minutes, "59m", "1h" at an hour, "23h", "1d" at 24
+  hours, still "1d" at 46h59m, nothing at 47 hours; screen readers hear whole words ("Active 5 minutes ago", "Active
+  1 day ago"); the words are drawn again when they change, at most 30 seconds late and at most twice a minute even
+  with 40 friends, only while the screen is on screen, and a one-on-one chat only for that friend; a copy with no new
+  answer for 10 minutes isn't shown; the App Store app's code (commit `81b714a`) still hides anything older than an
+  hour (`tests/unit/online-client.test.mjs`). The one-time card shows once more after "Got it" on the first card
+  (`tests/unit/online-notice.test.mjs`). The Chat list's "● 3h": not for online friends or group rows, the row's
+  screen-reader words, the name giving way first, the 🎂 / "3h" / 📌 growing only a little; the chat's "🔥 12" never
+  cut (`tests/frontend/online.test.cjs`).
 - "I'm here" racing the switch going off never leaves a time behind (`tests/database/concurrency.mjs`).
 - "How long ago" comes from the server's clock; a banned account sees nobody; the hourly tidy-up keeps no time longer
   than 2 days (`tests/database/online.test.mjs`).

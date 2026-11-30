@@ -39,6 +39,17 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **"How long ago" for 2 days (30 Nov, owner: "it should show how long ago the user was on the app") – built,
+  reviewed and fixed, NOT committed or published; the migration `20270110000000_online_two_days.sql` is NOT live.**
+  Friends now see "Active 3h ago" / "Active 1d ago" (up to 2 days) in the chat, and a small grey dot + "5m" / "3h" /
+  "1d" next to the name in the Chat list. The Settings line and the one-time card now say it too, and the card shows
+  once more to people who already tapped "Got it" (owner can say no – see the open questions). Release order: (1) the
+  migration first (read-only preflight, then the owner taps Allow) – safe before the app update, because the App
+  Store app (`81b714a`, `d37fc11a`) still hides anything older than an hour (checked in the code and by a unit test
+  that runs that old file); (2) a `testing` update; (3) TESTING Step 81 checks 3, 8, 11–14 and 17–23; (4) `production`
+  only from a commit tried on `testing`. After Allow, `md5(prosrc)` of `public.friends_online` must be
+  `c028dda91ec0c3a357d98ac4ab118efe` (local build). Details: "How long ago, for 2 days" below.
+
 - **See who's online 🟢, Friends' birthdays 🎂 and Swipe to reply ↩ (29 Nov) – LIVE on the App Store (`production`) and
   on `testing`, both migrations LIVE.** Production (30 Nov, owner: "send it to the live app store"): update group
   `d37fc11a-08c1-4c12-bc2b-7c55f400db1f` (iOS `01a22a22-5373-7f1d-…`, Android `01a22a22-5373-7937-…`) from `ae286bf`
@@ -104,7 +115,8 @@ and the owner's standing preferences.
   the database, so 3 functions first landed with real characters instead of `\u` escapes (same behaviour, different
   text). They were re-created with the exact repo text by writing `@@BSU@@` and `replace(…, '@@BSU@@', chr(92) || 'u')`
   inside a DO block. Do the same (or check md5s against a local build) for any SQL with `\u` sent through those tools.
-- **Still NOT live:** `20261231000000_main_character.sql` (optional). Nothing on `production` changed: App Store users get nothing new
+- **Still NOT live:** `20261231000000_main_character.sql` (optional), and `20270110000000_online_two_days.sql` (30 Nov,
+  see the first bullet). Nothing on `production` changed: App Store users get nothing new
   until the owner says "push it to the App Store" (only from a commit tried on `testing`, never during review).
 - **Known limits while only `testing` has it:** an App Store user invited to a pull up by a TestFlight friend gets
   the notification but can't open or answer it; a poll shows to them as text ending in "Reopen or update Peekaboo to
@@ -112,6 +124,138 @@ and the owner's standing preferences.
 - **History note:** the hotfix commit `f2dc7fb` (the older `testing` update `01a216cf`) was never pushed and is gone;
   its changes are all on this branch (`5dd5b6f`, `add3160`, `e40284a`, `813a82b`), so nothing was lost.
 - **Owner to test next:** `docs/TESTING.md` Step 8 (comment count), Steps 76–79, and Step 77 checks 17–18 (map card, Who's invited).
+
+## How long ago, for 2 days (30 Nov, owner: "it should show how long ago the user was on the app") – NOT published, migration NOT live
+
+JS only (no new package, no native change), plus one small migration. The owner picked: up to 2 days, and also in the
+Chat list. Not committed, not on `testing` or `production` yet.
+
+- **What friends see:** "Online now" (green dot) as before, under 3 minutes. After that, in a one-on-one chat under
+  the name: **Active 5m ago** (under an hour), **Active 3h ago** (under a day), **Active 1d ago** (from 24 hours up to
+  47 hours), then nothing. In the **Chat list**, a friend who isn't online now but was on in the last 2 days gets a
+  small, quiet grey dot and **5m** / **3h** / **1d** right after the name (after the 🎂, before the 📌 and the muted
+  bell) – the grey dot is "the green dot, gone grey", so it doesn't read like the last message's time on the line
+  below. Screen readers hear whole words: "Active 5 minutes ago", "Active 3 hours ago", "Active 1 day ago" (with
+  "Pinned" / "Muted" as before), in the Chat list and in the chat. Online friends keep only the green dot. Group chat
+  rows and **My friends** don't change (dots only).
+- **Server (`supabase/migrations/20270110000000_online_two_days.sql`):** re-makes only `public.friends_online()`,
+  exactly as in `20270108000000_online.sql` except the window: `interval '47 hours'` (everything the hourly tidy-up
+  keeps) instead of `'60 minutes'`. Same name, same three columns, same rules, `security definer`, empty search path,
+  `stable`; app users only (`revoke … from public, anon, authenticated; grant … to authenticated`). No new table,
+  no new data, the tidy-up and cron job untouched. `begin`/`commit`, `lock_timeout 15s`, safe to run twice; it stops
+  with "Run 20270108000000_online.sql first" (changing nothing) on a database without See who's online. No `\u` in
+  it (the only non-ASCII is in comments), so the `@@BSU@@` trick isn't needed. `20270108000000_online.sql` is
+  unchanged. **Undoing the emergency off switch** (its three `revoke` lines): give them back with
+  `grant execute on function public.friends_online() to authenticated;`, the same for `public.i_am_here()` and
+  `public.my_show_online()` – don't run `20270108000000_online.sql` again for that, because it brings back the 1-hour
+  `friends_online()` (if someone does, run `20270110000000` again after it). To go back to 1 hour on purpose, run
+  part 4 of `20270108000000` again. (The new file's header says the same.)
+- **App (`src/lib/online.ts`):** `ACTIVE_FOR_MS` is now 47 hours (was 1 hour). `presenceFor` gives "Active 5m ago" /
+  "Active 3h ago" / "Active 1d ago", a new `ago` field ("5m" / "3h" / "1d", null while online) and a new `spoken`
+  field (the same in whole words, for screen readers). The words still count from the server's `seconds_ago`, so a
+  wrong phone clock is fine. The "counts up on screen" timer is one `setTimeout` for the next time any shown words
+  change (`nextChangeIn` / `nextRedrawIn`: the next minute for minutes, the next hour for hours, 47 hours for "1d"),
+  **never sooner than 30 seconds** (`SHORTEST_WAIT_MS`: with many friends each one's next minute falls on a different
+  second; now at most 2 redraws a minute, words at most 30 s late – the same as the App Store app) and at most 1 hour.
+  `useFriendsOnline(me, watch, { only, draw })`: `draw: false` stops the redraws while the screen isn't shown (the Chat
+  page behind the Camera), `only` makes a one-on-one chat redraw only for that friend. **A copy with no new answer
+  for 10 minutes isn't shown** (`KEEP_COPY_FOR_MS`; no signal, or coming back to the Chat page after a while) – the
+  friend may have been on since; the next answer brings it back. The 60-second asking is unchanged.
+  `src/components/home/ChatPage.tsx`: `ChatRowView` takes the whole `presence` (was `online: boolean`) and shows the
+  grey dot + label (`styles.agoBox` / `agoDot` (`textFaint`) / `ago` (`font.small` grey, 12 pt, bold); one piece that
+  never shrinks and that screen readers skip, since the row says it); the 🎂, the "3h" and the 📌 have
+  `maxFontSizeMultiplier` 1.4, so big text can't push the 📌 and bell off and the name keeps a few letters. The 1:1
+  chat header (`src/app/(app)/chat/[id].tsx`): next to "Online now" / "Active 3h ago" the streak is now just
+  "· 🔥 12" (screen readers: "12 dare streak"), its own Text that never shrinks, in a row that wraps – with big text
+  it moves to the line below instead of being cut. Before, a small phone showed "🔥 1…" for a streak of 12; keeping
+  the words and cutting them gave "🔥 3 d…" ("3 days"?), so the words "dare streak" now only show when there's no
+  presence line (as before). The "Active …" words carry `accessibilityLabel` = `spoken`.
+- **Old apps:** checked `git show 81b714a:src/lib/online.ts` (the App Store app, `d37fc11a`): `ACTIVE_FOR_MS = 60 *
+  60_000` and `presenceFor` returns null for anything an hour old or more, the Chat list and My friends only use
+  `.online`, and the chat header only shows a non-null presence. So with the new server it shows exactly what it
+  shows today – the migration can go first. A unit test loads that old file and feeds it a 47-hour answer. Side
+  effects on old apps after the migration: the answer is a little bigger (one row per friend seen in 2 days, every
+  minute while a screen is on), and its 30-second redraw runs whenever any friend was on in the last 2 days (before:
+  the last hour) – a tiny redraw of the Chat page, nothing visible. A new app on a server without the migration
+  shows "Active …" for the last hour only (with no new answer it may count on to "Active 1h ago" for at most 10
+  minutes – then the 10-minute rule hides it; while a screen asks every minute, at most a minute).
+- **Legal:** Privacy Policy effective date now **30 November 2026** (the file's rule: change it whenever what it says
+  changes). Section 2's "Online status" row: "… a green dot when you're on Peekaboo ("Online now"), and how long ago
+  you were on (like "Active 3h ago") for up to 2 days." Section 3: "For up to 2 days after you last had Peekaboo open,
+  they see how long ago you were on: like "Active 3h ago" in your chat with them, and a short "3h" next to your name
+  in their Chat list." Retention (2 days) unchanged. App Store checklist (date, the 5.1.1 line, Product Interaction:
+  same data type, no new App Privacy answer) and `legal/README.md` updated; synced to `src/lib/legalDocs.ts` and
+  `website/privacy.html` (upload the new `website/` with the next website update). Terms unchanged, `TERMS_VERSION`
+  stays. **The app's own words now say it too** (the policy promises "If we change how the app works, we update this
+  policy and tell you in the app"): Settings → "Friends see a green dot on your picture when you're on Peekaboo, and
+  how long ago you were on (up to 2 days). Turn it off and you won't see theirs either."; the one-time card → "Your
+  friends see a green dot on your picture while you have Peekaboo open, and how long ago you were on (like "Active 3h
+  ago") for up to 2 days. …". `src/lib/onlineNotice.ts` now remembers "Got it" under a new key
+  (`peekaboo-online-notice-2:<id>`), so the card shows **once more** to people who tapped "Got it" on the first card
+  (old key `peekaboo-online-notice:<id>`), with the title "🟢 New: friends can see how long ago you were on"; people
+  who never saw it get the first title. Switch off: never shown.
+- **Tests:** `tests/database/online.test.mjs` (20 pass: the 47-hour edge, `seconds_ago` at 3 h and 46 h, the same
+  function as before except the window – columns, grants, no anon, one copy – running twice, the stop on a database
+  without 20270108, every rule for a 30-hour-old time), `birthdays.test.mjs` (leaves the new file out with 20270108),
+  `tests/unit/online-client.test.mjs` (31 pass: every label edge, the spoken words, the redraw timer – at most 20
+  redraws in 10 minutes with 40 friends, every change at most 30¼ s late, `only` / `draw` – the 10-minute rule,
+  wrong clocks, the old App Store file), `tests/unit/online-notice.test.mjs` (new, 4: the first card, the card once
+  more after the first one's "Got it", nothing after the new one, switch off / server without it),
+  `tests/frontend/online.test.cjs` (28 pass: the Chat list's grey dot + label shown / not shown, its screen-reader
+  words, the 🎂 / "3h" / 📌 caps, the layout order and shrinking, group rows, drawing only while on screen, the
+  header's "Active 3h ago" / "Active 1d ago" and "· 🔥 12" never cut, the card's and Settings' new words),
+  `tests/unit/legal-docs.test.mjs`, `tests/integration/postgrest.mjs` (3 h and 46 h over real HTTP and through the
+  app's own file, now also its spoken words; 78 passed, 0 failed). The DB, unit and frontend tests fail on the old
+  code (checked by putting `'60 minutes'` back / the old files back – also for every review fix). Phone checks:
+  TESTING Step 81 checks 3, 8, 11–14 and 17–23. `npm test` and the concurrency run: see "Review round" below.
+  `tests/database/concurrency.mjs` (as the `claude` user), builder's runs: the online race passes every time, but
+  **"Plans: joins racing … never deadlock" failed in 3 of 4 runs with "deadlock detected"** (rounds 1 and 9 – both
+  the case where the poster deletes their account while guests join; 55 of 56 passed) and passed in the 4th, and in
+  1 run without the new file. In the review round's run it passed (56 of 56). The new file only changes a
+  function's text, nothing Plans touches, so this looks like an older, timing-dependent deadlock in Plans account
+  deletion (live since 28 Nov) – worth its own look.
+- **Before Allow (read-only preflight, done once on 30 Nov by the reviewer):** live `friends_online` md5 was
+  `15eec388dc04dab99f0717bda7e87088` (the 20270108 version), and
+  `md5(replace(prosrc, 'interval ''60 minutes''', 'interval ''47 hours'''))` on live gave
+  `c028dda91ec0c3a357d98ac4ab118efe` – the new file changes nothing else. Run that again right before Allow (live
+  may have moved).
+- **After the owner taps Allow:** (1) `md5(prosrc)` on live vs a local build (re-checked after the review fixes – the
+  only change to the SQL file was its header comment): `public.friends_online`
+  **c028dda91ec0c3a357d98ac4ab118efe** (was 15eec388dc04dab99f0717bda7e87088); the other five online functions
+  don't change (`private.shows_online` 7f7fa288…, `public.i_am_here` 0a20a5ed…, `public.my_show_online` 44aa6f0b…,
+  `public.set_show_online` 370598ff…, `private.online_tidy` 314f41bb…). (2) Only one `public.friends_online`, and its
+  `proacl` has `authenticated` (and `service_role`) but no `anon`. (3) `peekaboo-online-tidy` still `37 * * * *`.
+- **Review round (30 Nov, a code + database reviewer and a look reviewer with screenshots; all fixed except where
+  it says):**
+  - *Words in the app* (high): Settings and the one-time card only spoke of the green dot, though the switch now also
+    shares how long ago you were on → both say it now, and the card shows once more to people who saw the first one
+    (see Legal above; owner question (a)).
+  - *Too many redraws* (medium): with N friends active in the last hour the Chat page was drawn about N times a
+    minute (each friend's next minute at a different second), also behind the Camera → at most every 30 seconds,
+    not at all while the page isn't shown, and a one-on-one chat only for its friend.
+  - *Two times on one row* (medium): "Priya 5m" over "Received · 7m" read like two message times → a small grey dot
+    before it ("● 5m"; owner question (b)).
+  - *Streak cut to "🔥 1…"* (low): see the header above.
+  - *Big text* (low): the 🎂 and 📌 now grow at most 1.4× like the "3h"; at the biggest text on a 320-wide phone names
+    still drop to 1–5 letters (they did before this change too – everything else still fits).
+  - *Old copy* (low): with no signal (or back on the Chat page after a while) the times kept counting from an old
+    answer for up to 47 hours → not shown after 10 minutes without an answer.
+  - *Screen readers* (low): "Active 5m ago" could be read as "5 meters" → whole words everywhere.
+  - *Undoing the emergency off switch* (nit): the three `grant` lines (see Server above).
+  - Checks after the fixes: `npm test` 1518 (node) + 1645 (Vitest, 101 files) passed, 0 failed; typecheck and lint
+    clean; `tests/integration/postgrest.mjs` 78 passed, 0 failed; `tests/database/concurrency.mjs` 56 of 56
+    `qa_fixed` passed (the Plans deadlock check too, this time); md5 unchanged.
+  - Left as is: the small gap between a cut name's "…" and the "● 3h" in the web build (web only, mostly the
+    truncation's own space); the App Store app's 30-second redraw running more often after the migration (nothing
+    visible, the App Store app's own timer). New screenshots (light and dark, 320 and 390 wide, big and huge text)
+    were checked one by one on a contact sheet (a scratch file, sent with this round's report).
+- **Open questions for the owner (plain words):** (a) The "🟢 New" card now shows once more to people who already
+  tapped "Got it", to tell them friends can also see how long ago they were on (our privacy policy promises to tell
+  people in the app). OK, or would you rather not show it again? (b) In the Chat list the "3h" has a small grey dot in
+  front of it, so it doesn't look like the time of the last message. If you'd rather have it on the picture (like a
+  small "5m" bubble where the green dot sits), say so. (c) In a chat, next to "Active 3h ago" the dare streak now
+  shows as just "🔥 12" (the words "dare streak" didn't fit on smaller phones and got cut to things like "🔥 3 d…").
+  Without an "Active …" line it still says "🔥 12 dare streak". OK?
 
 ## Review fixes: online, birthdays and swipe (29 Nov, reviewers' findings) – on `testing`, migrations live (see status)
 

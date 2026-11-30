@@ -2,20 +2,24 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, renderScreen, act, unmount, host, outboxStore, textOf, readSource } = require('./harness.cjs');
 
-// See who's online 🟢 on the screens: the green dot in the Chat list and My friends, "Online now" / "Active 5m ago"
-// under the name in a one-on-one chat, the "Show when I'm online" switch in Settings, and the one "I'm here" timer
-// in the (app) layout. The words and the timers themselves are tested in tests/unit/online-client.test.mjs, and the
-// server's rules in tests/database/online.test.mjs.
+// See who's online 🟢 on the screens: the green dot in the Chat list and My friends, a small grey "5m" / "3h" / "1d"
+// next to the name in the Chat list (up to 2 days), "Online now" / "Active 5m ago" / "Active 3h ago" / "Active 1d
+// ago" under the name in a one-on-one chat, the "Show when I'm online" switch in Settings, and the one "I'm here"
+// timer in the (app) layout. The words and the timers themselves are tested in tests/unit/online-client.test.mjs,
+// and the server's rules in tests/database/online.test.mjs.
 
-const ONLINE = { online: true, label: 'Online now' };
-const AWAY = { online: false, label: 'Active 5m ago' };
+const ONLINE = { online: true, label: 'Online now', ago: null, spoken: 'Online now' };
+const AWAY = { online: false, label: 'Active 5m ago', ago: '5m', spoken: 'Active 5 minutes ago' };
+const HOURS = { online: false, label: 'Active 3h ago', ago: '3h', spoken: 'Active 3 hours ago' };
+const DAY = { online: false, label: 'Active 1d ago', ago: '1d', spoken: 'Active 1 day ago' };
 
-// A stand-in for src/lib/online.ts: `presence` is what useFriendsOnline gives back. `calls` records how screens use it.
+// A stand-in for src/lib/online.ts: `presence` is what useFriendsOnline gives back. `calls` records how screens use it
+// (`hook`: [me, watch]; `options`: what else the screen said – `only` this friend, `draw` while on screen).
 function onlineMock(presence = {}, { show = null, save } = {}) {
-  const calls = { hook: [], watched: [], stops: 0, pings: [], saves: [], refreshed: [] };
+  const calls = { hook: [], options: [], watched: [], stops: 0, pings: [], saves: [], refreshed: [] };
   return {
     calls,
-    useFriendsOnline: (me, watch = false) => { calls.hook.push([me, watch]); return new Map(Object.entries(presence)); },
+    useFriendsOnline: (me, watch = false, options = {}) => { calls.hook.push([me, watch]); calls.options.push(options); return new Map(Object.entries(presence)); },
     watchFriendsOnline: (me) => { calls.watched.push(me); return () => { calls.stops++; }; },
     refreshFriendsOnline: async (me, force) => { calls.refreshed.push([me, force]); },
     useOnlinePings: (me) => { calls.pings.push(me); },
@@ -101,11 +105,13 @@ function friendsScreen(online) {
 
 test('My friends: a green dot only on friends who are online now – never on "Active 5m ago", requests or strangers', async () => {
   // Eve and Fay are "online" here too, but only accepted friends may get a dot (the server only sends friends anyway).
-  const online = onlineMock({ bob: ONLINE, cara: AWAY, eve: ONLINE, fay: ONLINE });
+  // Dan was on 3 hours ago: My friends stays as it was (only the Chat list says how long ago).
+  const online = onlineMock({ bob: ONLINE, cara: AWAY, dan: HOURS, eve: ONLINE, fay: ONLINE });
   const tree = await renderScreen(friendsScreen(online));
   try {
     const rows = tree.root.findAllByType('PersonRow').map((row) => [row.props.person.id, row.props.online]);
     assert.deepEqual(rows, [['eve', false], ['cara', false], ['bob', true], ['dan', false], ['fay', false]]);
+    assert.ok(!textOf(tree.toJSON()).match(/\b(5m|3h)\b|Active/), 'no "how long ago" here');
     // It asks the server while the screen is open (from its focus effect), and only reads in the hook.
     assert.deepEqual(online.calls.watched, [ALICE]);
     assert.ok(online.calls.hook.every(([me, watch]) => me === ALICE && watch === false));
@@ -124,9 +130,12 @@ test('My friends: before the server has it, no row gets a dot', async () => {
 // ---------------------------------------------------------------------------
 // The Chat list
 // ---------------------------------------------------------------------------
-function chatPage(online, { focused = true } = {}) {
+// Light and Dark have their own textMuted; the stand-in theme gives it a name so the test can see it is used.
+const THEME = { colors: { textMuted: 'MUTED', textFaint: 'FAINT' }, font: { body: { fontSize: 16 }, small: { fontSize: 13, fontWeight: '500', color: 'MUTED' }, label: {} }, radius: {}, space: {} };
+function chatPage(online, { focused = true, groups = [] } = {}) {
   const noop = () => {};
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
+    '@/theme': THEME,
     'expo-router': { router: { push() {} }, useIsFocused: () => focused },
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
@@ -135,7 +144,7 @@ function chatPage(online, { focused = true } = {}) {
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
     '@/lib/groupChat': { fetchGroupChats: async () => new Map(), subscribeToGroupChat: () => noop },
-    '@/lib/groups': { fetchGroups: async () => [] },
+    '@/lib/groups': { fetchGroups: async () => groups, counting: (g) => g.members, stillToPost: () => [] },
     '@/lib/invite': { inviteFriends: noop }, '@/lib/time': { timeAgo: () => 'now' },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ confirmBlock: noop }) },
     '@/lib/online': online,
@@ -147,9 +156,16 @@ function chatPage(online, { focused = true } = {}) {
   };
 }
 // Each chat row (the Pressable that opens a chat) and whether its picture has the dot.
+// `ago`: the small grey "5m" / "3h" / "1d" bits of text in the row.
 const chatRows = (tree) => tree.root.findAllByType('Pressable')
   .filter((node) => node.props.accessibilityHint === 'Hold for options')
-  .map((row) => ({ name: textOf(row.findAllByType('Text')[0]), dot: row.findAllByType('OnlineDot').length, label: row.props.accessibilityLabel }));
+  .map((row) => ({
+    name: textOf(row.findAllByType('Text')[0]),
+    dot: row.findAllByType('OnlineDot').length,
+    label: row.props.accessibilityLabel,
+    ago: row.findAllByType('Text').filter((text) => /^\d+[mhd]$/.test(textOf(text))).map(textOf),
+    node: row,
+  }));
 
 test('Chat list: a green dot on the picture of a friend who is online now, and the row says so to screen readers', async () => {
   const online = onlineMock({ bob: ONLINE, cara: AWAY });
@@ -161,10 +177,96 @@ test('Chat list: a green dot on the picture of a friend who is online now, and t
     const dan = rows.find((row) => row.name === 'Dan');
     assert.deepEqual([bob.dot, cara.dot, dan.dot], [1, 0, 0], 'only "Online now" gets the dot (the list stays clean)');
     assert.match(bob.label, /^Bob\. Online now\. /);
-    assert.equal(cara.label, undefined, 'the other rows read their words as before');
+    assert.deepEqual(bob.ago, [], 'online now: the dot, no "how long ago"');
+    assert.match(cara.label, /^Cara\. Active 5 minutes ago\. /);
+    assert.equal(dan.label, undefined, 'the other rows read their words as before');
     assert.equal(tree.root.findByType('OnlineDot').props.size, 52);
     // It asks while the Chat page is the one on screen.
     assert.deepEqual(online.calls.hook.at(-1), [ALICE, true]);
+  } finally { await unmount(tree); }
+});
+
+test('Chat list: a small grey "5m", "3h" or "1d" next to the name of a friend who was on in the last 2 days', async () => {
+  for (const [presence, ago, said] of [[AWAY, '5m', 'Active 5 minutes ago'], [HOURS, '3h', 'Active 3 hours ago'], [DAY, '1d', 'Active 1 day ago']]) {
+    const screen = chatPage(onlineMock({ bob: ONLINE, cara: presence }))(true);
+    const tree = await renderScreen(screen);
+    try {
+      const rows = chatRows(tree);
+      const bob = rows.find((row) => row.name === 'Bob');
+      const cara = rows.find((row) => row.name === 'Cara');
+      const dan = rows.find((row) => row.name === 'Dan');
+      assert.deepEqual([bob.ago, cara.ago, dan.ago], [[], [ago], []], ago);
+      assert.equal(cara.dot, 0);
+      // Screen readers hear the whole words ("Active 3 hours ago"), never "3h" (or "5m", which can be read as meters).
+      assert.match(cara.label, new RegExp(`^Cara\\. ${said}\\. `));
+      assert.ok(!cara.label.includes(ago));
+      // Quiet: the small grey words of the theme (Light and Dark each have their own), and it never wraps.
+      const styles = screen.getBinding('styles');
+      const label = cara.node.findAllByType('Text').find((text) => textOf(text) === ago);
+      assert.equal(label.props.style, styles.ago);
+      assert.equal(styles.ago.color, 'MUTED');
+      assert.ok(styles.ago.fontSize <= 13, 'no bigger than the line under the name');
+      assert.equal(label.props.numberOfLines, 1);
+      // A small grey dot before it (the green dot, gone grey), so it doesn't read like the last message's time on the
+      // line below ("Opened · 3h"). The dot and the "3h" are one piece, which screen readers skip (the row says it).
+      const box = cara.node.findAll((node) => node.type === 'View' && node.props.style === styles.agoBox)[0];
+      assert.ok(box, 'the dot and the "3h" are one piece');
+      assert.equal(textOf(box), ago);
+      const dot = box.findAll((node) => node.type === 'View' && node.props.style === styles.agoDot)[0];
+      assert.ok(dot, 'the small grey dot');
+      assert.equal(dot.props.style, styles.agoDot);
+      assert.equal(styles.agoDot.backgroundColor, 'FAINT');
+      assert.ok(styles.agoDot.width <= 8 && styles.agoDot.width === styles.agoDot.height, 'a small round dot');
+      assert.equal(box.props.accessibilityElementsHidden, true);
+      assert.equal(box.props.importantForAccessibility, 'no-hide-descendants');
+    } finally { await unmount(tree); }
+  }
+});
+
+test('Chat list: at 320 wide or with big text the name gives way ("…"); the "3h" never shrinks and grows only a little', async () => {
+  const online = onlineMock({ cara: HOURS });
+  const screen = chatPage(online)(true);
+  screen.modules['@/lib/chatPins'].useChatPins = () => ({ pins: ['friend:cara'], plus: true, toggle: async () => 'ok' });
+  screen.modules['@/lib/friendSettings'].fetchFriendSettings = async () => new Map([['cara', { mute_messages: true }]]);
+  screen.modules['@/lib/birthdays'].useFriendsBirthdays = () => new Set(['cara']);
+  const tree = await renderScreen(screen);
+  await act(async () => {});
+  try {
+    const styles = screen.getBinding('styles');
+    const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+    const cara = chatRows(tree).find((row) => row.name === 'Cara');
+    // The name's line, left to right: the name, 🎂, "● 3h", 📌, the muted bell.
+    const nameLine = cara.node.findAll((node) => node.type === 'View' && node.props.style === styles.nameRow)[0];
+    const parts = nameLine.children.map((child) => (child.props.name ? `icon:${child.props.name}` : textOf(child)));
+    assert.deepEqual(parts, ['Cara', '🎂', '3h', '📌', 'icon:notifications-off']);
+    const [name, cake, agoBox, pin] = nameLine.children;
+    assert.equal(name.props.numberOfLines, 1);
+    assert.equal(flat(name.props.style).flexShrink, 1, 'the name ends in "…"');
+    assert.equal(flat(agoBox.props.style).flexShrink, 0, 'the "● 3h" is never cut');
+    const ago = agoBox.findAllByType('Text')[0];
+    assert.equal(ago.props.numberOfLines, 1);
+    // The "3h", the 🎂 and the 📌 grow only a little with big text, so the name gives way first and the 📌 and the
+    // bell are never pushed off the row.
+    for (const [what, node] of [['3h', ago], ['🎂', cake], ['📌', pin]]) {
+      const most = node.props.maxFontSizeMultiplier;
+      assert.ok(most >= 1.2 && most <= 1.5, `${what}: ${most}`);
+    }
+    assert.equal(name.props.maxFontSizeMultiplier, undefined, 'the name grows with the phone (and gives way)');
+    // The row still says everything to screen readers.
+    assert.match(cara.label, /^Cara\. Active 3 hours ago\. Birthday today\. Pinned\. Muted\. /);
+  } finally { await unmount(tree); }
+});
+
+test('Chat list: group chat rows show nothing of it, even with a friend in the group who was on 3 hours ago', async () => {
+  const groups = [{ id: 'g1', name: 'Gang', members: [{ userId: 'cara', profile: person('cara') }] }];
+  const tree = await renderScreen(chatPage(onlineMock({ bob: ONLINE, cara: HOURS }), { groups })(true));
+  await act(async () => {});
+  try {
+    const group = chatRows(tree).find((row) => row.name.startsWith('Gang'));
+    assert.ok(group, 'the group row is there');
+    assert.deepEqual(group.ago, []);
+    assert.equal(group.dot, 0);
+    assert.doesNotMatch(group.label ?? '', /Active|Online/);
   } finally { await unmount(tree); }
 });
 
@@ -193,13 +295,26 @@ test('Chat list: pulling down asks who is online again straight away', async () 
   } finally { await unmount(tree); }
 });
 
-test('Chat list: it only asks the server while the Chat page is on screen and Home is the screen in front', async () => {
+test('Chat list: it only asks the server – and draws the times again as they count up – while the Chat page is on screen and Home is the screen in front', async () => {
   const hidden = onlineMock();
   let tree = await renderScreen(chatPage(hidden)(false));
-  try { assert.ok(hidden.calls.hook.every(([, watch]) => watch === false), 'another page of Home is showing'); } finally { await unmount(tree); }
+  try {
+    assert.ok(hidden.calls.hook.every(([, watch]) => watch === false), 'another page of Home is showing');
+    assert.ok(hidden.calls.options.every((options) => options.draw === false), 'not drawn again behind the Camera');
+  } finally { await unmount(tree); }
   const covered = onlineMock();
   tree = await renderScreen(chatPage(covered, { focused: false })(true));
-  try { assert.ok(covered.calls.hook.every(([, watch]) => watch === false), 'a chat or Settings is open on top'); } finally { await unmount(tree); }
+  try {
+    assert.ok(covered.calls.hook.every(([, watch]) => watch === false), 'a chat or Settings is open on top');
+    assert.ok(covered.calls.options.every((options) => options.draw === false));
+  } finally { await unmount(tree); }
+  const shown = onlineMock();
+  tree = await renderScreen(chatPage(shown)(true));
+  try {
+    assert.deepEqual(shown.calls.hook.at(-1), [ALICE, true]);
+    assert.equal(shown.calls.options.at(-1).draw, true);
+    assert.equal(shown.calls.options.at(-1).only, undefined, 'the whole list');
+  } finally { await unmount(tree); }
 });
 
 // ---------------------------------------------------------------------------
@@ -253,16 +368,31 @@ test('Chat: "Online now" under the name of a friend who has Peekaboo open, in gr
     assert.equal(headerText(tree), 'BobOnline now');
     const styles = screen.getBinding('styles');
     const word = headerParts(tree).find(([text]) => text === 'Online now');
-    assert.equal(word[1], styles.headerOnline);
-    // Asked while this chat is on screen, between friends.
+    assert.ok([word[1]].flat().includes(styles.headerOnline));
+    // Asked while this chat is on screen, between friends; only Bob's words draw the chat again.
     assert.deepEqual(online.calls.hook.at(-1), [ALICE, true]);
+    assert.deepEqual({ ...online.calls.options.at(-1) }, { only: 'bob', draw: true });
   } finally { await unmount(tree); }
 });
 
-test('Chat: "Active 5m ago" when they were on in the last hour, and nothing after that', async () => {
-  let tree = await renderScreen(chatScreen(onlineMock({ bob: AWAY })));
+test('Chat: "Active 5m ago", "Active 3h ago" or "Active 1d ago" (grey) when they were on in the last 2 days, and nothing after that', async () => {
+  for (const [presence, words, said] of [[AWAY, 'Active 5m ago', 'Active 5 minutes ago'], [HOURS, 'Active 3h ago', 'Active 3 hours ago'], [DAY, 'Active 1d ago', 'Active 1 day ago']]) {
+    const screen = chatScreen(onlineMock({ bob: presence }));
+    const tree = await renderScreen(screen);
+    await act(async () => {});
+    try {
+      assert.equal(headerText(tree), `Bob${words}`);
+      const word = headerParts(tree).find(([text]) => text === words);
+      assert.ok([word[1]].flat().includes(screen.getBinding('styles').headerActive), 'grey, not green');
+      // Screen readers hear whole words.
+      const text = tree.root.findByType('ScreenHeader').findAllByType('Text').find((node) => textOf(node) === words);
+      assert.equal(text.props.accessibilityLabel, said);
+    } finally { await unmount(tree); }
+  }
+  // With the dare streak on the same line.
+  let tree = await renderScreen(chatScreen(onlineMock({ bob: DAY }), { streak: 3 }));
   await act(async () => {});
-  try { assert.equal(headerText(tree), 'BobActive 5m ago'); } finally { await unmount(tree); }
+  try { assert.equal(headerText(tree), 'BobActive 1d ago· 🔥 3', 'just "· 🔥 3" next to it'); } finally { await unmount(tree); }
   tree = await renderScreen(chatScreen(onlineMock({})));
   await act(async () => {});
   try { assert.equal(headerText(tree), 'Bob', 'nothing under the name'); } finally { await unmount(tree); }
@@ -271,7 +401,7 @@ test('Chat: "Active 5m ago" when they were on in the last hour, and nothing afte
 test('Chat: the dare streak shares the line, and "typing…" still wins', async () => {
   let tree = await renderScreen(chatScreen(onlineMock({ bob: ONLINE }), { streak: 3 }));
   await act(async () => {});
-  try { assert.equal(headerText(tree), 'BobOnline now · 🔥 3 dare streak'); } finally { await unmount(tree); }
+  try { assert.equal(headerText(tree), 'BobOnline now· 🔥 3'); } finally { await unmount(tree); }
   tree = await renderScreen(chatScreen(onlineMock({ bob: ONLINE }), { streak: 3, typing: true }));
   await act(async () => {});
   try { assert.equal(headerText(tree), 'Bobtyping…'); } finally { await unmount(tree); }
@@ -280,29 +410,52 @@ test('Chat: the dare streak shares the line, and "typing…" still wins', async 
   try { assert.equal(headerText(tree), 'Bob🔥 3 dare streak', 'as before'); } finally { await unmount(tree); }
 });
 
-test('Chat: on a small phone a long name or "Active 5m ago · 🔥 3 dare streak" ends in "…" – never under the ••• button', async () => {
-  const screen = chatScreen(onlineMock({ bob: AWAY }), { streak: 3 });
+test('Chat: on a small phone a long name or "Active 23h ago · 🔥 12" ends in "…" – never under the ••• button, and the streak\'s number is never cut', async () => {
+  const screen = chatScreen(onlineMock({ bob: AWAY }), { streak: 12 });
   const tree = await renderScreen(screen);
   await act(async () => {});
   try {
     const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+    const styles = screen.getBinding('styles');
     const header = tree.root.findByType('ScreenHeader');
     // The picture + words: never wider than the middle of the top bar, and it can get narrower.
     const title = header.findAllByType('Pressable')[0];
     assert.equal(flat(title.props.style).maxWidth, '100%');
     assert.equal(flat(title.props.style).flexShrink, 1);
     // The name and the status line next to the picture can get narrower too (so the words are cut with "…")…
-    const words = title.findAll((node) => node.type === 'View' && textOf(node) === 'BobActive 5m ago · 🔥 3 dare streak')[0];
+    const words = title.findAll((node) => node.type === 'View' && textOf(node) === 'BobActive 5m ago· 🔥 12')[0];
     assert.ok(words);
     assert.equal(flat(words.props.style).flexShrink, 1);
     assert.equal(flat(words.props.style).minWidth, 0);
-    // …and in the name's line, the name gives way (the 🎂 after it stays), and the status line is one line.
+    // …and in the name's line, the name gives way (the 🎂 after it stays).
     const name = header.findAllByType('Text').find((text) => text.props.numberOfLines === 1 && textOf(text) === 'Bob');
     assert.equal(flat(name.props.style).flexShrink, 1);
-    const status = header.findAllByType('Text').find((text) => text.props.numberOfLines === 1 && textOf(text) === 'Active 5m ago · 🔥 3 dare streak');
-    assert.ok(status);
+    // The status line: "· 🔥 12" never shrinks, so a cut can't make it look like "🔥 1" – when it doesn't fit (big text
+    // on a small phone) it moves to the next line, and only "Active 5m ago" on its own can end in "…". There are no
+    // words after it that a cut could turn into "🔥 12 d…" ("12 days"?).
+    const line = header.findAll((node) => node.type === 'View' && node.props.style === styles.headerStatus)[0];
+    assert.ok(line, 'the status line');
+    assert.equal(flat(line.props.style).flexDirection, 'row');
+    assert.equal(flat(line.props.style).flexWrap, 'wrap');
+    assert.equal(flat(line.props.style).minWidth, 0);
+    const [presence, number] = line.children;
+    assert.deepEqual(line.children.map(textOf), ['Active 5m ago', '· 🔥 12']);
+    assert.equal(flat(presence.props.style).flexShrink, 1);
+    assert.equal(flat(presence.props.style).minWidth, 0);
+    assert.equal(flat(number.props.style).flexShrink, 0, 'the number is never cut');
+    for (const text of [presence, number]) assert.equal(text.props.numberOfLines, 1);
+    // Screen readers hear what the 🔥 means.
+    assert.equal(number.props.accessibilityLabel, '12 dare streak');
+    // The cut "…" of "Active 5m ago" is grey like its words (not the streak's orange).
+    assert.equal(flat(presence.props.style).color, flat(styles.headerActive).color);
   } finally { await unmount(tree); }
-  // The streak on its own is cut with "…" too.
+  // Without a streak, just the words.
+  const plain = await renderScreen(chatScreen(onlineMock({ bob: HOURS })));
+  await act(async () => {});
+  try {
+    assert.equal(headerText(plain), 'BobActive 3h ago');
+  } finally { await unmount(plain); }
+  // The streak on its own still says "dare streak" (and is cut with "…" too, as before).
   const alone = await renderScreen(chatScreen(onlineMock({}), { streak: 12 }));
   await act(async () => {});
   try {
@@ -354,7 +507,8 @@ function settingsScreen(online) {
 }
 const TITLE = "Show when I'm online";
 // "on your picture": the online dot is the small dot on a friend's picture – not the 🟢 in "🟢 Down now · 45m left".
-const HELP = "Friends see a green dot on your picture when you're on Peekaboo. Turn it off and you won't see theirs either.";
+// Since 30 Nov it also says friends see how long ago you were on (the Privacy Policy promises to tell you in the app).
+const HELP = "Friends see a green dot on your picture when you're on Peekaboo, and how long ago you were on (up to 2 days). Turn it off and you won't see theirs either.";
 // The switch in the row with that title (the nearest switch above the title in the screen's tree).
 const onlineSwitch = (tree) => {
   let node = tree.root.findAllByType('Text').find((text) => textOf(text) === TITLE);
@@ -467,7 +621,7 @@ test('The (app) layout starts the one "I\'m here" timer for the logged-in accoun
 // ---------------------------------------------------------------------------
 // The one-time card: "🟢 New: friends can see when you're on Peekaboo"
 // ---------------------------------------------------------------------------
-function noticeCard({ needed = true, save } = {}) {
+function noticeCard({ needed = 'first', save } = {}) {
   const toasts = [];
   const marked = [];
   const asked = [];
@@ -484,6 +638,9 @@ function noticeCard({ needed = true, save } = {}) {
   return { screen, toasts, marked, asked, saves, showing, setProps: (next) => { props = { ...props, ...next }; } };
 }
 const NOTICE = "🟢 New: friends can see when you're on Peekaboo";
+// For someone who tapped "Got it" on the first card (29 Nov, only the green dot): once more, about what's new.
+const NOTICE_AGAIN = '🟢 New: friends can see how long ago you were on';
+const NOTICE_WORDS = 'Your friends see a green dot on your picture while you have Peekaboo open, and how long ago you were on (like "Active 3h ago") for up to 2 days.';
 
 test('Notice card: once the server has it and your switch is on, it says so once, with "Got it" and "Turn it off"', async () => {
   const card = noticeCard();
@@ -492,7 +649,7 @@ test('Notice card: once the server has it and your switch is on, it says so once
   try {
     const text = textOf(tree.toJSON());
     assert.ok(text.startsWith(NOTICE), text);
-    assert.ok(text.includes('Your friends see a green dot on your picture while you have Peekaboo open.'));
+    assert.ok(text.includes(NOTICE_WORDS), text);
     assert.ok(text.includes("Settings → Privacy & safety – then you won't see theirs either."));
     assert.deepEqual(card.asked, [ALICE]);
     assert.equal(card.showing.at(-1), true, 'the Chat page knows (it keeps the birthday card for later)');
@@ -526,8 +683,22 @@ test('Notice card: "Turn it off" turns the switch off for this account, says so,
   } finally { await unmount(again); }
 });
 
+test('Notice card: someone who saw the first card (only the green dot) sees it once more, about "how long ago"', async () => {
+  const card = noticeCard({ needed: 'again' });
+  const tree = await renderScreen(card.screen);
+  await act(async () => {});
+  try {
+    const text = textOf(tree.toJSON());
+    assert.ok(text.startsWith(NOTICE_AGAIN), text);
+    assert.ok(text.includes(NOTICE_WORDS), text);
+    await act(() => tree.root.findAllByType('Button').find((b) => b.props.title === 'Got it').props.onPress());
+    assert.equal(tree.toJSON(), null);
+    assert.deepEqual(card.marked, [ALICE]);
+  } finally { await unmount(tree); }
+});
+
 test('Notice card: nothing when there is nothing to tell, and it only asks while the Chat page is on screen', async () => {
-  const none = noticeCard({ needed: false });
+  const none = noticeCard({ needed: null });
   let tree = await renderScreen(none.screen);
   await act(async () => {});
   try { assert.equal(tree.toJSON(), null); } finally { await unmount(tree); }
