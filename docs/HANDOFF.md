@@ -39,6 +39,31 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **Supabase free plan: Cached Egress was at 110% on 30 Nov (5.5 of 5 GB, cycle 7 Nov – 7 Dec; the organisation is
+  billed through Vercel). The owner saw it on the usage page and asked what did it.** Found in the edge logs: about
+  92% of the bytes were videos – in 24 hours two feed videos (15.5 MB and 12.5 MB `.mov`, picked from Photos, posted
+  the evening before) were asked for 741 times. Why: `VideoClip` gave every feed card's player its link as soon as
+  the card was drawn, so every video near the screen started downloading on every visit, played or not; nothing was
+  kept on the phone; and a video picked from Photos went up at full size. (The logs' sizes are what was offered, not
+  what was sent, so they add up to more than the dashboard – the ranking is right, the GB are not.)
+  **Fix, LIVE on `production` since 30 Nov: update group `04dcde55-a25c-451b-a2ae-3d2bfce3a6c2`** (iOS
+  `01a22de9-5f55-7df6-b04b-f0bcbf613657`, Android `01a22de9-5f55-70bf-9d67-7951e04cc833`) from commit `e8dde40`
+  (= `3f9ac06` + this fix; NOT on GitHub as that commit – the same change is on this branch). **It is NOT on
+  `testing` yet** (the owner asked for live only): the next `testing` update from this branch brings it.
+  - `VideoClip` props `keepAs` (the storage path) and `fetchOnlyWhilePlaying`. In the Home feed a video is only
+    given to the player while it is the post playing (the still picture shows until then). A post or story video
+    watched for 2 s is downloaded once into the phone's cache folder (`src/lib/videoKeep.ts`: by path, 300 MB at
+    most, oldest out first) and plays from there afterwards. View-once videos (peeks, snaps) never get `keepAs`.
+    **Stories must NOT get `fetchOnlyWhilePlaying`:** that screen waits for the video to load before it plays it
+    (`running` needs `loadedId`), so it would wait forever – there is a test for it.
+  - `CameraPage.pickFromGallery`: `videoExportPreset: H264_960x540` (an iPhone shrinks a picked video before it is
+    sent; Android has no such option). The real size it gives was not measured.
+  - Told the owner: watching can never cost nothing (each phone must receive a video once); Pro is about $25 a month
+    (their call – "no paid service without asking"); moving videos to a store with free downloads is a bigger job.
+  - Still open: photos are fetched more often than expected (about 8% of the bytes) – not looked into. Old big
+    videos stay big. Watch the usage page after 7 Dec; a second overage gets no grace period (Supabase's FAQ).
+  - Not tried on a phone before publishing. If a feed video shows its still picture and never plays, look at the
+    two `player.play()` effects in `VideoClip.tsx` first.
 - **The friend map is ONE 3D map on iPhone now (30 Nov, the owner: "I want a full 3D map that zooms in and out, full
   Earth… remove the flat map entirely… less UI", with two pictures of another app's map).** Asked which engine;
   the owner picked **"Apple's own globe"** (free, no new build) over Mapbox (paid past a free allowance, new native
