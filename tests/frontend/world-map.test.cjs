@@ -21,7 +21,7 @@ const checkIn = (changes = {}) => ({
 // ---------------------------------------------------------------------------
 // The friend map
 // ---------------------------------------------------------------------------
-function mapScreen({ sharing = true, spots = [], os = 'ios', checkIns = null, settings = null, introSeen = true, neverAsked = false, title = 'Milton', here = null, globe = false, down = [] } = {}) {
+function mapScreen({ sharing = true, spots = [], os = 'ios', checkIns = null, settings = null, introSeen = true, neverAsked = false, title = 'Milton', here = null, globe = false, down = [], insets = null } = {}) {
   const calls = { camera: [], region: [], fits: [], pushed: [], toasts: [], seen: [], stopped: [], shared: [] };
   class MapView extends React.Component {
     fitToCoordinates(...args) { calls.fits.push(args); }
@@ -51,6 +51,7 @@ function mapScreen({ sharing = true, spots = [], os = 'ios', checkIns = null, se
     '@/lib/supabase': { supabase: { channel() { return { on() { return this; }, subscribe() { return this; } }; }, removeChannel() {} } },
     '@/lib/time': { timeAgo: () => '2m' },
     // 🌍 The drawn globe: only in the tests that ask for it (a stand-in that shows what it was given).
+    ...(insets ? { 'react-native-safe-area-context': { useSafeAreaInsets: () => insets } } : {}),
     ...(globe ? { '@/components/globe/GlobeViewSafe': { GLOBE_AVAILABLE: true, Globe: host('Globe') } } : {}),
     ...(down.length ? { '@/lib/downNow': { useDownNow: () => ({ available: true, mine: null, friends: new Map(down.map(id => [id, '2026-11-30T12:00:00Z'])) }), listenForDownNow: () => () => {}, downLabel: () => 'down' } } : {}),
   });
@@ -91,23 +92,38 @@ test('on an iPhone the map is always Apple\'s 3D globe map (never the flat one);
   } finally { await unmount(tree); }
 });
 
-test('Apple\'s logo and its Legal link sit just above the card (never half hidden behind it), and move when the card changes size', async () => {
-  const { screen } = mapScreen({ spots: [spot('alice')], checkIns: [checkIn()] });
-  const tree = await render(screen);
+test('Apple\'s logo and its Legal link are out of the way: in the strip under the card by the home line; with no home line, just above the card', async () => {
+  // A phone with a home line (34 points under the card).
+  const tall = mapScreen({ spots: [spot('alice')], checkIns: [checkIn()], insets: { top: 47, bottom: 34, left: 0, right: 0 } });
+  let tree = await render(tall.screen);
   try {
     const map = () => tree.root.findByType('MapView');
     const card = () => tree.root.findAll(node => typeof node.props.onLayout === 'function' && node.props.pointerEvents === 'box-none')[0];
-    // Before the card is measured: clear of the phone's home bar at least.
+    await act(() => card().props.onLayout({ nativeEvent: { layout: { height: 300 } } }));
+    const logo = map().props.appleLogoInsets;
+    const legal = map().props.legalLabelInsets;
+    // Both inside the 34-point strip (the logo is about 18 tall), one in each corner.
+    assert.ok(logo.bottom >= 4 && logo.bottom + 18 <= 34, `logo ${logo.bottom} points up`);
+    assert.equal(legal.bottom, logo.bottom);
+    assert.ok(logo.right > 0 && !logo.left, 'the logo on the right');
+    assert.ok(legal.left > 0 && !legal.right, 'the Legal link on the left');
+    // They stay there whatever the card does.
+    await act(() => card().props.onLayout({ nativeEvent: { layout: { height: 130 } } }));
+    assert.deepEqual(plain(map().props.appleLogoInsets), plain(logo));
+  } finally { await unmount(tree); }
+  // A phone with no home line: nothing under the card, so just above it on the right, moving with it.
+  const small = mapScreen({ spots: [spot('alice')], checkIns: [checkIn()] });
+  tree = await render(small.screen);
+  try {
+    const map = () => tree.root.findByType('MapView');
+    const card = () => tree.root.findAll(node => typeof node.props.onLayout === 'function' && node.props.pointerEvents === 'box-none')[0];
     assert.ok(map().props.appleLogoInsets.bottom >= 8);
-    // The bottom area is 300 points tall (the Check-ins row on top of the card): the logo is on that row, on the right.
     await act(() => card().props.onLayout({ nativeEvent: { layout: { height: 300 } } }));
     const logo = map().props.appleLogoInsets;
     const legal = map().props.legalLabelInsets;
     assert.ok(logo.bottom > 200 && logo.bottom < 300, `logo ${logo.bottom} points up`);
-    assert.ok(logo.right > 0, 'on the right');
     assert.equal(legal.bottom, logo.bottom);
     assert.ok(legal.right > logo.right + 40, 'the Legal link sits to the left of the logo, not on it');
-    // The card folds down to a slim bar: the logo comes down with it.
     await act(() => card().props.onLayout({ nativeEvent: { layout: { height: 130 } } }));
     assert.ok(map().props.appleLogoInsets.bottom < 130 && map().props.appleLogoInsets.bottom > 60);
   } finally { await unmount(tree); }

@@ -83,6 +83,9 @@ const CHIP_ROW = 48;
 // Apple's logo: this far in from the right edge, and about this wide (its "Legal" link sits to the left of it).
 const APPLE_LOGO_SIDE = 16;
 const APPLE_LOGO_ROOM = 56;
+// The logo is about this tall. The strip under the card (the phone's home-line area) fits it from this height.
+const APPLE_LOGO_TALL = 18;
+const HOME_STRIP = 28;
 // 🌍 flies this high: the whole Earth on screen.
 const GLOBE_HEIGHT_M = 22_000_000;
 // Our own drawn globe (components/globe) is switched off (GlobeViewSafe.tsx) since the owner picked Apple's. The code
@@ -495,9 +498,12 @@ export default function FriendMap() {
   const foldedStatus = foldedParts.map((part) => part.replace(/ /g, '\u00a0')).join(' · ');
 
   // Apple's own map must show Apple's logo and its "Legal" link (Apple's rule – they can't be taken off). By
-  // themselves they sit in the bottom corners, half hidden behind the card. So they are placed just above the card,
-  // on the right (next to the Check-ins button's row), and move with the card when it folds or opens.
-  const aboveCard = Math.max(insets.bottom + 8, cardHeight - (checkIns.available ? CHIP_ROW : 0) - 8);
+  // themselves they sit in the bottom corners, half hidden behind the card. The owner: "put it somewhere out of the
+  // way". So they go in the thin strip under the card, beside the phone's home line: the Legal link on the left, the
+  // logo on the right – off the map and clear of every button. A phone with no home line has no such strip: there
+  // they sit just above the card on the right, and move with it when it folds or opens.
+  const stripUnderCard = insets.bottom >= HOME_STRIP;
+  const logoBottom = stripUnderCard ? Math.round((insets.bottom - APPLE_LOGO_TALL) / 2) : Math.max(8, cardHeight - (checkIns.available ? CHIP_ROW : 0) - 8);
 
   return (
     <View style={styles.fill}>
@@ -506,8 +512,12 @@ export default function FriendMap() {
         style={StyleSheet.absoluteFill}
         initialRegion={WHOLE_WORLD}
         mapType={APPLE_GLOBE ? 'hybridFlyover' : 'standard'}
-        appleLogoInsets={{ top: 0, left: 0, right: APPLE_LOGO_SIDE, bottom: aboveCard }}
-        legalLabelInsets={{ top: 0, left: 0, right: APPLE_LOGO_SIDE + APPLE_LOGO_ROOM, bottom: aboveCard }}
+        appleLogoInsets={{ top: 0, left: 0, right: APPLE_LOGO_SIDE, bottom: logoBottom }}
+        legalLabelInsets={
+          stripUnderCard
+            ? { top: 0, right: 0, left: APPLE_LOGO_SIDE, bottom: logoBottom }
+            : { top: 0, left: 0, right: APPLE_LOGO_SIDE + APPLE_LOGO_ROOM, bottom: logoBottom }
+        }
         userInterfaceStyle="dark"
         toolbarEnabled={false}
         onRegionChangeComplete={mapMoved}
