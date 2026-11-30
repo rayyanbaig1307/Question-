@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { DownNowRow } from '@/components/DownNow';
+import { GLOBE_AVAILABLE, Globe, type GlobePerson, type GlobeSpot } from '@/components/globe/GlobeViewSafe';
 import { IconButton } from '@/components/IconButton';
 import { LocationIntro } from '@/components/map/LocationIntro';
 import { useOverlays } from '@/components/Overlays';
@@ -37,7 +38,7 @@ import { fetchMapLocations, setLocationSharing, type FriendLocation } from '@/li
 import { mapIntroSeen, markMapIntroSeen } from '@/lib/locationIntro';
 import { useMapTitle } from '@/lib/mapTitle';
 import { locationNeverAsked, useLocationSettings, whereAmI } from '@/lib/worldMap';
-import { spotWords } from '@/lib/placeNames';
+import { EARTH, spotWords } from '@/lib/placeNames';
 import { usePlans } from '@/lib/plans';
 import { PULL_UP_MAX_FRIENDS, usePullUps } from '@/lib/pullUp';
 import { supabase } from '@/lib/supabase';
@@ -73,11 +74,23 @@ const CHANGED_A_LOT = 40;
 const FINGER_MOVES = 10;
 const ZOOM_SETTLES_MS = 2500;
 
-// 🌍 The whole world. On an iPhone the map switches to Apple's satellite look for this, which is a round globe when
-// you're this far out (the drawn map stays flat). Other phones zoom their flat map all the way out.
+// 🌍 The whole world: our own drawn 3D globe (components/globe) – a round Earth you spin, with friends' bubbles on
+// it. Tap a place on it and the normal map opens there.
+// Only where the globe can't be drawn (an older app without Skia, or it failed): the old way. On an iPhone the map
+// switches to Apple's satellite look, which is round when you're this far out; other phones zoom their flat map all
+// the way out.
 const GLOBE_HEIGHT_M = 22_000_000;
-// Zoomed back in closer than this (degrees of latitude on screen), the map goes back to the drawn look.
+// (The old way only.) Zoomed back in closer than this (degrees of latitude on screen), the map goes back to the
+// drawn look.
 const WORLD_ENDS_AT = 25;
+// Pinch the normal map out until this many degrees of latitude are on screen, and the globe takes over.
+const GLOBE_FROM = 80;
+// Leaving the globe: how much shows on the normal map after tapping a place (about a country), or a friend's bubble
+// (about a city and its surroundings).
+const FROM_GLOBE_PLACE = { latitudeDelta: 14, longitudeDelta: 14 };
+const FROM_GLOBE_BUBBLE = { latitudeDelta: 0.6, longitudeDelta: 0.6 };
+// The room the close button and the big title take at the top, under the phone's own top edge.
+const GLOBE_TOP = 124;
 // "Back to me": about a small town on screen.
 const NEAR_ME = { latitudeDelta: 0.06, longitudeDelta: 0.06 };
 // A rough area is about 2 km wide (the server's squares): the blob drawn for it.
@@ -159,6 +172,17 @@ export default function FriendMap() {
   // them).
   const place = useMapTitle();
   const [world, setWorld] = useState(false);
+  // The drawn globe: only where it can be drawn, and not after it failed once.
+  const [globeBroken, setGlobeBroken] = useState(false);
+  const drawnGlobe = GLOBE_AVAILABLE && !globeBroken;
+  const onGlobe = world && drawnGlobe;
+  // Two fingers were on the normal map (a pinch), and where the map was last looking.
+  const pinched = useRef(false);
+  const lookingAt = useRef<GlobeSpot | null>(null);
+  // The place that faces you when the globe opens.
+  const [globeStart, setGlobeStart] = useState<GlobeSpot>({ latitude: WHOLE_WORLD.latitude, longitude: WHOLE_WORLD.longitude });
+  // How tall the card at the bottom is (the globe sits in the middle of the room above it).
+  const [cardHeight, setCardHeight] = useState(0);
   const checkIns = useCheckIns(userId);
   const location = useLocationSettings(userId);
   // The intro pages: on your first visit while hidden ('first'), or because you tapped "Show me" before the phone
@@ -219,6 +243,7 @@ export default function FriendMap() {
   // Not after you moved the map yourself – then it stays where you put it.
   function cardLaidOut(event: LayoutChangeEvent) {
     cardArea.current = event.nativeEvent.layout.height;
+    setCardHeight(Math.round(cardArea.current));
     const last = lastFit.current;
     if (!last || movedByHand.current || everyone.current.length === 0) return;
     if (Math.abs(roomAtBottom(cardArea.current) - last.bottom) >= CHANGED_A_LOT) fitEveryone(everyone.current);
@@ -228,21 +253,49 @@ export default function FriendMap() {
   function fingerDown(event: GestureResponderEvent) {
     const { pageX, pageY, touches } = event.nativeEvent;
     fingerAt.current = { x: pageX, y: pageY };
-    if ((touches?.length ?? 0) > 1) movedByHand.current = true;
+    // A new touch starts with one finger; a second one makes it a pinch.
+    pinched.current = (touches?.length ?? 0) > 1;
+    if (pinched.current) movedByHand.current = true;
   }
   function fingerMoved(event: GestureResponderEvent) {
     const { pageX, pageY, touches } = event.nativeEvent;
     const start = fingerAt.current;
     const far = start !== null && Math.hypot(pageX - start.x, pageY - start.y) > FINGER_MOVES;
-    if (far || (touches?.length ?? 0) > 1) movedByHand.current = true;
+    if ((touches?.length ?? 0) > 1) pinched.current = true;
+    if (far || pinched.current) movedByHand.current = true;
+  }
+
+  // The globe opens. The card at the bottom folds down for it, so the ball has room (not remembered: back on the
+  // normal map the card is the way you left it).
+  function openGlobe() {
+    pinched.current = false;
+    movedByHand.current = true;
+    // It opens facing you, or (if you're hidden) where the map was looking.
+    const mine = (spots ?? []).find((spot) => spot.user_id === userId);
+    setGlobeStart(mine ? { latitude: mine.latitude, longitude: mine.longitude } : lookingAt.current ?? { latitude: WHOLE_WORLD.latitude, longitude: WHOLE_WORLD.longitude });
+    setFolded(true);
+    setWorld(true);
+  }
+
+  // The globe closes; the card goes back to how you left it.
+  function closeGlobe() {
+    setWorld(false);
+    setFolded(foldedThisSession);
   }
 
   // The map stopped moving. Android's map says whether it was a finger. The iPhone's doesn't: there a move that ends
   // long after our own zoom was you (a finger was noticed above already).
   function mapMoved(region: Region, details?: Details) {
     place.mapStopped(region);
-    // Zoomed back in from the whole world: the drawn map again.
-    if (world && region.latitudeDelta < WORLD_ENDS_AT) setWorld(false);
+    lookingAt.current = { latitude: region.latitude, longitude: region.longitude };
+    if (drawnGlobe) {
+      // Pinched the map all the way out: the globe takes over, facing where you were looking.
+      const byHand = Platform.OS === 'android' ? details?.isGesture === true : pinched.current;
+      if (!world && byHand && region.latitudeDelta >= GLOBE_FROM) openGlobe();
+    } else if (world && region.latitudeDelta < WORLD_ENDS_AT) {
+      // (The old way.) Zoomed back in from the whole world: the drawn map again.
+      setWorld(false);
+    }
     const last = lastFit.current;
     if (!last) return;
     if (Platform.OS === 'android') {
@@ -304,10 +357,24 @@ export default function FriendMap() {
     void markMapIntroSeen(userId);
   }
 
-  // 🌍 Zoom all the way out. Where you moved the map stays yours afterwards.
+  // You tapped a place or a bubble on the globe (or pinched all the way in): the normal map opens there.
+  function fromGlobe(spot: GlobeSpot, close: boolean) {
+    Haptics.selectionAsync();
+    closeGlobe();
+    movedByHand.current = true;
+    mapRef.current?.animateToRegion({ ...spot, ...(close ? FROM_GLOBE_BUBBLE : FROM_GLOBE_PLACE) }, 600);
+  }
+
+  // 🌍 The whole world: the globe (tap 🌍 again to go back to the map as it was). Where the globe can't be drawn, the
+  // map zooms all the way out. Where you moved the map stays yours afterwards.
   function showWorld() {
     Haptics.selectionAsync();
     movedByHand.current = true;
+    if (drawnGlobe) {
+      if (world) closeGlobe();
+      else openGlobe();
+      return;
+    }
     const mine = (spots ?? []).find((spot) => spot.user_id === userId);
     const centre = mine ? { latitude: mine.latitude, longitude: mine.longitude } : { latitude: WHOLE_WORLD.latitude, longitude: WHOLE_WORLD.longitude };
     if (Platform.OS === 'ios') {
@@ -323,7 +390,7 @@ export default function FriendMap() {
   async function backToMe() {
     Haptics.selectionAsync();
     movedByHand.current = true;
-    setWorld(false);
+    closeGlobe();
     const mine = (spots ?? []).find((spot) => spot.user_id === userId);
     const here = mine ? { latitude: mine.latitude, longitude: mine.longitude } : await whereAmI();
     if (!here) {
@@ -367,6 +434,22 @@ export default function FriendMap() {
   }
 
   const friendSpots = (spots ?? []).filter((spot) => spot.user_id !== userId);
+  // 🌍 Everyone for the globe: you first (so your bubble leads when friends are right next to you).
+  const mySpot = (spots ?? []).find((spot) => spot.user_id === userId);
+  const globePeople: GlobePerson[] = onGlobe
+    ? [...(mySpot ? [mySpot] : []), ...friendSpots].map((spot) => {
+        const isMe = spot.user_id === userId;
+        return {
+          id: spot.user_id,
+          latitude: spot.latitude,
+          longitude: spot.longitude,
+          name: isMe ? 'You' : spot.profile?.display_name || spot.profile?.username || 'Friend',
+          avatarPath: spot.profile?.avatar_path,
+          me: isMe,
+          down: isMe ? !!down.mine : down.friends.has(spot.user_id),
+        };
+      })
+    : [];
   const friendsOnMap = friendSpots.length;
   // Only friends who still have a bubble stay picked (someone who went hidden drops off).
   const pickedSpots = pull.available ? friendSpots.filter((spot) => picked.has(spot.user_id)) : [];
@@ -416,7 +499,7 @@ export default function FriendMap() {
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         initialRegion={WHOLE_WORLD}
-        mapType={world ? 'hybridFlyover' : 'standard'}
+        mapType={world && !drawnGlobe ? 'hybridFlyover' : 'standard'}
         userInterfaceStyle="dark"
         toolbarEnabled={false}
         onRegionChangeComplete={mapMoved}
@@ -504,6 +587,22 @@ export default function FriendMap() {
         })}
       </MapView>
 
+      {/* 🌍 The drawn globe, over the map (the top bar, the title and the card stay on top of it). */}
+      {onGlobe ? (
+        <Globe
+          people={globePeople}
+          start={globeStart}
+          clearTop={insets.top + GLOBE_TOP}
+          clearBottom={cardHeight}
+          onGo={fromGlobe}
+          onBroken={() => {
+            // It couldn't be drawn: back to the normal map. 🌍 then shows the world the old way.
+            setGlobeBroken(true);
+            closeGlobe();
+          }}
+        />
+      ) : null}
+
       <SafeEdge edge="top" style={styles.top} pointerEvents="box-none">
         <IconButton icon="close" label="Close map" background={colors.overlayStrong} onPress={() => router.back()} />
         <View style={styles.titlePill}>
@@ -538,11 +637,19 @@ export default function FriendMap() {
       {/* 🌍 Under the top bar: where you're looking, big, on the left ("Earth" → "Canada" → "Milton"); the whole-world
           and back-to-me buttons on the right. Only the buttons take taps – the map under the title still moves. */}
       <View style={[styles.under, { top: insets.top + 64 }]} pointerEvents="box-none">
-        <Text style={styles.place} numberOfLines={2} accessibilityRole="header" accessibilityLabel={`Looking at ${place.title}`} pointerEvents="none">
-          {place.title}
-        </Text>
+        <View style={styles.placeWords} pointerEvents="none">
+          <Text style={styles.place} numberOfLines={2} accessibilityRole="header" accessibilityLabel={`Looking at ${onGlobe ? EARTH : place.title}`}>
+            {onGlobe ? EARTH : place.title}
+          </Text>
+          {onGlobe ? <Text style={styles.placeHint}>Spin it · Tap a place to go there</Text> : null}
+        </View>
         <View style={styles.mapButtons}>
-          <Pressable onPress={showWorld} hitSlop={6} accessibilityRole="button" accessibilityLabel="See the whole world" style={styles.mapButton}>
+          <Pressable
+            onPress={showWorld}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={onGlobe ? 'Back to the map' : 'See the whole world'}
+            style={[styles.mapButton, onGlobe && styles.mapButtonOn]}>
             <Text style={styles.plansEmoji} allowFontScaling={false}>
               🌍
             </Text>
@@ -790,16 +897,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   // Always white with a dark edge: the map under it is dark (or a satellite picture) in every theme.
+  placeWords: {
+    flex: 1,
+  },
   place: {
     ...font.title,
-    flex: 1,
     color: colors.white,
     textShadowColor: 'rgba(0,0,0,0.85)',
     textShadowRadius: 8,
     textShadowOffset: { width: 0, height: 1 },
   },
+  // On the globe 🌍: what you can do with it.
+  placeHint: {
+    marginTop: 2,
+    color: colors.white,
+    opacity: 0.85,
+    fontSize: 13,
+    fontWeight: '700',
+    textShadowColor: 'rgba(0,0,0,0.85)',
+    textShadowRadius: 6,
+    textShadowOffset: { width: 0, height: 1 },
+  },
   mapButtons: {
     gap: space.sm,
+  },
+  // 🌍 while the globe is open (tap it again to go back to the map).
+  mapButtonOn: {
+    backgroundColor: colors.pink,
   },
   mapButton: {
     width: 44,

@@ -760,7 +760,20 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
             <View style={[styles.shutterInner, recording && styles.shutterInnerRecording]} />
           </Bouncy>
           {isHome ? (
-            <IconButton icon="map" label="Friend map" onPress={() => router.push('/map')} />
+            // 🌍 The friend map (a globe: it's the world map now).
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync();
+                router.push('/map');
+              }}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Friend map"
+              style={({ pressed }) => [styles.mapButton, pressed && styles.mapButtonPressed]}>
+              <Text style={styles.mapEmoji} allowFontScaling={false}>
+                🌍
+              </Text>
+            </Pressable>
           ) : (
             <View style={styles.shutterSpacer} />
           )}
@@ -947,5 +960,20 @@ const styles = StyleSheet.create({
   },
   shutterSpacer: {
     width: 44,
+  },
+  mapButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.overlay,
+  },
+  mapButtonPressed: {
+    opacity: 0.6,
+    transform: [{ scale: 0.9 }],
+  },
+  mapEmoji: {
+    fontSize: 26,
   },
 });

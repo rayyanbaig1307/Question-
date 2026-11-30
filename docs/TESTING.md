@@ -2439,3 +2439,54 @@ Things the phones can't easily show, so the automated tests check them instead:
   row and the file; the 10 a day; a send tried twice stays one check-in (`tests/database/check-ins.test.mjs`).
 - The app and the database agree on which place names are fine (`tests/unit/place-names.test.mjs`).
 
+## Step 85 – The drawn 3D globe 🌍 on the friend map, and 🌍 on the camera's map button (30 Nov)
+
+Our own drawing (no pictures from anywhere else): a round Earth in space with a soft pink–purple glow, country
+names and your friends' bubbles on it. It needs the app from TestFlight or the App Store (not Expo Go on an old
+build). One phone is enough; two accounts A and B who are friends and both shown on the map make it nicer.
+
+1. **The camera's map button**: on Home (the camera), the round button left of the shutter is now a 🌍. Tap it →
+   the friend map opens, as before.
+2. **Open the globe**: on the map tap **🌍** (top right). The map is replaced by a round Earth in space, facing where
+   you are. The title says **Earth**, with "Spin it · Tap a place to go there" under it. The 🌍 button is pink, and the
+   card at the bottom is folded down to its slim bar. The ball turns slowly by itself.
+3. **Spin**: drag with one finger → the ball follows your finger, in every direction (it never flips over a pole).
+   Flick it → it glides on a little and stops. Once you touch it, it stops turning by itself.
+4. **Names and friends**: the big countries' names sit on their land and go round with the ball; near the edge
+   they fade, and round the back they're gone. Your bubble (pink ring) and B's (purple; green if B is down now 🟢)
+   sit where you are. Friends in about the same area share one bubble with a "+1".
+5. **Pinch**: two fingers apart → the ball gets bigger and more country names show; together → smaller (it stops at
+   a smallest size).
+6. **Tap a place**: tap France → the globe closes and the normal map opens over France (about a country wide), and
+   the title changes to match. The card is back the way you left it.
+7. **Tap a bubble**: open the globe again, tap B's bubble → the normal map opens close in on B (Pull up, Down now
+   and the bubbles work there as always).
+8. **Pinch all the way in**: on the globe, pinch as big as it goes and let go → the normal map opens at the place
+   that was facing you.
+9. **🌍 again** on the globe → back to the normal map exactly as it was. **◎** on the globe → closes it and flies to
+   you.
+10. **Pinch out on the normal map**: with two fingers, zoom the normal map out as far as it goes → the globe takes
+    over, facing where you were looking.
+11. **The card on the globe**: tap the slim bar → the card opens over the bottom of the screen and the ball moves up
+    to make room; fold it again → the ball moves back.
+12. **Hidden**: with A hidden on the map, the globe still opens (facing where the map was looking) with B on it and
+    no bubble for A.
+13. **Rough area**: someone on "Only my rough area" has their bubble in the middle of their area on the globe too
+    (never more exact than the normal map shows).
+14. **Reduce Motion** (phone Settings → Accessibility → Motion): the globe doesn't turn by itself and doesn't glide
+    after a flick; dragging and pinching still work.
+15. **Light mode, big text, small phone**: the globe looks the same in Light (it's space); with the largest text the
+    names stay small enough not to cover the ball; on a small phone the ball still fits between the title and the bar.
+16. **VoiceOver**: 🌍 reads "See the whole world", and on the globe "Back to the map"; the globe reads "The whole
+    world as a globe…"; a bubble reads "Bob. Opens the map here." and a double tap opens the map there.
+17. **Nothing else changed**: the normal map, Pull up, Down now, Plans, check-ins 📍, My map 🏆, hiding on the map and
+    chat cameras work as before.
+
+Things the phones can't easily show, so the automated tests check them instead (`tests/unit/globe.test.mjs`,
+`tests/frontend/world-map.test.cjs`):
+- From 60 sides of the Earth, land is drawn where the flat map has land and sea where it has sea; every big
+  country's name sits on its own land; land half round the back is cut off neatly at the ball's edge.
+- A tap finds the right place under your finger; friends who are close together share a bubble.
+- The globe is only loaded where the app has Skia; if it can't be drawn, 🌍 shows the world the old way (an iPhone:
+  Apple's satellite globe; other phones: the flat map zoomed all the way out).
+

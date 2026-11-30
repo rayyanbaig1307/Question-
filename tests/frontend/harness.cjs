@@ -544,6 +544,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       fetchMapStats: async () => null, fetchRanking: async () => [],
     },
     '@/components/map/LocationIntro': { LocationIntro: host('LocationIntro') },
+    // 🌍 The drawn 3D globe needs Skia: not on this download by default (like an older app), so the friend map shows
+    // the whole world its old way. Tests for the globe pass their own.
+    '@/components/globe/GlobeViewSafe': { GLOBE_AVAILABLE: false, Globe: host('Globe') },
     '@/components/map/CheckInSpotBar': { CheckInSpotBar: host('CheckInSpotBar') },
     // 📷📷 Picking several photos at once in a chat: the real rules (which ones can go, and the words).
     '@/lib/pickedMedia': loadPure('src/lib/pickedMedia.ts', { './videoLimits': loadPure('src/lib/videoLimits.ts') }),

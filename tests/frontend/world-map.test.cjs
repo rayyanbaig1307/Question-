@@ -21,7 +21,7 @@ const checkIn = (changes = {}) => ({
 // ---------------------------------------------------------------------------
 // The friend map
 // ---------------------------------------------------------------------------
-function mapScreen({ sharing = true, spots = [], os = 'ios', checkIns = null, settings = null, introSeen = true, neverAsked = false, title = 'Milton', here = null } = {}) {
+function mapScreen({ sharing = true, spots = [], os = 'ios', checkIns = null, settings = null, introSeen = true, neverAsked = false, title = 'Milton', here = null, globe = false, down = [] } = {}) {
   const calls = { camera: [], region: [], fits: [], pushed: [], toasts: [], seen: [], stopped: [], shared: [] };
   class MapView extends React.Component {
     fitToCoordinates(...args) { calls.fits.push(args); }
@@ -50,6 +50,9 @@ function mapScreen({ sharing = true, spots = [], os = 'ios', checkIns = null, se
     '@/lib/checkIns': { useCheckIns: () => ({ list: checkIns, available: Array.isArray(checkIns), reload() {} }) },
     '@/lib/supabase': { supabase: { channel() { return { on() { return this; }, subscribe() { return this; } }; }, removeChannel() {} } },
     '@/lib/time': { timeAgo: () => '2m' },
+    // 🌍 The drawn globe: only in the tests that ask for it (a stand-in that shows what it was given).
+    ...(globe ? { '@/components/globe/GlobeViewSafe': { GLOBE_AVAILABLE: true, Globe: host('Globe') } } : {}),
+    ...(down.length ? { '@/lib/downNow': { useDownNow: () => ({ available: true, mine: null, friends: new Map(down.map(id => [id, '2026-11-30T12:00:00Z'])) }), listenForDownNow: () => () => {}, downLabel: () => 'down' } } : {}),
   });
   return { screen, calls };
 }
@@ -94,6 +97,131 @@ test('🌍 on other phones: the flat map zooms all the way out (no satellite swi
     assert.equal(tree.root.findByType('MapView').props.mapType, 'standard');
     assert.equal(calls.camera.length, 0);
     assert.ok(calls.region[0][0].latitudeDelta >= 100);
+  } finally { await unmount(tree); }
+});
+
+// ---- The drawn 3D globe 🌍 (where the app has Skia) ----------------------------------------------------------------
+const globeOf = tree => tree.root.findAllByType('Globe')[0];
+const header = tree => tree.root.findAll(node => node.type === 'Text' && node.props.accessibilityRole === 'header')[0];
+
+test('🌍 opens our own drawn globe: it faces you, has everyone on it (you first), the title says Earth, and the map under it is left alone', async () => {
+  const { screen, calls } = mapScreen({
+    globe: true, down: ['cara'],
+    spots: [spot('bob', { latitude: 51.5, longitude: -0.1 }), spot('alice', { latitude: 43.5, longitude: -79.9 }), spot('cara', { latitude: -33.9, longitude: 151.2 })],
+  });
+  const tree = await render(screen);
+  try {
+    assert.equal(globeOf(tree), undefined, 'no globe until you ask for it');
+    await act(() => byLabel(tree, 'See the whole world').props.onPress());
+    const globe = globeOf(tree);
+    assert.ok(globe, 'the globe is on screen');
+    assert.deepEqual(plain(globe.props.start), { latitude: 43.5, longitude: -79.9 });
+    assert.deepEqual(plain(globe.props.people.map(one => [one.id, one.name, one.me, one.down])), [
+      ['alice', 'You', true, false], ['bob', 'BOB', false, false], ['cara', 'CARA', false, true],
+    ]);
+    assert.ok(globe.props.clearTop > 100, 'room for the close button and the title');
+    assert.equal(textOf(header(tree)), 'Earth');
+    assert.ok(texts(tree).includes('Spin it · Tap a place to go there'));
+    // The map itself: no satellite switch, no flying about.
+    assert.equal(tree.root.findByType('MapView').props.mapType, 'standard');
+    assert.equal(calls.camera.length + calls.region.length, 0);
+    // 🌍 again: back to the map as it was.
+    await act(() => byLabel(tree, 'Back to the map').props.onPress());
+    assert.equal(globeOf(tree), undefined);
+    assert.equal(textOf(header(tree)), 'Milton');
+    assert.ok(byLabel(tree, 'See the whole world'));
+  } finally { await unmount(tree); }
+});
+
+test('🌍 tapping a place on the globe opens the normal map there (about a country); a bubble opens it close in', async () => {
+  const { screen, calls } = mapScreen({ globe: true, spots: [spot('alice'), spot('bob', { latitude: 48.8, longitude: 2.3 })] });
+  const tree = await render(screen);
+  try {
+    await act(() => byLabel(tree, 'See the whole world').props.onPress());
+    await act(() => globeOf(tree).props.onGo({ latitude: -25, longitude: 134 }, false));
+    assert.equal(globeOf(tree), undefined, 'the globe closes');
+    let [region, ms] = calls.region.at(-1);
+    assert.deepEqual([region.latitude, region.longitude], [-25, 134]);
+    assert.ok(region.latitudeDelta >= 5 && region.latitudeDelta <= 30, 'about a country');
+    assert.ok(ms > 0);
+    await act(() => byLabel(tree, 'See the whole world').props.onPress());
+    await act(() => globeOf(tree).props.onGo({ latitude: 48.8, longitude: 2.3 }, true));
+    [region] = calls.region.at(-1);
+    assert.deepEqual([region.latitude, region.longitude], [48.8, 2.3]);
+    assert.ok(region.latitudeDelta <= 1, 'close in on the friends');
+    assert.equal(globeOf(tree), undefined);
+  } finally { await unmount(tree); }
+});
+
+test('🌍 the card folds down while the globe is open (so the ball has room) and is back as you left it afterwards', async () => {
+  const { screen } = mapScreen({ globe: true, spots: [spot('alice')] });
+  const tree = await render(screen);
+  try {
+    assert.ok(byLabel(tree, 'Hide options'), 'the card starts open');
+    await act(() => byLabel(tree, 'See the whole world').props.onPress());
+    assert.ok(byLabel(tree, 'Show options'), 'folded on the globe');
+    assert.equal(byLabel(tree, 'Hide options'), undefined);
+    await act(() => globeOf(tree).props.onGo({ latitude: 0, longitude: 0 }, false));
+    assert.ok(byLabel(tree, 'Hide options'), 'open again on the map');
+  } finally { await unmount(tree); }
+});
+
+test('🌍 pinching the normal map all the way out opens the globe, facing where you were looking; just being far out does not', async () => {
+  const { screen } = mapScreen({ globe: true, sharing: false, spots: [spot('bob')] });
+  const tree = await render(screen);
+  try {
+    const map = () => tree.root.findByType('MapView');
+    const far = { latitude: 12, longitude: 34, latitudeDelta: 120, longitudeDelta: 120 };
+    // The map's own first look is the whole world: that is not you.
+    await act(() => map().props.onRegionChangeComplete(far));
+    assert.equal(globeOf(tree), undefined);
+    // One finger moving the map far out: not a pinch.
+    await act(() => map().props.onTouchStart({ nativeEvent: { pageX: 10, pageY: 10, touches: [{}] } }));
+    await act(() => map().props.onRegionChangeComplete(far));
+    assert.equal(globeOf(tree), undefined);
+    // Two fingers, not far out yet: still the map.
+    await act(() => map().props.onTouchStart({ nativeEvent: { pageX: 10, pageY: 10, touches: [{}, {}] } }));
+    await act(() => map().props.onRegionChangeComplete({ ...far, latitudeDelta: 40, longitudeDelta: 40 }));
+    assert.equal(globeOf(tree), undefined);
+    // Two fingers and all the way out: the globe (you're hidden, so it faces where the map was looking).
+    await act(() => map().props.onRegionChangeComplete(far));
+    assert.ok(globeOf(tree));
+    assert.deepEqual(plain(globeOf(tree).props.start), { latitude: 12, longitude: 34 });
+    // On the globe, the map under it settling does nothing.
+    await act(() => map().props.onRegionChangeComplete({ ...far, latitudeDelta: 2, longitudeDelta: 2 }));
+    assert.ok(globeOf(tree));
+  } finally { await unmount(tree); }
+  // Android's map says itself when a move was a finger.
+  const android = mapScreen({ globe: true, os: 'android', spots: [spot('alice')] });
+  const droid = await render(android.screen);
+  try {
+    const map = () => droid.root.findByType('MapView');
+    await act(() => map().props.onRegionChangeComplete({ latitude: 0, longitude: 0, latitudeDelta: 130, longitudeDelta: 130 }, { isGesture: false }));
+    assert.equal(globeOf(droid), undefined);
+    await act(() => map().props.onRegionChangeComplete({ latitude: 0, longitude: 0, latitudeDelta: 130, longitudeDelta: 130 }, { isGesture: true }));
+    assert.ok(globeOf(droid));
+  } finally { await unmount(droid); }
+});
+
+test('🌍 "Back to me" on the globe closes it and flies to you; a globe that cannot be drawn gives way to the old whole-world view', async () => {
+  const { screen, calls } = mapScreen({ globe: true, spots: [spot('alice', { latitude: 10, longitude: 20 })] });
+  const tree = await render(screen);
+  try {
+    await act(() => byLabel(tree, 'See the whole world').props.onPress());
+    await act(() => byLabel(tree, 'Back to me').props.onPress());
+    assert.equal(globeOf(tree), undefined);
+    assert.deepEqual([calls.region.at(-1)[0].latitude, calls.region.at(-1)[0].longitude], [10, 20]);
+    // The drawing fails: the globe goes, the normal map is back.
+    await act(() => byLabel(tree, 'See the whole world').props.onPress());
+    await act(() => globeOf(tree).props.onBroken());
+    assert.equal(globeOf(tree), undefined);
+    assert.equal(tree.root.findByType('MapView').props.mapType, 'standard');
+    assert.ok(byLabel(tree, 'Hide options'), 'the card is back');
+    // 🌍 now does it the old way (an iPhone: Apple's satellite globe).
+    await act(() => byLabel(tree, 'See the whole world').props.onPress());
+    assert.equal(globeOf(tree), undefined);
+    assert.equal(tree.root.findByType('MapView').props.mapType, 'hybridFlyover');
+    assert.equal(calls.camera.length, 1);
   } finally { await unmount(tree); }
 });
 
