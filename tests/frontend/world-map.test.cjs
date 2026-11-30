@@ -91,6 +91,28 @@ test('on an iPhone the map is always Apple\'s 3D globe map (never the flat one);
   } finally { await unmount(tree); }
 });
 
+test('Apple\'s logo and its Legal link sit just above the card (never half hidden behind it), and move when the card changes size', async () => {
+  const { screen } = mapScreen({ spots: [spot('alice')], checkIns: [checkIn()] });
+  const tree = await render(screen);
+  try {
+    const map = () => tree.root.findByType('MapView');
+    const card = () => tree.root.findAll(node => typeof node.props.onLayout === 'function' && node.props.pointerEvents === 'box-none')[0];
+    // Before the card is measured: clear of the phone's home bar at least.
+    assert.ok(map().props.appleLogoInsets.bottom >= 8);
+    // The bottom area is 300 points tall (the Check-ins row on top of the card): the logo is on that row, on the right.
+    await act(() => card().props.onLayout({ nativeEvent: { layout: { height: 300 } } }));
+    const logo = map().props.appleLogoInsets;
+    const legal = map().props.legalLabelInsets;
+    assert.ok(logo.bottom > 200 && logo.bottom < 300, `logo ${logo.bottom} points up`);
+    assert.ok(logo.right > 0, 'on the right');
+    assert.equal(legal.bottom, logo.bottom);
+    assert.ok(legal.right > logo.right + 40, 'the Legal link sits to the left of the logo, not on it');
+    // The card folds down to a slim bar: the logo comes down with it.
+    await act(() => card().props.onLayout({ nativeEvent: { layout: { height: 130 } } }));
+    assert.ok(map().props.appleLogoInsets.bottom < 130 && map().props.appleLogoInsets.bottom > 60);
+  } finally { await unmount(tree); }
+});
+
 test('🌍 on other phones: the flat map zooms all the way out (no satellite switch)', async () => {
   const { screen, calls } = mapScreen({ os: 'android', spots: [spot('alice')] });
   const tree = await render(screen);

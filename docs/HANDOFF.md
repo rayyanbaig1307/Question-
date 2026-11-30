@@ -58,6 +58,9 @@ and the owner's standing preferences.
   - A rough spot's bubble has a halo of its own now (`markerRingRough`, a box shadow): not sure the `Circle` blob is drawn on Apple's
     flyover map (not tried on a phone).
   - Everything stays our own (the owner's rule): no copies of the other app's avatars, heat glow, wording or layout.
+  - Apple's logo and "Legal" link (the owner: "the Apple logo is appearing and it's weird" – it was half hidden
+    behind the card): they can't be removed (Apple's rule for its maps), so `appleLogoInsets`/`legalLabelInsets` put
+    them just above the card on the right, and they follow the card when it folds.
   - Where it is published: see the channel note just below (updated when it goes out).
 - **Newest on each channel (30 Nov, later the same day):**
   - **`production` (App Store): update group `46cc09bd-7951-4a2e-bb92-57a88701ebf7`** (iOS

@@ -78,6 +78,11 @@ const ZOOM_SETTLES_MS = 2500;
 // and one smooth zoom from there down to the streets (tilt it with two fingers). Free, and already in the app.
 // Android's map (Google) has no round Earth, so it stays the flat drawn map there.
 const APPLE_GLOBE = Platform.OS === 'ios';
+// The Check-ins button's row above the card is this tall (the button and the space under it).
+const CHIP_ROW = 48;
+// Apple's logo: this far in from the right edge, and about this wide (its "Legal" link sits to the left of it).
+const APPLE_LOGO_SIDE = 16;
+const APPLE_LOGO_ROOM = 56;
 // 🌍 flies this high: the whole Earth on screen.
 const GLOBE_HEIGHT_M = 22_000_000;
 // Our own drawn globe (components/globe) is switched off (GlobeViewSafe.tsx) since the owner picked Apple's. The code
@@ -489,6 +494,11 @@ export default function FriendMap() {
   );
   const foldedStatus = foldedParts.map((part) => part.replace(/ /g, '\u00a0')).join(' · ');
 
+  // Apple's own map must show Apple's logo and its "Legal" link (Apple's rule – they can't be taken off). By
+  // themselves they sit in the bottom corners, half hidden behind the card. So they are placed just above the card,
+  // on the right (next to the Check-ins button's row), and move with the card when it folds or opens.
+  const aboveCard = Math.max(insets.bottom + 8, cardHeight - (checkIns.available ? CHIP_ROW : 0) - 8);
+
   return (
     <View style={styles.fill}>
       <MapView
@@ -496,6 +506,8 @@ export default function FriendMap() {
         style={StyleSheet.absoluteFill}
         initialRegion={WHOLE_WORLD}
         mapType={APPLE_GLOBE ? 'hybridFlyover' : 'standard'}
+        appleLogoInsets={{ top: 0, left: 0, right: APPLE_LOGO_SIDE, bottom: aboveCard }}
+        legalLabelInsets={{ top: 0, left: 0, right: APPLE_LOGO_SIDE + APPLE_LOGO_ROOM, bottom: aboveCard }}
         userInterfaceStyle="dark"
         toolbarEnabled={false}
         onRegionChangeComplete={mapMoved}
