@@ -126,9 +126,9 @@ returns boolean language sql immutable set search_path = '' as $$
   select place is not null
      and btrim(place) <> ''
      -- A street address: starts with a house number, or has "12 Main St" in it.
-     and place !~ '^\s*[0-9#]'
-     and lower(place) !~ '[0-9]+\s+\S+(\s+\S+)?\s+(st|street|ave|avenue|av|rd|road|blvd|boulevard|dr|drive|ln|lane|ct|court|cres|crescent|way|pl|place|pkwy|parkway|hwy|highway|rue|chemin)([^a-z]|$)'
-     and lower(place) !~ '(^|[^a-z])(apt|apartment|unit|suite)\s*#?\s*[0-9]'
+     and place !~ '^[[:space:]]*[0-9#]'
+     and lower(place) !~ '[0-9]+[[:space:]]+[^[:space:]]+([[:space:]]+[^[:space:]]+)?[[:space:]]+(st|street|ave|avenue|av|rd|road|blvd|boulevard|dr|drive|ln|lane|ct|court|cres|crescent|way|pl|place|pkwy|parkway|hwy|highway|rue|chemin)([^a-z]|$)'
+     and lower(place) !~ '(^|[^a-z])(apt|apartment|unit|suite)[[:space:]]*#?[[:space:]]*[0-9]'
      -- Places for children, and places where people are unwell.
      and lower(place) !~ '(^|[^a-zà-ÿ])(school|schools|elementary|kindergarten|preschool|pre-school|daycare|day care|childcare|child care|nursery|playground|play ground|hospital|clinic|medical|emergency|hospice|shelter|école|ecole|garderie|hôpital|hopital|clinique)([^a-zà-ÿ]|$)';
 $$;
@@ -137,7 +137,7 @@ revoke all on function private.check_in_place_ok(text) from public, anon, authen
 -- Tidies a name: one line, single spaces, no spaces at the ends. Empty gives nothing (null).
 create or replace function private.check_in_tidy(words text)
 returns text language sql immutable set search_path = '' as $$
-  select nullif(btrim(regexp_replace(coalesce(words, ''), '\s+', ' ', 'g')), '');
+  select nullif(btrim(regexp_replace(coalesce(words, ''), '[[:space:]]+', ' ', 'g')), '');
 $$;
 revoke all on function private.check_in_tidy(text) from public, anon, authenticated;
 
@@ -437,7 +437,7 @@ begin
   values (me, c.user_id, 'user', c.user_id, left(coalesce(nullif(btrim(reason), ''), 'Other'), 100),
           left('Check-in ' || c.id::text || ' at ' || coalesce(c.place_name || ', ', '') || c.area_name
                || ' (photo: check-ins/' || c.photo_path || ')'
-               || coalesce(E'\n' || nullif(btrim(details), ''), ''), 1000));
+               || coalesce(chr(10) || nullif(btrim(details), ''), ''), 1000));
 end;
 $$;
 revoke execute on function public.report_check_in(uuid, text, text, uuid) from public, anon;
