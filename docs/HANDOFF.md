@@ -61,7 +61,14 @@ and the owner's standing preferences.
     since Peek Match was removed, so there is no "verified" case.) Terms 6.2 and the Privacy Policy say it now
     (Terms "Last updated" 1 Dec; `TERMS_VERSION` stays). Emergency off:
     `revoke execute on function public.change_birthday(date, uuid) from authenticated;`
-  - Where it is published: see the next lines when it is out.
+  - Where it is published (1 Dec 2026): the database change `20270116000000_change_birthday.sql` is LIVE (checked:
+    the live function is the same as the tested one, logged-in people can run it, logged-out can't, the record of
+    changes is closed to the app). The app update is on **`testing` (TestFlight) only**: update group
+    `79948b15-716c-4410-91a2-858fd0b645e6` (iOS `01a23351-af81-74f6-8a3b-5fbff98c9947`, Android
+    `01a23351-af81-7432-b555-68fcb00e2dd9`), commit `68721f1`. **NOT on `production` yet** – the owner says
+    "send it" first. Until then the live app still has scratch-to-reveal and no Copy / change-birthday.
+  - One-tap Copy needs `expo-clipboard` inside the app, so it only works after the next native build. Until then
+    "📋 Copy" opens the share sheet (which has its own Copy button).
 - **Peek streak ⚡ (1 Dec, the owner asked whether it copies another app, then: emoji = ⚡ "Lightning", sleepy eyes 😴
   for the last-chance day, and "Yes, build it" with: one free missed day, no alerts, camera-roll photos don't
   count).** Built for TestFlight only.
