@@ -69,6 +69,7 @@ import {
 import { canSendSticker, isKnownSticker, stickerText, wordStickerId } from '@/lib/chatStickers';
 import { friendlyError } from '@/lib/errors';
 import { useMediaUrl, useMediaUrls } from '@/lib/media';
+import { milestoneWords, onPeekMilestone, refreshPeekStreaks, streakLabel, streakSpoken, usePeekStreaks } from '@/lib/peekStreaks';
 import { ackSent, discard, getVisibleScope, inScope, onOutboxDone, retry, sendLater, setVisibleScope, useOutbox, type Job } from '@/lib/outbox';
 import { fetchRelation } from '@/lib/friends';
 import { useFriendsOnline } from '@/lib/online';
@@ -287,6 +288,21 @@ export default function ChatScreen() {
 
   // 🏷️ Stickers. Peekaboo+ ones are locked in the picker without Peekaboo+ (and the server says no too).
   const plus = usePlus();
+  // Peek streak ⚡: "⚡ 12" next to their name when you two have swapped peeks every day ("😴 12" on the last-chance
+  // day). Nothing until the server has it. A peek that was just sent or just arrived asks the server again, so the
+  // number is right straight away.
+  const peekStreak = usePeekStreaks(userId, focused && areFriends).get(friendId) ?? null;
+  const newestPeek = useMemo(() => (messages ?? []).find((m) => m.kind === 'snap')?.id ?? null, [messages]);
+  useEffect(() => {
+    if (newestPeek && areFriends) void refreshPeekStreaks(userId, true);
+  }, [newestPeek, areFriends, userId]);
+  // It just reached 7, 30, 100… days: a little "well done".
+  useEffect(() => {
+    if (!focused) return;
+    return onPeekMilestone((who, days) => {
+      if (who === friendId) showToast(milestoneWords(days, friend?.display_name || friend?.username || 'your friend'));
+    });
+  }, [focused, friendId, friend, showToast]);
   // 🖼️ Pictures that stay in the chat (photos from the camera roll, and peeks saved in the chat) are shown right in
   // the chat – not as a "tap to view" pill. Their links are fetched here, all in one go.
   const shownPaths = useMemo(() => (messages ?? []).map(shownInChatPath).filter((path): path is string => !!path), [messages]);
@@ -574,6 +590,12 @@ export default function ChatScreen() {
                   {birthday ? (
                     <Text style={styles.headerCake} accessibilityLabel="Birthday today">
                       🎂
+                    </Text>
+                  ) : null}
+                  {/* Peek streak: "⚡ 12", or "😴 12" when today is the last chance. */}
+                  {peekStreak && areFriends ? (
+                    <Text style={styles.headerPeekStreak} numberOfLines={1} maxFontSizeMultiplier={1.4} accessibilityLabel={streakSpoken(peekStreak)}>
+                      {streakLabel(peekStreak)}
                     </Text>
                   ) : null}
                 </View>
@@ -1433,6 +1455,13 @@ const styles = StyleSheet.create({
   },
   headerCake: {
     fontSize: 15,
+  },
+  // Peek streak ⚡ 12 (it never gets narrower: the name ends in "…" instead).
+  headerPeekStreak: {
+    flexShrink: 0,
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.text,
   },
   notice: {
     alignSelf: 'center',

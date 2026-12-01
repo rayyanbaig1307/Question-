@@ -28,6 +28,7 @@ import { subscribeToGroupGuesses } from '@/lib/groupGuess';
 import { counting, fetchGroups, stillToPost, type PeekGroup } from '@/lib/groups';
 import { inviteFriends } from '@/lib/invite';
 import { refreshFriendsOnline, useFriendsOnline, type Presence } from '@/lib/online';
+import { milestoneWords, onPeekMilestone, refreshPeekStreaks, streakLabel, streakSpoken, usePeekStreaks, type PeekStreak } from '@/lib/peekStreaks';
 import { usePullUps } from '@/lib/pullUp';
 import { timeAgo } from '@/lib/time';
 import type { Profile } from '@/lib/types';
@@ -82,8 +83,20 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   // Friends' birthdays 🎂: friends who said yes to "Let friends know when it's my birthday" and whose birthday it is
   // today (on this phone's date). Nothing at all until the server has it.
   const birthdays = useFriendsBirthdays(userId, visible && focused);
+  // Peek streaks ⚡: "⚡ 12" next to a friend you've swapped peeks with every day ("😴 12" on the last-chance day).
+  // Nothing until the server has it.
+  const streaks = usePeekStreaks(userId, visible && focused);
   // The one-time "friends can now see when you're on Peekaboo" card is up: the birthday card waits for another time
   // (only one of these cards at once).
+  // ⚡ A streak just reached 7, 30, 100… days: a little "well done" (only while this page is the one on screen – in
+  // an open chat, the chat says it).
+  useEffect(() => {
+    if (!(visible && focused)) return;
+    return onPeekMilestone((friendId, days) => {
+      const friend = rows?.find((row) => row.friend.id === friendId)?.friend;
+      if (friend) showToast(milestoneWords(days, friend.display_name || friend.username));
+    });
+  }, [visible, focused, rows, showToast]);
   const [onlineNoticeUp, setOnlineNoticeUp] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   // Your pinned chats (Peekaboo+ ⭐, up to 3), kept on this phone.
@@ -165,6 +178,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
     onRefreshInbox();
     void refreshFriendsOnline(userId, true);
     void refreshFriendsBirthdays(userId, localDay(), true);
+    void refreshPeekStreaks(userId, true);
     fetchGroups()
       .then(setGroups)
       .catch(() => {});
@@ -432,6 +446,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
               muted={!!settings.get(item.friend.id)?.mute_messages}
               presence={online.get(item.friend.id) ?? null}
               birthday={birthdays.has(item.friend.id)}
+              streak={streaks.get(item.friend.id) ?? null}
               onMenu={() => openFriendMenu(item.friend)}
             />
           )}
@@ -616,7 +631,7 @@ function describe(row: ChatRow, me: string): {
 // How much the 🎂, the "3h" and the 📌 next to a name may grow with the phone's text size.
 const BADGE_MAX_SCALE = 1.4;
 
-function ChatRowView({ row, me, pinned, muted, presence, birthday, onMenu }: {
+function ChatRowView({ row, me, pinned, muted, presence, birthday, streak, onMenu }: {
   row: ChatRow;
   me: string;
   pinned: boolean;
@@ -626,6 +641,8 @@ function ChatRowView({ row, me, pinned, muted, presence, birthday, onMenu }: {
   presence: Presence | null;
   // It's their birthday today (and they said friends may know): a 🎂 next to their name.
   birthday: boolean;
+  // Your peek streak with them ⚡ (2 days or more), or null.
+  streak: PeekStreak | null;
   onMenu: () => void;
 }) {
   const status = describe(row, me);
@@ -640,6 +657,7 @@ function ChatRowView({ row, me, pinned, muted, presence, birthday, onMenu }: {
   const extras = [
     presence ? presence.spoken : null,
     birthday ? 'Birthday today' : null,
+    streak ? streakSpoken(streak) : null,
     pinned ? 'Pinned' : null,
     muted ? 'Muted' : null,
   ].filter(Boolean);
@@ -682,6 +700,17 @@ function ChatRowView({ row, me, pinned, muted, presence, birthday, onMenu }: {
           {birthday ? (
             <Text style={styles.cake} maxFontSizeMultiplier={BADGE_MAX_SCALE}>
               🎂
+            </Text>
+          ) : null}
+          {/* Peek streak: "⚡ 12", or "😴 12" when today is the last chance. (Screen readers hear it from the row.) */}
+          {streak ? (
+            <Text
+              style={styles.streak}
+              numberOfLines={1}
+              maxFontSizeMultiplier={BADGE_MAX_SCALE}
+              accessibilityElementsHidden
+              importantForAccessibility="no">
+              {streakLabel(streak)}
             </Text>
           ) : null}
           {/* How long ago they were on: a small grey dot (the green dot, gone grey) and "3h" – so it doesn't look like
@@ -795,6 +824,13 @@ const styles = StyleSheet.create({
   },
   cake: {
     fontSize: 15,
+  },
+  // Peek streak ⚡ 12 (it never gets narrower: the name ends in "…" instead).
+  streak: {
+    flexShrink: 0,
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.text,
   },
   status: {
     flexDirection: 'row',

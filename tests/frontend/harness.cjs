@@ -543,6 +543,12 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       noteCheckInsChanged() {}, timeLeft: () => '23h left', checkInPhotoUrls: async () => ({}),
       fetchMapStats: async () => null, fetchRanking: async () => [],
     },
+    // ⚡ Peek streaks: by default the server has none (like the App Store app before the database update), so every
+    // older screen looks the way it did. The words are the real ones; tests for the streak pass their own.
+    '@/lib/peekStreaks': {
+      ...loadPure('src/lib/peekStreaks.ts', { react: React, './supabase': { supabase: { rpc: async () => ({ data: [], error: null }) } } }),
+      usePeekStreaks: () => new Map(), refreshPeekStreaks: async () => {}, onPeekMilestone: () => () => {},
+    },
     // 🖼️ The camera roll button next to the message box in a 1-on-1 chat (its own test is roll-button.test.cjs).
     '@/components/chat/RollButton': { RollButton: host('RollButton') },
     '@/components/map/LocationIntro': { LocationIntro: host('LocationIntro') },

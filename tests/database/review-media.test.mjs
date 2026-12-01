@@ -638,6 +638,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.peek_a_save(streak_type text, friend_user uuid)',
   'public.peek_group_status(day date, only_group uuid)',
   'public.peek_stats(post posts)',
+  'public.peek_streaks()',
   'public.pick_daily_dare(for_day date)',
   'public.pin_group_message(grp uuid, message uuid)',
   'public.plus_allowances()',

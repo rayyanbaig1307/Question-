@@ -39,6 +39,24 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **Peek streak ⚡ (1 Dec, the owner asked whether it copies another app, then: emoji = ⚡ "Lightning", sleepy eyes 😴
+  for the last-chance day, and "Yes, build it" with: one free missed day, no alerts, camera-roll photos don't
+  count).** Built for TestFlight only.
+  - Rules: you and a friend each send the other a peek (camera) on the same day → the day counts; days in a row with
+    at most ONE missed day in between are the streak; shown from 2 days as "⚡ 12" next to the name (Chat list and the
+    top of the DM), "😴 12" when yesterday was missed (today is the last chance); two missed days end it. Nothing to buy
+    back, and NO notifications about streaks at all (left out on purpose – US states are suing another app over
+    exactly that kind of pressure on under-18s; the owner was told). A "day" starts at 10:00 UTC, like the dare.
+  - Server: `supabase/migrations/20270114000000_peek_streaks.sql` – `private.peek_streak_days` (pair, day, who sent),
+    an AFTER INSERT trigger on `messages` (`private.note_peek_for_streak`, never stops a message), a backfill of the
+    last 14 days, `public.peek_streaks()` for the app, a daily tidy-up (`peekaboo-peek-streaks-tidy`, 10:13 UTC – every job has a minute of its own).
+    No backslashes in the file. Emergency off: `revoke execute on function public.peek_streaks() from authenticated;`
+  - App: `src/lib/peekStreaks.ts` (one shared copy, quiet until the server has it), the badge in
+    `components/home/ChatPage.tsx` and `chat/[id].tsx`, a toast at 7/30/100/365 days. The 🔥 dare streak is unchanged.
+  - Everything is our own (the owner's rule): our name, ⚡ and 😴 – not the other app's flame and hourglass, no paid
+    restore.
+  - Privacy Policy has a line for it (effective date 1 Dec); `website/` regenerated but still not uploaded.
+  - Where it is: see the note right below this one when it is published / when the migration is live.
 - **Tapping a friend's bubble on the iPhone map stopped working when the map became Apple's 3D one (`hybridFlyover`)
   – the owner noticed on the live app (30 Nov): "I cannot click on people… click pull up from there".** It was not
   taken out: on that map type the tap never reached the `Marker` (react-native-maps puts a tap recogniser on the

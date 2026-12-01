@@ -217,7 +217,7 @@ describe('legal documents', () => {
 
     // Privacy: the newest date (29 Nov: See who's online; 27 Nov: Down now; before that 22 Nov, the public chat), LiveKit as a provider and in
     // the short version, and how long live data is kept.
-    expect(effectiveDate(privacy)).toBe('2026-11-30');
+    expect(effectiveDate(privacy)).toBe('2026-12-01');
     const livekit = privacy.split('\n').find((line) => line.startsWith('| **LiveKit, Inc.**'));
     expect(livekit).toContain("doesn't keep the video or sound");
     expect(livekit).toContain('your Peekaboo user ID (a random code)');
@@ -376,7 +376,7 @@ describe('legal documents', () => {
     expect(sql).toContain('references auth.users (id) on delete cascade');
     expect(sql).not.toMatch(/send_push/);
 
-    expect(effectiveDate(privacy)).toBe('2026-11-30');
+    expect(effectiveDate(privacy)).toBe('2026-12-01');
     expect(privacy).toContain('| **Down now** | Whether you turned on "Down now" (free to hang out right now) and when it turns off by itself, plus a count of how often you turned it on in the last hour. | To show your friends you\'re free, and to stop misuse. | Contract |');
     expect(privacy).toContain("- **Down now:** only your friends see it – in their friends list, and on the friend map next to your spot (only while your location sharing is on; with ghost mode on it doesn't show on the map). It turns off by itself after 1 hour, or when you turn it off. People you've blocked, or who blocked you, never see it. If you're under 18, friends who added you in one tap before friend requests needed your OK don't see it either.");
     // The lists of what friends (and instant friends from the public chat) can see.
@@ -387,7 +387,7 @@ describe('legal documents', () => {
     expect(privacy).toContain('| Down now | Deleted when you turn it off. If it turns off by itself after 1 hour, deleted within about an hour after that. The count of how often you turned it on is deleted within about 2 hours. Both are deleted with your account. |');
     expect(guidelines).toContain("Don't use the friend map, Down now, profile views, story views or screenshot alerts to follow, pressure or scare someone.");
     expect(checklist).toContain('**Down now status** (free to hang out, 27 Nov)');
-    expect(checklist).toContain('✅ Privacy Policy (30 Nov 2026)');
+    expect(checklist).toContain('✅ Privacy Policy (1 Dec 2026)');
     expect(file('website/privacy.html')).toContain('<strong>Down now:</strong> only your friends see it');
     // The app says the same: 1 hour, and the server's limit.
     expect(file('src/components/DownNow.tsx')).toContain("Tell your friends you're free for the next hour.");
@@ -425,7 +425,7 @@ describe('legal documents', () => {
     expect(sql).toContain("evidence := left('Pull up ' || p.id || ': ' || p.note || ' · ' || p.place || ' · starts '");
     expect(sql).not.toMatch(/reports_content_type_check|alter table public\.reports/);
 
-    expect(effectiveDate(privacy)).toBe('2026-11-30');
+    expect(effectiveDate(privacy)).toBe('2026-12-01');
     expect(privacy).toContain('| **Pull ups** | Pull up invites you send (the note, place and time you write, and who you invited) and your answers to invites ("I\'m coming" or "Can\'t make it") and when you gave them, plus a note of when you sent each pull up and to how many people, for the daily limit. If you report a pull up, a copy of its note, place and time is kept with your report. | To send your invite to the friends you picked, show who\'s coming, keep people safe, and stop misuse. | Contract; legitimate interest (safety) |');
     expect(privacy).toContain("- **Pull ups:** only the friends you invite see your pull up – its note, place and time – and only you see everyone's answers and when they answered. People you invite see the names and answers of others you invited only if they are friends with them too; otherwise they only see how many are invited, coming and can't make it. People you've blocked, or who blocked you, never see it, and if you unfriend or block someone they stop seeing your pull ups. If you're under 18, friends who added you in one tap before friend requests needed your OK can't send you pull ups or get yours. Friends you invite get a notification (you can turn these off in Settings → Notifications). The place is what you type – nothing is taken from your location. If someone you invited reports your pull up, a copy of its note, place and time is kept with the report so we can review it, even after it ends or you call it off.");
     expect(privacy).toContain('| Pull ups | Deleted within about an hour after they end (6 hours after the time you picked), or straight away when you call one off. Answers go with it. The note of when you sent each pull up is deleted about a day after you sent it. A copy kept with a report stays with that report (see "Reports and blocks"). All are deleted with your account. |');
@@ -491,7 +491,7 @@ describe('legal documents', () => {
     expect(sql).toContain("new.details := left('Written by the reporter: ' || new.details, 1000);");
     expect(sql).toContain("if known and since > now() - interval '10 minutes' and changes_now >= 10 then");
 
-    expect(effectiveDate(privacy)).toBe('2026-11-30');
+    expect(effectiveDate(privacy)).toBe('2026-12-01');
     expect(privacy).toContain('| **Plans** | Plans you post on the Plans board (the words you write and the time, if you pick one), which friends\' plans you said "I\'m in" to and when, a note that the person who posted it was told you\'re in (so they\'re only told once), how many times you changed your answer on a plan in the last few minutes (to stop spam), and a note of when you posted each plan, for the daily limit. If you report a plan, a copy of its words and time is kept with your report. | To show your plans to your friends, show who\'s in, keep people safe, and stop misuse. | Contract; legitimate interest (safety) |');
     expect(privacy).toContain("- **Plans:** all your friends see the plans you post on the Plans board – the words, the time (if you picked one), when you posted it, and who's in and when each of them said so – until the time has passed, or for 24 hours if you didn't pick a time. You see the names of everyone who is in on your plan; your friends see the names of people who are in only if they are friends with them too, and otherwise just how many are in. People you've blocked, or who blocked you, never see your plans, and if you unfriend or block someone they stop seeing them. If you're under 18, friends who added you in one tap before friend requests needed your OK don't see your plans, and you don't see theirs. Friends get a notification for your first 3 plans in any 24 hours, and you get one when a friend is in (you can turn these off in Settings → Notifications). If a friend reports your plan, a copy of its words and time is kept with the report so we can review it, even after the plan is gone.");
     expect(privacy).toContain('| Plans | Deleted within about an hour after they\'re over (when their time has passed, or 24 hours after you posted them), or straight away when you delete one. Who\'s in, the note of who the poster was already told about, and how often each person changed their answer go with it. The note of when you posted each plan is deleted about a day after you posted it. A copy kept with a report stays with that report (see "Reports and blocks"). All are deleted with your account. |');
@@ -559,7 +559,7 @@ describe('legal documents', () => {
     // No new kind of notification or switch, and the list of report kinds isn't touched.
     expect(sql).not.toMatch(/reports_content_type_check|alter table public\.reports|notification_prefs|push_tokens/);
 
-    expect(effectiveDate(privacy)).toBe('2026-11-30');
+    expect(effectiveDate(privacy)).toBe('2026-12-01');
     expect(privacy).toContain('| **Group chat polls** | Polls you make in a group chat (the question, the 2 to 4 options, when you made it and when you closed it), which option you voted for in each poll and when, and a note of when you made each poll and changed a vote (kept for about a day, to stop spam). | To show the poll and its live results to the group, and to stop misuse. | Contract; legitimate interest (safety) |');
     expect(privacy).toContain("- **Group chat polls:** everyone in the group chat sees a poll you make – the question, the options and how many votes each option has – and the totals change live as people vote. Nobody sees who voted for what: only you see your own vote (in a very small group, people may be able to work it out from the totals). Anyone in the group can vote once, and change or take back their vote, until the person who made the poll closes it; after that the totals stay as they are. If you leave the group (or are taken out of it), your vote stays in the totals – so nobody can tell what you voted from a total going down – but you can't change it unless you're added back. If you delete your account, your votes are deleted (the totals of polls that are still open go down). People you've blocked, or who blocked you, don't see your polls and can't vote on them. A new poll sends the same notification as a group chat message (you can turn these off in Settings → Notifications, or mute the group chat). Phones without the latest Peekaboo update see a poll as a normal message with its question and options.");
     expect(privacy).toContain("| Group chat polls | Kept like other group chat messages: until the person who made it deletes it, the group is deleted, or that person's account is deleted. Votes go with the poll or with the voter's account (leaving the group doesn't delete them, and a closed poll's totals stay as they were). The notes of when you made a poll or changed a vote are deleted about a day later. |");
@@ -613,7 +613,7 @@ describe('legal documents', () => {
     expect(sql).toContain("'peekaboo-online-tidy', '37 * * * *'");
     expect(sql).not.toMatch(/send_push|supabase_realtime/);
 
-    expect(effectiveDate(privacy)).toBe('2026-11-30');
+    expect(effectiveDate(privacy)).toBe('2026-12-01');
     expect(privacy).toContain('| **Online status** | When you last had Peekaboo open (one time, saved again about once a minute while the app is open), and your "Show when I\'m online" setting. | To show your friends a green dot when you\'re on Peekaboo ("Online now"), and how long ago you were on (like "Active 3h ago") for up to 2 days. | Contract |');
     expect(privacy).toContain('They see a green dot on your picture in their Chat list and friends list, and "Online now" in your chat with them. For up to 2 days after you last had Peekaboo open, they see how long ago you were on: like "Active 3h ago" in your chat with them, and a short "3h" next to your name in their Chat list. Group chats don\'t show it.');
     expect(privacy).not.toContain('for up to an hour');
@@ -624,9 +624,9 @@ describe('legal documents', () => {
     expect(privacy).toContain('stop friends seeing when you\'re online, and delete the time we saved ("Show when I\'m online");');
     expect(checklist).toContain("Updated again **29 November 2026** for See who's online (the green dot).");
     expect(checklist).toContain('And **30 November 2026**: friends see how long ago you were on (like "Active 3h ago") for up to 2 days.');
-    expect(checklist).toContain('✅ Privacy Policy (30 Nov 2026)');
+    expect(checklist).toContain('✅ Privacy Policy (1 Dec 2026)');
     expect(checklist).toContain('also shown to friends as the **See who\'s online** green dot, 29 Nov, and as "Active 3h ago" for up to 2 days, 30 Nov)');
-    expect(readme).toContain('and 30 November 2026 (Privacy Policy: friends see how long ago you were on, like "Active 3h ago", for up to 2 days; before that, 29 November 2026 for See who\'s online, the green dot,');
+    expect(readme).toContain('before that, 30 November 2026 for how long ago you were on, like "Active 3h ago", for up to 2 days, and for the World map (rough area and check-ins), 29 November 2026 for See who\'s online, the green dot,');
     expect(file('website/privacy.html')).toContain('and how long ago you were on (like &quot;Active 3h ago&quot;) for up to 2 days.');
     expect(file('website/privacy.html')).toContain('<strong>Online status (the green dot):</strong> only your friends see it');
     expect(file('src/lib/legalDocs.ts')).toContain('**Online status (the green dot):** only your friends see it');
@@ -659,6 +659,28 @@ describe('legal documents', () => {
   // their birthday today" (an id, no date, no year, no age), the phone's date within 1 day of the server's, 29 February
   // on 28 February, and gone with the account. The old promise ("never shown to anyone") is gone, and the 18+ rules
   // don't change. TERMS_VERSION stays.
+  it('Peek streaks ⚡: the documents match the server rules', () => {
+    const sql = file('supabase/migrations/20270114000000_peek_streaks.sql');
+    // Only the day and who of the two sent – never the peek itself; both accounts' deletion takes the days along.
+    expect(sql).toContain('low uuid not null references public.profiles (id) on delete cascade,\n  high uuid not null references public.profiles (id) on delete cascade,\n  day date not null,');
+    // A pair with nothing in the last 3 days is tidied away.
+    expect(sql).toContain('where d.day < private.peek_streak_day(now()) - 3');
+    // Only the two of them: friends, not blocked, not banned. And no alerts about streaks at all.
+    expect(sql).toContain('and coalesce(private.are_friends(me, c.friend), false)');
+    expect(sql).toContain('and not private.is_blocked(me, c.friend)');
+    expect(sql).not.toMatch(/send_push|supabase_realtime/);
+    // No backslashes (so the Supabase tool can't change anything on the way).
+    expect(sql).not.toContain('\\');
+    expect(privacy).toContain('your peek streaks (for you and a friend: the days on which each of you sent the other a peek – only the day, not the peek)');
+    expect(privacy).toContain('| Peek streaks | The days of a streak are kept while it is running. About 3 days after a streak has ended they are deleted, and they are deleted with either account. Only you and that friend can see your streak. |');
+    expect(effectiveDate(privacy)).toBe('2026-12-01');
+    expect(checklist).toContain('And **1 December 2026**: peek streaks ⚡');
+    expect(readme).toContain('and 1 December 2026 (Privacy Policy: peek streaks ⚡');
+    expect(file('website/privacy.html')).toContain('Peek streaks');
+    // The Terms don't change for it.
+    expect(file('src/lib/legal.ts')).toContain("export const TERMS_VERSION = '2026-11-06';");
+  });
+
   it("Friends' birthdays: the documents match the server rules", () => {
     const sql = file('supabase/migrations/20270109000000_birthdays.sql');
     expect(sql).toContain('user_id uuid primary key references public.profiles (id) on delete cascade,\n  share_birthday boolean not null default false,');
@@ -672,7 +694,7 @@ describe('legal documents', () => {
     // The functions that make the 18+ rules aren't touched.
     expect(sql).not.toMatch(/function (public\.set_birthday|private\.age_group|public\.public_chat_status|private\.hit_up_problem)\(/);
 
-    expect(effectiveDate(privacy)).toBe('2026-11-30');
+    expect(effectiveDate(privacy)).toBe('2026-12-01');
     expect(privacy).not.toContain('Your birthday (only you see it)');
     expect(privacy).not.toContain('Your birthday is never shown to anyone.');
     expect(privacy).toContain('| **Birthday and hit ups** | Your birthday (never shown to anyone unless you turn on "Let friends know when it\'s my birthday" – then your friends only see 🎂 next to your name on the day, never the year or your age)');
