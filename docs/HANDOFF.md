@@ -56,7 +56,18 @@ and the owner's standing preferences.
   - Everything is our own (the owner's rule): our name, ⚡ and 😴 – not the other app's flame and hourglass, no paid
     restore.
   - Privacy Policy has a line for it (effective date 1 Dec); `website/` regenerated but still not uploaded.
-  - Where it is: see the note right below this one when it is published / when the migration is live.
+  - **Database: LIVE (1 Dec).** `20270114000000_peek_streaks.sql` applied with the Supabase tool (history name
+    `peek_streaks`) after a read-only preflight (names free, helpers there, minute 13 free). Checked after: all five
+    functions match a local build by `md5(prosrc)` (`peek_streaks` `c4182c79…`, `peek_streak` `dca99f22…`,
+    `note_peek_for_streak` `112ebfa3…`), the app can run `peek_streaks()` and `anon` can't, the table is closed to the
+    app's roles with RLS on, one trigger, the tidy job active at `13 10 * * *`. The backfill noted 25 days for 19 pairs
+    (4 days count for both) – nobody had a 2-day streak yet, so nothing shows until two friends swap peeks two days
+    running.
+  - **App: on `testing` only – update group `f69f0d87-b6b3-435a-a9e0-b1af74f47312`** (iOS
+    `01a2300b-6d72-7728-8fce-2c616df45171`, Android `01a2300b-6d72-799d-8de2-206b239e8a99`) from commit `2f8ba9c`;
+    this also brings `testing` the map bubble tap fix. NOT on `production` (still `fcc93a78`): the App Store app
+    counts days already (the server does it) but shows no number until the owner says to send it.
+    Before publishing: tsc and eslint clean; 1660 screen and database tests and 1693 vitest tests passing.
 - **Tapping a friend's bubble on the iPhone map stopped working when the map became Apple's 3D one (`hybridFlyover`)
   – the owner noticed on the live app (30 Nov): "I cannot click on people… click pull up from there".** It was not
   taken out: on that map type the tap never reached the `Marker` (react-native-maps puts a tap recogniser on the
