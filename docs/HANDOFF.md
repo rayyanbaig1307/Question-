@@ -65,8 +65,12 @@ and the owner's standing preferences.
     running.
   - **App: on `testing` only – update group `f69f0d87-b6b3-435a-a9e0-b1af74f47312`** (iOS
     `01a2300b-6d72-7728-8fce-2c616df45171`, Android `01a2300b-6d72-799d-8de2-206b239e8a99`) from commit `2f8ba9c`;
-    this also brings `testing` the map bubble tap fix. NOT on `production` (still `fcc93a78`): the App Store app
-    counts days already (the server does it) but shows no number until the owner says to send it.
+    this also brings `testing` the map bubble tap fix.
+  - **App: LIVE on `production` since 1 Dec (the owner: "send it to the live app") – update group
+    `5febce96-03cf-417c-8180-340849c82270`** (iOS `01a2303e-6b50-71b2-a555-b5c6d468cf33`, Android
+    `01a2303e-6b50-7c82-99fc-bea20d1fde48`) from commit `85c28c5` on this branch (the same code as `2f8ba9c`, which
+    was on `testing`). The manifest serves these ids; both bundles have the project URL and key, iOS has `appl_`.
+    `production` and `testing` now run the same code.
     Before publishing: tsc and eslint clean; 1660 screen and database tests and 1693 vitest tests passing.
 - **Tapping a friend's bubble on the iPhone map stopped working when the map became Apple's 3D one (`hybridFlyover`)
   – the owner noticed on the live app (30 Nov): "I cannot click on people… click pull up from there".** It was not
