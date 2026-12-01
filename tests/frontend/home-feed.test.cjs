@@ -23,7 +23,6 @@ function loadHome({ feed, rings, guess = Promise.resolve(0) }) {
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: () => ({}) },
     '@/lib/posts': { deletePost: async () => {} },
-    '@/lib/preferences': { useScratchToReveal: () => [false, () => {}] },
     '@/lib/stories': { fetchStoryRings: () => rings },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },

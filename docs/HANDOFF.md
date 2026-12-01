@@ -39,6 +39,29 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **Three things the owner asked for on 1 Dec (evening): no more scratch-to-reveal, Copy in chats, change your date
+  of birth.**
+  - **Scratch and hold to reveal: removed.** `ScratchReveal.tsx`, `ScratchRevealSafe.ts(.web)` and `lib/preferences.ts`
+    are deleted, the Settings switch is gone, `FeedCard` shows a drop you may see straight away, and Who Peeked counts
+    an unlocked drop on screen as seen. "Give a peek to get a peek" (the lock) is unchanged. Skia stays in the builds
+    (the face filters and the drawn globe use it).
+  - **📋 Copy – ONLY in 1-on-1 chats and group chats** (the owner said so twice; not the public chat, not comments):
+    hold a message with words (a text or a dare) → "📋 Copy" under Reply. `src/lib/copyText.ts`. **`expo-clipboard`
+    (~58.0.4) was added to `package.json` behind the guard pattern** – the builds in the stores don't have its native
+    part, so there Copy opens the phone's share sheet (it has "Copy"); the NEXT native build copies in one tap and
+    says "Copied". Nothing else in `package-lock.json` changed (`npx expo install --check` still lists expo-video and
+    others as "outdated" – that was already so; they are pinned to the builds, don't touch).
+  - **Change your date of birth** (asked how, the owner chose **"Change any time"** over "one fix ever" and "not
+    teen → adult"; they were told it lets a teenager switch to adult): Settings → Birthday → the same boxes, filled
+    in. Server: `supabase/migrations/20270116000000_change_birthday.sql` – `public.change_birthday(day,
+    expected_user_id)` (same rules as the first time: real date, 13+), `private.birthday_changes` writes down every
+    change (old, new, was_adult, is_adult) so misuse can be seen:
+    `select * from private.birthday_changes where not was_adult and is_adult order by changed_at desc;`
+    Becoming under 18 makes the saved map spot rough at once. `set_birthday` is untouched. (The ID age check is gone
+    since Peek Match was removed, so there is no "verified" case.) Terms 6.2 and the Privacy Policy say it now
+    (Terms "Last updated" 1 Dec; `TERMS_VERSION` stays). Emergency off:
+    `revoke execute on function public.change_birthday(date, uuid) from authenticated;`
+  - Where it is published: see the next lines when it is out.
 - **Peek streak ⚡ (1 Dec, the owner asked whether it copies another app, then: emoji = ⚡ "Lightning", sleepy eyes 😴
   for the last-chance day, and "Yes, build it" with: one free missed day, no alerts, camera-roll photos don't
   count).** Built for TestFlight only.

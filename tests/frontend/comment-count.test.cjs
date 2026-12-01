@@ -42,7 +42,6 @@ function loadCard() {
     '@/components/DareBanner': { DareTag: host('DareTag'), ForfeitTag: host('ForfeitTag') },
     '@/components/DropPill': { DropBadge: host('DropBadge') },
     '@/components/HypeRating': { HypeRating: host('HypeRating') },
-    '@/components/ScratchRevealSafe': { ScratchReveal: null },
     '@/components/VideoClipSafe': { VideoClip: host('VideoClip') },
     '@/lib/time': { timeAgo: () => '1h' },
   });
@@ -145,7 +144,6 @@ function loadHome(store, { stats, feed }) {
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: () => ({}) },
     '@/lib/posts': { deletePost: async () => {} },
-    '@/lib/preferences': { useScratchToReveal: () => [false, () => {}] },
     '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [] }) },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },

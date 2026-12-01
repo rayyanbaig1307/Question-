@@ -2573,3 +2573,30 @@ Things the phones can't easily show, so the automated tests check them instead (
 and the ending, that a streak problem never stops a message from sending, that nobody else can read the days, the
 tidy-up, and that an account's days go when it is deleted.
 
+## Step 89 – Copy a message, no more scratch-to-reveal, and change your date of birth (1 Dec)
+
+**Copy 📋 (only in 1-on-1 chats and group chats)**
+1. In a chat, hold a text message → the menu has **📋 Copy** right under Reply. Tap it.
+   - On today's app builds the phone's share sheet opens: tap **Copy** there. (An app build made after 1 Dec copies
+     in one tap and says "Copied" – it has the clipboard part built in.)
+2. Paste it somewhere (Notes, another chat) → the same words.
+3. Hold a peek, a photo, a sticker or a voice note → no Copy (there are no words).
+4. The same in a group chat. In the public chat and in comments there is no Copy.
+
+**Scratch and hold to reveal is gone**
+5. On Home, a friend's drop that you may see (you posted yours) shows normally straight away – nothing to hold or
+   scratch.
+6. A drop you can't see yet is still blurred behind "Give a peek to get a peek".
+7. Settings: there is no "Scratch to reveal drops" switch any more.
+
+**Change your date of birth**
+8. Settings → Account → **Birthday** shows your date and "tap to change". Tap it → "Change your date of birth 🎂",
+   with the boxes filled in with the saved date. The button is off until you type a different date.
+9. Type the right date → **Save my date of birth** → "Change it to …?" → **Change it** → "Date of birth changed 🎂",
+   and Settings shows the new date.
+10. Under 13, a date in the future, or 31 February → the button stays off and says why.
+11. Change from 18+ to under 18 → the under-18 rules apply at once: the public chat and hit ups are gone, the friend
+    map only shows your rough area ("Only my rough area" can't be switched off). Change back → they return.
+12. An account with no birthday yet: Birthday opens "When's your birthday?" as before; the question before saving
+    now says a mistake can be changed later in Settings.
+

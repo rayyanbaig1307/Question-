@@ -20,7 +20,6 @@ import { DareBackButton } from '@/components/DareBackButton';
 import { DareTag, ForfeitTag } from '@/components/DareBanner';
 import { DropBadge } from '@/components/DropPill';
 import { HypeRating } from '@/components/HypeRating';
-import { ScratchReveal } from '@/components/ScratchRevealSafe';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { dropNotYetAt, dropStatus, type DropLock } from '@/lib/drop';
@@ -30,8 +29,6 @@ import { colors, font, radius, space } from '@/theme';
 
 // Each photo's shape (width ÷ height), remembered so cards don't jump when you scroll back.
 const shapes = new Map<string, number>();
-// Drop photos you've already scratched clear (so they stay clear when you scroll back).
-const scratched = new Set<string>();
 
 // One post in the feed, Instagram-style: the whole photo (nothing cut off) with rounded corners,
 // then the like + comment buttons with their numbers, and the caption. Double-tap the photo to like it.
@@ -42,10 +39,8 @@ export function FeedCard({
   overlayUrl,
   active = false,
   lock = null,
-  scratch = false,
   onLike,
   onMenu,
-  onRevealed,
   canVote = false,
   canDareBack = false,
 }: {
@@ -60,12 +55,8 @@ export function FeedCard({
   // Peek to see: someone's drop you can't see yet – until you've posted your drop ('drop'; it opens every
   // drop until the next day's drop goes off), or until everyone in a Group Peek you share has posted ('group').
   lock?: DropLock;
-  // Hold to reveal: the photo starts blurred and you scratch it clear.
-  scratch?: boolean;
   onLike: (like: boolean) => void;
   onMenu: () => void;
-  // You scratched a drop clear (for Who Peeked).
-  onRevealed?: () => void;
   // Hype rating on a friend's dare: you can rate it (not your own, not strangers').
   canVote?: boolean;
   // A friend's dare post: show "Dare them back" (sends a dare to your chat with them).
@@ -77,12 +68,10 @@ export function FeedCard({
   // Remember when this card goes from locked to unlocked, to play the reveal animation once.
   const [wasLocked, setWasLocked] = useState(locked);
   const [justUnlocked, setJustUnlocked] = useState(false);
-  const [revealed, setRevealed] = useState(() => scratched.has(post.id));
   const isVideo = post.media_type === 'video';
   // Videos start without sound; tap the speaker to hear them.
   const [muted, setMuted] = useState(true);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const scratchIt = scratch && !isVideo && !locked && !revealed && !!url && ScratchReveal !== null;
   // A video with text/stickers is shown in the full-screen shape it was decorated in, so they line up.
   const cardShape = isVideo && post.overlay_path ? screenWidth / screenHeight : shape;
   if (locked !== wasLocked) {
@@ -98,7 +87,7 @@ export function FeedCard({
   const name = author ? author.display_name || author.username : 'Someone';
 
   function tapPhoto() {
-    if (locked || scratchIt) return;
+    if (locked) return;
     const now = Date.now();
     if (now - lastTap.current < 300) {
       // Double tap → like + a big heart pops up.
@@ -153,19 +142,9 @@ export function FeedCard({
 
       <Pressable
         onPress={tapPhoto}
-        onLongPress={locked || scratchIt ? undefined : () => router.push(`/post/${post.id}`)}
+        onLongPress={locked ? undefined : () => router.push(`/post/${post.id}`)}
         style={styles.photoWrap}>
-        {scratchIt && ScratchReveal && url ? (
-          <ScratchReveal
-            uri={url}
-            shape={shape}
-            onRevealed={() => {
-              scratched.add(post.id);
-              setRevealed(true);
-              onRevealed?.();
-            }}
-          />
-        ) : locked ? (
+        {locked ? (
           // Blurry preview + "give a peek to get a peek" until you've posted your own drop.
           <Animated.View exiting={FadeOut.duration(400)} style={[styles.photo, styles.locked, { aspectRatio: shape }]}>
             {url ? (

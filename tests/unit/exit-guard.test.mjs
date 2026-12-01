@@ -166,9 +166,11 @@ it('lib/shareOut.ts really is the door: it saves to Photos, shares files and add
   expect(asIfElsewhere.some((p) => p.endsWith('watermarkPhoto'))).toBe(true);
 });
 
-it('the words-only share sheets (invites, dare a friend) are still there and still allowed', () => {
+it('the words-only share sheets (invites, dare a friend, copying a message\'s words) are still there and still allowed', () => {
   const wordsOnly = files.filter(({ name, text }) => name !== SHARE_OUT && /\bShare\.share\(/.test(text)).map(({ name }) => name).sort();
-  expect(wordsOnly).toEqual(['src/lib/dareChain.ts', 'src/lib/invite.ts']);
+  // lib/copyText.ts (1 Dec): on an app build without the clipboard part, "Copy" opens the share sheet with the
+  // message's words only – never a picture.
+  expect(wordsOnly).toEqual(['src/lib/copyText.ts', 'src/lib/dareChain.ts', 'src/lib/invite.ts']);
   for (const name of wordsOnly) expect(exitProblems(name, readFileSync(join(root, name), 'utf8'))).toEqual([]);
 });
 

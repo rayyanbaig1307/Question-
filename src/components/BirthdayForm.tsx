@@ -3,7 +3,7 @@ import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { friendlyError } from '@/lib/errors';
-import { setBirthday } from '@/lib/birthday';
+import { changeBirthday, setBirthday } from '@/lib/birthday';
 import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -38,22 +38,39 @@ export function checkBirthday(day: string, month: string, year: string, today: D
   return null;
 }
 
-// Day / Month / Year boxes. Your birthday is saved once and can't be changed later.
-export function BirthdayForm({ onSaved }: { onSaved: () => void }) {
-  const [day, setDay] = useState('');
-  const [month, setMonth] = useState('');
-  const [year, setYear] = useState('');
+// Day / Month / Year boxes, for adding your birthday.
+// `change`: you already have one saved and are correcting it (Settings → Birthday) – the boxes start with the saved
+// date, and saving changes it for `me` (the account this screen belongs to).
+export function BirthdayForm({ onSaved, change }: { onSaved: () => void; change?: { me: string; current: string } }) {
+  const [savedYear, savedMonth, savedDay] = change ? change.current.split('-') : ['', '', ''];
+  const [day, setDay] = useState(() => (savedDay ? String(Number(savedDay)) : ''));
+  const [month, setMonth] = useState(() => (savedMonth ? String(Number(savedMonth)) : ''));
+  const [year, setYear] = useState(savedYear ?? '');
   const [saving, setSaving] = useState(false);
 
   const d = Number(day);
   const m = Number(month);
   const y = Number(year);
   const problem = checkBirthday(day, month, year);
-  const valid = problem === null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  // Changing: the same date as the one that's saved is nothing to save.
+  const same = !!change && problem === null && `${y}-${pad(m)}-${pad(d)}` === change.current;
+  const valid = problem === null && !same;
 
   function confirm() {
     if (!valid) return;
-    Alert.alert(`Is ${d} ${MONTHS[m - 1]} ${y} right?`, "You can't change your birthday later.", [
+    if (change) {
+      Alert.alert(
+        `Change it to ${d} ${MONTHS[m - 1]} ${y}?`,
+        'Give your real date of birth. Some things on Peekaboo are only for people 18 and over, and work differently if you are under 18.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Change it', onPress: save },
+        ],
+      );
+      return;
+    }
+    Alert.alert(`Is ${d} ${MONTHS[m - 1]} ${y} right?`, 'If you made a mistake, you can change it later in Settings → Birthday.', [
       { text: 'Fix it', style: 'cancel' },
       { text: "Yes, that's right", onPress: save },
     ]);
@@ -62,11 +79,12 @@ export function BirthdayForm({ onSaved }: { onSaved: () => void }) {
   async function save() {
     setSaving(true);
     try {
-      const pad = (n: number) => String(n).padStart(2, '0');
-      await setBirthday(`${y}-${pad(m)}-${pad(d)}`);
+      const date = `${y}-${pad(m)}-${pad(d)}`;
+      if (change) await changeBirthday(change.me, date);
+      else await setBirthday(date);
       onSaved();
     } catch (error) {
-      Alert.alert('Could not save your birthday', friendlyError(error));
+      Alert.alert(change ? 'Could not change your date of birth' : 'Could not save your birthday', friendlyError(error));
     } finally {
       setSaving(false);
     }
@@ -80,7 +98,8 @@ export function BirthdayForm({ onSaved }: { onSaved: () => void }) {
         <DateBox label="Year" value={year} onChange={setYear} max={4} placeholder="YYYY" wide />
       </View>
       {problem && day && month && year.length === 4 ? <Text style={styles.problem}>{problem}</Text> : null}
-      <Button title="Save my birthday" icon="gift" disabled={!valid} loading={saving} onPress={confirm} />
+      {same ? <Text style={styles.problem}>That is the date you have saved now.</Text> : null}
+      <Button title={change ? 'Save my date of birth' : 'Save my birthday'} icon="gift" disabled={!valid} loading={saving} onPress={confirm} />
     </View>
   );
 }

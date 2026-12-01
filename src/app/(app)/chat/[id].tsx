@@ -67,6 +67,7 @@ import {
   subscribeToChat,
 } from '@/lib/chat';
 import { canSendSticker, isKnownSticker, stickerText, wordStickerId } from '@/lib/chatStickers';
+import { copyableText, copyText } from '@/lib/copyText';
 import { friendlyError } from '@/lib/errors';
 import { useMediaUrl, useMediaUrls } from '@/lib/media';
 import { milestoneWords, onPeekMilestone, refreshPeekStreaks, streakLabel, streakSpoken, usePeekStreaks } from '@/lib/peekStreaks';
@@ -420,11 +421,17 @@ export default function ChatScreen() {
       },
     };
     const reply = { label: '↩ Reply', onPress: () => setReplyTo(message) };
+    // 📋 Copy the words of a message (texts and dares), to paste somewhere else.
+    const words = copyableText(message);
+    const copy = words
+      ? [{ label: '📋 Copy', onPress: async () => ((await copyText(words)) === 'copied' ? showToast('Copied') : undefined) }]
+      : [];
     if (message.sender_id === userId) {
       setMenuFor({
         message,
         actions: [
           reply,
+          ...copy,
           ...saveOptions,
           deleteForMe,
           {
@@ -447,6 +454,7 @@ export default function ChatScreen() {
         message,
         actions: [
           reply,
+          ...copy,
           ...saveOptions,
           deleteForMe,
           {

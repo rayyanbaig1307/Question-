@@ -26,7 +26,6 @@ import { markOnlineNoticeSeen } from '@/lib/onlineNotice';
 import { usePlans } from '@/lib/plans';
 import { openManageSubscription, usePlus, useStorePlus } from '@/lib/plus';
 import { usePullUps } from '@/lib/pullUp';
-import { useScratchToReveal } from '@/lib/preferences';
 import { deleteMyAccount, updateMyProfile } from '@/lib/profiles';
 import type { HitUpsFrom, Profile } from '@/lib/types';
 import { colors, font, radius, saveThemeChoice, space, themeChoice, type ThemeChoice } from '@/theme';
@@ -53,7 +52,6 @@ export default function Settings() {
   const { userId, profile, setProfile, signOut, currentUserId, refreshProfile } = useMe();
   const { showToast, showOptions } = useOverlays();
   const location = useLocationSettings(userId);
-  const [scratchToReveal, setScratchToReveal] = useScratchToReveal();
   const plus = usePlus();
   // The App Store says you pay for Peekaboo+ (Delete account warns that deleting doesn't stop it).
   const storePlus = useStorePlus();
@@ -530,20 +528,6 @@ export default function Settings() {
             subtitle="Drops stay hidden until the whole group posts"
             onPress={() => router.push('/groups')}
           />
-          <Row
-            icon="finger-print"
-            color={colors.accent}
-            title="Scratch to reveal drops"
-            subtitle="Drop photos start blurred – hold and scratch them clear"
-            right={
-              <Switch
-                value={scratchToReveal}
-                onValueChange={setScratchToReveal}
-                trackColor={{ true: colors.pink, false: colors.border }}
-                thumbColor={colors.white}
-              />
-            }
-          />
         </Section>
 
         <Section title="Friends">
@@ -629,11 +613,18 @@ export default function Settings() {
                 ? undefined
                 : birthday
                   ? shareBirthday
-                    ? `🎂 ${formatBirthday(birthday)} · friends only see 🎂 on the day`
-                    : `🎂 ${formatBirthday(birthday)} · only you see this`
+                    ? `🎂 ${formatBirthday(birthday)} · friends only see 🎂 on the day · tap to change`
+                    : `🎂 ${formatBirthday(birthday)} · only you see this · tap to change`
                   : 'Add your birthday – only you see the date'
             }
-            onPress={birthday === null ? () => router.push('/birthday') : undefined}
+            // No birthday yet: add it. One saved: typed it wrong? Change it (the owner, 1 Dec).
+            onPress={
+              birthday === undefined
+                ? undefined
+                : birthday === null
+                  ? () => router.push('/birthday')
+                  : () => router.push({ pathname: '/birthday', params: { change: '1' } })
+            }
           />
           <Row icon="log-out" color={colors.orange} title="Log out" onPress={confirmSignOut} />
           <Row icon="trash" color={colors.red} title="Delete account" subtitle="Gone forever – no undo" onPress={confirmDelete} />

@@ -243,7 +243,7 @@ let swipeToReply = null;
 const SHARED_REAL = ['src/components/chat/PendingBubble.tsx', 'src/components/SwipeToReply.tsx'];
 
 function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
-  const calls = { alerts: [], toasts: [], routes: [], keyboardDismissed: 0, timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
+  const calls = { copied: [], alerts: [], toasts: [], routes: [], keyboardDismissed: 0, timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
   const componentNames = ['Avatar', 'Button', 'DareRulesSheet', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar', 'OnlineDot'];
   const modules = {
     react: React,
@@ -542,6 +542,12 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       useCheckInDraft: () => null, getCheckInDraft: () => null, setCheckInDraft() {}, findHere: async () => null,
       noteCheckInsChanged() {}, timeLeft: () => '23h left', checkInPhotoUrls: async () => ({}),
       fetchMapStats: async () => null, fetchRanking: async () => [],
+    },
+    // 📋 Copying a message's words: the real rule for which words can be copied; the copying itself is written down
+    // (calls.copied) and says "copied".
+    '@/lib/copyText': {
+      ...loadPure('src/lib/copyText.ts', { expo: { requireOptionalNativeModule: () => null }, 'react-native': { Share: { share: async () => ({ action: 'sharedAction' }), dismissedAction: 'dismissedAction' } } }),
+      copyText: async (text) => { calls.copied.push(text); return 'copied'; },
     },
     // ⚡ Peek streaks: by default the server has none (like the App Store app before the database update), so every
     // older screen looks the way it did. The words are the real ones; tests for the streak pass their own.

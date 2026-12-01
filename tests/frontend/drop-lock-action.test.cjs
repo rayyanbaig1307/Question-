@@ -26,7 +26,6 @@ function loadAction(clock) {
     '@/components/DareBanner': { DareTag: host('DareTag'), ForfeitTag: host('ForfeitTag') },
     '@/components/DropPill': { DropBadge: host('DropBadge') },
     '@/components/HypeRating': { HypeRating: host('HypeRating') },
-    '@/components/ScratchRevealSafe': { ScratchReveal: null },
     '@/components/VideoClipSafe': { VideoClip: host('VideoClip') },
     '@/lib/time': { timeAgo: () => '1h' },
     // Today's drop at 17:13 on the made-up clock.

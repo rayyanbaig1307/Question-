@@ -25,7 +25,6 @@ function settingsHarness({ delayWrite = false, delayLocation = false, signOut = 
     '@/lib/location': { setLocationSharing: async (_id, share) => { if (share && delayLocation) await pending; return { ...saved, location_sharing: share }; } },
     '@/lib/notificationPrefs': { ALL_ON: {}, fetchNotificationPrefs: async () => ({ messages: true, drops: true }), saveNotificationPrefs: async () => {} },
     '@/lib/notifications': { scheduleDropNotifications: async () => {} },
-    '@/lib/preferences': { useScratchToReveal: () => [true, () => {}] },
     '@/lib/profiles': { deleteMyAccount: async (...args) => { state.deleted.push(args); if (deleteAccount) await deleteAccount(); }, updateMyProfile: async (_id, changes) => { if (++state.writes === 1 && delayWrite) await pending; Object.assign(saved, changes); return { ...saved }; } },
     // Peekaboo+: `storePlus` = the App Store says you're paying; `plus` = you have Plus (the App Store or the
     // server). Delete account then warns about Apple billing.
@@ -387,3 +386,34 @@ test('Settings: under 18 the switch is on and can\'t be changed, and it says why
     assert.ok(textOf(tree.toJSON()).includes("That's how it is for everyone under 18."));
   } finally { await unmount(tree); }
 });
+
+// The owner (1 Dec): "allow users to change their date of birth if they made a mistake when first signing up".
+test('Birthday row: with a date saved it says "tap to change" and opens the change screen; with none it opens "add your birthday"', async () => {
+  const saved = settingsHarness();
+  Object.assign(saved.screen.modules['@/lib/birthday'], { fetchMyBirthday: async () => '2005-03-04' });
+  let tree = await renderScreen(saved.screen);
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+  try {
+    assert.match(textOf(option(tree, 'Birthday')), /2005-03-04 · only you see this · tap to change/);
+    await act(() => option(tree, 'Birthday').props.onPress());
+    assert.deepEqual(JSON.parse(JSON.stringify(saved.state.routes)), [{ pathname: '/birthday', params: { change: '1' } }]);
+  } finally { await unmount(tree); }
+  const none = settingsHarness();
+  tree = await renderScreen(none.screen);
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+  try {
+    assert.match(textOf(option(tree, 'Birthday')), /Add your birthday – only you see the date/);
+    await act(() => option(tree, 'Birthday').props.onPress());
+    assert.deepEqual(none.state.routes, ['/birthday']);
+  } finally { await unmount(tree); }
+});
+
+test('there is no "Scratch to reveal drops" switch any more', async () => {
+  const fixture = settingsHarness();
+  const tree = await renderScreen(fixture.screen);
+  try {
+    assert.doesNotMatch(textOf(tree.root), /scratch/i);
+    assert.match(textOf(tree.root), /Group Peek/);
+  } finally { await unmount(tree); }
+});
+

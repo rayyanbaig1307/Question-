@@ -22,7 +22,6 @@ import { onOutboxDone, useDropSending } from '@/lib/outbox';
 import { noteDropSeen } from '@/lib/peeks';
 import { useMediaUrls } from '@/lib/media';
 import { deletePost } from '@/lib/posts';
-import { useScratchToReveal } from '@/lib/preferences';
 import { fetchStoryRings } from '@/lib/stories';
 import { setStoryRings, storyRingsTicket } from '@/lib/storyRings';
 import { useSafetyActions } from '@/lib/useSafetyActions';
@@ -40,7 +39,6 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
   const { userId, profile } = useMe();
   const { showOptions, showToast } = useOverlays();
   const { report, confirmBlock } = useSafetyActions();
-  const [scratchToReveal] = useScratchToReveal();
   const tabSpace = useTabBarSpace();
   const [rings, setRings] = useState<Rings | null>(null);
   const [posts, setPosts] = useState<DiscoverPost[] | null>(null);
@@ -306,14 +304,14 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
   }, []);
 
   // Who Peeked: tell the database when a friend's drop is on your screen – and whether you can actually see
-  // it (unlocked and not waiting to be scratched; scratching it clear is reported by the card itself).
+  // it (unlocked).
   useEffect(() => {
     for (const post of posts ?? []) {
       if (!visible || post.drop_day === null || post.user_id === userId || !onScreen.includes(post.id)) continue;
       const { locked } = postMedia(post, userId, myDrops);
-      noteDropSeen(post.id, !locked && (!scratchToReveal || post.media_type === 'video'));
+      noteDropSeen(post.id, !locked);
     }
-  }, [visible, onScreen, posts, myDrops, dropKey, scratchToReveal, userId]);
+  }, [visible, onScreen, posts, myDrops, dropKey, userId]);
 
   const loading = posts === null || rings === null;
   // Nothing at all yet (no friends' stories, no posts): one friendly message instead of two empty sections.
@@ -376,11 +374,8 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
               overlayUrl={urls[media(item).overlay ?? '']}
               active={visible && inView === item.id}
               lock={media(item).lock}
-              // Other people's drops start blurred – hold and scratch to reveal (unless turned off in Settings).
-              scratch={scratchToReveal && item.drop_day !== null && item.user_id !== userId}
               onLike={(liked) => like(item, liked)}
               onMenu={() => openMenu(item)}
-              onRevealed={() => noteDropSeen(item.id, true)}
               // Only friends rate dares (🔥 😬 💀) – not your own.
               canVote={item.user_id !== userId && !item.fromEveryone}
               canDareBack={item.user_id !== userId && !item.fromEveryone}

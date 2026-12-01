@@ -88,7 +88,6 @@ function loadHome({ available, lives = [] }) {
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: () => ({}) },
     '@/lib/posts': { deletePost: async () => {} },
-    '@/lib/preferences': { useScratchToReveal: () => [false, () => {}] },
     '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [] }) },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },
@@ -177,7 +176,6 @@ function loadSettings(available) {
       saveNotificationPrefs: async (_me, prefs) => { saved.push(prefs); },
     },
     '@/lib/notifications': { scheduleDropNotifications: async () => {} },
-    '@/lib/preferences': { useScratchToReveal: () => [true, () => {}] },
     '@/lib/profiles': { deleteMyAccount: async () => {}, updateMyProfile: async () => ({}) },
     '@/lib/plus': { usePlus: () => false, useStorePlus: () => false, MANAGE_SUBSCRIPTION_URL: '', openManageSubscription: async () => {} },
   });

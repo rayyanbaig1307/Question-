@@ -109,7 +109,6 @@ function loadHome(state, posts, extra = {}) {
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: (paths) => Object.fromEntries(paths.map((p) => [p, `https://example.invalid/${p}`])) },
     '@/lib/posts': { deletePost: async () => {} },
-    '@/lib/preferences': { useScratchToReveal: () => [false, () => {}] },
     '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [] }) },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },

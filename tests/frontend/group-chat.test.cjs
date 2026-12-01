@@ -166,6 +166,20 @@ test('reporting a group message preserves the offending message ID', async () =>
   } finally { await unmount(tree); }
 });
 
+// 📋 The owner (1 Dec): "users can copy messages and paste them in other places" – only in DMs and group chats.
+test('📋 hold a group message → Copy (right under Reply) copies its words and says "Copied"', async () => {
+  const { screen, calls } = fixture();
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => messageMenu(tree));
+    const actions = tree.root.findByType('MessageActions').props.actions;
+    assert.deepEqual([...actions.map(action => action.label)].slice(0, 2), ['↩ Reply', '📋 Copy']);
+    await act(() => actions.find(action => action.label === '📋 Copy').onPress());
+    assert.deepEqual(screen.calls.copied, ['Hello group 👋']);
+    assert.ok(JSON.stringify(calls.toasts ?? screen.calls.toasts).includes('Copied'));
+  } finally { await unmount(tree); }
+});
+
 test('rapid group Send presses create only one message', async () => {
   const { screen, calls } = fixture({ send: () => new Promise(() => {}) });
   const tree = await renderScreen(screen);

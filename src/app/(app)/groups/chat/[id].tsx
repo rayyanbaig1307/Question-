@@ -48,6 +48,7 @@ import { SwipeToReply, replyActionProps } from '@/components/SwipeToReply';
 import { useMe } from '@/lib/auth';
 import { groupChatKey, useChatBackground } from '@/lib/chatBackgrounds';
 import { canSendSticker, isKnownSticker, stickerText, wordStickerId } from '@/lib/chatStickers';
+import { copyableText, copyText } from '@/lib/copyText';
 import { friendlyError } from '@/lib/errors';
 import {
   canSaveGroupSnap,
@@ -986,8 +987,11 @@ export default function GroupChat() {
   function openMessageMenu(message: GroupMessage) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const sender = people.get(message.sender_id);
+    // 📋 Copy the words of a message (texts and dares), to paste somewhere else.
+    const words = copyableText(message);
     const actions: MessageAction[] = [
       { label: '↩ Reply', onPress: () => setReplyTo(message) },
+      ...(words ? [{ label: '📋 Copy', onPress: async () => ((await copyText(words)) === 'copied' ? showToast('Copied') : undefined) }] : []),
       pinnedId === message.id
         ? { label: '📌 Unpin', onPress: () => pin(null) }
         : { label: '📌 Pin to the top', onPress: () => pin(message) },

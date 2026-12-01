@@ -415,7 +415,6 @@ function settingsScreen(birthdays, { birthday = '2005-03-14' } = {}) {
     '@/lib/location': { setLocationSharing: async () => ({}) },
     '@/lib/notificationPrefs': { ALL_ON: {}, fetchNotificationPrefs: async () => ({ messages: true, drops: true }), saveNotificationPrefs: async () => {} },
     '@/lib/notifications': { scheduleDropNotifications: async () => {} },
-    '@/lib/preferences': { useScratchToReveal: () => [true, () => {}] },
     '@/lib/profiles': { deleteMyAccount: async () => {}, updateMyProfile: async () => ({}) },
     '@/lib/plus': { usePlus: () => false, useStorePlus: () => false, MANAGE_SUBSCRIPTION_URL: '', openManageSubscription: async () => {} },
     '@/lib/birthdays': birthdays,

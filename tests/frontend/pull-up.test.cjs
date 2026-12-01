@@ -1768,7 +1768,6 @@ function settingsScreen(lib, saves) {
       saveNotificationPrefs: async (...args) => { saves.push(args); },
     },
     '@/lib/notifications': { scheduleDropNotifications: async () => {} },
-    '@/lib/preferences': { useScratchToReveal: () => [true, () => {}] },
     '@/lib/profiles': { deleteMyAccount: async () => {}, updateMyProfile: async () => person(ALICE) },
     '@/lib/plus': { usePlus: () => false, useStorePlus: () => false, openManageSubscription: async () => {} },
     '@/lib/pullUp': lib,

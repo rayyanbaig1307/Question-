@@ -573,6 +573,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.can_cleanup_snap(object_name text)',
   'public.cancel_cohost_invite(live uuid)',
   'public.cancel_pull_up(invite_id uuid, expected_user_id uuid)',
+  'public.change_birthday(day date, expected_user_id uuid)',
   'public.chat_dare_streak(friend uuid)',
   'public.check_in_ranking()',
   'public.check_ins_feed()',

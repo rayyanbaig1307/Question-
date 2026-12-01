@@ -568,3 +568,37 @@ test('↩ screen readers: the bubble has a "Reply" action, and the hold menu sti
     assert.ok(tree.root.findByType('MessageActions').props.actions.some(action => action.label === '↩ Reply'));
   } finally { await unmount(tree); }
 });
+
+// 📋 The owner (1 Dec): "users can copy messages and paste them in other places" – only in DMs and group chats.
+test('📋 hold a message → Copy (right under Reply) copies its words and says "Copied"; yours can be copied too', async () => {
+  const theirs = fixture({ messages: [message({ body: 'see you at 8 🙌' })] });
+  let tree = await renderScreen(theirs.screen);
+  try {
+    await act(() => openMenu(tree));
+    const actions = tree.root.findByType('MessageActions').props.actions;
+    assert.deepEqual([...actions.map(action => action.label)].slice(0, 2), ['↩ Reply', '📋 Copy']);
+    await act(() => actions.find(action => action.label === '📋 Copy').onPress());
+    assert.deepEqual(theirs.screen.calls.copied, ['see you at 8 🙌']);
+    assert.deepEqual(plain(theirs.calls.toasts.at(-1)), ['Copied']);
+  } finally { await unmount(tree); }
+  const mine = fixture({ messages: [message({ sender_id: 'alice', recipient_id: 'bob', body: 'my own words' })] });
+  tree = await renderScreen(mine.screen);
+  try {
+    await act(() => openMenu(tree));
+    await act(() => tree.root.findByType('MessageActions').props.actions.find(action => action.label === '📋 Copy').onPress());
+    assert.deepEqual(mine.screen.calls.copied, ['my own words']);
+  } finally { await unmount(tree); }
+});
+
+test('📋 a peek, a photo and a sticker have no Copy (there are no words to copy)', async () => {
+  for (const one of [photo(), message({ kind: 'snap', body: null, media_type: 'photo', media_path: 'bob/snaps/x.jpg', replayed_at: null }), message({ kind: 'sticker', sticker: 'googly-eyes', body: 'Sticker: googly-eyes' })]) {
+    const { screen } = fixture({ messages: [one] });
+    const tree = await renderScreen(screen);
+    try {
+      await act(() => openMenu(tree));
+      const labels = [...tree.root.findByType('MessageActions').props.actions.map(action => action.label)];
+      assert.ok(labels.includes('↩ Reply') && !labels.includes('📋 Copy'), JSON.stringify(labels));
+    } finally { await unmount(tree); }
+  }
+});
+

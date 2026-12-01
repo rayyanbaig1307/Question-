@@ -143,7 +143,7 @@ export async function fixedSizePhoto(uri: string, width: number, height: number)
 }
 
 // Skia, only if this app download has it. Asking first, because the library crashes if it's loaded without its
-// native part (the same check as components/ScratchRevealSafe.ts).
+// native part (the same check as components/globe/GlobeViewSafe.tsx).
 function loadSkia(): typeof import('@shopify/react-native-skia') | null {
   try {
     if (!TurboModuleRegistry.get('RNSkiaModule')) return null;

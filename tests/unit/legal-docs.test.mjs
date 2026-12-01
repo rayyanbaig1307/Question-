@@ -659,6 +659,29 @@ describe('legal documents', () => {
   // their birthday today" (an id, no date, no year, no age), the phone's date within 1 day of the server's, 29 February
   // on 28 February, and gone with the account. The old promise ("never shown to anyone") is gone, and the 18+ rules
   // don't change. TERMS_VERSION stays.
+  it('Changing your date of birth: the documents match the server rules', () => {
+    const sql = file('supabase/migrations/20270116000000_change_birthday.sql');
+    // The same rules as the first time, and every change is written down where the app can't reach it.
+    expect(sql).toContain("if day > (current_date - interval '13 years')::date then\n    raise exception 'You need to be 13 or older to use Peekaboo';");
+    expect(sql).toContain('insert into private.birthday_changes (user_id, old_birthday, new_birthday, was_adult, is_adult)');
+    expect(sql).toContain('revoke all on table private.birthday_changes from public, anon, authenticated;');
+    expect(sql).toContain('user_id uuid not null references public.profiles (id) on delete cascade,');
+    // The first-time function is not touched, and nothing is pushed out.
+    expect(sql).not.toMatch(/function public\.set_birthday\(|function private\.age_group\(|send_push|supabase_realtime/);
+    expect(sql).not.toContain('\\');
+    expect(terms).toContain('If you typed it wrong, you can correct it in Settings → Birthday; we keep a record of each change.');
+    expect(terms).toContain('Giving a false birthday to use hit ups, or to reach people of a different age, is a serious breach and leads to a permanent ban.');
+    expect(privacy).toContain('if you change your date of birth (Settings → Birthday), the old date, the new date and when you changed it;');
+    expect(privacy).toContain('and so is the record of each time you changed your date of birth (only the Peekaboo team can see it, to notice misuse).');
+    expect(privacy).toContain('your date of birth from Settings → Birthday');
+    expect(checklist).toContain('a date of birth typed wrong can now be corrected in Settings (each change is recorded)');
+    // No re-accept: the Terms only got friendlier.
+    expect(file('src/lib/legal.ts')).toContain("export const TERMS_VERSION = '2026-11-06';");
+    // The app says the same.
+    expect(file('src/components/BirthdayForm.tsx')).toContain('If you made a mistake, you can change it later in Settings → Birthday.');
+    expect(file('src/components/BirthdayForm.tsx')).not.toContain("You can't change your birthday later.");
+  });
+
   it('Peek streaks ⚡: the documents match the server rules', () => {
     const sql = file('supabase/migrations/20270114000000_peek_streaks.sql');
     // Only the day and who of the two sent – never the peek itself; both accounts' deletion takes the days along.
@@ -706,7 +729,7 @@ describe('legal documents', () => {
     expect(privacy).toContain('If you were born on 29 February, it shows on 28 February in years without a 29 February.');
     expect(privacy).toContain("If you're under 18, friends who added you in one tap before friend requests needed your OK don't see it either. Turn the switch off and it's hidden straight away.");
     expect(privacy).toContain('Hit ups and the public chat use your birthday the same way whether this switch is on or off.');
-    expect(privacy).toContain('Your "Let friends know when it\'s my birthday" setting is kept while your account exists too. All are deleted with your account.');
+    expect(privacy).toContain('Your "Let friends know when it\'s my birthday" setting is kept while your account exists too, and so is the record of each time you changed your date of birth (only the Peekaboo team can see it, to notice misuse). All are deleted with your account.');
     expect(privacy).toContain('choose whether friends see 🎂 on your birthday ("Let friends know when it\'s my birthday");');
     expect(checklist).toContain("Updated again **29 November 2026** for See who's online (the green dot). The same day also for Friends' birthdays 🎂.");
     expect(checklist).toContain("and Friends' birthdays 🎂 (never shown unless you turn on \"Let friends know when it's my birthday\"");
@@ -721,12 +744,14 @@ describe('legal documents', () => {
     expect(cards).toContain('🎂 Let your friends know when it&apos;s your birthday?');
     expect(cards).toContain('On your birthday, your friends see 🎂 next to your name. They never see the year or your age.');
     // The Terms and the app no longer say "only you can see" the birthday: only the date is yours alone.
-    expect(terms).toContain('It is saved once, only you can see the date, and it cannot be changed. If you turn on "Let friends know when it\'s my birthday", your friends see 🎂 next to your name on your birthday – never the year or your age.');
+    expect(terms).toContain('Only you can see the date. If you typed it wrong, you can correct it in Settings → Birthday; we keep a record of each change. If you turn on "Let friends know when it\'s my birthday", your friends see 🎂 next to your name on your birthday – never the year or your age.');
+    // 1 Dec: a date of birth can be corrected, so nothing says "cannot be changed" any more.
+    expect(terms).not.toContain('cannot be changed');
     expect(terms).not.toContain('It is saved once, only you can see it,');
-    expect(terms).toContain('**Last updated:** 29 November 2026 (6.2: friends can see 🎂 on your birthday, only if you turn that on;');
-    expect(file('website/terms.html')).toContain('only you can see the date, and it cannot be changed.');
-    expect(file('src/lib/legalDocs.ts')).toContain('only you can see the date, and it cannot be changed.');
-    expect(readme).toContain('last updated 29 November 2026 – a wording fix in 6.2 for Friends\' birthdays 🎂, nothing new to agree to');
+    expect(terms).toContain('**Last updated:** 1 December 2026 (6.2: if you typed your date of birth wrong, you can correct it in Settings; before that, 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on;');
+    expect(file('website/terms.html')).toContain('you can correct it in Settings → Birthday; we keep a record of each change.');
+    expect(file('src/lib/legalDocs.ts')).toContain('you can correct it in Settings → Birthday; we keep a record of each change.');
+    expect(readme).toContain('before that, 29 November 2026 – a wording fix in 6.2 for Friends\' birthdays 🎂; nothing new to agree to');
     expect(file('src/app/(app)/birthday.tsx')).toContain('Only you see the date (friends only see 🎂 on the day, if you turn that on).');
     expect(file('src/components/HitUpButton.tsx')).toContain('Only you see the date.');
     expect(settings).toContain("'Add your birthday – only you see the date'");
