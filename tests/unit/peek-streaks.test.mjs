@@ -24,6 +24,7 @@ describe('the words', () => {
   });
   it('screen readers hear the days, and on the last-chance day what has to happen', () => {
     expect(lib.streakSpoken({ days: 5, sleepy: false, sentToday: false })).toBe('Peek streak, 5 days');
+    expect(lib.streakSpoken({ days: 1, sleepy: false, sentToday: true })).toBe('Peek streak, 1 day');
     expect(lib.streakSpoken({ days: 5, sleepy: true, sentToday: false })).toBe('Peek streak, 5 days. It ends today unless you both send a peek');
     expect(lib.streakSpoken({ days: 5, sleepy: true, sentToday: true })).toBe('Peek streak, 5 days. It ends today unless they send you a peek');
   });
@@ -44,14 +45,17 @@ describe('the words', () => {
 });
 
 describe('the server\'s answer', () => {
-  it('becomes one streak per friend; anything under 2 days or broken is left out', async () => {
-    const { supabase } = server([ok([row('bob', 12, { sleepy: true, sent_today: true }), row('cara', 1), { friend_id: 7, days: 3 }, null, row('dan', 2.9, { got_today: true })])]);
+  it('becomes one streak per friend – from the very first day; a 0 or a broken row is left out', async () => {
+    const { supabase } = server([ok([row('bob', 12, { sleepy: true, sent_today: true }), row('cara', 0), { friend_id: 7, days: 3 }, null, row('dan', 2.9, { got_today: true }), row('eve', 1, { sent_today: true, got_today: true })])]);
     const lib = loadLibrary('peekStreaks', { supabase });
     const streaks = await lib.fetchPeekStreaks();
     expect(plain([...streaks.values()])).toEqual([
       { friendId: 'bob', days: 12, sleepy: true, sentToday: true, gotToday: false },
       { friendId: 'dan', days: 2, sleepy: false, sentToday: false, gotToday: true },
+      { friendId: 'eve', days: 1, sleepy: false, sentToday: true, gotToday: true },
     ]);
+    expect(lib.STREAK_SHOWS_FROM).toBe(1);
+    expect(lib.streakLabel({ days: 1, sleepy: false })).toBe('⚡ 1');
   });
   it('a server without it (not there yet, or switched off) is "none" – not an error; a real error is thrown', async () => {
     for (const answer of [{ data: null, error: { code: 'PGRST202' }, status: 404 }, { data: null, error: { code: '42883' }, status: 400 }, { data: null, error: { code: '42501' }, status: 403 }]) {

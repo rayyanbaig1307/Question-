@@ -88,6 +88,12 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   const streaks = usePeekStreaks(userId, visible && focused);
   // The one-time "friends can now see when you're on Peekaboo" card is up: the birthday card waits for another time
   // (only one of these cards at once).
+  // A peek just came in or went out: ask for the streaks again straight away, so the ⚡ shows the moment you've both
+  // sent one (not a minute later).
+  const newestPeeks = (rows ?? []).map((row) => (row.last?.kind === 'snap' ? row.last.id : '')).join('|');
+  useEffect(() => {
+    if (visible && focused && newestPeeks.replace(/\|/g, '') !== '') void refreshPeekStreaks(userId, true);
+  }, [visible, focused, newestPeeks, userId]);
   // ⚡ A streak just reached 7, 30, 100… days: a little "well done" (only while this page is the one on screen – in
   // an open chat, the chat says it).
   useEffect(() => {

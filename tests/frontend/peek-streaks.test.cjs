@@ -29,14 +29,14 @@ function streaksMock(list = []) {
 }
 
 // ---- The Chat list ----------------------------------------------------------------------------------------------------
-function chatPage(streaks, { focused = true } = {}) {
+function chatPage(streaks, { focused = true, recent = [] } = {}) {
   const noop = () => {};
   const toasts = [];
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
     'expo-router': { router: { push() {} }, useIsFocused: () => focused },
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: message => toasts.push(message) }) },
-    '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
+    '@/lib/chat': { fetchRecentMessages: async () => recent, subscribeToMyMessages: () => noop, clearChat: async () => {}, isChatPhoto: () => false, canReplay: () => false },
     '@/lib/friends': { fetchFriends: async () => [person('bob'), person('cara'), person('dan')] },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
@@ -71,6 +71,29 @@ test('Chat list: "⚡ 12" next to a friend with a streak, "😴 5" on the last-c
     // It asked for this account, as the page on screen.
     assert.deepEqual(plain(streaks.calls.watched.at(-1)), ['alice', true]);
   } finally { await unmount(tree); }
+});
+
+test('Chat list: it shows from the very first day ("⚡ 1"), and a peek that just came in asks the server again straight away', async () => {
+  // The owner (1 Dec): "as soon as two people send peeks it's triggered right away".
+  const streaks = streaksMock([streak('bob', 1, { sentToday: true, gotToday: true })]);
+  const newPeek = { id: 'p9', sender_id: 'bob', recipient_id: 'alice', kind: 'snap', body: null, media_path: 'bob/snaps/a.jpg', media_type: 'photo', created_at: '2026-12-01T12:00:00Z', opened_at: null, saved_at: null, saved_by: null, replayed_at: null };
+  const { screen } = chatPage(streaks, { recent: [newPeek] });
+  const tree = await renderScreen(screen);
+  await act(flush);
+  try {
+    const [bob] = chatRows(tree);
+    assert.ok(bob.words.includes('⚡ 1'), JSON.stringify(bob.words));
+    assert.match(bob.label, /Peek streak, 1 day\./);
+    assert.deepEqual(plain(streaks.calls.refreshed), [['alice', true]], 'asked again because of the peek, not a minute later');
+  } finally { await unmount(tree); }
+  // Only texts in the list: no extra asking.
+  const quiet = streaksMock([]);
+  const texts = chatPage(quiet, { recent: [{ ...newPeek, id: 't1', kind: 'text', body: 'hi', media_path: null }] });
+  const tree2 = await renderScreen(texts.screen);
+  await act(flush);
+  try {
+    assert.deepEqual(plain(quiet.calls.refreshed), []);
+  } finally { await unmount(tree2); }
 });
 
 test('Chat list: before the server has it, nothing changes; pulling down asks again straight away', async () => {

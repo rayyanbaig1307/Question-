@@ -43,7 +43,9 @@ and the owner's standing preferences.
   for the last-chance day, and "Yes, build it" with: one free missed day, no alerts, camera-roll photos don't
   count).** Built for TestFlight only.
   - Rules: you and a friend each send the other a peek (camera) on the same day → the day counts; days in a row with
-    at most ONE missed day in between are the streak; shown from 2 days as "⚡ 12" next to the name (Chat list and the
+    at most ONE missed day in between are the streak; shown FROM THE FIRST DAY ("⚡ 1" the moment the second of the
+    two has sent their peek – the owner changed this an hour after it went live: "as soon as two people send peeks
+    it's triggered right away"; the first version waited for 2 days) as "⚡ 12" next to the name (Chat list and the
     top of the DM), "😴 12" when yesterday was missed (today is the last chance); two missed days end it. Nothing to buy
     back, and NO notifications about streaks at all (left out on purpose – US states are suing another app over
     exactly that kind of pressure on under-18s; the owner was told). A "day" starts at 10:00 UTC, like the dare.

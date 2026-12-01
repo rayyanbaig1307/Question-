@@ -2,7 +2,8 @@
 -- Peek streak ⚡ (the owner, 1 Dec 2026). Safe to run more than once.
 --
 -- You and a friend each send the other a peek (taken with the camera) on the same day: that day counts. Days that
--- count in a row are your peek streak with that friend. It shows next to their name from 2 days on.
+-- count in a row are your peek streak with that friend. It shows next to their name straight away: the moment the
+-- second of you has sent a peek, it says 1 (the owner, 1 Dec: "as soon as two people send peeks").
 --
 -- * ONE free missed day: miss a day and the streak lives on (the app shows sleepy eyes 😴 on the day after, which is
 --   the last chance). Miss two days in a row and it has ended. There is nothing to buy to get it back.
@@ -145,7 +146,7 @@ revoke all on function private.peek_streak(uuid, uuid) from public, anon, authen
 -- ---------------------------------------------------------------------
 -- 3. Your peek streaks (what the app asks for)
 -- ---------------------------------------------------------------------
--- One entry for each friend you have a streak of 2 days or more with:
+-- One entry for each friend you have a streak with (1 day or more):
 --   friend_id, days, sleepy (today is the last chance), sent_today (you sent them a peek today),
 --   got_today (they sent you one today).
 create or replace function public.peek_streaks()
@@ -181,7 +182,7 @@ begin
              and s.day between today - 2 and today
         ) c
         cross join lateral private.peek_streak(me, c.friend) k
-       where k.days >= 2
+       where k.days >= 1
          and coalesce(private.are_friends(me, c.friend), false)
          and not private.is_blocked(me, c.friend)
          and not private.is_banned(c.friend)

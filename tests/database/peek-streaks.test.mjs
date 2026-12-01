@@ -1,5 +1,5 @@
-// Peek streak ⚡ (supabase/migrations/20270114000000_peek_streaks.sql). You and a friend each send the other a peek
-// on the same day: that day counts. Days that count in a row are your streak, with ONE free missed day. THE SERVER
+// Peek streak ⚡ (supabase/migrations/20270114000000_peek_streaks.sql, and 20270115000000 for "from day one"). You
+// and a friend each send the other a peek on the same day: that day counts, and the streak shows straight away. Days that count in a row are your streak, with ONE free missed day. THE SERVER
 // counts (a trigger notes each peek's day), so it can't be faked, and only the two of you can see it.
 // Every check runs all migrations in a local, in-memory PostgreSQL (PGlite) with invented users.
 // Nothing here talks to a live project.
@@ -60,8 +60,9 @@ test('A peek from each of you on the same day makes the day count; one of you al
   await peek(1, 0);
   [row] = await rows();
   assert.deepEqual([row.low_sent, row.high_sent], [true, true]);
-  // One day is not a streak yet: nothing is shown until day 2.
-  assert.deepEqual(await streaks(0), []);
+  // It shows straight away: the moment the second of you has sent a peek, the streak is 1.
+  assert.deepEqual(await streakWith(0, 1), { friend_id: users[1], days: 1, sleepy: false, sent_today: true, got_today: true });
+  assert.deepEqual(await streakWith(1, 0), { friend_id: users[0], days: 1, sleepy: false, sent_today: true, got_today: true });
   await day(0, 1, 1);
   assert.deepEqual(await streakWith(0, 1), { friend_id: users[1], days: 2, sleepy: false, sent_today: true, got_today: true });
   // The friend sees the same streak, with their own side of today.
@@ -75,7 +76,8 @@ test('A photo from the camera roll, a text, and a peek to someone else do not co
   await text(0, 1);
   await text(1, 0);
   await peek(0, 2);
-  assert.equal(await streakWith(0, 1), null, 'yesterday alone is 1 day: nothing shown');
+  assert.equal((await streakWith(0, 1)).days, 1, 'only yesterday counts: none of today\'s photos and texts added a day');
+  assert.equal(await streakWith(0, 2), null, 'one peek to someone else is not a day that counts');
   // Only A sent B a real peek today: today does not count yet, and it says who still has to.
   await day(0, 1, 2);
   await peek(0, 1);
@@ -119,7 +121,7 @@ test('One missed day is free; on the day after it the eyes are sleepy; two misse
   await day(0, 1, 1, { both: false, onlyFrom: 0 });
   await day(0, 1, 2, { both: false, onlyFrom: 1 });
   await day(0, 1, 3);
-  assert.equal(await streakWith(0, 1), null, 'two half days in a row are two missed days: only today is left (1 day)');
+  assert.equal((await streakWith(0, 1)).days, 1, 'two half days in a row are two missed days: only today is left');
 });
 
 test('Only the two of you see it; not friends any more, blocked or banned: nothing is shown', async () => {
@@ -213,4 +215,18 @@ test('Running the migration again changes nothing, and peeks already in the chat
   const mine = (await rows()).filter((row) => [row.low, row.high].includes(users[2]));
   assert.equal(mine.filter((row) => row.low_sent && row.high_sent).length, 1, 'only the day both sent a real peek counts');
   assert.equal(mine.length, 2);
+});
+
+test('The "from day one" file by itself turns the 2-day rule into "straight away", and can be run again', async () => {
+  // The first version, as it went live: a streak only showed from 2 days.
+  const firstVersion = (await db.query("select pg_get_functiondef('public.peek_streaks()'::regprocedure) as def")).rows[0].def.replace('k.days >= 1', 'k.days >= 2');
+  await db.exec(firstVersion);
+  await peek(0, 1);
+  await peek(1, 0);
+  assert.deepEqual(await streaks(0), [], 'the first version: nothing on day 1');
+  await applyMigrationFile(db, '20270115000000_peek_streak_from_day_one.sql');
+  await applyMigrationFile(db, '20270115000000_peek_streak_from_day_one.sql');
+  assert.equal((await streakWith(0, 1)).days, 1);
+  // Still only for logged-in app users.
+  assert.match(await outcome(asUser(db, null, (tx) => tx.query('select peek_streaks()'), 'anon')), /permission denied/);
 });

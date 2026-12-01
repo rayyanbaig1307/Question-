@@ -6,8 +6,8 @@ import { supabase } from './supabase';
 // Peek streak ⚡ (the owner, 1 Dec 2026).
 //
 // You and a friend each send the other a peek (taken with the camera) on the same day: that day counts. The days
-// in a row are your peek streak with that friend. It shows next to their name from 2 days on – in the Chat list and
-// at the top of your chat with them:
+// in a row are your peek streak with that friend. It shows next to their name straight away – the moment the second
+// of you has sent a peek it says "⚡ 1" – in the Chat list and at the top of your chat with them:
 //   ⚡ 12  – a streak of 12 days
 //   😴 12  – you both missed yesterday: today is the last chance (the eyes are falling asleep)
 // One missed day is free. Two in a row and it has ended. There is nothing to buy to get it back, and no alerts are
@@ -30,8 +30,8 @@ export type PeekStreak = {
 
 export const STREAK_ON = '⚡';
 export const STREAK_SLEEPY = '😴';
-// A streak shows from this many days.
-export const STREAK_SHOWS_FROM = 2;
+// A streak shows from this many days: from the very first one (as soon as you've both sent a peek).
+export const STREAK_SHOWS_FROM = 1;
 // A little "well done" when a streak reaches one of these.
 export const STREAK_MILESTONES: readonly number[] = [7, 30, 100, 365];
 // A screen that opens asks the server again only if what it has is older than this.
@@ -46,7 +46,7 @@ export function streakLabel(streak: Pick<PeekStreak, 'days' | 'sleepy'>): string
 
 // What a screen reader says for it.
 export function streakSpoken(streak: Pick<PeekStreak, 'days' | 'sleepy' | 'sentToday'>): string {
-  const base = `Peek streak, ${streak.days} days`;
+  const base = `Peek streak, ${streak.days} ${streak.days === 1 ? 'day' : 'days'}`;
   if (!streak.sleepy) return base;
   return `${base}. It ends today unless ${streak.sentToday ? 'they send you a peek' : 'you both send a peek'}`;
 }

@@ -2545,17 +2545,18 @@ Two phones, A and B, friends.
 Two phones, A and B, friends. Needs the database change `20270114000000_peek_streaks.sql` to be live (until then the
 app shows nothing new).
 
-1. **Day 1**: A sends B a peek with the camera, and B sends A one back, on the same day. Nothing shows yet (a streak
-   starts showing on day 2).
-2. **Day 2**: both send a peek again. Now **⚡ 2** shows next to the friend's name – in the Chat list and at the top of
-   the chat – on both phones. Friends who already swapped peeks on the days before the update start with the streak
-   they have.
+1. **Day 1 – straight away**: A sends B a peek with the camera. Nothing yet. B sends A one back → the moment it is
+   sent, **⚡ 1** shows next to the friend's name – in the Chat list and at the top of the chat – on both phones (the
+   other phone may need the chat list pulled down, or a moment). (The owner, 1 Dec: "as soon as two people send
+   peeks it's triggered right away" – the first version waited for day 2.)
+2. **Day 2**: both send a peek again → **⚡ 2**. Friends who already swapped peeks on the days before the update start
+   with the streak they have.
 3. **What doesn't count**: a photo from the camera roll (the 🖼️ button), a text, a sticker, a voice note, a group
    chat. Only one of you sending a peek: that day doesn't count yet.
 4. **One free missed day**: skip a whole day (nobody peeks). The next day the name shows **😴 2** – sleepy eyes: today
    is the last chance. Both send a peek → back to **⚡ 3**.
 5. **It ends**: skip two days in a row → the number is gone. There is nothing to tap or buy to get it back; a new
-   streak starts from 1.
+   streak starts at ⚡ 1 the next time you both send a peek.
 6. **A day starts at 5–6 in the morning** (10:00 UTC), not at midnight: a peek at 1 am still counts for the evening
    before.
 7. **Well done**: when a streak goes up to 7, 30, 100 or 365 days, a small message says "⚡ 7 days! You and Sam are on a
