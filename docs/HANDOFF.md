@@ -73,6 +73,17 @@ and the owner's standing preferences.
     `01a2303e-6b50-7c82-99fc-bea20d1fde48`) from commit `85c28c5` on this branch (the same code as `2f8ba9c`, which
     was on `testing`). The manifest serves these ids; both bundles have the project URL and key, iOS has `appl_`.
     `production` and `testing` now run the same code.
+  - **"From day one" (1 Dec, an hour later – the owner: "do it so as soon as two people send peeks it's triggered
+    right away"): LIVE everywhere.** Database: `20270115000000_peek_streak_from_day_one.sql` applied with the Supabase
+    tool (history name `peek_streak_from_day_one`); `public.peek_streaks()` now gives streaks of 1 day or more and
+    matches a local build (`md5(prosrc)` `2631ebd6…`); 3 pairs had a streak showing right after. App (commit
+    `364e211`): `production` update group `4abb0bf0-150e-452e-853c-75f9c7648a5c` (iOS
+    `01a2304e-4ba5-72a7-a105-35b9d519aadf`, Android `01a2304e-4ba5-7dcd-9020-7e09d60d4a20`) and `testing` update group
+    `003e666e-3bae-4ecc-a45e-4abfd331ec8c` (iOS `01a2304b-483c-7ea5-aec4-81e338657470`). Published to `production`
+    without a separate "send it" because it corrects the feature the owner had just sent live – they were told.
+  - While this was being checked the project showed status `RESIZING` for a few minutes and the database could not
+    be reached ("Database is possibly not accessible"): Supabase moving it to bigger hardware after the owner bought
+    the Pro plan the day before – not caused by a migration. It came back `ACTIVE_HEALTHY` by itself.
     Before publishing: tsc and eslint clean; 1660 screen and database tests and 1693 vitest tests passing.
 - **Tapping a friend's bubble on the iPhone map stopped working when the map became Apple's 3D one (`hybridFlyover`)
   – the owner noticed on the live app (30 Nov): "I cannot click on people… click pull up from there".** It was not
