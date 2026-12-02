@@ -106,7 +106,14 @@ and the owner's standing preferences.
     `sendDareTo`), **Another idea**, **Write my own** (`/dare-friend?to=…&text=…` – that screen now takes a `text`
     param) and **Not now** (hidden a week). No database change. Home's top is now, in order: requests banner →
     dare card → Find your friends card → stories (each shows nothing when it doesn't apply).
-    - Where it is published: see the next lines when it is out.
+    - Published on `testing` only: `b67f5a38-c9c9-4772-9256-3ae215c0f3ee` (iOS
+      `01a23552-c563-7d1b-a7e8-10451fc894c8`), commit `1225b9a`.
+  - **WHERE IT ALL STANDS (2 Dec, end of the session):** `testing` has all of it (the search box and changes 1–4).
+    **`production` has none of the app changes** – it is still `26162e41` (one-tap copy); the owner says "send it"
+    first. LIVE in the database already: `friend_suggestions` (only read by the new app) and the reminder job
+    (it sends pushes to real people now). Checks at the end: 1,725 node tests, 1,734 vitest, typecheck and lint
+    clean. Not tried on a real phone by the session – the owner tests on TestFlight (docs/TESTING.md Steps 90–93).
+    Still open: the `website/` folder has the new Privacy lines but is not uploaded.
 
 - **Three things the owner asked for on 1 Dec (evening): no more scratch-to-reveal, Copy in chats, change your date
   of birth.**
