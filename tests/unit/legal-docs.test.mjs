@@ -728,6 +728,30 @@ describe('legal documents', () => {
     expect(file('src/lib/legal.ts')).toContain("export const TERMS_VERSION = '2026-11-06';");
   });
 
+  it('Friend request reminders 👀: the documents match the server rules', () => {
+    const sql = file('supabase/migrations/20270118000000_friend_request_reminders.sql');
+    // Waiting more than a day, one a day, three at most, in their afternoon, and the Settings switch is respected.
+    expect(sql).toContain("where p.oldest < now() - interval '24 hours'");
+    expect(sql).toContain("and (r.user_id is null or r.last_sent_at < now() - interval '20 hours')");
+    expect(sql).toContain('and (r.user_id is null or r.times < 3 or p.newest > r.newest_request_at)');
+    expect(sql).toContain('between 16 and 20');
+    expect(sql).toContain('and n.friend_requests is distinct from false');
+    expect(sql).toContain("w.addressee, 'friend_requests',");
+    expect(sql).toContain("jsonb_build_object('type', 'friends')");
+    // The record is closed to the app, and the job has its own minute.
+    expect(sql).toContain('alter table private.friend_request_reminders enable row level security;');
+    expect(sql).toContain('revoke all on table private.friend_request_reminders from public, anon, authenticated;');
+    expect(sql).toContain("perform cron.schedule('peekaboo-friend-request-reminders', '19 * * * *', 'select private.send_friend_request_reminders()');");
+    // It makes no friends and changes no request.
+    expect(sql).not.toMatch(/update public\.friendships|delete from public\.friendships|insert into public\.friendships/);
+    // No backslashes (so the Supabase tool can't change anything on the way).
+    expect(sql).not.toContain('\\');
+    expect(privacy).toContain('when a friend request has been waiting for more than a day, a note of when we last sent you a reminder about it and how many, so you get at most one a day and no more than three');
+    expect(readme).toContain('and the note kept for friend request reminders');
+    expect(checklist).toContain('one reminder push a day for friend requests that have waited more than a day');
+    expect(effectiveDate(privacy)).toBe('2026-12-02');
+  });
+
   it("Friends' birthdays: the documents match the server rules", () => {
     const sql = file('supabase/migrations/20270109000000_birthdays.sql');
     expect(sql).toContain('user_id uuid primary key references public.profiles (id) on delete cascade,\n  share_birthday boolean not null default false,');

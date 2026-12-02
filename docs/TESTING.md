@@ -2647,3 +2647,19 @@ tidy-up, and that an account's days go when it is deleted.
    if they are off in the phone's Settings, an alert says so with **Open Settings**.
 7. An account that already allows notifications sees none of this, and keeps getting pushes and drop alerts.
 
+## Step 92 – Friend request reminders 👀 (2 Dec)
+
+**The banner**
+1. Account B sends account A a friend request. On A, Home shows a pink banner at the top: **👀 1 friend request
+   waiting · See**. It appears within a moment (no need to reopen the app).
+2. Tap it → Friends, with the request at the top. Accept or decline → back on Home the banner is gone.
+3. No requests waiting → no banner.
+
+**The reminder push (sent by the server, once a day)**
+4. A needs notifications on. Leave B's request unanswered for more than 24 hours. Between 4pm and 9pm on A's own
+   clock, A gets ONE push: "You have 1 friend request waiting 👀". Tap it → Friends.
+5. The next day: one more. After 3 reminders it stops, unless a new request arrives.
+6. Settings → Notifications → **Friend requests** off → no reminder.
+7. The owner can see what went out in Supabase → SQL Editor:
+   `select * from private.friend_request_reminders order by last_sent_at desc;`
+

@@ -84,6 +84,20 @@ and the owner's standing preferences.
     - Side effect to know: a brand-new account gets no drop alerts until it says yes (they are local notifications
       and need the same permission).
     - No database change.
+    - Published on `testing` only: `d3f7f7c1-c540-409b-9846-98aed44f32f9`, commit `18494cc`. Not on `production`.
+  - **Change 3 – friend request reminders 👀 (done):**
+    - In the app: `components/home/FriendRequestsBanner.tsx` at the top of Home ("3 friend requests waiting" →
+      Friends). The badges on the camera's friends button and the Inbox bell were already there.
+    - Server, LIVE: `20270118000000_friend_request_reminders.sql` – `private.friend_request_reminders` (who was
+      reminded when, how often; RLS on, closed to the app), `private.send_friend_request_reminders()` and the
+      hourly job `peekaboo-friend-request-reminders` (`19 * * * *`). One push a day at most ("You have X friend
+      requests waiting 👀", type `friends` → opens Friends, also in the App Store app) to people with a request
+      waiting over 24 h, in their late afternoon (16:00–20:59 by the phone's saved time zone; none saved = UTC-5),
+      respecting `notification_prefs.friend_requests`, never counting banned/blocked requesters, and **stopping
+      after 3 until a new request arrives**. On 2 Dec 9 people could get one (the other ~33 have no push address).
+      Emergency off: `select cron.unschedule('peekaboo-friend-request-reminders');`
+      To see what went out: `select * from private.friend_request_reminders order by last_sent_at desc;`
+    - Privacy Policy: a note in "Friends and safety" (website regenerated, not uploaded).
     - Where it is published: see the next lines when it is out.
 
 - **Three things the owner asked for on 1 Dec (evening): no more scratch-to-reveal, Copy in chats, change your date

@@ -354,3 +354,44 @@ test('Friends: "People you may know" shows under your requests, and never someon
     assert.match(said(tree), /People you may know/);
   } finally { await unmount(tree); }
 });
+
+// ---------------------------------------------------------------------------
+// 5. The "friend requests waiting" banner at the top of Home
+// ---------------------------------------------------------------------------
+async function renderBanner({ count = 0, watch = true, startupDone = true } = {}) {
+  const calls = { pushed: [], watching: [] };
+  const screen = loadScreen('src/components/home/FriendRequestsBanner.tsx', {
+    'expo-router': { router: { push: (to) => calls.pushed.push(to) } },
+    '@/lib/friends': { useIncomingRequestCount: (me, active) => { calls.watching.push([me, active]); return active ? count : 0; } },
+    '@/lib/startup': { useStartupDone: () => startupDone },
+  });
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(screen.exports.FriendRequestsBanner, { me: ALICE, watch })); });
+  return { tree, calls };
+}
+
+test('Home: friend requests waiting show as a banner that opens Friends; none waiting, no banner', async () => {
+  const banner = await renderBanner({ count: 3 });
+  try {
+    assert.match(said(banner.tree), /3 friend requests waiting/);
+    const pressable = banner.tree.root.findByType('Pressable');
+    assert.equal(pressable.props.accessibilityLabel, '3 friend requests waiting. Open Friends to answer');
+    await act(() => pressable.props.onPress());
+    assert.deepEqual(banner.calls.pushed, ['/friends']);
+  } finally { await unmount(banner.tree); }
+
+  const single = await renderBanner({ count: 1 });
+  try { assert.match(said(single.tree), /1 friend request waiting/); } finally { await unmount(single.tree); }
+
+  const none = await renderBanner({ count: 0 });
+  try { assert.equal(none.tree.toJSON(), null); } finally { await unmount(none.tree); }
+
+  // It only listens while Home is on screen, and not while the app is still opening.
+  for (const waiting of [{ watch: false }, { startupDone: false }]) {
+    const later = await renderBanner({ count: 3, ...waiting });
+    try {
+      assert.equal(later.tree.toJSON(), null);
+      assert.deepEqual(later.calls.watching.at(-1), [ALICE, false]);
+    } finally { await unmount(later.tree); }
+  }
+});
