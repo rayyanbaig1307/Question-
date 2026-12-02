@@ -20,6 +20,7 @@ import { liveMaybeAvailable } from '@/lib/liveAccess';
 import { setLocationSharing } from '@/lib/location';
 import { setRoughArea, useLocationSettings } from '@/lib/worldMap';
 import { ALL_ON, fetchNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
+import { wantNotifications } from '@/lib/notificationAsk';
 import { scheduleDropNotifications } from '@/lib/notifications';
 import { fetchShowOnline, setShowOnline } from '@/lib/online';
 import { markOnlineNoticeSeen } from '@/lib/onlineNotice';
@@ -198,6 +199,18 @@ export default function Settings() {
     try {
       await saveNotificationPrefs(userId, next, pullUps.available, plans.available);
       if (!active.current) return;
+      // 🔔 Switched one on yourself: if the phone was never asked about notifications, it asks now. If they were
+      // turned off for Peekaboo in the phone's Settings, say so (nothing can arrive until that changes).
+      if (on && (await wantNotifications(userId)) === 'blocked' && active.current) {
+        Alert.alert(
+          'Notifications are off on this phone',
+          "Peekaboo can't send you anything until you turn notifications on in your phone's Settings.",
+          [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => void Linking.openSettings().catch(() => {}) },
+          ],
+        );
+      }
       if (key === 'drops') await scheduleDropNotifications(on);
     } catch (error) {
       setNotify(before);

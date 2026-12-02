@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { noteMoment } from './moments';
 import { supabase } from './supabase';
 import type { Profile } from './types';
 
@@ -153,6 +154,8 @@ export function filterPeople<T extends Pick<Profile, 'username' | 'display_name'
 export async function sendFriendRequest(target: string): Promise<'pending' | 'accepted'> {
   const { data, error } = await changeFriends(() => supabase.rpc('send_friend_request', { target }));
   if (error) throw error;
+  // 🔔 You'll want to know when they add you back (lib/notificationAsk.ts).
+  noteMoment('friend_request');
   return data === 'accepted' ? 'accepted' : 'pending';
 }
 

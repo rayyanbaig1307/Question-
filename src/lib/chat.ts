@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { serverFailure } from './errors';
 import { deleteMedia, mediaFiles, uploadCapture, type Capture } from './media';
 import type { MediaFields, Profile } from './types';
+import { noteMoment } from './moments';
 import { supabase } from './supabase';
 
 // A "peek" is a photo sent in chat that disappears once opened (stored with kind 'snap').
@@ -289,6 +290,8 @@ export async function sendDareTo(me: string, friends: string[], dare: string): P
     .from('messages')
     .insert(friends.map((friend) => ({ sender_id: me, recipient_id: friend, kind: 'dare', body: dare.trim() })));
   if (error) throw error;
+  // 🔔 You'll want to know when they answer (lib/notificationAsk.ts).
+  noteMoment('dare');
 }
 
 // Dares friends wrote for you in the last week, newest first, with who sent them.

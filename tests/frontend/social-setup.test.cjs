@@ -282,7 +282,8 @@ function startupSwitch() {
 
 test('drop alerts, push sign-up, community dares, payments, the map spot and leftover clean-up wait until Home has drawn', async () => {
   const startup = startupSwitch();
-  const asked = { prefs: 0, push: 0, dares: 0, payments: 0, cleanup: 0, friends: 0, location: [], lapse: [] };
+  const asked = { start: [], dares: 0, payments: 0, cleanup: 0, friends: 0, location: [], lapse: [] };
+  let registered = false;
   const screen = loadScreen('src/app/(app)/_layout.tsx', {
     'expo-router': { Stack: Object.assign(host('Stack'), { Screen: host('StackScreen') }) },
     '@/components/ProfileSetup': { useNeedsSetup: () => [false, () => {}, { failed: false, checking: false, retry() {} }], ProfileSetup: host('ProfileSetup') },
@@ -292,8 +293,10 @@ test('drop alerts, push sign-up, community dares, payments, the map spot and lef
     '@/lib/communityDares': { syncCommunityDares: async () => { asked.dares++; } },
     '@/lib/friends': { warmFriends: () => { asked.friends++; } },
     '@/lib/location': { useShareLocationWhileOpen: (me, sharing) => { asked.location.push([me, sharing]); } },
-    '@/lib/notificationPrefs': { fetchNotificationPrefs: async () => { asked.prefs++; return { drops: true }; } },
-    '@/lib/notifications': { registerForPush() { asked.push++; }, scheduleDropNotifications: async () => {}, useNotificationTaps() {} },
+    // 🔔 Nothing is ASKED at start-up any more: startNotifications only sets drop alerts and saves the push address
+    // when notifications are already allowed (lib/notificationAsk.ts).
+    '@/lib/notificationAsk': { startNotifications: async (me) => { asked.start.push(me); return registered; } },
+    '@/lib/notifications': { pushRegistered: () => registered, useNotificationTaps() {} },
     '@/lib/plus': { configurePurchases: async () => { asked.payments++; } },
     '@/lib/plusLapse': { usePlusLapse: (on) => { asked.lapse.push(on); } },
     '@/lib/preupload': { cleanLeftoverUploads: async () => { asked.cleanup++; } },
@@ -302,15 +305,24 @@ test('drop alerts, push sign-up, community dares, payments, the map spot and lef
   const tree = await renderScreen(screen);
   try {
     await act(async () => {});
-    assert.deepEqual({ prefs: asked.prefs, push: asked.push, dares: asked.dares, payments: asked.payments, cleanup: asked.cleanup, friends: asked.friends }, { prefs: 0, push: 0, dares: 0, payments: 0, cleanup: 0, friends: 0 });
+    assert.deepEqual({ start: asked.start.length, dares: asked.dares, payments: asked.payments, cleanup: asked.cleanup, friends: asked.friends }, { start: 0, dares: 0, payments: 0, cleanup: 0, friends: 0 });
     assert.ok(asked.location.every(([me]) => me === null), 'no map spot yet');
     assert.ok(asked.lapse.every((on) => on === false));
     await act(async () => { startup.start(); });
     await act(async () => {});
     // (Your friends list too, so "Send to…" shows them the moment it opens.)
-    assert.deepEqual({ prefs: asked.prefs, push: asked.push, dares: asked.dares, payments: asked.payments, cleanup: asked.cleanup, friends: asked.friends }, { prefs: 1, push: 1, dares: 1, payments: 1, cleanup: 1, friends: 1 });
+    assert.deepEqual({ start: asked.start, dares: asked.dares, payments: asked.payments, cleanup: asked.cleanup, friends: asked.friends }, { start: ['alice'], dares: 1, payments: 1, cleanup: 1, friends: 1 });
     assert.deepEqual(asked.location.at(-1), ['alice', true]);
     assert.equal(asked.lapse.at(-1), true);
+    // 🔔 Coming back to the app (maybe from the phone's Settings, where notifications were just turned on): this
+    // phone isn't signed up for pushes yet, so it tries again. Once it is, coming back doesn't ask again.
+    await act(async () => { for (const listener of screen.calls.appState) listener('background'); });
+    assert.equal(asked.start.length, 1);
+    await act(async () => { for (const listener of screen.calls.appState) listener('active'); });
+    assert.equal(asked.start.length, 2);
+    registered = true;
+    await act(async () => { for (const listener of screen.calls.appState) listener('active'); });
+    assert.equal(asked.start.length, 2);
   } finally { await unmount(tree); }
 });
 

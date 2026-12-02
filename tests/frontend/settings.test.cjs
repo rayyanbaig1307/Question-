@@ -417,3 +417,38 @@ test('there is no "Scratch to reveal drops" switch any more', async () => {
   } finally { await unmount(tree); }
 });
 
+
+// 🔔 The owner (2 Dec): most people never allowed notifications. Switching one ON in Settings now asks the phone if
+// it never was asked, and says so when they are turned off for Peekaboo in the phone's Settings.
+test('turning a notification switch on asks the phone when needed, and says when notifications are blocked on the phone', async () => {
+  for (const [access, alerted] of [['granted', false], ['blocked', true], ['none', false]]) {
+    const fixture = settingsHarness();
+    const wanted = [];
+    const dropAlerts = [];
+    Object.assign(fixture.screen.modules['@/lib/notificationAsk'], { wantNotifications: async (me) => { wanted.push(me); return access; } });
+    Object.assign(fixture.screen.modules['@/lib/notifications'], { scheduleDropNotifications: async (...args) => { dropAlerts.push(args); } });
+    const tree = await renderScreen(fixture.screen);
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+    try {
+      // The switch in the "Friend requests" row.
+      const switches = () => [tree.root.findAll(node => node.props.title === 'Friend requests' && node.props.right)[0].findByType('Switch')];
+      // Switching one OFF never asks the phone anything.
+      await act(() => switches()[0].props.onValueChange(false));
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+      assert.deepEqual(wanted, [], access);
+      assert.equal(fixture.screen.calls.alerts.length, 0, access);
+      // Switching it ON does.
+      await act(() => switches()[0].props.onValueChange(true));
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+      assert.deepEqual(wanted, ['alice'], access);
+      assert.equal(fixture.screen.calls.alerts.length, alerted ? 1 : 0, access);
+      assert.deepEqual(dropAlerts, [], 'this switch is not the drop alerts one');
+      if (alerted) {
+        const [title, body, buttons] = fixture.screen.calls.alerts[0];
+        assert.equal(title, 'Notifications are off on this phone');
+        assert.match(body, /phone's Settings/);
+        assert.equal(buttons.map(choice => choice.text).join(' | '), 'Not now | Open Settings');
+      }
+    } finally { await unmount(tree); }
+  }
+});

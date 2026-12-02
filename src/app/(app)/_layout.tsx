@@ -1,8 +1,10 @@
 import { Stack } from 'expo-router';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { ProfileSetup, useNeedsSetup } from '@/components/ProfileSetup';
 import { HeardAbout } from '@/components/HeardAbout';
+import { NotificationAsk } from '@/components/NotificationAsk';
 import { OutboxToasts, SendingPill } from '@/components/OutboxBanner';
 import { PendingInvite } from '@/components/PendingInvite';
 import { CouldNotCheck, TermsGate } from '@/components/TermsGate';
@@ -11,8 +13,8 @@ import { syncCommunityDares } from '@/lib/communityDares';
 import { warmFriends } from '@/lib/friends';
 import { useNeedsHeardAbout } from '@/lib/heardAbout';
 import { useShareLocationWhileOpen } from '@/lib/location';
-import { fetchNotificationPrefs } from '@/lib/notificationPrefs';
-import { registerForPush, scheduleDropNotifications, useNotificationTaps } from '@/lib/notifications';
+import { startNotifications } from '@/lib/notificationAsk';
+import { pushRegistered, useNotificationTaps } from '@/lib/notifications';
 import { useOnlinePings } from '@/lib/online';
 import { restoreOutbox } from '@/lib/outbox';
 import { configurePurchases } from '@/lib/plus';
@@ -34,14 +36,20 @@ export default function AppLayout() {
   // stops in the background and when you log out.
   useOnlinePings(later ? userId : null);
 
-  // Notifications: set this week's Peekaboo drop alerts (unless switched off), sign this phone up for
-  // push notifications, and open the right screen when a notification is tapped (that one straight away).
+  // Notifications: when they're allowed, set this week's Peekaboo drop alerts (unless switched off) and save this
+  // phone's push address – every time the app opens, and again when you come back to the app (you may have just
+  // turned them on in the phone's Settings). Nothing is ASKED here any more: the question comes after you've sent
+  // something (components/NotificationAsk.tsx). A notification that is tapped opens the right screen straight away.
   useEffect(() => {
     if (!userId || !later) return;
-    fetchNotificationPrefs(userId)
-      .then((prefs) => scheduleDropNotifications(prefs.drops))
-      .catch((error) => console.warn('Could not schedule drop alerts', error))
-      .finally(() => registerForPush());
+    const start = () => {
+      startNotifications(userId).catch((error) => console.warn('Could not start notifications', error));
+    };
+    start();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && !pushRegistered()) start();
+    });
+    return () => subscription.remove();
   }, [userId, later]);
   useNotificationTaps(true);
 
@@ -130,6 +138,8 @@ export default function AppLayout() {
     {/* 📤 "Sending…" / "Couldn't send · tap" at the top, and the toasts when a send is in. */}
     {userId ? <SendingPill userId={userId} /> : null}
     {userId ? <OutboxToasts userId={userId} /> : null}
+    {/* 🔔 "Want to know when they reply?" – asked right after you send something, never on the first launch. */}
+    {userId ? <NotificationAsk me={userId} /> : null}
     {/* Everyone must have agreed to the current Terms of Service. */}
     <TermsGate />
     {/* An invite link opened before you were in the app (e.g. before logging in) opens now. */}

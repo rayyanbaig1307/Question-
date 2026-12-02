@@ -38,7 +38,7 @@ function loadPure(relative, imports = {}) {
 let filterPeopleCache;
 function realFilterPeople() {
   if (filterPeopleCache === undefined) {
-    filterPeopleCache = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: {} } }).filterPeople ?? ((people) => people);
+    filterPeopleCache = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: {} }, './moments': loadPure('src/lib/moments.ts') }).filterPeople ?? ((people) => people);
   }
   return filterPeopleCache;
 }
@@ -577,6 +577,15 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     },
     // The "Find your friends" card at the top of Home (its own test is friend-suggestions.test.cjs).
     './FriendSuggestionsCard': { FriendSuggestionsCard: () => null },
+    // 🔔 Asking for notifications at a good moment: by default they're allowed, so nothing is asked and Settings
+    // behaves as before. The "moments" are the real ones. Its own test is notification-ask.test.cjs.
+    '@/lib/moments': loadPure('src/lib/moments.ts'),
+    './moments': loadPure('src/lib/moments.ts'),
+    '@/lib/notificationAsk': {
+      wantNotifications: async () => 'granted', startNotifications: async () => true, allowNotifications: async () => true,
+      whatToAsk: async () => null, noteAsked: async () => {}, askWords: () => ({ title: '', body: '', yes: '', no: '' }),
+    },
+    '@/components/NotificationAsk': { NotificationAsk: () => null },
     // 🖼️ The camera roll button next to the message box in a 1-on-1 chat (its own test is roll-button.test.cjs).
     '@/components/chat/RollButton': { RollButton: host('RollButton') },
     '@/components/map/LocationIntro': { LocationIntro: host('LocationIntro') },

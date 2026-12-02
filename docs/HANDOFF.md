@@ -65,6 +65,25 @@ and the owner's standing preferences.
       `components/home/FriendSuggestionsCard.tsx` at the top of Home for anyone with fewer than 3 friends ("Not
       now" hides it 3 days). People you may know is also on the Friends screen. `PersonRow` got a `note` line.
     - Privacy Policy: a "People you may know" line, effective date 2 Dec (website regenerated, not uploaded).
+    - Published: the database change is LIVE (same as the tested one). App on `testing` only:
+      `177af71d-9be0-4fe2-81a4-58b3511dbd9a`, commit `0c9a0ce`. Not on `production`.
+  - **Change 2 – notifications are asked at a good moment 🔔 (done):**
+    - Before: `getReady()` in `lib/notifications.ts` showed the phone's popup ~2 s after the first launch.
+    - Now nothing is asked at start-up. `lib/notifications.ts`: `notificationAccess()` ('granted' | 'ask' |
+      'blocked' | 'none'), `askSystemForNotifications()` (the ONLY place that shows the phone's popup),
+      `prepareNotifications()`, `pushRegistered()`; `registerForPush` and `scheduleDropNotifications` only work when
+      allowed (`{ ask: true }` for a switch the person turned on).
+    - `lib/moments.ts` (no imports): `noteMoment('friend_request' | 'message' | 'dare')` – called by
+      `sendFriendRequest` and `sendDareTo`. Everything else that is sent goes through the outbox, which
+      `components/NotificationAsk.tsx` listens to (mounted once in `(app)/_layout.tsx`).
+    - `lib/notificationAsk.ts`: `whatToAsk` ('ask' → our card then the phone's popup; 'settings' → our card with
+      Open Settings, for people who already said no), waits 3 / 7 / 14 / 30 days between asks (per phone and
+      account), `startNotifications(me)` (drop alerts + push address, only when allowed – runs every app open and
+      when the app comes back to the front without a registered address), `allowNotifications`, `wantNotifications`
+      (Settings switches: asks when needed, and Settings says "Notifications are off on this phone" when blocked).
+    - Side effect to know: a brand-new account gets no drop alerts until it says yes (they are local notifications
+      and need the same permission).
+    - No database change.
     - Where it is published: see the next lines when it is out.
 
 - **Three things the owner asked for on 1 Dec (evening): no more scratch-to-reveal, Copy in chats, change your date

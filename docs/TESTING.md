@@ -2629,3 +2629,21 @@ tidy-up, and that an account's days go when it is deleted.
 9. With 3 friends or more the card is gone.
 10. Friends screen: **People you may know** shows under your friend requests (up to 5).
 
+## Step 91 – Notifications are asked at a good moment 🔔 (2 Dec)
+
+1. Delete the app and install it again (or use a brand-new phone/account), log in. **No "Allow notifications?" popup
+   appears** when the app opens.
+2. Send a friend request (Friends → search → **Add**). About a second later a card slides up: **"Want to know when
+   they add you back? 👀"** with **Yes, tell me** and **Not now**.
+3. Tap **Not now** → the card goes away and the iPhone popup does NOT appear. Send a message straight after → no card
+   (it waits 3 days before asking again, then 7, 14 and 30).
+4. On another fresh install: send a message or a peek → **"Want to know when they reply? 👀"** → **Yes, tell me** →
+   now the iPhone popup appears → **Allow** → "Notifications are on 🔔". Ask a friend to message you: the push
+   arrives. (In Supabase → Table Editor → `push_tokens` your account now has a row.)
+5. Someone who tapped **Don't Allow** on the iPhone popup before: after a send (at most every few days) the card
+   says "Notifications are off for Peekaboo on this phone" with **Open Settings**. Turn them on there, come back to
+   Peekaboo → it signs the phone up by itself (a push from a friend arrives).
+6. Settings → Notifications → switch one off and on again: if the phone was never asked, the iPhone popup comes now;
+   if they are off in the phone's Settings, an alert says so with **Open Settings**.
+7. An account that already allows notifications sees none of this, and keeps getting pushes and drop alerts.
+

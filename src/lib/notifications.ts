@@ -80,10 +80,12 @@ export function quietDuringLive(data: unknown, role: LiveRole | null): boolean {
 const DROP_DAYS_AHEAD = 7;
 const DROP_ID = 'peekaboo-drop-';
 
-// Show notifications even while Peekaboo is open, set up Android's notification channels, and ask for
-// permission once. Returns true if notifications are allowed.
-async function getReady(): Promise<boolean> {
+// Show notifications even while Peekaboo is open, and set up Android's notification channels. Asks for nothing.
+// Returns false on an app build without notifications.
+let setUpDone = false;
+async function setUp(): Promise<boolean> {
   if (!Notifications) return false;
+  if (setUpDone) return true;
   Notifications.setNotificationHandler({
     // While Peekaboo is open: a quick banner, but it isn't kept in the phone's notification list
     // (you're already in the app, so it would only pile up there).
@@ -110,9 +112,52 @@ async function getReady(): Promise<boolean> {
       importance: Notifications.AndroidImportance.HIGH,
     });
   }
-  let { status } = await Notifications.getPermissionsAsync();
-  if (status === 'undetermined') status = (await Notifications.requestPermissionsAsync()).status;
-  return status === 'granted';
+  setUpDone = true;
+  return true;
+}
+
+// Where this phone stands on notifications for Peekaboo:
+// - 'granted': allowed.
+// - 'ask': never asked yet (the phone's own popup can still be shown).
+// - 'blocked': the person said no to the phone's popup – only the phone's Settings can turn them on now.
+// - 'none': this app build has no notifications.
+export type NotificationAccess = 'granted' | 'ask' | 'blocked' | 'none';
+
+export async function notificationAccess(): Promise<NotificationAccess> {
+  if (!Notifications) return 'none';
+  try {
+    const permission = await Notifications.getPermissionsAsync();
+    if (permission.status === 'granted') return 'granted';
+    return permission.canAskAgain === false ? 'blocked' : 'ask';
+  } catch {
+    return 'none';
+  }
+}
+
+// Shows the PHONE's own "Allow notifications?" popup. It can only ever be shown once (on iPhone), so the app never
+// shows it on the first launch any more (the owner, 2 Dec 2026: most people said no there): it comes after our own
+// friendly question, and only when the person said yes to that (lib/notificationAsk.ts). True if they allowed it.
+export async function askSystemForNotifications(): Promise<boolean> {
+  if (!(await setUp()) || !Notifications) return false;
+  try {
+    return (await Notifications.requestPermissionsAsync()).status === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+// Sets notifications up and says whether they're allowed. `ask`: show the phone's popup if it was never shown
+// (only when the person just asked for notifications themselves, like a switch in Settings).
+async function getReady(ask = false): Promise<boolean> {
+  if (!(await setUp())) return false;
+  const access = await notificationAccess();
+  if (access === 'granted') return true;
+  return ask && access === 'ask' ? askSystemForNotifications() : false;
+}
+
+// For the app's start: get the banner rules and Android's channels ready, without asking for anything.
+export async function prepareNotifications(): Promise<void> {
+  await setUp().catch(() => false);
 }
 
 // ---------------------------------------------------------------------------
@@ -121,6 +166,13 @@ async function getReady(): Promise<boolean> {
 // ---------------------------------------------------------------------------
 let myPushToken: string | null = null;
 
+// Is this phone signed up for pushes since the app opened? (So coming back from the phone's Settings can sign up.)
+export function pushRegistered(): boolean {
+  return myPushToken !== null;
+}
+
+// Tells the database this phone's push address. Only when notifications are allowed – it never asks. It runs every
+// time the app opens and right after someone allows notifications, so the address is always saved.
 export async function registerForPush(): Promise<void> {
   if (!(await getReady()) || !Notifications) return;
   try {
@@ -173,8 +225,9 @@ export async function unregisterPush(): Promise<void> {
 // The daily Peekaboo drop alert is set by the phone itself: every phone works out the same times, so everyone
 // is pinged together. Runs each time the app opens, to keep the next week topped up.
 // ---------------------------------------------------------------------------
-export async function scheduleDropNotifications(enabled: boolean): Promise<void> {
-  if (!(await getReady()) || !Notifications) return;
+// `ask`: the person just switched drop alerts on themselves (Settings), so the phone's popup may be shown.
+export async function scheduleDropNotifications(enabled: boolean, options: { ask?: boolean } = {}): Promise<void> {
+  if (!(await getReady(options.ask === true && enabled)) || !Notifications) return;
 
   // Start fresh, then schedule today's drop (if it's still to come) and the next few days.
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();

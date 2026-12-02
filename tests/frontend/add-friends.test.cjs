@@ -19,7 +19,7 @@ const suggestionsLib = (extra = {}) => ({
   }),
   ...extra,
 });
-const realFriends = () => loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: {} } });
+const realFriends = () => loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: {} }, './moments': loadPure('src/lib/moments.ts') });
 
 // ---------------------------------------------------------------------------
 // 1. Home opens the step once, after the birthday step
