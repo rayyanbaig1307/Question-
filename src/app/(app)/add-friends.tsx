@@ -1,0 +1,323 @@
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/Button';
+import { FriendButton } from '@/components/FriendButton';
+import { PersonRow } from '@/components/PersonRow';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { TextField } from '@/components/TextField';
+import { useMe } from '@/lib/auth';
+import {
+  ADD_FRIENDS_GOAL,
+  addedCount,
+  fetchFriendSuggestions,
+  progressWords,
+  suggestionWhy,
+  type Suggestion,
+} from '@/lib/friendSuggestions';
+import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
+import { inviteFriends } from '@/lib/invite';
+import { supabase } from '@/lib/supabase';
+import type { Profile } from '@/lib/types';
+import { colors, font, radius, space } from '@/theme';
+
+// Each visit gets its own channel name – two listeners on the same name break the realtime library (docs/HANDOFF.md).
+let addFriendsListener = 0;
+
+// Add your friends 👯 (the owner, 2 Dec 2026): Peekaboo only works with friends in it, so a new account lands here
+// once, right after the birthday step (`first=1`), and the "Find your friends" card on Home opens it too.
+// On it: search by username ("Who invited you?"), people who already added you, people you may know (friends of
+// your friends – lib/friendSuggestions.ts), and a big Invite friends button. It can always be skipped.
+export default function AddFriends() {
+  const { userId, profile } = useMe();
+  const insets = useSafeAreaInsets();
+  const { first } = useLocalSearchParams<{ first?: string }>();
+  const firstTime = first === '1';
+  const [links, setLinks] = useState<FriendLink[] | null>(null);
+  // People you may know: null while loading, [] when there are none (or this server has no suggestions yet).
+  const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<{ query: string; people: Profile[] } | null>(null);
+
+  // Each load gets a number, so an answer that comes in after a newer one is already on screen is left out.
+  const asked = useRef(0);
+  const shown = useRef(0);
+  const loadLinks = useCallback(() => {
+    const ticket = ++asked.current;
+    fetchMyFriendLinks(userId)
+      .then((list) => {
+        if (ticket < shown.current) return;
+        shown.current = ticket;
+        setLinks(list);
+      })
+      .catch((error) => {
+        console.warn('Could not load friends', error);
+        setLinks((current) => current ?? []);
+      });
+  }, [userId]);
+
+  // Loaded when the screen opens (and again when you come back to it). The list is kept while you tap Add, so a
+  // person you just added stays where they were and shows "Requested" or "Friends ✓".
+  useFocusEffect(
+    useCallback(() => {
+      let current = true;
+      loadLinks();
+      fetchFriendSuggestions(userId)
+        .then((list) => {
+          if (current) setSuggestions(list ?? []);
+        })
+        .catch((error) => {
+          console.warn('Could not load people you may know', error);
+          if (current) setSuggestions((before) => before ?? []);
+        });
+      const channel = supabase
+        .channel(`add-friends-${userId}-${++addFriendsListener}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => {
+          friendsChanged();
+          loadLinks();
+        })
+        .subscribe();
+      return () => {
+        current = false;
+        supabase.removeChannel(channel);
+      };
+    }, [loadLinks, userId]),
+  );
+
+  // Search a moment after you stop typing.
+  const trimmed = query.trim().replace(/^@/, '');
+  useEffect(() => {
+    if (!trimmed) return;
+    const timer = setTimeout(() => {
+      searchUsers(trimmed, userId)
+        .then((people) => setResults({ query: trimmed, people }))
+        .catch((error) => console.warn('Search failed', error));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [trimmed, userId]);
+
+  const all = links ?? [];
+  const received = all.filter((link) => link.status === 'pending' && link.addressee_id === userId && link.requester);
+  const added = addedCount(all, userId);
+  const done = added >= ADD_FRIENDS_GOAL;
+  const relationWith = (personId: string) =>
+    relationFrom(all.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, userId);
+  // People who already asked you are in "They added you", not also under "People you may know".
+  const askedMe = new Set(received.map((link) => link.requester_id));
+  const mayKnow = (suggestions ?? []).filter((suggestion) => !askedMe.has(suggestion.person.id));
+
+  const searchResults = results && results.query === trimmed ? results.people : null;
+  const invite = () => inviteFriends(profile?.username);
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const loading = links === null || suggestions === null;
+
+  return (
+    <View style={styles.fill}>
+      <ScreenHeader title="Add your friends" showBack={!firstTime} />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.intro}>
+          <Text style={styles.title}>Peekaboo is better with friends 👯</Text>
+          <Text style={styles.subtitle}>
+            Add {ADD_FRIENDS_GOAL} or more to get started. Your peeks, dares and stories are for them.
+          </Text>
+          <Progress added={added} />
+        </View>
+
+        <TextField
+          label="Who invited you?"
+          prefix="@"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search their username"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+
+        {trimmed ? (
+          searchResults === null ? (
+            <ActivityIndicator color={colors.accent} style={styles.loading} />
+          ) : searchResults.length === 0 ? (
+            <View style={styles.note}>
+              <Text style={styles.noteText}>
+                Nobody called @{trimmed}. Check the spelling – or they&apos;re not on Peekaboo yet. Invite them below!
+              </Text>
+            </View>
+          ) : (
+            <Section title="Results">
+              {searchResults.map((person) => (
+                <PersonRow
+                  key={person.id}
+                  person={person}
+                  right={<FriendButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />}
+                />
+              ))}
+            </Section>
+          )
+        ) : loading ? (
+          <ActivityIndicator color={colors.accent} style={styles.loading} />
+        ) : (
+          <>
+            {received.length > 0 ? (
+              <Section title={`They added you (${received.length})`}>
+                {received.map((link) => {
+                  const person = otherPerson(link, userId);
+                  return person ? (
+                    <PersonRow
+                      key={link.id}
+                      person={person}
+                      right={<FriendButton person={person} relation={relationFrom(link, userId)} onChanged={loadLinks} small />}
+                    />
+                  ) : null;
+                })}
+              </Section>
+            ) : null}
+            {mayKnow.length > 0 ? (
+              <Section title="People you may know">
+                {mayKnow.map((suggestion) => (
+                  <PersonRow
+                    key={suggestion.person.id}
+                    person={suggestion.person}
+                    note={suggestionWhy(suggestion)}
+                    right={
+                      <FriendButton
+                        person={suggestion.person}
+                        relation={relationWith(suggestion.person.id)}
+                        onChanged={loadLinks}
+                        small
+                      />
+                    }
+                  />
+                ))}
+              </Section>
+            ) : null}
+            {received.length === 0 && mayKnow.length === 0 ? (
+              <View style={styles.note}>
+                <Text style={styles.noteText}>
+                  Know someone on Peekaboo? Type their username above. Or send your friends an invite – they add you
+                  with your username{profile?.username ? ` @${profile.username}` : ''}.
+                </Text>
+              </View>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+
+      {/* Always in reach at the bottom: the big button, and a small way out. */}
+      <View style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
+        {done ? (
+          <>
+            <Button title="Let's go 🎉" onPress={close} />
+            <Button title="Invite more friends" icon="paper-plane" variant="plain" onPress={invite} />
+          </>
+        ) : (
+          <>
+            <Button title="Invite friends" icon="paper-plane" onPress={invite} />
+            <Button title={added > 0 ? 'Continue' : 'Skip for now'} variant="plain" onPress={close} />
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+// "2 of 3 added" with a dot for each one.
+function Progress({ added }: { added: number }) {
+  const filled = Math.min(added, ADD_FRIENDS_GOAL);
+  return (
+    <View style={styles.progress} accessible accessibilityLabel={progressWords(added)}>
+      <View style={styles.dots}>
+        {Array.from({ length: ADD_FRIENDS_GOAL }, (_, index) => (
+          <View key={index} style={[styles.dot, index < filled && styles.dotOn]} />
+        ))}
+      </View>
+      <Text style={styles.progressText}>{progressWords(added)}</Text>
+    </View>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
+  content: {
+    padding: space.lg,
+    gap: space.xl,
+  },
+  intro: {
+    gap: space.sm,
+  },
+  title: {
+    ...font.heading,
+  },
+  subtitle: {
+    ...font.body,
+    color: colors.textMuted,
+  },
+  progress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: space.sm,
+    marginTop: space.xs,
+  },
+  dots: {
+    flexDirection: 'row',
+    gap: space.xs,
+  },
+  dot: {
+    width: 28,
+    height: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.border,
+  },
+  dotOn: {
+    backgroundColor: colors.accent,
+  },
+  progressText: {
+    ...font.label,
+  },
+  loading: {
+    marginTop: space.xl,
+  },
+  section: {
+    gap: space.sm,
+  },
+  sectionTitle: {
+    ...font.label,
+    textTransform: 'uppercase',
+    marginLeft: space.xs,
+  },
+  note: {
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+  },
+  noteText: {
+    ...font.body,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  footer: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    gap: space.xs,
+    backgroundColor: colors.bg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+});

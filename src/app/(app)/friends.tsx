@@ -11,12 +11,16 @@ import { TextField } from '@/components/TextField';
 import { useMe } from '@/lib/auth';
 import { useFriendsBirthdays } from '@/lib/birthdays';
 import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
+import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
 import { inviteFriends } from '@/lib/invite';
 import { useFriendsOnline, watchFriendsOnline } from '@/lib/online';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
 import { colors, font, space } from '@/theme';
+
+// How many people "People you may know" shows here.
+const MAY_KNOW_SHOWN = 5;
 
 // Each visit gets its own channel name – two listeners on the same name break the realtime library (docs/HANDOFF.md).
 let friendsListener = 0;
@@ -27,6 +31,8 @@ export default function Friends() {
   const [links, setLinks] = useState<FriendLink[] | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ query: string; people: Profile[] } | null>(null);
+  // 👯 People you may know: friends of your friends (nothing at all until the server has it – lib/friendSuggestions.ts).
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   // Down now 🟢: which friends are free to hang out right now (nothing at all until the server has it).
   const down = useDownNow(userId);
   // See who's online 🟢: a green dot on friends who have Peekaboo open (nothing at all until the server has it).
@@ -60,6 +66,13 @@ export default function Friends() {
     useCallback(() => {
       loadLinks();
       setFocused(true);
+      // Asked each time the screen opens. The list is kept while you tap Add, so a person you just added stays put.
+      let wanted = true;
+      fetchFriendSuggestions(userId, MAY_KNOW_SHOWN)
+        .then((list) => {
+          if (wanted) setSuggestions(list ?? []);
+        })
+        .catch((error) => console.warn('Could not load people you may know', error));
       const stopDown = listenForDownNow(userId);
       // Who's online: asked now and every minute while this screen is open.
       const stopOnline = watchFriendsOnline(userId);
@@ -71,6 +84,7 @@ export default function Friends() {
         })
         .subscribe();
       return () => {
+        wanted = false;
         setFocused(false);
         stopDown();
         stopOnline();
@@ -124,6 +138,11 @@ export default function Friends() {
     );
   };
 
+  // Someone you're already linked with (you just added them, or they asked you) is in one of the lists below, not
+  // also under People you may know.
+  const mayKnow = suggestions.filter(
+    (suggestion) => !all.some((link) => link.requester_id === suggestion.person.id || link.addressee_id === suggestion.person.id),
+  );
   const searchResults = results && results.query === trimmed ? results.people : null;
   const invite = () => inviteFriends(profile?.username);
 
@@ -167,7 +186,7 @@ export default function Friends() {
           )
         ) : links === null ? (
           <ActivityIndicator color={colors.accent} style={styles.loading} />
-        ) : all.length === 0 ? (
+        ) : all.length === 0 && mayKnow.length === 0 ? (
           <EmptyState
             emoji="🫥"
             title="No friends yet?! Let's fix that."
@@ -182,6 +201,25 @@ export default function Friends() {
             <Button title="Invite friends" icon="paper-plane" onPress={invite} />
             {received.length > 0 ? (
               <Section title={`Friend requests (${received.length})`}>{received.map((link) => renderLink(link))}</Section>
+            ) : null}
+            {mayKnow.length > 0 ? (
+              <Section title="People you may know">
+                {mayKnow.map((suggestion) => (
+                  <PersonRow
+                    key={suggestion.person.id}
+                    person={suggestion.person}
+                    note={suggestionWhy(suggestion)}
+                    right={
+                      <FriendButton
+                        person={suggestion.person}
+                        relation={relationWith(suggestion.person.id)}
+                        onChanged={loadLinks}
+                        small
+                      />
+                    }
+                  />
+                ))}
+              </Section>
             ) : null}
             {friends.length > 0 ? (
               <Section title={`My friends (${friends.length})`}>

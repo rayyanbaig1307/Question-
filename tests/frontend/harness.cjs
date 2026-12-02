@@ -564,6 +564,19 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       ...loadPure('src/lib/peekStreaks.ts', { react: React, './supabase': { supabase: { rpc: async () => ({ data: [], error: null }) } } }),
       usePeekStreaks: () => new Map(), refreshPeekStreaks: async () => {}, onPeekMilestone: () => () => {},
     },
+    // 👯 Add your friends: by default the server has no suggestions and nobody is new (like before the update), so
+    // every older screen looks the way it did. The words and counts are the real ones; its own tests pass their own.
+    '@/lib/friendSuggestions': {
+      ...loadPure('src/lib/friendSuggestions.ts', {
+        '@react-native-async-storage/async-storage': { getItem: async () => null, setItem: async () => {} },
+        './friends': { fetchMyFriendLinks: async () => [] },
+        './supabase': { supabase: {} },
+      }),
+      fetchFriendSuggestions: async () => [], needsAddFriendsStep: async () => false, markAddFriendsStepShown() {},
+      friendsCardHidden: async () => false, hideFriendsCard() {},
+    },
+    // The "Find your friends" card at the top of Home (its own test is friend-suggestions.test.cjs).
+    './FriendSuggestionsCard': { FriendSuggestionsCard: () => null },
     // 🖼️ The camera roll button next to the message box in a 1-on-1 chat (its own test is roll-button.test.cjs).
     '@/components/chat/RollButton': { RollButton: host('RollButton') },
     '@/components/map/LocationIntro': { LocationIntro: host('LocationIntro') },

@@ -2600,3 +2600,32 @@ tidy-up, and that an account's days go when it is deleted.
 12. An account with no birthday yet: Birthday opens "When's your birthday?" as before; the question before saving
     now says a mistake can be changed later in Settings.
 
+## Step 90 – Search on Send to…, and Add your friends 👯 (2 Dec)
+
+**Search on Send to…**
+1. Take a photo → **Send to…** → under "Send to friends" there is a **Search friends** box. Type part of a name or
+   username → only matching friends show. Friends you ticked stay ticked while you search (the button still says
+   "Send to 2 friends"). The ✕ clears it. Nobody matches → "No friend called “…”".
+
+**The Add your friends step (new accounts)**
+2. Make a brand-new account. After the username and Terms, and after the birthday question (answer it or tap Not
+   now), **Add your friends** opens by itself: "Peekaboo is better with friends 👯", "0 of 3 added", a
+   **Who invited you?** search box, a big **Invite friends** button and a small **Skip for now**.
+3. Type a friend's username → their row with **Add**. Tap it → "Friend request sent 💌" or "You and @… are
+   friends! 🎉", and the count goes to "1 of 3 added" (a request you sent counts). The small button now says
+   **Continue**.
+4. If someone already added you, they are at the top under **They added you** with **Accept**.
+5. Once you have 1 friend who has other friends, **People you may know** lists them with "2 friends in common".
+   - A 15-year-old only ever sees other under-18s there; an adult only sees adults. An account with no birthday
+     saved sees nobody there (and is shown to nobody).
+   - Nobody you blocked (or who blocked you) is ever listed.
+6. At 3 added the big button becomes **Let's go 🎉**. It, Continue and Skip all go to Home. The screen does not open
+   by itself again on that phone.
+7. **Invite friends** opens the share sheet with "Add me on Peekaboo 👀 My username is @…" and the App Store link.
+
+**The card on Home (fewer than 3 friends)**
+8. With 0–2 friends, Home shows **👯 Find your friends** at the top: up to 3 people you may know with **Add**, an
+   **Add friends** button (opens the same screen, with a back arrow) and **Not now** (hides the card for 3 days).
+9. With 3 friends or more the card is gone.
+10. Friends screen: **People you may know** shows under your friend requests (up to 5).
+

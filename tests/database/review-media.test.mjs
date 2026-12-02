@@ -593,6 +593,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.delete_plan(plan uuid, expected_user_id uuid)',
   'public.end_cohost(live uuid)',
   'public.end_live(live uuid, heart_count integer)',
+  'public.friend_suggestions(expected_user_id uuid, how_many integer)',
   'public.friends_birthdays_today(local_day date)',
   'public.friends_live_now()',
   'public.friends_of(person uuid)',

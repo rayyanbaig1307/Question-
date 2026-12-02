@@ -27,6 +27,7 @@ import { setStoryRings, storyRingsTicket } from '@/lib/storyRings';
 import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, space, pageBackground } from '@/theme';
 import { useTabBarSpace } from './HomeTabBar';
+import { FriendSuggestionsCard } from './FriendSuggestionsCard';
 import { PageHeader } from './PageHeader';
 import { StoryRow, type Rings } from './StoryRow';
 
@@ -331,11 +332,11 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
         ListHeaderComponent={
-          loading || nothingYet ? undefined : (
-            <View style={styles.top}>
-              <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />
-            </View>
-          )
+          <View style={styles.top}>
+            {/* 👯 Fewer than 3 friends: people you may know, and a way to add more (nothing at all otherwise). */}
+            <FriendSuggestionsCard me={userId} watch={visible} />
+            {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}
+          </View>
         }
         ListEmptyComponent={
           loading ? (

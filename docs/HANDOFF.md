@@ -39,6 +39,34 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **RETENTION WORK (2 Dec, the owner's brief).** Real numbers: 204 users; of the 101 who joined more than 2 days ago
+  only 26 are still active; the middle user has 2 friends, 35 have none; only 72 have a push token; 42 friend requests
+  pending over a day (only 8 of those people have push on); only 1 person ever joined by an invite link. The owner
+  asked for 4 changes in this order, each built, tested and put on `testing` on its own (live only on "send it"):
+  **1 Add friends first · 2 better notification timing · 3 friend-request reminders · 4 dare on day one**, plus a
+  search box on Send to…. What was decided with the numbers in hand (told to the owner in the plan):
+  - Invites stay "username + App Store link" (their 22 Nov choice). Invite links can't tell who invited whom (1 use
+    ever), so the new screen asks "Who invited you?" (username search) instead.
+  - No phone-contacts matching: Peekaboo has no phone numbers (Apple/Google sign-in), so there is nothing to match.
+  - Day-one dares use the chat dare (`sendDareTo`, `/dare-friend`), not `dare_nominations` – that table is empty
+    because `dare_friends` only works after you posted today's dare.
+  - **Step 0 – search on Send to… (done):** `filterPeople` in `lib/friends.ts`, a search box above the friends in
+    `share.tsx`. `testing` `360f194d-07e9-4385-be0c-cc00909361dd`, commit `2bedc4d`.
+  - **Change 1 – Add your friends 👯 (done):**
+    - Server: `20270117000000_friend_suggestions.sql` – `public.friend_suggestions(expected_user_id, how_many)`:
+      friends of your friends (most in common first) plus old invite-link pairs; never anyone already linked,
+      blocked or banned; **own age group only** (teens only see teens; no saved birthday = nothing, both ways). It
+      only reads (no table). Emergency off: `revoke execute on function public.friend_suggestions(uuid, integer)
+      from authenticated;` (the app then shows no suggestions; search and invite still work).
+    - App: `lib/friendSuggestions.ts`; the screen `app/(app)/add-friends.tsx` ("Who invited you?" search, They
+      added you, People you may know, "2 of 3 added", big Invite friends, small Skip); `app/(app)/index.tsx` opens
+      it once (`first=1`) for an account made in the last 7 days with fewer than 3 added – **after** the birthday
+      step, which is untouched (the birthday is asked on Home, so the new step is too; it is remembered per phone).
+      `components/home/FriendSuggestionsCard.tsx` at the top of Home for anyone with fewer than 3 friends ("Not
+      now" hides it 3 days). People you may know is also on the Friends screen. `PersonRow` got a `note` line.
+    - Privacy Policy: a "People you may know" line, effective date 2 Dec (website regenerated, not uploaded).
+    - Where it is published: see the next lines when it is out.
+
 - **Three things the owner asked for on 1 Dec (evening): no more scratch-to-reveal, Copy in chats, change your date
   of birth.**
   - **Scratch and hold to reveal: removed.** `ScratchReveal.tsx`, `ScratchRevealSafe.ts(.web)` and `lib/preferences.ts`

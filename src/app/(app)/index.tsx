@@ -12,6 +12,7 @@ import { HomeTabBar } from '@/components/home/HomeTabBar';
 import { useActivity } from '@/lib/activity';
 import { useMe } from '@/lib/auth';
 import { fetchMyBirthday, markAskedForBirthday, wasAskedForBirthday } from '@/lib/birthday';
+import { markAddFriendsStepShown, needsAddFriendsStep } from '@/lib/friendSuggestions';
 import { useUnreadCount } from '@/lib/chat';
 import { useIncomingRequestCount } from '@/lib/friends';
 import { useHitUps } from '@/lib/hitups';
@@ -31,7 +32,7 @@ const START_PAGE = HOME;
 
 // Swipe left/right between Chat ← Camera → Home, like Snapchat, or tap the tabs at the bottom.
 export default function Home() {
-  const { userId } = useMe();
+  const { userId, profile } = useMe();
   const pager = useRef<HomePagerRef>(null);
   const [page, setPage] = useState(START_PAGE);
   // True while your finger is swiping (or the page is still gliding into place).
@@ -72,15 +73,24 @@ export default function Home() {
     let cancelled = false;
     wasAskedForBirthday(userId)
       .then(async (asked) => {
-        if (asked || cancelled || (await fetchMyBirthday(userId)) !== null || cancelled) return;
-        markAskedForBirthday(userId);
-        router.push('/birthday');
+        if (cancelled) return;
+        if (!asked && (await fetchMyBirthday(userId)) === null) {
+          if (cancelled) return;
+          markAskedForBirthday(userId);
+          router.push('/birthday');
+          return;
+        }
+        // 👯 After the birthday step (this runs again when you come back from it): a new account with fewer than
+        // 3 friends is asked to add some, once (lib/friendSuggestions.ts). It can be skipped.
+        if (cancelled || !(await needsAddFriendsStep(userId, profile?.created_at)) || cancelled) return;
+        markAddFriendsStepShown(userId);
+        router.push({ pathname: '/add-friends', params: { first: '1' } });
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [badges, userId]);
+  }, [badges, userId, profile?.created_at]);
 
   // How far you've swiped: 0 = Chat, 1 = Camera, 2 = Home (1.5 = halfway to Home).
   // Tracked on the phone's animation thread, so the pages move smoothly with your finger.

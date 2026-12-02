@@ -13,12 +13,14 @@ import { colors, font, radius, space } from '@/theme';
 // The picture shows their story ring (tap → their story), unless `plain` (lists inside a sheet).
 // `status`: a short green line under the @username, like "🟢 Down now · 45m left".
 // `online`: a small green dot on the picture – they have Peekaboo open right now (lib/online.ts).
+// `note`: a short quiet line under the @username, like "3 friends in common" (people you may know).
 // `birthday`: a 🎂 next to the name – it's their birthday today, and they said friends may know (lib/birthdays.ts).
-export function PersonRow({ person, right, plain = false, status, online = false, birthday = false }: {
+export function PersonRow({ person, right, plain = false, status, note, online = false, birthday = false }: {
   person: Profile;
   right?: ReactNode;
   plain?: boolean;
   status?: string;
+  note?: string;
   online?: boolean;
   birthday?: boolean;
 }) {
@@ -29,6 +31,7 @@ export function PersonRow({ person, right, plain = false, status, online = false
     online ? 'Online now' : null,
     birthday ? 'Birthday today' : null,
     status ? status.replace(/^🟢\s*/, '') : null,
+    note ?? null,
   ];
   return (
     <View style={styles.row}>
@@ -58,6 +61,11 @@ export function PersonRow({ person, right, plain = false, status, online = false
           {status ? (
             <Text style={styles.status} numberOfLines={1}>
               {status}
+            </Text>
+          ) : null}
+          {note ? (
+            <Text style={styles.note} numberOfLines={1}>
+              {note}
             </Text>
           ) : null}
         </View>
@@ -105,5 +113,9 @@ const styles = StyleSheet.create({
     ...font.small,
     color: colors.greenText,
     fontWeight: '800',
+  },
+  note: {
+    ...font.small,
+    fontWeight: '700',
   },
 });

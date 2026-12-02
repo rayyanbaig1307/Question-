@@ -1,0 +1,131 @@
+import { router } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Button } from '@/components/Button';
+import { FriendButton } from '@/components/FriendButton';
+import { PersonRow } from '@/components/PersonRow';
+import {
+  ADD_FRIENDS_GOAL,
+  fetchFriendSuggestions,
+  friendCount,
+  friendsCardHidden,
+  hideFriendsCard,
+  suggestionWhy,
+  type Suggestion,
+} from '@/lib/friendSuggestions';
+import { fetchMyFriendLinks, relationFrom, type FriendLink } from '@/lib/friends';
+import { useStartupDone } from '@/lib/startup';
+import { colors, font, radius, space } from '@/theme';
+
+// How many people the card shows (the rest are one tap away on Add your friends).
+const SHOWN = 3;
+// Coming back to Home asks the server again only if what the card has is older than this.
+const FRESH_FOR_MS = 60_000;
+
+// "Find your friends" 👯 at the top of Home, for anyone with fewer than 3 friends (the owner, 2 Dec 2026): up to 3
+// people you may know with an Add button each, and a button to the Add your friends screen. "Not now" hides it for
+// 3 days. With 3 friends or more it is never shown. `watch`: Home is on screen.
+export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolean }) {
+  // Nothing here is urgent: it waits until Home's own posts and stories have had their turn (lib/startup.ts).
+  const later = useStartupDone();
+  const [state, setState] = useState<{ me: string; links: FriendLink[]; suggestions: Suggestion[] } | null>(null);
+  const loadedAt = useRef(0);
+  const asked = useRef(0);
+
+  const load = useCallback(
+    (force: boolean) => {
+      if (!me) return;
+      if (!force && Date.now() - loadedAt.current < FRESH_FOR_MS) return;
+      const ticket = ++asked.current;
+      (async () => {
+        if (await friendsCardHidden(me)) return null;
+        const links = await fetchMyFriendLinks(me);
+        // 3 friends or more: no card, and no need to ask for suggestions.
+        if (friendCount(links) >= ADD_FRIENDS_GOAL) return null;
+        const suggestions = (await fetchFriendSuggestions(me, SHOWN).catch(() => null)) ?? [];
+        return { me, links, suggestions };
+      })()
+        .then((next) => {
+          if (ticket !== asked.current) return;
+          loadedAt.current = Date.now();
+          setState(next);
+        })
+        .catch((error) => console.warn('Could not load the Find your friends card', error));
+    },
+    [me],
+  );
+
+  useEffect(() => {
+    if (watch && later) load(false);
+  }, [watch, later, load]);
+
+  if (!state || state.me !== me) return null;
+
+  const friends = friendCount(state.links);
+  const relationWith = (personId: string) =>
+    relationFrom(state.links.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, me);
+  const hide = () => {
+    hideFriendsCard(me);
+    asked.current++;
+    setState(null);
+  };
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title}>👯 Find your friends</Text>
+      <Text style={styles.message}>
+        {friends === 0
+          ? "You haven't added anyone yet. Peekaboo is better with friends!"
+          : `You have ${friends} ${friends === 1 ? 'friend' : 'friends'} here. Add a few more – it's better together!`}
+      </Text>
+      {state.suggestions.slice(0, SHOWN).map((suggestion) => (
+        <PersonRow
+          key={suggestion.person.id}
+          person={suggestion.person}
+          note={suggestionWhy(suggestion)}
+          plain
+          right={
+            <FriendButton
+              person={suggestion.person}
+              relation={relationWith(suggestion.person.id)}
+              onChanged={() => load(true)}
+              small
+            />
+          }
+        />
+      ))}
+      <View style={styles.buttons}>
+        <Button title="Add friends" icon="person-add" small onPress={() => router.push('/add-friends')} style={styles.grow} />
+        <Button title="Not now" variant="plain" small onPress={hide} accessibilityLabel="Not now. Hide this for 3 days" />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    padding: space.lg,
+    gap: space.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+  },
+  title: {
+    ...font.body,
+    fontWeight: '800',
+  },
+  message: {
+    ...font.body,
+    color: colors.textMuted,
+  },
+  buttons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: space.sm,
+    marginTop: space.xs,
+  },
+  grow: {
+    flexGrow: 1,
+  },
+});
