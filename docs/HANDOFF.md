@@ -74,6 +74,9 @@ and the owner's standing preferences.
     `src/lib/copyText.ts` now also uses the clipboard part that comes with React Native
     (`TurboModuleRegistry.get('Clipboard')`, inside every build). Order: expo-clipboard → the built-in one → the
     share sheet only if neither is there.
+    On **`testing` (TestFlight) only**: update group `5393aa37-39ca-4f95-8c6f-e0015ad57637` (iOS
+    `01a23502-47d4-78cd-9825-43fb75495c4e`, Android `01a23502-47d4-7584-ba79-64de19b4003e`), commit `76cd135`.
+    **NOT on `production` yet** (the live app still opens the share sheet) – waiting for the owner's "send it".
 - **Peek streak ⚡ (1 Dec, the owner asked whether it copies another app, then: emoji = ⚡ "Lightning", sleepy eyes 😴
   for the last-chance day, and "Yes, build it" with: one free missed day, no alerts, camera-roll photos don't
   count).** Built for TestFlight only.
