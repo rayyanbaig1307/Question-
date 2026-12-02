@@ -2577,8 +2577,8 @@ tidy-up, and that an account's days go when it is deleted.
 
 **Copy 📋 (only in 1-on-1 chats and group chats)**
 1. In a chat, hold a text message → the menu has **📋 Copy** right under Reply. Tap it.
-   - On today's app builds the phone's share sheet opens: tap **Copy** there. (An app build made after 1 Dec copies
-     in one tap and says "Copied" – it has the clipboard part built in.)
+   - It copies in one tap and says "Copied" – no share sheet opens (fixed 2 Dec). Paste it in another chat in
+     Peekaboo, and in another app (Notes, Messages): the same words appear.
 2. Paste it somewhere (Notes, another chat) → the same words.
 3. Hold a peek, a photo, a sticker or a voice note → no Copy (there are no words).
 4. The same in a group chat. In the public chat and in comments there is no Copy.

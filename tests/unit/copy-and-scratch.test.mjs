@@ -38,13 +38,19 @@ describe('scratch and hold to reveal is gone', () => {
 });
 
 describe('copying a message', () => {
-  // The phone's parts, pretended: a clipboard that may or may not be in this app build, and the share sheet.
-  function phone({ clipboard = true, clipboardFails = false, sheet = 'sharedAction' } = {}) {
-    const calls = { copied: [], shared: [] };
+  // The phone's parts, pretended: expo-clipboard (only in newer app builds), the phone's own clipboard part that
+  // comes with React Native (in every build), and the share sheet.
+  function phone({ clipboard = true, clipboardFails = false, builtIn = true, builtInFails = false, sheet = 'sharedAction' } = {}) {
+    const calls = { copied: [], builtIn: [], shared: [] };
     const mocks = {
       expo: { requireOptionalNativeModule: (name) => (name === 'ExpoClipboard' && clipboard ? {} : null) },
       'expo-clipboard': { setStringAsync: async (value) => { if (clipboardFails) throw new Error('no'); calls.copied.push(value); return true; } },
       'react-native': {
+        TurboModuleRegistry: {
+          get: (name) => (name === 'Clipboard' && builtIn
+            ? { setString: (value) => { if (builtInFails) throw new Error('no'); calls.builtIn.push(value); } }
+            : null),
+        },
         Share: {
           dismissedAction: 'dismissedAction',
           share: async (what) => { if (sheet === 'throws') throw new Error('no sheet'); calls.shared.push(what); return { action: sheet }; },
@@ -65,29 +71,54 @@ describe('copying a message', () => {
     expect(lib.copyableText({ kind: 'text', body: null })).toBe(null);
   });
 
-  it('an app build with the clipboard copies in one tap', async () => {
+  it('an app build with expo-clipboard copies in one tap', async () => {
     const { lib, calls } = phone();
     expect(lib.CAN_COPY_IN_ONE_TAP).toBe(true);
     expect(await lib.copyText('hello')).toBe('copied');
-    expect(calls).toEqual({ copied: ['hello'], shared: [] });
+    expect(calls).toEqual({ copied: ['hello'], builtIn: [], shared: [] });
   });
 
-  it('an app build from before it (no clipboard part) opens the phone\'s share sheet instead, which has Copy', async () => {
+  it('an app build from before expo-clipboard STILL copies in one tap, with the phone\'s own clipboard – no share sheet', async () => {
     const { lib, calls } = phone({ clipboard: false });
+    expect(lib.CAN_COPY_IN_ONE_TAP).toBe(true);
+    expect(await lib.copyText('hello')).toBe('copied');
+    expect(calls).toEqual({ copied: [], builtIn: ['hello'], shared: [] });
+    // expo-clipboard is there but fails: the phone's own clipboard does it.
+    const failing = phone({ clipboardFails: true });
+    expect(await failing.lib.copyText('hello')).toBe('copied');
+    expect(failing.calls).toEqual({ copied: [], builtIn: ['hello'], shared: [] });
+  });
+
+  it('only when there is no clipboard at all does the share sheet open (it has Copy)', async () => {
+    const { lib, calls } = phone({ clipboard: false, builtIn: false });
     expect(lib.CAN_COPY_IN_ONE_TAP).toBe(false);
     expect(await lib.copyText('hello')).toBe('shared');
-    expect(calls).toEqual({ copied: [], shared: [{ message: 'hello' }] });
+    expect(calls).toEqual({ copied: [], builtIn: [], shared: [{ message: 'hello' }] });
     // The sheet was closed without picking anything, or couldn't be shown: nothing happened, and no error.
-    expect(await phone({ clipboard: false, sheet: 'dismissedAction' }).lib.copyText('hello')).toBe('nothing');
-    expect(await phone({ clipboard: false, sheet: 'throws' }).lib.copyText('hello')).toBe('nothing');
-    // A clipboard that fails falls back to the sheet too.
-    expect(await phone({ clipboardFails: true }).lib.copyText('hello')).toBe('shared');
+    expect(await phone({ clipboard: false, builtIn: false, sheet: 'dismissedAction' }).lib.copyText('hello')).toBe('nothing');
+    expect(await phone({ clipboard: false, builtIn: false, sheet: 'throws' }).lib.copyText('hello')).toBe('nothing');
+    // Both clipboards fail: the sheet.
+    expect(await phone({ clipboardFails: true, builtInFails: true }).lib.copyText('hello')).toBe('shared');
+    // Asking the phone for its clipboard part blows up: no crash, the sheet.
+    const broken = loadLibrary('copyText', { mocks: {
+      expo: { requireOptionalNativeModule: () => null },
+      'react-native': {
+        TurboModuleRegistry: { get: () => { throw new Error('not here'); } },
+        Share: { dismissedAction: 'dismissedAction', share: async () => ({ action: 'sharedAction' }) },
+      },
+    } });
+    expect(broken.CAN_COPY_IN_ONE_TAP).toBe(false);
+    expect(await broken.copyText('hello')).toBe('shared');
   });
 
   it('the clipboard part is only loaded behind its guard, and Copy is only in 1-on-1 chats and group chats', () => {
     const lib = text('src/lib/copyText.ts');
     expect(lib).toMatch(/requireOptionalNativeModule\('ExpoClipboard'\)\s*\?[^:]*require\('expo-clipboard'\)\s*:\s*null/);
     expect(files.filter((file) => /from 'expo-clipboard'/.test(text(file)))).toEqual([]);
+    // The phone's own clipboard is asked for by name (never `import { Clipboard } from 'react-native'`, which
+    // warns and throws where it is missing).
+    expect(lib).toContain("TurboModuleRegistry.get('Clipboard')");
+    expect(files.filter((file) => /import \{[^}]*\bClipboard\b[^}]*\} from 'react-native'/.test(text(file)))).toEqual([]);
     const users = files.filter((file) => /@\/lib\/copyText/.test(text(file))).sort();
     expect(users).toEqual(['src/app/(app)/chat/[id].tsx', 'src/app/(app)/groups/chat/[id].tsx']);
     // Not the public chat and not comments (the owner: "only for messages in group chats and DMs").

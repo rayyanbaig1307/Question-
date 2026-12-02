@@ -69,8 +69,11 @@ and the owner's standing preferences.
     "to live app"): update group `77235d85-feaf-4efe-9be9-3c101b5bb09c` (iOS
     `01a234b1-6fac-7254-a101-a80786f3d640`, Android `01a234b1-6fac-79c3-b618-185ad7ad09ae`), commit `28039e2`
     (the same code as `68721f1`, only this file differs). The `website/` folder is still not uploaded.
-  - One-tap Copy needs `expo-clipboard` inside the app, so it only works after the next native build. Until then
-    "📋 Copy" opens the share sheet (which has its own Copy button).
+  - **Copy in one tap, no share sheet (2 Dec, the owner: "it shouldn't be opening up the sidebar").** The first
+    version opened the share sheet on today's builds (no `expo-clipboard` inside them). Fixed without a new build:
+    `src/lib/copyText.ts` now also uses the clipboard part that comes with React Native
+    (`TurboModuleRegistry.get('Clipboard')`, inside every build). Order: expo-clipboard → the built-in one → the
+    share sheet only if neither is there.
 - **Peek streak ⚡ (1 Dec, the owner asked whether it copies another app, then: emoji = ⚡ "Lightning", sleepy eyes 😴
   for the last-chance day, and "Yes, build it" with: one free missed day, no alerts, camera-roll photos don't
   count).** Built for TestFlight only.
