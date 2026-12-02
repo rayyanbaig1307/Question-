@@ -34,6 +34,15 @@ function loadPure(relative, imports = {}) {
   return module.exports;
 }
 
+// The real filterPeople from src/lib/friends.ts (the rest of that file talks to the server, so it is left out).
+let filterPeopleCache;
+function realFilterPeople() {
+  if (filterPeopleCache === undefined) {
+    filterPeopleCache = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: {} } }).filterPeople ?? ((people) => people);
+  }
+  return filterPeopleCache;
+}
+
 // A stand-in for src/lib/frameAccess.ts. `available`: this download has the 4 stretchy filters. `broken`: they
 // already switched themselves off on this phone. `framesBroken()` and `markFramesBroken()` work like the real ones
 // (the screens re-render when the filters switch themselves off).
@@ -608,6 +617,10 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     }
   }
   Object.assign(modules, overrides);
+  // 🔎 The search box over your friends ("Send to…") uses the real filter, also when a test brings its own friends.
+  if (modules['@/lib/friends'] && !modules['@/lib/friends'].filterPeople) {
+    modules['@/lib/friends'] = { ...modules['@/lib/friends'], filterPeople: realFilterPeople() };
+  }
   const source = readSource(relative);
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const module = { exports: {} };

@@ -346,3 +346,62 @@ test("before today's drop has gone off, Send to… doesn't offer or send a drop"
     assert.equal(late.calls.alerts[0][0], "Today's drop hasn't happened yet");
   } finally { await unmount(lateTree); }
 });
+
+// 🔎 The owner, 2 Dec: "add a search option right here" (above your friends on Send to…).
+test('the search box above your friends finds them by name or username, and ticked friends stay ticked', async () => {
+  const friends = [
+    { id: 'ray', username: 'ray_b', display_name: 'Rayyan' },
+    { id: 'abd', username: 'abdullah', display_name: 'Abdullah Janabi' },
+    { id: 'zoe', username: 'zo.e', display_name: 'Zoé' },
+  ];
+  const shares = [];
+  const screen = loadScreen('src/app/(app)/share.tsx', {
+    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', pick: 'friends' }) },
+    '@/lib/friends': { fetchFriends: async () => friends, cachedFriends: () => friends },
+    '@/lib/outbox': {
+      queueShare: (...args) => { shares.push(args); return { group: 'group-1', postId: null, postJob: null }; },
+      useDropSending: () => null,
+      dropSendingKey: () => null,
+    },
+  });
+  const tree = await renderScreen(screen);
+  try {
+    const box = () => tree.root.findAllByType('TextInput').find(node => node.props.accessibilityLabel === 'Search friends');
+    const shown = () => ['Rayyan', 'Abdullah Janabi', 'Zoé'].filter(name => option(tree, name));
+    assert.ok(box(), 'the search box is there');
+    assert.deepEqual(shown(), ['Rayyan', 'Abdullah Janabi', 'Zoé']);
+    // Tick Rayyan, then search for someone else: only the match shows.
+    await act(() => option(tree, 'Rayyan').props.onPress());
+    await act(() => box().props.onChangeText('jan'));
+    assert.deepEqual(shown(), ['Abdullah Janabi']);
+    await act(() => option(tree, 'Abdullah Janabi').props.onPress());
+    // By username, with an @ and capitals; and "zoe" finds "Zoé".
+    await act(() => box().props.onChangeText('@RAY_'));
+    assert.deepEqual(shown(), ['Rayyan']);
+    assert.equal(option(tree, 'Rayyan').props.accessibilityState.checked, true, 'still ticked');
+    await act(() => box().props.onChangeText('zoe'));
+    assert.deepEqual(shown(), ['Zoé']);
+    // Nobody matches: it says so.
+    await act(() => box().props.onChangeText('qqq'));
+    assert.deepEqual(shown(), []);
+    assert.ok(tree.root.findAllByType('Text').some(node => /No friend called “qqq”/.test(textOf(node))));
+    // The ✕ clears it, and both ticked friends get the photo – also the one the search had hidden.
+    const clear = tree.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === 'Clear search');
+    await act(() => clear.props.onPress());
+    assert.deepEqual(shown(), ['Rayyan', 'Abdullah Janabi', 'Zoé']);
+    await act(() => button(tree, /^Send to/).props.onPress());
+    assert.equal(shares.length, 1);
+    assert.deepEqual(plain(shares[0][1].friendIds).sort(), ['abd', 'ray']);
+  } finally { await unmount(tree); }
+});
+
+test('with no friends yet there is no search box, only the "No friends yet" note', async () => {
+  const screen = loadScreen('src/app/(app)/share.tsx', {
+    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }) },
+  });
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(tree.root.findAllByType('TextInput').filter(node => node.props.accessibilityLabel === 'Search friends').length, 0);
+    assert.ok(tree.root.findAllByType('Text').some(node => /No friends yet/.test(textOf(node))));
+  } finally { await unmount(tree); }
+});

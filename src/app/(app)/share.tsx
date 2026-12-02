@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -17,7 +17,7 @@ import { TextField } from '@/components/TextField';
 import { useNoRestartWhileOpen } from '@/lib/appUpdates';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
-import { cachedFriends, fetchFriends } from '@/lib/friends';
+import { cachedFriends, fetchFriends, filterPeople } from '@/lib/friends';
 import type { Capture } from '@/lib/media';
 import { todayDareDay, useDare } from '@/lib/dares';
 import { dropStatus } from '@/lib/drop';
@@ -26,7 +26,7 @@ import { dropSendingKey, queueShare, useDropSending, type SharePlan } from '@/li
 import { fetchPlusAllowances, type PlusAllowances } from '@/lib/plusExtras';
 import { discardUpload, markUsed, prepareUpload, type Prepared, type UploadFolder } from '@/lib/preupload';
 import type { Audience, Profile } from '@/lib/types';
-import { colors, font, radius, space } from '@/theme';
+import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
 // "Send to…": choose where your photo goes – your story, your profile, and/or friends as a peek.
 // Kept simple: "Post it" (story / profile) and "Send to friends". Dare, drop, forfeit and Guess Who only show up
@@ -94,6 +94,8 @@ export default function Share() {
   // Your friends: the list from earlier straight away (if there is one), then a fresh one.
   const [friends, setFriends] = useState<Profile[] | null>(() => cachedFriends(userId));
   const [picked, setPicked] = useState<string[]>(to ? [to] : []);
+  // 🔎 What you typed in the search box above your friends (the owner, 2 Dec: "add a search option right here").
+  const [friendSearch, setFriendSearch] = useState('');
   // Only while the "did you agree to the dare rules?" check is still waiting for the server (at most 20 seconds).
   const [checkingRules, setCheckingRules] = useState(false);
   // Sent: Send does nothing more (a second tap can arrive before the screen closes).
@@ -136,6 +138,9 @@ export default function Share() {
       cancelled = true;
     };
   }, [fromDrop]);
+
+  // Your friends that match the search box (all of them while it's empty).
+  const shownFriends = filterPeople(friends ?? [], friendSearch);
 
   const toggleFriend = (id: string) => {
     setToGuess(false);
@@ -409,27 +414,60 @@ export default function Share() {
                   <Text style={styles.noFriendsText}>No friends yet – add some to send them photos.</Text>
                 </View>
               ) : (
-                friends.map((friend) => {
-                  const selected = picked.includes(friend.id);
-                  return (
-                    <Pressable
-                      key={friend.id}
-                      onPress={() => toggleFriend(friend.id)}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: selected }}
-                      style={({ pressed }) => [styles.friend, selected && styles.optionSelected, pressed && styles.optionPressed]}>
-                      <Avatar path={friend.avatar_path} name={friend.display_name || friend.username} size={40} />
-                      <Text style={[styles.optionTitle, styles.friendName]} numberOfLines={1}>
-                        {friend.display_name || friend.username}
-                      </Text>
-                      <Ionicons
-                        name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                        size={28}
-                        color={selected ? colors.accent : colors.textFaint}
-                      />
-                    </Pressable>
-                  );
-                })
+                <>
+                  {/* 🔎 Search your friends by name or username. Friends you ticked stay ticked while you search. */}
+                  <View style={styles.search}>
+                    <Ionicons name="search" size={18} color={colors.textFaint} />
+                    <TextInput
+                      value={friendSearch}
+                      onChangeText={setFriendSearch}
+                      placeholder="Search friends"
+                      placeholderTextColor={colors.textFaint}
+                      selectionColor={colors.accent}
+                      keyboardAppearance={keyboardAppearance}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      returnKeyType="search"
+                      accessibilityLabel="Search friends"
+                      style={styles.searchInput}
+                    />
+                    {friendSearch ? (
+                      <Pressable
+                        onPress={() => setFriendSearch('')}
+                        hitSlop={12}
+                        accessibilityRole="button"
+                        accessibilityLabel="Clear search">
+                        <Ionicons name="close-circle" size={20} color={colors.textFaint} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  {shownFriends.length === 0 ? (
+                    <View style={styles.noFriends}>
+                      <Text style={styles.noFriendsText}>No friend called “{friendSearch.trim()}”.</Text>
+                    </View>
+                  ) : null}
+                  {shownFriends.map((friend) => {
+                    const selected = picked.includes(friend.id);
+                    return (
+                      <Pressable
+                        key={friend.id}
+                        onPress={() => toggleFriend(friend.id)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: selected }}
+                        style={({ pressed }) => [styles.friend, selected && styles.optionSelected, pressed && styles.optionPressed]}>
+                        <Avatar path={friend.avatar_path} name={friend.display_name || friend.username} size={40} />
+                        <Text style={[styles.optionTitle, styles.friendName]} numberOfLines={1}>
+                          {friend.display_name || friend.username}
+                        </Text>
+                        <Ionicons
+                          name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={28}
+                          color={selected ? colors.accent : colors.textFaint}
+                        />
+                      </Pressable>
+                    );
+                  })}
+                </>
               )}
             </>
           )}
@@ -649,6 +687,20 @@ const styles = StyleSheet.create({
   },
   friendName: {
     flex: 1,
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingHorizontal: space.lg,
+  },
+  searchInput: {
+    ...font.body,
+    flex: 1,
+    minHeight: 48,
+    paddingVertical: space.sm,
   },
   noFriends: {
     padding: space.lg,

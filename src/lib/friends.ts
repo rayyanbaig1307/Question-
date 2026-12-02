@@ -131,6 +131,19 @@ export async function searchUsers(query: string, me: string): Promise<Profile[]>
   return (data ?? []) as Profile[];
 }
 
+// For a search box over people you already have on screen (your friends on "Send to…"): the ones whose name or
+// username has what you typed in it. Capitals, accents (é = e) and a leading "@" don't matter. Nothing typed = all.
+export function filterPeople<T extends Pick<Profile, 'username' | 'display_name'>>(people: T[], typed: string): T[] {
+  const plain = (text: string | null | undefined) =>
+    (text ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const wanted = plain(typed).trim().replace(/^@+/, '');
+  if (!wanted) return people;
+  return people.filter((person) => plain(person.display_name).includes(wanted) || plain(person.username).includes(wanted));
+}
+
 // Tapping "Add". The server decides (supabase/migrations/20261220000000_launch_safety.sql):
 // - 'accepted': you're friends now. That happens when they had already asked you, or when they're 18 or over
 //   and their account is public.
