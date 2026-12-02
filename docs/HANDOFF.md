@@ -109,8 +109,10 @@ and the owner's standing preferences.
     - Published on `testing` only: `b67f5a38-c9c9-4772-9256-3ae215c0f3ee` (iOS
       `01a23552-c563-7d1b-a7e8-10451fc894c8`), commit `1225b9a`.
   - **WHERE IT ALL STANDS (2 Dec, end of the session):** `testing` has all of it (the search box and changes 1–4).
-    **`production` has none of the app changes** – it is still `26162e41` (one-tap copy); the owner says "send it"
-    first. LIVE in the database already: `friend_suggestions` (only read by the new app) and the reminder job
+    **Also LIVE on `production`** (2 Dec, the owner's "send it to the live app"): update group
+    `6b793266-f63b-4482-a1ab-7e105e0384eb` (iOS `01a23567-591d-7a59-9ae0-fb2abe980630`, Android
+    `01a23567-591d-7b68-afc4-0e69494dd7b5`), commit `d76ed8f` (the same code as `1225b9a` on `testing`, only this
+    file differs). LIVE in the database already: `friend_suggestions` (only read by the new app) and the reminder job
     (it sends pushes to real people now). Checks at the end: 1,725 node tests, 1,734 vitest, typecheck and lint
     clean. Not tried on a real phone by the session – the owner tests on TestFlight (docs/TESTING.md Steps 90–93).
     Still open: the `website/` folder has the new Privacy lines but is not uploaded.
