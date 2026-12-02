@@ -27,6 +27,7 @@ import { setStoryRings, storyRingsTicket } from '@/lib/storyRings';
 import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, space, pageBackground } from '@/theme';
 import { useTabBarSpace } from './HomeTabBar';
+import { FirstDareCard } from './FirstDareCard';
 import { FriendRequestsBanner } from './FriendRequestsBanner';
 import { FriendSuggestionsCard } from './FriendSuggestionsCard';
 import { PageHeader } from './PageHeader';
@@ -336,6 +337,8 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
           <View style={styles.top}>
             {/* 👀 Friend requests waiting for your answer (nothing at all when there are none). */}
             <FriendRequestsBanner me={userId} watch={visible} />
+            {/* 😈 You have a friend but never sent a dare: one tap sends your first one (nothing at all otherwise). */}
+            <FirstDareCard me={userId} watch={visible} />
             {/* 👯 Fewer than 3 friends: people you may know, and a way to add more (nothing at all otherwise). */}
             <FriendSuggestionsCard me={userId} watch={visible} />
             {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}

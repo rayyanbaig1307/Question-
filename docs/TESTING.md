@@ -2663,3 +2663,15 @@ tidy-up, and that an account's days go when it is deleted.
 7. The owner can see what went out in Supabase → SQL Editor:
    `select * from private.friend_request_reminders order by last_sent_at desc;`
 
+## Step 93 – Your first dare 😈 (2 Dec)
+
+1. Use an account that has at least 1 friend and has never sent a dare. Home shows a card: **😈 Dare Sam!** (your
+   newest friend) with a dare already written, like “Send me your funniest face right now 🤪”.
+2. **Another idea** → the dare changes. Tap it a few times: it goes round a list of 8.
+3. **Send dare 😈** → "Dare sent to Sam 😈" and the card is gone for good. On Sam's phone the dare is in their chat
+   with you, with **Do it**.
+4. On another such account: **Write my own** → Dare a friend opens with Sam ticked and the dare in the box; change
+   the words and send.
+5. **Not now** → the card goes away for a week.
+6. An account with no friends, or one that has sent a dare before, never sees the card.
+

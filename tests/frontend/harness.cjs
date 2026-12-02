@@ -577,6 +577,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     },
     // The "Find your friends" card at the top of Home (its own test is friend-suggestions.test.cjs).
     './FriendSuggestionsCard': { FriendSuggestionsCard: () => null },
+    // 😈 The "Dare Sam" card at the top of Home (its own test is first-dare.test.cjs).
+    './FirstDareCard': { FirstDareCard: () => null },
     // 👀 The "friend requests waiting" banner at the top of Home (its own test is in add-friends.test.cjs).
     './FriendRequestsBanner': { FriendRequestsBanner: () => null },
     // 🔔 Asking for notifications at a good moment: by default they're allowed, so nothing is asked and Settings

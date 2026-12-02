@@ -45,10 +45,12 @@ const IDEAS = [
 // Write your own dare and send it to one or more friends – any time, as many as you like.
 // Each friend gets it in their chat with you, with a "Do it" button that sends the proof back to you.
 export default function DareFriend() {
-  const { to } = useLocalSearchParams<{ to?: string }>();
+  // `to`: a friend already picked. `text`: a dare already written (from the "Dare Sam" card on Home) – you can
+  // still change it.
+  const { to, text: written } = useLocalSearchParams<{ to?: string; text?: string }>();
   const { userId, profile } = useMe();
   const { showToast } = useOverlays();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => (typeof written === 'string' ? written.slice(0, MAX_LENGTH) : ''));
   const [friends, setFriends] = useState<Profile[] | null>(null);
   const [picked, setPicked] = useState<string[]>(to ? [to] : []);
   const [busy, setBusy] = useState(false);

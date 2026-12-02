@@ -98,6 +98,14 @@ and the owner's standing preferences.
       Emergency off: `select cron.unschedule('peekaboo-friend-request-reminders');`
       To see what went out: `select * from private.friend_request_reminders order by last_sent_at desc;`
     - Privacy Policy: a note in "Friends and safety" (website regenerated, not uploaded).
+    - Published: the database change is LIVE (same as the tested one). The banner is on `testing` only:
+      `3ee7c357-0edd-404c-93ee-b69d1d8a6e65`, commit `fb21c77`. Not on `production`.
+  - **Change 4 – your first dare 😈 (done):** `lib/firstDare.ts` (8 ready-made dares that pass `checkClean` and
+    `checkDare`; `firstDareFriend(me)` = your newest friend, only if you have never sent a `kind = 'dare'` message;
+    remembered per phone) and `components/home/FirstDareCard.tsx` on Home: **Send dare 😈** (one tap,
+    `sendDareTo`), **Another idea**, **Write my own** (`/dare-friend?to=…&text=…` – that screen now takes a `text`
+    param) and **Not now** (hidden a week). No database change. Home's top is now, in order: requests banner →
+    dare card → Find your friends card → stories (each shows nothing when it doesn't apply).
     - Where it is published: see the next lines when it is out.
 
 - **Three things the owner asked for on 1 Dec (evening): no more scratch-to-reveal, Copy in chats, change your date
