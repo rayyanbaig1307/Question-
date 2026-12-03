@@ -60,8 +60,9 @@ and the owner's standing preferences.
     at the end of `tests/frontend/drop-unlock.test.cjs`.
   - Published (3 Dec), commit `0240c8a`: the database change is LIVE (same as the tested one). The app is on
     **`testing` only**: `ff1a8153-af47-42f8-91b1-332436d02ca4` (iOS `01a23dd6-86da-79c7-b9ec-4e994a354623`).
-    **NOT on `production` yet** – the owner says "send it" first. Until then the live app still shows the blurry
-    cards to people who haven't posted (it decides that itself); nothing is broken there.
+    **Also LIVE on `production`** (3 Dec, the owner: "make it live"): update group
+    `7b38b86c-191f-4971-995a-a7526f049c25` (iOS `01a23df1-c1f7-7a6c-a15d-d5424a949289`), commit `9343b2d` (the same
+    code as `0240c8a`, only this file differs).
 
 - **THE PUBLIC CHAT (18+) IS GONE (3 Dec, the owner: "Remove and delete the public chat 18+ from live app").**
   - It was hardly used: 1 photo ever (22 Nov), 0 messages, 0 reports.
