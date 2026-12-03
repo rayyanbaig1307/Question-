@@ -58,7 +58,10 @@ and the owner's standing preferences.
     `tests/unit/libHarness.mjs`, `needsAPost` in `tests/frontend/drop-unlock.test.cjs`, the old file run again in
     `tests/database/drop-unlock.test.mjs`). New: `tests/database/drops-open-without-posting.test.mjs` and three tests
     at the end of `tests/frontend/drop-unlock.test.cjs`.
-  - Where it is published: see the next lines when it is out.
+  - Published (3 Dec), commit `0240c8a`: the database change is LIVE (same as the tested one). The app is on
+    **`testing` only**: `ff1a8153-af47-42f8-91b1-332436d02ca4` (iOS `01a23dd6-86da-79c7-b9ec-4e994a354623`).
+    **NOT on `production` yet** – the owner says "send it" first. Until then the live app still shows the blurry
+    cards to people who haven't posted (it decides that itself); nothing is broken there.
 
 - **THE PUBLIC CHAT (18+) IS GONE (3 Dec, the owner: "Remove and delete the public chat 18+ from live app").**
   - It was hardly used: 1 photo ever (22 Nov), 0 messages, 0 reports.
