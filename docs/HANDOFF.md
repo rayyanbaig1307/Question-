@@ -57,7 +57,9 @@ and the owner's standing preferences.
     to "Be safe", because a public adult account can still be added in one tap by anyone), Privacy Policy says it is
     closed and what happens to what was posted (effective date 3 Dec). Website regenerated, **not uploaded**.
   - Tests: the public chat test files are deleted; `tests/database/public-chat-closed.test.mjs` proves it is closed.
-  - Where it is published: see the next lines when it is out.
+  - Published (3 Dec), commit `a743444`: `testing` `54e36db5-077e-4b39-8ae9-d1b859fb93f8`, then **`production`
+    `52656808-2389-471a-a96c-554cad288d1f`** (iOS `01a23a72-c0e5-7dfe-8c2e-8b07ff5f99e7`). The bundles have no
+    "Public chat" strings. The database change went live first; the old live bundle hid the row from that moment.
 
 - **RETENTION WORK (2 Dec, the owner's brief).** Real numbers: 204 users; of the 101 who joined more than 2 days ago
   only 26 are still active; the middle user has 2 friends, 35 have none; only 72 have a push token; 42 friend requests
