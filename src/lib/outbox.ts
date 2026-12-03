@@ -28,7 +28,6 @@ import {
 } from './media';
 import { findPost, insertPost } from './posts';
 import { deleteUnused, fieldsFor, markFilesSaved, noteFiles, type Prepared, type UploadFolder } from './preupload';
-import { findPublicPhoto, insertPublicPhoto } from './publicChat';
 import { findStory, insertStory } from './stories';
 import { refreshStoryBadges } from './storyRings';
 import { supabase } from './supabase';
@@ -70,7 +69,7 @@ import { voiceLength } from './voice';
 // (it ran out and couldn't be renewed) keeps them: they show as "Not sent – tap to try again" when you log back in.
 // ---------------------------------------------------------------------------
 
-export type Scope = `friend:${string}` | `group:${string}` | `post:${string}` | 'public' | 'me';
+export type Scope = `friend:${string}` | `group:${string}` | `post:${string}` | 'me';
 
 export type What =
   | { kind: 'peek'; friendIds: string[]; chatDare?: string; names?: Record<string, string> }
@@ -83,7 +82,6 @@ export type What =
   | { kind: 'groupGuess'; groupId: string }
   // 📊 A poll in a group chat (lib/groupPolls.ts): the server makes the message, with the id from the phone.
   | { kind: 'groupPoll'; groupId: string; question: string; options: string[] }
-  | { kind: 'publicPhoto' }
   | { kind: 'story'; audience: Audience }
   // `dropDay` / `dareDay`: the day a drop or dare post was made for (set when it's queued; see dayIsOver).
   | {
@@ -327,7 +325,6 @@ function takeOff(job: Job) {
 // ---------------------------------------------------------------------------
 function rowCount(what: What): number {
   if (what.kind === 'peek') return what.friendIds.length;
-  if (what.kind === 'publicPhoto') return 0;
   return 1;
 }
 
@@ -732,8 +729,6 @@ function folderFor(what: What): UploadFolder {
       return 'mystery';
     case 'groupMedia':
       return what.snap ? 'snaps' : 'group';
-    case 'publicPhoto':
-      return 'public';
     default:
       return 'snaps';
   }
@@ -783,7 +778,6 @@ async function files(job: Job): Promise<MediaFields & { blur_path?: string | nul
   } else if (capture.kind === 'photo') {
     capture = { kind: 'photo', uri: await resizePhoto(capture.uri, 1080) };
   }
-  if (what.kind === 'publicPhoto' && capture.kind !== 'photo') throw new Error('The public chat is photos only – no videos.');
   if (!job.paths) {
     // The names are written down before anything is uploaded.
     job.paths = { ...planCapturePaths(owner, folder, capture), blur: drop ? mediaPath(owner, 'blurs', 'jpg') : null };
@@ -849,11 +843,6 @@ async function lookUp(job: Job): Promise<unknown[]> {
       return one(findMystery);
     case 'comment':
       return one(findComment);
-    case 'publicPhoto': {
-      // No id from the phone here: the file name is the key.
-      const found = job.fields?.media_path ? await findPublicPhoto(job.fields.media_path) : null;
-      return found ? [found] : [];
-    }
     case 'groupText':
     case 'groupSticker':
     case 'groupDare':
@@ -961,9 +950,6 @@ async function insertRows(job: Job, ids: string[]): Promise<unknown[]> {
       return [await insertMystery(owner, { id, fields: plainFields(fields), caption: '', groupId: what.groupId })];
     case 'guess':
       return [await insertMystery(owner, { id, fields: plainFields(fields), caption: what.caption })];
-    case 'publicPhoto':
-      await insertPublicPhoto(fields.media_path);
-      return [];
     case 'story':
       return [await insertStory(owner, { id, fields: plainFields(fields), audience: what.audience })];
     case 'post':
@@ -1008,11 +994,8 @@ async function save(job: Job): Promise<unknown[]> {
   let found: unknown[] = [];
   let missing = job.rowIds;
   // An earlier try got no clear answer: look first. (A refused second try can hide a saved row: the server
-  // checks who may write – and the public chat its slow mode – before it checks for a second copy.)
-  if (job.maybeSaved && job.what.kind === 'publicPhoto') {
-    found = await lookUp(job);
-    if (found.length > 0) return found;
-  } else if (job.maybeSaved && job.rowIds.length > 0) {
+  // checks who may write before it checks for a second copy.)
+  if (job.maybeSaved && job.rowIds.length > 0) {
     found = await lookUp(job);
     const have = new Set(found.map(idFor));
     missing = job.rowIds.filter((rowId) => !have.has(rowId));
@@ -1028,9 +1011,7 @@ async function save(job: Job): Promise<unknown[]> {
     return [...found, ...(await insertRows(job, missing))];
   } catch (error) {
     if (codeOf(error) === '23505') {
-      // A second copy was refused: the first try did save it. (The public chat has no id from the phone: the
-      // file name is what's unique there, and only this send uses it.)
-      if (job.what.kind === 'publicPhoto') return [];
+      // A second copy was refused: the first try did save it.
       const again = await lookUp(job);
       const have = new Set(again.map(idFor));
       if (job.rowIds.every((rowId) => have.has(rowId))) return again;
@@ -1276,7 +1257,10 @@ export async function restoreOutbox(owner: string): Promise<void> {
   for (const record of Object.values(records)) {
     if (!record || typeof record !== 'object' || !record.key || jobs.has(record.key)) continue;
     const job: Job = { ...record, owner, rowIds: record.rowIds ?? [] };
-    if (now - (record.createdAt ?? 0) >= RECORD_MAX_AGE_MS) {
+    // A photo that was on its way to the public chat: the public chat is gone (the owner, 3 Dec 2026), so it can
+    // never be sent. Thrown away like a send that is too old.
+    const forClosedRoom = (record.what as { kind?: string } | undefined)?.kind === 'publicPhoto';
+    if (forClosedRoom || now - (record.createdAt ?? 0) >= RECORD_MAX_AGE_MS) {
       // Too old: thrown away, with every file it picked a name for (one at a time; the server refuses to delete a
       // photo or video a saved row uses).
       await forget(job);

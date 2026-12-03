@@ -9,7 +9,7 @@
 // The off switch for the whole mode.
 export const MAIN_CHARACTER_ENABLED = true;
 // true = on for everyone with the face mesh (App Store app and TestFlight). The owner switched it on for
-// everyone on 22 Nov ("make sure public chats, main character mode and invite fix all go up today").
+// everyone on 22 Nov ("make sure … main character mode and invite fix all go up today").
 // false = only on the `testing` update channel (the owner's TestFlight builds).
 export const MAIN_CHARACTER_FOR_EVERYONE = true;
 // Android stays off, even once an Android download has the face mesh, until an Android phone passes the checks.

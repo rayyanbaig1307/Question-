@@ -22,7 +22,6 @@ import { SafeEdge } from '@/components/SafeEdge';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { useNoRestartWhileOpen } from '@/lib/appUpdates';
 import { useMe } from '@/lib/auth';
-import { PUBLIC_CHAT } from '@/lib/publicChat';
 import { GROUP_GUESS_PHOTOS_ONLY } from '@/lib/groupGuess';
 import { friendlyError } from '@/lib/errors';
 import { addTrackToPng, CAN_TRACK_EYES, trackEyes, type EyeTrack } from '@/lib/eyeTrack';
@@ -131,7 +130,7 @@ export default function Editor() {
   const [stickersOpen, setStickersOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
-  // Sent straight away (to a chat, a group, the public chat or Guess Who): a second tap does nothing.
+  // Sent straight away (to a chat, a group or Guess Who): a second tap does nothing.
   const finishedDirect = useRef(false);
   // No restart for a new app version while you're decorating your picture.
   useNoRestartWhileOpen();
@@ -158,8 +157,8 @@ export default function Editor() {
   const straightToGroup = !!group && groupGuess !== '1' && !to && !dare && !drop && !guess && !forfeit;
   // 👀 Taken with a group chat's camera: it goes as a snap – each person can open it once (and replay it once),
   // then it's gone, unless someone saves it in the chat. Picked from Photos, it goes as a normal photo instead.
-  // Never for a group dare proof (the group votes on those, so they stay) or the public chat (photos only).
-  const straightToGroupSnap = straightToGroup && group !== PUBLIC_CHAT && !groupDare && roll !== '1';
+  // Never for a group dare proof (the group votes on those, so they stay).
+  const straightToGroupSnap = straightToGroup && !groupDare && roll !== '1';
   const straightAway = straightToChat || straightToGuess || straightToGroupGuess || straightToGroup;
   // The picture that gets sent is everything inside this box. Normally it's the whole screen. A group Guess Who is
   // always posted as a 3:4 photo, so then the box is 3:4 (as wide as the screen, in the middle, black above and
@@ -358,22 +357,12 @@ export default function Editor() {
           Alert.alert('Could not send', GROUP_GUESS_PHOTOS_ONLY);
           return;
         }
-        if (photo.kind === 'video' && straightToGroup && group === PUBLIC_CHAT) {
-          Alert.alert('Could not send', 'The public chat is photos only – no videos.');
-          return;
-        }
         finishedDirect.current = true;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         // 🕵️ Guess Who in the group: checked first, so it can never go out as a normal (named) group photo.
         if (straightToGroupGuess && group) {
           sendLater(userId, `group:${group}`, { kind: 'groupGuess', groupId: group }, { capture: photo });
           router.dismissTo(`/groups/chat/${group}`);
-          return;
-        }
-        // From the public chat's camera (18+, photos only): it goes to the public chat, never to a group.
-        if (straightToGroup && group === PUBLIC_CHAT) {
-          sendLater(userId, 'public', { kind: 'publicPhoto' }, { capture: photo });
-          router.dismissTo('/public-chat');
           return;
         }
         if (straightToGroupSnap && group) {
@@ -550,9 +539,7 @@ export default function Editor() {
                         ? 'Post Guess Who'
                         : straightToGroupGuess
                           ? 'Send Guess Who'
-                          : straightToGroup && group === PUBLIC_CHAT
-                            ? 'Post in public chat'
-                            : straightToGroupSnap
+                          : straightToGroupSnap
                               ? 'Send snap'
                             : straightToGroup
                               ? 'Send to group'

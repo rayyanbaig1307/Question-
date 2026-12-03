@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 
 // ---------------------------------------------------------------------------
 // Your birthday (date of birth): only you see the date (friends only see a 🎂 on the day, and only if you turn on
-// "Let friends know when it's my birthday" – lib/birthdays.ts). Hit ups, the public chat and the friend map go by
+// "Let friends know when it's my birthday" – lib/birthdays.ts). Hit ups, lives and the friend map go by
 // it: some things are only for people 18 and over, and under-18s get extra protection.
 // If you typed it wrong when you signed up, you can change it in Settings → Birthday (the owner, 1 Dec 2026). The
 // server keeps a note of every change (the old and the new date).

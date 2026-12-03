@@ -205,7 +205,7 @@ const tapAlert = (screen, text) => lastAlert(screen)[2].find(choice => choice.te
 
 test('the group chat cameras let you pick up to 10; every other camera picks one', async () => {
   const many = [{ sendToGroup: 'squad' }, { sendToGroup: 'squad', groupGuessOk: true }];
-  const one = [{}, { dare: true }, { drop: true }, { guess: true }, { forfeit: 'f1' }, { sendTo: 'bob', chatDare: 'dare1' }, { sendToGroup: 'squad', groupDare: 'dare1' }, { sendToGroup: 'public' }];
+  const one = [{}, { dare: true }, { drop: true }, { guess: true }, { forfeit: 'f1' }, { sendTo: 'bob', chatDare: 'dare1' }, { sendToGroup: 'squad', groupDare: 'dare1' }];
   for (const [list, several] of [[many, true], [one, false]]) {
     for (const props of list) {
       const { tree, calls } = await renderCamera(props);

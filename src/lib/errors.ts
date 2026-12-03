@@ -29,8 +29,8 @@ export function friendlyError(error: unknown): string {
     return 'Almost there! Open the email we sent you and tap the link, then log in.';
   }
   // Asked too often ("Email rate limit exceeded", "Too Many Requests", "too many login attempts", "too many
-  // connections"…). Only "too many" + one of these words counts: the app's own sentences can say "too many" too
-  // ("Too many accent marks on one letter." in the public chat), and those must show as they are.
+  // connections"…). Only "too many" + one of these words counts: the app's own sentences can say "too many" too,
+  // and those must show as they are.
   if (lower.includes('rate limit') || TOO_MANY_TRIES.test(lower)) {
     return 'Whoa, too many tries! Wait a minute and try again.';
   }

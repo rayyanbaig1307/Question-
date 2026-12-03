@@ -127,7 +127,7 @@ test('which sends count: messages, peeks, photos, voice notes, dares, group chat
     for (const kind of ['peek', 'chatPhoto', 'text', 'sticker', 'dare', 'voice', 'groupText', 'groupSticker', 'groupDare', 'groupMedia', 'groupVoice']) {
       assert.equal(await counts({ kind }), true, kind);
     }
-    for (const kind of ['story', 'post', 'guess', 'comment', 'publicPhoto', 'groupPoll', 'groupGuess']) {
+    for (const kind of ['story', 'post', 'guess', 'comment', 'groupPoll', 'groupGuess']) {
       assert.equal(await counts({ kind }), false, kind);
     }
     assert.equal(await counts({ kind: 'text' }, ME, 'failed'), false, 'a send that failed');

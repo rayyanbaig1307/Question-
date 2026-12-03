@@ -1514,6 +1514,8 @@ out by update. What the mode is and how to add new characters: `docs/MAIN_CHARAC
 
 ## Step 72 – Messages and stickers in the public chat 💬 (22 Nov)
 
+**Removed on 3 Dec 2026 – the public chat is gone (see Step 94). Skip this step.**
+
 Needs the database update `20270102000000_public_chat_text.sql` first, then the update on the `testing` channel
 (TestFlight). Use two adult accounts (A and B, birthdays 18+), one under-18 account (C), and if you can, a phone that
 hasn't updated yet (D, 18+). Write down the number of any step that goes wrong.
@@ -2674,4 +2676,13 @@ tidy-up, and that an account's days go when it is deleted.
    the words and send.
 5. **Not now** → the card goes away for a week.
 6. An account with no friends, or one that has sent a dare before, never sees the card.
+
+## Step 94 – The public chat (18+) is gone (3 Dec)
+
+1. Chat page: there is no **Public chat · 18+** row any more, for any account (18+, under 18, or no birthday).
+2. An older app version that hasn't updated yet: the row disappears there too the next time the Chat page loads (the
+   server now answers "closed").
+3. Group chat cameras still work as before: take a photo in a group chat → **Send snap**; pick from the camera roll →
+   up to 10 at once.
+4. Settings → Legal: the Terms have no section 6.5, and the Community Guidelines have no "Public chat" part.
 

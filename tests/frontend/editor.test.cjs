@@ -5,7 +5,7 @@ const { React, loadScreen, renderScreen, act, unmount, host, textOf } = require(
 // params: more route params (e.g. groupGuess). groupGuess: what postGroupGuess does (by default it works).
 // overrides: other stand-ins (e.g. gestures that remember their settings).
 function fixture({ group = false, chatDare = false, failClaim = false, claimError = 'Simulated dare update failure', send, params = {}, groupGuess, overrides = {} } = {}) {
-  const calls = { snaps: 0, chatPhotos: [], groups: 0, groupSnaps: [], publicPhotos: 0, claimed: 0, dismissedTo: [], groupGuesses: [], mysteries: [], pushed: [] };
+  const calls = { snaps: 0, chatPhotos: [], groups: 0, groupSnaps: [], claimed: 0, dismissedTo: [], groupGuesses: [], mysteries: [], pushed: [] };
   const passthrough = Object.fromEntries(['CropTool', 'DraggableItem', 'StickerPicker', 'TextComposer'].map(name => [`@/components/editor/${name}`, { [name]: host(name) }]));
   const shared = initial => React.useRef({ value: initial, get() { return this.value; }, set(value) { this.value = value; } }).current;
   const screen = loadScreen('src/app/(app)/editor.tsx', {
@@ -30,7 +30,6 @@ function fixture({ group = false, chatDare = false, failClaim = false, claimErro
       sendGroupCapture: async () => { calls.groups++; if (send) await send(); },
       sendGroupSnap: async (...args) => { calls.groupSnaps.push(args); if (send) await send(); },
     },
-    '@/lib/publicChat': { PUBLIC_CHAT: 'public', sendPublicPhoto: async () => { calls.publicPhotos++; } },
     '@/lib/groupGuess': { postGroupGuess: async (...args) => { calls.groupGuesses.push(args); if (groupGuess) await groupGuess(...args); } },
     '@/lib/guess': { postMystery: async (...args) => { calls.mysteries.push(args); } },
     '@/lib/eyeTrack': { CAN_TRACK_EYES: false },
@@ -46,7 +45,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const sendButton = tree => tree.root.findAllByType('Pressable').find(node => node.props.accessibilityRole === 'button' && /^Send/.test(textOf(node)));
 
 // ---------------------------------------------------------------------------
-// 📤 Straight sends (a chat's, a group's or the public chat's camera, and Guess Who) go to the outbox and the editor
+// 📤 Straight sends (a chat's or a group's camera, and Guess Who) go to the outbox and the editor
 // goes back at once: only the picture itself is waited for. Uploading, saving, trying again and the dare-claim
 // alerts are the outbox's job now (tests/unit/outbox.test.mjs, toasts in src/components/OutboxBanner.tsx).
 // ---------------------------------------------------------------------------
@@ -198,7 +197,7 @@ test('a photo picked from Photos (roll=1) still goes to the group as a normal ph
 // ---------------------------------------------------------------------------
 // 👀 Group snaps (the owner, 21 Nov): a picture taken with a group chat's CAMERA goes as a snap (view once, then
 // gone, unless someone saves it in the chat). Only pictures picked from Photos go as normal photos. Group dare
-// proofs, group Guess Who and the public chat stay exactly as they were.
+// proofs and group Guess Who stay exactly as they were.
 // ---------------------------------------------------------------------------
 test('a picture taken with the group chat camera goes as a snap (never as a normal photo)', async () => {
   const { screen, calls } = fixture({ group: true });
@@ -248,18 +247,6 @@ test('a group dare proof from the camera stays a normal proof (the group votes o
     assert.equal(textOf(sendButton(tree)), 'Send to group');
     await act(() => sendButton(tree).props.onPress());
     assert.deepEqual(plain(calls.sends.map(([, , what]) => what)), [{ kind: 'groupMedia', groupId: 'squad', snap: false, dareId: 'dare1' }]);
-  } finally { await unmount(tree); }
-});
-
-test('the public chat camera still posts a public photo, never a snap', async () => {
-  const { screen, calls } = fixture({ group: true, params: { group: 'public' } });
-  const tree = await renderScreen(screen);
-  const postButton = () => tree.root.findAllByType('Pressable').find(node => node.props.accessibilityRole === 'button' && textOf(node) === 'Post in public chat');
-  try {
-    assert.ok(postButton(), 'the button says Post in public chat');
-    await act(() => postButton().props.onPress());
-    assert.deepEqual(plain(calls.sends.map(([, scope, what]) => [scope, what])), [['public', { kind: 'publicPhoto' }]]);
-    assert.deepEqual(calls.dismissedTo, ['/public-chat']);
   } finally { await unmount(tree); }
 });
 

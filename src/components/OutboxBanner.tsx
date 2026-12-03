@@ -42,8 +42,6 @@ export function sendName(job: Pick<Job, 'what'>): string {
     case 'guess':
     case 'groupGuess':
       return 'your Guess Who';
-    case 'publicPhoto':
-      return 'your photo to the public chat';
     case 'groupMedia':
       return what.snap ? 'your snap' : what.dareId ? 'your proof' : 'your photo';
     case 'voice':
@@ -102,8 +100,6 @@ export function sentWords(job: Job): string | null {
       return 'Guess Who sent 🕵️ No name on it – let the group guess!';
     case 'guess':
       return "Guess Who posted 🕵️ Let's see who figures it out!";
-    case 'publicPhoto':
-      return 'Posted in the public chat 📸';
     default:
       return null;
   }

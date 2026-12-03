@@ -3,7 +3,7 @@
 // age, never the date on other days. "Today" is the viewer's phone date, and the server only takes a date within 1 day
 // of its own (UTC) date. 29 February birthdays show on 28 February in years without one. Friends only: no strangers,
 // no requests, nobody in a block (either way), no banned accounts, and the lives rule for older one-tap adds of
-// under-18s. The 18+ rules (public chat, hit ups) still use the birthday exactly as before.
+// under-18s. The 18+ rule (hit ups) still uses the birthday exactly as before.
 // Every check runs all migrations in a local, in-memory PostgreSQL (PGlite) with invented users.
 // Nothing here talks to a live project.
 import { after, before, beforeEach, test } from 'node:test';
@@ -372,15 +372,14 @@ test('Nothing gives away the year or the age: only friend ids come back, and the
 // ---------------------------------------------------------------------------
 // 5. Everything else stays the same
 // ---------------------------------------------------------------------------
-test('The 18+ rules (public chat, hit ups) use the birthday exactly as before, whatever the switch says', async () => {
+test('The 18+ rule (hit ups) uses the birthday exactly as before, whatever the switch says', async () => {
   const birthday = (i, years) => rpc(i, "select set_birthday((current_date - make_interval(years => $1))::date)", [years]);
   await birthday(0, 30);
   await birthday(1, 15);
   const before = (await db.query('select * from age_checks order by user_id')).rows;
   const check = async () => {
-    assert.equal((await rpc(0, 'select public_chat_status() as s')).rows[0].s, 'ok');
-    assert.equal((await rpc(1, 'select public_chat_status() as s')).rows[0].s, 'under_18');
-    assert.equal((await rpc(2, 'select public_chat_status() as s')).rows[0].s, 'no_birthday');
+    // (The public chat was closed on 3 Dec 2026: it answers 'closed' for everyone – public-chat-closed.test.mjs.)
+    for (const i of [0, 1, 2]) assert.equal((await rpc(i, 'select public_chat_status() as s')).rows[0].s, 'closed');
     assert.equal((await rpc(0, 'select hit_up_status($1) as s', [users[1]])).rows[0].s, 'unavailable');
     assert.equal((await rpc(1, 'select hit_up_status($1) as s', [users[0]])).rows[0].s, 'under_18');
     assert.equal((await rpc(2, 'select hit_up_status($1) as s', [users[0]])).rows[0].s, 'no_birthday');

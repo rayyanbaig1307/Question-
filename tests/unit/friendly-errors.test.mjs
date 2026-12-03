@@ -11,17 +11,6 @@ import { loadLibrary } from './libHarness.mjs';
 const TOO_MANY_TRIES = 'Whoa, too many tries! Wait a minute and try again.';
 const { friendlyError } = loadLibrary('errors');
 
-// The sentences the public chat shows (src/lib/publicChat.ts), loaded from the real file.
-function publicChatWords() {
-  const lib = loadLibrary('publicChat', {
-    mocks: {
-      './lensDiagnostics': { updateChannel: () => 'production' },
-      './media': { uploadCapture: async () => ({}), deleteMedia: async () => {} },
-    },
-  });
-  return Object.values(lib.PUBLIC_TEXT_WORDS);
-}
-
 // The sentences the server sends when it says no to a public chat message, photo or sticker
 // (supabase/migrations/20270102000000_public_chat_text.sql: every `raise exception '…'` with a public_chat_ hint).
 function serverWords() {
@@ -30,9 +19,10 @@ function serverWords() {
     .map((match) => match[1].replaceAll("''", "'"));
 }
 
-it('the public chat\'s own sentences show exactly as they are – from the app and from the server', () => {
-  const app = publicChatWords();
-  expect(app).toContain('Too many accent marks on one letter.');
+// (The public chat was closed on 3 Dec 2026, so the app no longer has these sentences itself. The rule in errors.ts
+// stays, and the server's sentences are still a good set of real "too many …" sentences to check it with.)
+it('a sentence that only says "too many" shows exactly as it is – it is not an "asked too often" error', () => {
+  const app = ['Too many accent marks on one letter.'];
   const server = serverWords();
   expect(server).toContain('Too many accent marks on one letter.');
   expect(server.length).toBeGreaterThanOrEqual(8);

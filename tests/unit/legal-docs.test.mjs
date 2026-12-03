@@ -3,7 +3,7 @@
 // there. The documents must also say what the app and the database really do (who can add you as a friend, how
 // to report, who approves community dares). If this fails after editing legal/, run
 // `node scripts/sync-legal.mjs` and `node scripts/build-website.mjs`.
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
@@ -217,7 +217,7 @@ describe('legal documents', () => {
 
     // Privacy: the newest date (29 Nov: See who's online; 27 Nov: Down now; before that 22 Nov, the public chat), LiveKit as a provider and in
     // the short version, and how long live data is kept.
-    expect(effectiveDate(privacy)).toBe('2026-12-02');
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
     const livekit = privacy.split('\n').find((line) => line.startsWith('| **LiveKit, Inc.**'));
     expect(livekit).toContain("doesn't keep the video or sound");
     expect(livekit).toContain('your Peekaboo user ID (a random code)');
@@ -256,107 +256,48 @@ describe('legal documents', () => {
     expect(checklist).toContain(camera.microphonePermission);
   });
 
-  // The public chat 📸 (live for everyone 22 Nov): the documents must say what the server really does
-  // (supabase/migrations/20261225000000_public_chat.sql). No re-accept was wanted, so TERMS_VERSION stays.
-  it('public chat: the documents match the server rules, and the Terms keep their version', () => {
-    const sql = file('supabase/migrations/20261225000000_public_chat.sql');
-    expect(sql).toContain("private.age_group(person) = 'adult'");
-    expect(sql).toContain("f.created_at > now() - interval '30 seconds'");
-    expect(sql).toContain(">= 40 then");
-    expect(sql).toMatch(/count\(distinct r\.reporter_id\)[\s\S]{0,200}>= 3 then/);
-    expect(sql).toContain('create policy "You can delete your own public photos"');
-    expect(sql).toContain('references public.profiles (id) on delete cascade');
+  // The public chat 📸 was closed on 3 Dec 2026 (the owner: "remove and delete the public chat 18+"). The app has no
+  // public chat any more, the server refuses it for older app versions, and the documents say so.
+  it('public chat: closed – gone from the app, refused by the server, and the documents say so', () => {
+    const sql = file('supabase/migrations/20270119000000_public_chat_closed.sql');
+    // Nobody is in the room, and the app's question is answered with 'closed' for everyone.
+    expect(sql).toMatch(/create or replace function private\.in_public_chat\(person uuid\)[\s\S]*?as \$\$\n  select false;\n\$\$;/);
+    expect(sql).toMatch(/create or replace function public\.public_chat_status\(\)[\s\S]*?as \$\$\n  select 'closed'::text;\n\$\$;/);
+    // It deletes nothing (what was posted stays stored, shown to nobody) and touches no other age rule.
+    expect(sql).not.toMatch(/drop table|delete from|truncate|drop function|drop policy|cron\.unschedule/i);
+    expect(sql).not.toMatch(/function (private\.age_group|public\.set_birthday|private\.hit_up_problem|public\.hit_up_status)\(/);
+    // No backslashes (so the Supabase tool can't change anything on the way).
+    expect(sql).not.toContain('\\');
 
-    expect(privacy).toContain('- **Public chat:** a photo, message or sticker you post in the public chat is seen by everyone on Peekaboo who is 18 or over');
-    expect(privacy).toContain('Each photo, message and sticker shows your name, username and profile photo');
-    expect(privacy).toContain('If 3 different people report a photo or message, it is hidden from everyone except you.');
-    expect(privacy).toContain('| Public chat photos, messages and stickers | Shown until you delete them, or your account.');
-    expect(privacy).toContain('The public chat is only for people 18 and over too');
+    // The app: no screen, no library, no way in.
+    for (const gone of ['src/app/(app)/public-chat.tsx', 'src/lib/publicChat.ts', 'src/lib/publicText.ts']) {
+      expect(existsSync(join(root, gone)), gone).toBe(false);
+    }
+    for (const path of ['src/components/home/ChatPage.tsx', 'src/components/home/CameraPage.tsx', 'src/app/(app)/editor.tsx', 'src/components/OutboxBanner.tsx', 'src/lib/types.ts']) {
+      expect(file(path), path).not.toMatch(/public.?chat|publicPhoto|public_photo|public_message/i);
+    }
 
-    expect(guidelines).toContain('## Public chat 📸 (18+ only)');
-    expect(guidelines).toContain('one photo every 30 seconds, and up to 40 a day');
-    expect(guidelines).toContain('When 3 different people report a photo or message');
-    expect(guidelines).toContain('Nobody checks photos or messages before they go up');
-    // The app's menu and report words.
-    const screen = file('src/app/(app)/public-chat.tsx');
-    expect(screen).toContain("label: 'Report photo'");
-    expect(screen).toContain("label: 'Report message'");
-    expect(screen).toContain("label: 'Delete'");
-    expect(guidelines).toContain('then **Report photo**');
-    expect(guidelines).toContain('then **Report message**');
-
-    expect(terms).toContain('6.5 The **public chat** is one room for everyone on Peekaboo who is 18 or over');
-    expect(terms).toContain('We are not responsible for what other users post in the public chat.');
-    expect(effectiveDate(terms)).toBe('2026-11-06');
-    expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
-
-    const ugc = checklist.split('\n').find((line) => line.startsWith('| **1.2 User-generated content**'));
-    expect(ugc).toContain('**Public chat 📸**');
-    expect(ugc).toContain('check reports daily, public chat reports included');
-  });
-
-  // Messages and stickers in the public chat 💬 (22 Nov): the documents must say what
-  // supabase/migrations/20270102000000_public_chat_text.sql really does. TERMS_VERSION stays.
-  it('public chat messages: the documents match the server rules', () => {
-    const sql = file('supabase/migrations/20270102000000_public_chat_text.sql');
-    // Slow mode: counted in a private list deleting doesn't change, kept 24 hours.
-    expect(sql).toContain("gap interval := case what when 'message' then interval '5 seconds' else interval '30 seconds' end;");
-    expect(sql).toContain("most integer := case what when 'message' then 300 else 40 end;");
-    expect(sql).toContain("perform private.public_chat_slow_mode(me, 'message');");
-    expect(sql).toContain("perform private.public_chat_slow_mode(me, 'photo');");
-    expect(sql).toContain("delete from private.public_chat_sends s where s.sent_at <= now() - interval '24 hours';");
-    expect(sql).toContain('char_length(clean) not between 1 and 300');
-    expect(sql).toContain("private.blocked_word(clean, 'content')");
-    expect(sql).toContain("'Links aren''t allowed in the public chat.'");
-    expect(sql).toContain("'Phone numbers aren''t allowed in the public chat.'");
-    expect(sql).toContain('execute function private.check_plus_sticker()');
-    expect(sql).toMatch(/count\(distinct r\.reporter_id\)[\s\S]{0,200}>= 3 then/);
-    expect(sql).toContain("'live', 'live_comment', 'public_message'");
-    expect(sql).toContain('create policy "You can delete your own public messages"');
-    expect(sql).toContain('references public.profiles (id) on delete cascade');
-
-    expect(privacy).toContain('slurs, links and phone numbers aren\'t allowed');
-    expect(privacy).toContain('When someone reports a message, its words are kept with the report');
-    expect(guidelines).toContain('one message or sticker every 5 seconds, and up to 300 a day');
-    expect(guidelines).toContain('A message can be up to 300 characters.');
-    expect(guidelines).toContain('**No links and no phone numbers** in messages');
-    expect(terms).toContain('You can post photos, messages and stickers there; links and phone numbers are not allowed in messages, or in the name and username you post with.');
-    expect(terms).toContain('A photo or message that 3 different people report is hidden');
-    const ugc = checklist.split('\n').find((line) => line.startsWith('| **1.2 User-generated content**'));
-    expect(ugc).toContain('**Report message** on every message and sticker');
-    expect(ugc).toContain('messages and stickers: one every 5 seconds, 300 a day');
-    expect(checklist).toContain('| User Content → **Emails or Text Messages** | Yes | Chat, group chat and public chat messages |');
-    expect(checklist).toContain('`public_message` is a public chat message or sticker');
-    // The app shows the very same sentences as the server.
-    const lib = file('src/lib/publicChat.ts');
-    expect(lib).toContain("link: \"Links aren't allowed in the public chat.\"");
-    expect(lib).toContain("phone: \"Phone numbers aren't allowed in the public chat.\"");
-    expect(lib).toContain("size: 'Messages can be 1 to 300 characters.'");
-    expect(sql).toContain("raise exception 'Too many accent marks on one letter.'");
-    expect(lib).toContain("marks: 'Too many accent marks on one letter.'");
-
-    // No link or phone number in your name or username while you post (messages, stickers and photos).
-    const nameWords = 'Your name or username looks like a link or a phone number. Change it in Edit profile to post in the public chat.';
-    expect(sql).toContain(`raise exception '${nameWords}'`);
-    expect(lib).toContain(`name: '${nameWords}'`);
-    expect(sql.match(/perform private\.check_public_chat_name\(me\);/g)).toHaveLength(2);
-    expect(privacy).toContain('Your name and username can\'t hold a link or phone number either while you post there.');
-    expect(guidelines).toContain('and not in your name or username either: change them in **Edit profile** before you post.');
-
-    // The 24-hour note for slow mode, and the 90-day private copy of public chat reports (it outlives an account).
-    expect(privacy).toContain('we note when you post each photo, message or sticker and keep that note for 24 hours, even if you delete what you posted.');
-    expect(sql).toContain("now() + interval '90 days'");
-    expect(sql).toContain("for each row when (new.content_type in ('public_photo', 'public_message'))\n  execute function private.keep_public_chat_report();");
-    expect(sql).toContain('create table if not exists private.public_chat_report_copies');
-    expect(sql).not.toMatch(/public_chat_report_copies \([^)]*references/);
-    expect(privacy).toContain('| Reported public chat photos and messages | When a public chat photo or message is reported, we keep a private copy of the report');
-    expect(privacy).toContain('for 90 days – **even if the message, the photo or an account is deleted**');
-    expect(privacy).toContain('copies of reports about public chat photos and messages (kept 90 days, see above)');
-    expect(privacy).toContain('(reports about lives and the public chat: see below)');
-    expect(checklist).toContain('`public_chat_report_copies`');
-    // A repeat report does nothing.
-    expect(sql).toContain('create trigger reports_once_public_chat before insert on public.reports');
-    expect(ugc).toContain("reporting the same thing twice doesn't count (or push) twice");
+    // The Terms: section 6.5 is gone, and nothing new has to be agreed to.
+    expect(terms).not.toMatch(/^6\.5 /m);
+    expect(terms).toContain('## 6. Hit ups and your birthday');
+    expect(terms).toContain('Hit ups are not available to you (see section 6).');
+    expect(terms).toContain('**Last updated:** 3 December 2026 (the public chat has been closed, so section 6.5 about it is gone; before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)');
+    expect(terms.replace('the public chat has been closed', '')).not.toMatch(/public chat/i);
+    expect(file('src/lib/legal.ts')).toContain("export const TERMS_VERSION = '2026-11-06';");
+    // The Guidelines have no public chat rules any more.
+    expect(guidelines).not.toMatch(/public chat/i);
+    // The Privacy Policy says it is closed, what happens to what was posted, and still explains the report copies.
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
+    expect(privacy).toContain('- **Public chat (closed):** the public chat was closed on 3 December 2026 and is no longer in the app. Nobody can see it or post in it.');
+    expect(privacy).toContain('are not shown to anyone any more. They stay stored until we clear the closed room out, or until you delete your account, whichever comes first.');
+    expect(privacy).toContain('| Public chat photos, messages and stickers (the public chat was closed on 3 December 2026) | Not shown to anyone any more.');
+    expect(privacy).toContain('| Reported public chat photos and messages |');
+    expect(privacy).not.toContain('are seen by everyone on Peekaboo who is 18 or over');
+    expect(privacy).not.toContain('To keep hit ups and the public chat for adults only');
+    expect(checklist).toContain('And **3 December 2026**: the **public chat was closed** and taken out of the app');
+    expect(readme).toContain('last updated 3 December 2026 – the public chat is closed, so section 6.5 about it is gone');
+    expect(readme).toContain('and 3 December 2026 (Privacy Policy: the public chat is closed and out of the app');
+    for (const page of ['terms.html', 'guidelines.html']) expect(file(`website/${page}`), page).not.toMatch(/one room for everyone on Peekaboo who is 18 or over/i);
   });
 
   // Down now 🟢 (27 Nov): the documents must say what supabase/migrations/20270104000000_down_now.sql really does –
@@ -376,18 +317,16 @@ describe('legal documents', () => {
     expect(sql).toContain('references auth.users (id) on delete cascade');
     expect(sql).not.toMatch(/send_push/);
 
-    expect(effectiveDate(privacy)).toBe('2026-12-02');
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
     expect(privacy).toContain('| **Down now** | Whether you turned on "Down now" (free to hang out right now) and when it turns off by itself, plus a count of how often you turned it on in the last hour. | To show your friends you\'re free, and to stop misuse. | Contract |');
     expect(privacy).toContain("- **Down now:** only your friends see it – in their friends list, and on the friend map next to your spot (only while your location sharing is on; with ghost mode on it doesn't show on the map). It turns off by itself after 1 hour, or when you turn it off. People you've blocked, or who blocked you, never see it. If you're under 18, friends who added you in one tap before friend requests needed your OK don't see it either.");
-    // The lists of what friends (and instant friends from the public chat) can see.
+    // The lists of what friends (and people who added a public adult account in one tap) can see.
     expect(privacy).toContain("Friends can chat with you, see your stories, see when you're Down now and, while your sharing is on, your place on the friend map.");
-    for (const doc of [privacy, guidelines]) {
-      expect(doc).toContain("– then they can message you, see your stories, see when you're Down now and, while your location sharing is on, your place on the friend map.");
-    }
+    expect(guidelines).toContain("– then they can message you, see your stories, see when you're Down now and, while your location sharing is on, your place on the friend map.");
     expect(privacy).toContain('| Down now | Deleted when you turn it off. If it turns off by itself after 1 hour, deleted within about an hour after that. The count of how often you turned it on is deleted within about 2 hours. Both are deleted with your account. |');
     expect(guidelines).toContain("Don't use the friend map, Down now, profile views, story views or screenshot alerts to follow, pressure or scare someone.");
     expect(checklist).toContain('**Down now status** (free to hang out, 27 Nov)');
-    expect(checklist).toContain('✅ Privacy Policy (1 Dec 2026)');
+    expect(checklist).toContain('✅ Privacy Policy (3 Dec 2026)');
     expect(file('website/privacy.html')).toContain('<strong>Down now:</strong> only your friends see it');
     // The app says the same: 1 hour, and the server's limit.
     expect(file('src/components/DownNow.tsx')).toContain("Tell your friends you're free for the next hour.");
@@ -425,16 +364,14 @@ describe('legal documents', () => {
     expect(sql).toContain("evidence := left('Pull up ' || p.id || ': ' || p.note || ' · ' || p.place || ' · starts '");
     expect(sql).not.toMatch(/reports_content_type_check|alter table public\.reports/);
 
-    expect(effectiveDate(privacy)).toBe('2026-12-02');
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
     expect(privacy).toContain('| **Pull ups** | Pull up invites you send (the note, place and time you write, and who you invited) and your answers to invites ("I\'m coming" or "Can\'t make it") and when you gave them, plus a note of when you sent each pull up and to how many people, for the daily limit. If you report a pull up, a copy of its note, place and time is kept with your report. | To send your invite to the friends you picked, show who\'s coming, keep people safe, and stop misuse. | Contract; legitimate interest (safety) |');
     expect(privacy).toContain("- **Pull ups:** only the friends you invite see your pull up – its note, place and time – and only you see everyone's answers and when they answered. People you invite see the names and answers of others you invited only if they are friends with them too; otherwise they only see how many are invited, coming and can't make it. People you've blocked, or who blocked you, never see it, and if you unfriend or block someone they stop seeing your pull ups. If you're under 18, friends who added you in one tap before friend requests needed your OK can't send you pull ups or get yours. Friends you invite get a notification (you can turn these off in Settings → Notifications). The place is what you type – nothing is taken from your location. If someone you invited reports your pull up, a copy of its note, place and time is kept with the report so we can review it, even after it ends or you call it off.");
     expect(privacy).toContain('| Pull ups | Deleted within about an hour after they end (6 hours after the time you picked), or straight away when you call one off. Answers go with it. The note of when you sent each pull up is deleted about a day after you sent it. A copy kept with a report stays with that report (see "Reports and blocks"). All are deleted with your account. |');
-    // Who can send you one: every friend – also strangers from the public chat who added a public account in one tap.
+    // Who can send you one: every friend – also strangers who added a public adult account in one tap.
     // (Plans 📋 added "and see the plans you post" to both sentences – see below.)
     expect(privacy).toContain("your place on the friend map. Friends can also invite you to a pull up (a note, a place and a time) and see the plans you post. You can block anyone at any time.");
-    for (const doc of [privacy, guidelines]) {
-      expect(doc).toContain('your place on the friend map. They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them. Turn on **Private account**');
-    }
+    expect(guidelines).toContain('your place on the friend map. They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them. Turn on **Private account**');
     expect(privacy).toContain('and Pull up and Plans notifications say the time in your own clock');
     expect(guidelines).toContain("- **Pull ups are for real plans.** Only invite friends to things you're really doing. Don't use pull ups to pressure someone, send them somewhere unsafe, or spam them. If someone can't make it, leave it there. Never invite someone under 18 to anything with alcohol, drugs or other adult-only stuff. If a pull up worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.");
     expect(checklist).toContain('**Pull up invites** (note, place, time and answers, 27 Nov)');
@@ -491,15 +428,13 @@ describe('legal documents', () => {
     expect(sql).toContain("new.details := left('Written by the reporter: ' || new.details, 1000);");
     expect(sql).toContain("if known and since > now() - interval '10 minutes' and changes_now >= 10 then");
 
-    expect(effectiveDate(privacy)).toBe('2026-12-02');
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
     expect(privacy).toContain('| **Plans** | Plans you post on the Plans board (the words you write and the time, if you pick one), which friends\' plans you said "I\'m in" to and when, a note that the person who posted it was told you\'re in (so they\'re only told once), how many times you changed your answer on a plan in the last few minutes (to stop spam), and a note of when you posted each plan, for the daily limit. If you report a plan, a copy of its words and time is kept with your report. | To show your plans to your friends, show who\'s in, keep people safe, and stop misuse. | Contract; legitimate interest (safety) |');
     expect(privacy).toContain("- **Plans:** all your friends see the plans you post on the Plans board – the words, the time (if you picked one), when you posted it, and who's in and when each of them said so – until the time has passed, or for 24 hours if you didn't pick a time. You see the names of everyone who is in on your plan; your friends see the names of people who are in only if they are friends with them too, and otherwise just how many are in. People you've blocked, or who blocked you, never see your plans, and if you unfriend or block someone they stop seeing them. If you're under 18, friends who added you in one tap before friend requests needed your OK don't see your plans, and you don't see theirs. Friends get a notification for your first 3 plans in any 24 hours, and you get one when a friend is in (you can turn these off in Settings → Notifications). If a friend reports your plan, a copy of its words and time is kept with the report so we can review it, even after the plan is gone.");
     expect(privacy).toContain('| Plans | Deleted within about an hour after they\'re over (when their time has passed, or 24 hours after you posted them), or straight away when you delete one. Who\'s in, the note of who the poster was already told about, and how often each person changed their answer go with it. The note of when you posted each plan is deleted about a day after you posted it. A copy kept with a report stays with that report (see "Reports and blocks"). All are deleted with your account. |');
-    // Who sees them: every friend – also strangers from the public chat who added a public account in one tap.
+    // Who sees them: every friend – also strangers who added a public adult account in one tap.
     expect(privacy).toContain('Friends can also invite you to a pull up (a note, a place and a time) and see the plans you post.');
-    for (const doc of [privacy, guidelines]) {
-      expect(doc).toContain('They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them.');
-    }
+    expect(guidelines).toContain('They can also send you pull up invites to meet somewhere and see the plans you post – only go if you know and trust them.');
     expect(privacy).toContain('and Pull up and Plans notifications say the time in your own clock');
     expect(privacy).toContain('whether your app can open plans (so "posted a plan" notifications only go to phones that can show them)');
     expect(guidelines).toContain("- **Plans are for real plans too.** Only post plans you're really up for. Don't use the Plans board to spam your friends, pressure anyone or plan something unsafe. Your plans go to all your friends. If any of them are under 18, never post plans with alcohol, drugs or other adult-only stuff. If a plan worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.");
@@ -559,7 +494,7 @@ describe('legal documents', () => {
     // No new kind of notification or switch, and the list of report kinds isn't touched.
     expect(sql).not.toMatch(/reports_content_type_check|alter table public\.reports|notification_prefs|push_tokens/);
 
-    expect(effectiveDate(privacy)).toBe('2026-12-02');
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
     expect(privacy).toContain('| **Group chat polls** | Polls you make in a group chat (the question, the 2 to 4 options, when you made it and when you closed it), which option you voted for in each poll and when, and a note of when you made each poll and changed a vote (kept for about a day, to stop spam). | To show the poll and its live results to the group, and to stop misuse. | Contract; legitimate interest (safety) |');
     expect(privacy).toContain("- **Group chat polls:** everyone in the group chat sees a poll you make – the question, the options and how many votes each option has – and the totals change live as people vote. Nobody sees who voted for what: only you see your own vote (in a very small group, people may be able to work it out from the totals). Anyone in the group can vote once, and change or take back their vote, until the person who made the poll closes it; after that the totals stay as they are. If you leave the group (or are taken out of it), your vote stays in the totals – so nobody can tell what you voted from a total going down – but you can't change it unless you're added back. If you delete your account, your votes are deleted (the totals of polls that are still open go down). People you've blocked, or who blocked you, don't see your polls and can't vote on them. A new poll sends the same notification as a group chat message (you can turn these off in Settings → Notifications, or mute the group chat). Phones without the latest Peekaboo update see a poll as a normal message with its question and options.");
     expect(privacy).toContain("| Group chat polls | Kept like other group chat messages: until the person who made it deletes it, the group is deleted, or that person's account is deleted. Votes go with the poll or with the voter's account (leaving the group doesn't delete them, and a closed poll's totals stay as they were). The notes of when you made a poll or changed a vote are deleted about a day later. |");
@@ -613,7 +548,7 @@ describe('legal documents', () => {
     expect(sql).toContain("'peekaboo-online-tidy', '37 * * * *'");
     expect(sql).not.toMatch(/send_push|supabase_realtime/);
 
-    expect(effectiveDate(privacy)).toBe('2026-12-02');
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
     expect(privacy).toContain('| **Online status** | When you last had Peekaboo open (one time, saved again about once a minute while the app is open), and your "Show when I\'m online" setting. | To show your friends a green dot when you\'re on Peekaboo ("Online now"), and how long ago you were on (like "Active 3h ago") for up to 2 days. | Contract |');
     expect(privacy).toContain('They see a green dot on your picture in their Chat list and friends list, and "Online now" in your chat with them. For up to 2 days after you last had Peekaboo open, they see how long ago you were on: like "Active 3h ago" in your chat with them, and a short "3h" next to your name in their Chat list. Group chats don\'t show it.');
     expect(privacy).not.toContain('for up to an hour');
@@ -624,7 +559,7 @@ describe('legal documents', () => {
     expect(privacy).toContain('stop friends seeing when you\'re online, and delete the time we saved ("Show when I\'m online");');
     expect(checklist).toContain("Updated again **29 November 2026** for See who's online (the green dot).");
     expect(checklist).toContain('And **30 November 2026**: friends see how long ago you were on (like "Active 3h ago") for up to 2 days.');
-    expect(checklist).toContain('✅ Privacy Policy (1 Dec 2026)');
+    expect(checklist).toContain('✅ Privacy Policy (3 Dec 2026)');
     expect(checklist).toContain('also shown to friends as the **See who\'s online** green dot, 29 Nov, and as "Active 3h ago" for up to 2 days, 30 Nov)');
     expect(readme).toContain('before that, 30 November 2026 for how long ago you were on, like "Active 3h ago", for up to 2 days, and for the World map (rough area and check-ins), 29 November 2026 for See who\'s online, the green dot,');
     expect(file('website/privacy.html')).toContain('and how long ago you were on (like &quot;Active 3h ago&quot;) for up to 2 days.');
@@ -696,9 +631,9 @@ describe('legal documents', () => {
     expect(sql).not.toContain('\\');
     expect(privacy).toContain('your peek streaks (for you and a friend: the days on which each of you sent the other a peek – only the day, not the peek)');
     expect(privacy).toContain('| Peek streaks | The days of a streak are kept while it is running. About 3 days after a streak has ended they are deleted, and they are deleted with either account. Only you and that friend can see your streak. |');
-    expect(effectiveDate(privacy)).toBe('2026-12-02');
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
     expect(checklist).toContain('And **1 December 2026**: peek streaks ⚡');
-    expect(readme).toContain('the day before, 1 December 2026, for peek streaks ⚡');
+    expect(readme).toContain('before that, 1 December 2026 for peek streaks ⚡');
     expect(file('website/privacy.html')).toContain('Peek streaks');
     // The Terms don't change for it.
     expect(file('src/lib/legal.ts')).toContain("export const TERMS_VERSION = '2026-11-06';");
@@ -720,9 +655,9 @@ describe('legal documents', () => {
     expect(sql).not.toContain('\\');
     expect(privacy).toContain('- **People you may know:** to help friends find each other, Peekaboo may show you to friends of your friends as someone they may know');
     expect(privacy).toContain('if you are under 18, only to other under-18s – and only if they have saved their birthday. Never to someone blocked (either way).');
-    expect(effectiveDate(privacy)).toBe('2026-12-02');
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
     expect(checklist).toContain('And **2 December 2026**: People you may know 👯');
-    expect(readme).toContain('and 2 December 2026 (Privacy Policy: People you may know 👯');
+    expect(readme).toContain('the day before, 2 December 2026, for People you may know 👯');
     expect(file('website/privacy.html')).toContain('People you may know');
     // The Terms don't change for it.
     expect(file('src/lib/legal.ts')).toContain("export const TERMS_VERSION = '2026-11-06';");
@@ -749,7 +684,7 @@ describe('legal documents', () => {
     expect(privacy).toContain('when a friend request has been waiting for more than a day, a note of when we last sent you a reminder about it and how many, so you get at most one a day and no more than three');
     expect(readme).toContain('and the note kept for friend request reminders');
     expect(checklist).toContain('one reminder push a day for friend requests that have waited more than a day');
-    expect(effectiveDate(privacy)).toBe('2026-12-02');
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
   });
 
   it("Friends' birthdays: the documents match the server rules", () => {
@@ -765,7 +700,7 @@ describe('legal documents', () => {
     // The functions that make the 18+ rules aren't touched.
     expect(sql).not.toMatch(/function (public\.set_birthday|private\.age_group|public\.public_chat_status|private\.hit_up_problem)\(/);
 
-    expect(effectiveDate(privacy)).toBe('2026-12-02');
+    expect(effectiveDate(privacy)).toBe('2026-12-03');
     expect(privacy).not.toContain('Your birthday (only you see it)');
     expect(privacy).not.toContain('Your birthday is never shown to anyone.');
     expect(privacy).toContain('| **Birthday and hit ups** | Your birthday (never shown to anyone unless you turn on "Let friends know when it\'s my birthday" – then your friends only see 🎂 next to your name on the day, never the year or your age)');
@@ -776,7 +711,7 @@ describe('legal documents', () => {
     expect(privacy).not.toContain('the date on any other day');
     expect(privacy).toContain('If you were born on 29 February, it shows on 28 February in years without a 29 February.');
     expect(privacy).toContain("If you're under 18, friends who added you in one tap before friend requests needed your OK don't see it either. Turn the switch off and it's hidden straight away.");
-    expect(privacy).toContain('Hit ups and the public chat use your birthday the same way whether this switch is on or off.');
+    expect(privacy).toContain('Hit ups use your birthday the same way whether this switch is on or off.');
     expect(privacy).toContain('Your "Let friends know when it\'s my birthday" setting is kept while your account exists too, and so is the record of each time you changed your date of birth (only the Peekaboo team can see it, to notice misuse). All are deleted with your account.');
     expect(privacy).toContain('choose whether friends see 🎂 on your birthday ("Let friends know when it\'s my birthday");');
     expect(checklist).toContain("Updated again **29 November 2026** for See who's online (the green dot). The same day also for Friends' birthdays 🎂.");
@@ -796,7 +731,7 @@ describe('legal documents', () => {
     // 1 Dec: a date of birth can be corrected, so nothing says "cannot be changed" any more.
     expect(terms).not.toContain('cannot be changed');
     expect(terms).not.toContain('It is saved once, only you can see it,');
-    expect(terms).toContain('**Last updated:** 1 December 2026 (6.2: if you typed your date of birth wrong, you can correct it in Settings; before that, 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on;');
+    expect(terms).toContain('before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)');
     expect(file('website/terms.html')).toContain('you can correct it in Settings → Birthday; we keep a record of each change.');
     expect(file('src/lib/legalDocs.ts')).toContain('you can correct it in Settings → Birthday; we keep a record of each change.');
     expect(readme).toContain('before that, 29 November 2026 – a wording fix in 6.2 for Friends\' birthdays 🎂; nothing new to agree to');

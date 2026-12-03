@@ -10,7 +10,7 @@ import type { MediaFields } from './types';
 import { MAX_VIDEO_BYTES, TOO_BIG_VIDEO } from './videoLimits';
 
 // 'mystery' is for Guess Who: those files go in a shared folder, so the file name doesn't give away who posted it.
-type MediaFolder = 'posts' | 'stories' | 'snaps' | 'blurs' | 'mystery' | 'voice' | 'keeps' | 'group' | 'public';
+type MediaFolder = 'posts' | 'stories' | 'snaps' | 'blurs' | 'mystery' | 'voice' | 'keeps' | 'group';
 
 // What you're sending: a photo, or a video (with the text/stickers you added saved as a see-through picture).
 export type Capture = { kind: 'photo'; uri: string } | { kind: 'video'; uri: string; overlayUri?: string | null };
@@ -47,7 +47,7 @@ export function planCapturePaths(userId: string, folder: UploadFolderName, captu
   };
 }
 
-type UploadFolderName = 'posts' | 'stories' | 'snaps' | 'mystery' | 'keeps' | 'group' | 'public';
+type UploadFolderName = 'posts' | 'stories' | 'snaps' | 'mystery' | 'keeps' | 'group';
 
 // Uploads a photo or video (plus a video's still picture and text/sticker layer) into one of your folders.
 // Also returns the local still picture, for making a blurry drop preview.

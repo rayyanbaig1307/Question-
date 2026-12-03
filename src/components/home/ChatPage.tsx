@@ -36,7 +36,6 @@ import { useSafetyActions } from '@/lib/useSafetyActions';
 import { refreshStoryBadges, useStoryBadge } from '@/lib/storyRings';
 import { colors, font, radius, space, pageBackground } from '@/theme';
 import { useTabBarSpace } from './HomeTabBar';
-import { usePublicChatStatus } from '@/lib/publicChat';
 import { PageHeader } from './PageHeader';
 
 type ChatRow = {
@@ -71,8 +70,6 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<{ query: string; people: Profile[] } | null>(null);
   const [links, setLinks] = useState<FriendLink[]>([]);
-  // Your place in the public chat (18+): the row for it only shows for adults, or to ask for a birthday.
-  const publicChat = usePublicChatStatus();
   // Pull up 📍: the friend menu can start one (only once the server has it; loaded elsewhere).
   const pullUps = usePullUps(userId, false);
   // See who's online 🟢: a green dot on friends who have Peekaboo open, and a small grey "● 5m", "● 3h" or "● 1d"
@@ -385,14 +382,6 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
               <BirthdaysToday people={rows.filter((row) => birthdays.has(row.friend.id)).map((row) => row.friend)} />
               <OnlineNoticeCard me={userId} watch={visible && focused} onShowing={setOnlineNoticeUp} />
               {onlineNoticeUp ? null : <BirthdayAskCard me={userId} watch={visible && focused} />}
-              {/* The public chat (18+: photos, messages and stickers). People under 18 never see this row. */}
-              {publicChat === 'ok' || publicChat === 'no_birthday' ? (
-                <Pressable style={styles.inboxRow} onPress={() => router.push('/public-chat')} accessibilityRole="button" accessibilityLabel="Public chat, 18 and over">
-                  <Text style={styles.inboxEmoji}>📸</Text>
-                  <Text style={styles.inboxText}>Public chat · 18+</Text>
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                </Pressable>
-              ) : null}
               {inboxCount > 0 ? (
                 <Pressable style={styles.inboxRow} onPress={() => router.push('/inbox')} accessibilityRole="button">
                   <Text style={styles.inboxEmoji}>🔔</Text>

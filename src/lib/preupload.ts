@@ -45,7 +45,7 @@ import type { MediaFields } from './types';
 // seconds, and again when you come back to the app, so it's usually done by the time you tap Send.
 // ---------------------------------------------------------------------------
 
-export type UploadFolder = 'posts' | 'snaps' | 'stories' | 'mystery' | 'group' | 'public';
+export type UploadFolder = 'posts' | 'snaps' | 'stories' | 'mystery' | 'group';
 
 export type Prepared = {
   key: string;

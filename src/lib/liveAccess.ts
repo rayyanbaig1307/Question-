@@ -116,8 +116,8 @@ function isExpoGo(): boolean {
   }
 }
 
-// Are lives switched on for this download's update channel (see LIVE_FOR_EVERYONE)? Like the public chat's
-// switch. `channel` is for the tests; the app leaves it out.
+// Are lives switched on for this download's update channel (see LIVE_FOR_EVERYONE)? `channel` is for the tests;
+// the app leaves it out.
 export function liveSwitchedOn(channel?: string | null): boolean {
   return LIVE_FOR_EVERYONE || (channel === undefined ? updateChannel() : channel) === 'testing';
 }

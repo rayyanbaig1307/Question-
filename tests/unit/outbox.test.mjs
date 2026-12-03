@@ -138,6 +138,25 @@ it('(g) no login yet: the send waits (and is never refused)', async () => {
   expect(job.state).toBe('sent');
 });
 
+// The public chat was closed on 3 Dec 2026: a photo that was still on its way there can never be sent.
+it('(h0) a photo that was waiting to go to the public chat is thrown away, not shown as "Not sent"', async () => {
+  const { b, outbox } = await setup();
+  const record = {
+    key: 'old-public', owner: 'A', scope: 'public', what: { kind: 'publicPhoto' },
+    rowIds: [], maybeSaved: false, state: 'failed', attempts: 1, createdAt: Date.now() - 60_000,
+  };
+  const text = {
+    key: 'old-text', owner: 'A', scope: 'friend:B', what: { kind: 'text', friendId: 'B', body: 'still here' },
+    rowIds: ['row-old-text'], maybeSaved: false, state: 'failed', attempts: 1, createdAt: Date.now() - 60_000,
+  };
+  b.store.set('outbox.v1.A', JSON.stringify({ 'old-public': record, 'old-text': text }));
+  await outbox.restoreOutbox('A');
+  await settle();
+  // Only the text is left on the phone's list, and nothing was sent.
+  expect(Object.keys(JSON.parse(b.store.get('outbox.v1.A')))).toEqual(['old-text']);
+  expect(b.inserts()).toEqual([]);
+});
+
 it('(h) sends from before the app was closed show as failed and wait for a tap', async () => {
   const { b, outbox } = await setup();
   const record = {
@@ -229,37 +248,6 @@ it('(k) a peek to several friends refused as a whole goes friend by friend and n
   expect(job.state).toBe('sent');
   expect(b.db.messages.map((m) => m.recipient_id)).toEqual(['B']);
   expect(job.result.refused).toEqual(['C']);
-});
-
-it("(l2) a public chat photo whose answer was lost is looked up by its file first (the retry would hit slow mode)", async () => {
-  const { b, outbox } = await setup();
-  let tries = 0;
-  b.rules.insert = (table) => {
-    if (table !== 'public_photos') return 'ok';
-    tries += 1;
-    if (tries === 1) return 'lost';
-    return { error: { code: '23514', message: 'Slow mode is on – you can post again in a few seconds 🐢' }, status: 400 };
-  };
-  const key = outbox.sendLater('A', 'public', { kind: 'publicPhoto' }, { capture: photo });
-  await vi.advanceTimersByTimeAsync(1000);
-  const job = await outbox.whenSent(key);
-  expect(job.state).toBe('sent');
-  expect(b.db.public_photos).toHaveLength(1);
-  expect(tries).toBe(1);
-});
-
-it('(l) a public chat photo answered with 23505 counts as sent', async () => {
-  const { b, outbox } = await setup();
-  let tries = 0;
-  b.rules.insert = (table) => (table === 'public_photos' && ++tries === 1 ? 'lost' : 'ok');
-  // The first try's row only shows up after the look-up (saved a moment late): the second try then gets 23505.
-  b.rules.select = (table) => (table === 'public_photos' ? 'empty' : null);
-  const key = outbox.sendLater('A', 'public', { kind: 'publicPhoto' }, { capture: photo });
-  await vi.advanceTimersByTimeAsync(1000);
-  const job = await outbox.whenSent(key);
-  expect(job.state).toBe('sent');
-  expect(b.db.public_photos).toHaveLength(1);
-  expect(b.inserts('public_photos')).toHaveLength(2);
 });
 
 it("(m) coming back to the app tries again only 'no answer' failures under 10 minutes old", async () => {

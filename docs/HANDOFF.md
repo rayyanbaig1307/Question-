@@ -39,6 +39,26 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **THE PUBLIC CHAT (18+) IS GONE (3 Dec, the owner: "Remove and delete the public chat 18+ from live app").**
+  - It was hardly used: 1 photo ever (22 Nov), 0 messages, 0 reports.
+  - App: `app/(app)/public-chat.tsx`, `lib/publicChat.ts` and `lib/publicText.ts` are deleted. The "Public chat · 18+"
+    row is out of `home/ChatPage.tsx`; the camera/editor no longer know a public chat (`PUBLIC_CHAT`, "Post in public
+    chat"); the outbox has no `publicPhoto` send (one left on a phone from before is thrown away in `restoreOutbox`);
+    `ReportContentType` lost `public_photo` / `public_message`; the `'public'` scope and upload folder are gone.
+  - Server, LIVE: `20270119000000_public_chat_closed.sql` – `private.in_public_chat` answers false for everyone
+    (every public chat rule asks it, so nobody can see, post, open a photo file or report there) and
+    `public.public_chat_status()` answers `'closed'` (older app versions hide the row for any answer they don't know).
+    **Nothing was deleted**: the tables, the 1 photo and its file are still stored, shown to nobody. The owner was
+    asked whether to delete them for good – do NOT delete without their yes. To reopen: run
+    `20261225000000_public_chat.sql` and `20270102000000_public_chat_text.sql` again and bring the screens back from
+    git history (commit before this one).
+  - Legal: Terms 6.5 removed (section 6 is "Hit ups and your birthday"; "Last updated" 3 Dec; `TERMS_VERSION` stays –
+    nothing new to agree to), the Guidelines' public chat section removed (its "Your account and strangers" rule moved
+    to "Be safe", because a public adult account can still be added in one tap by anyone), Privacy Policy says it is
+    closed and what happens to what was posted (effective date 3 Dec). Website regenerated, **not uploaded**.
+  - Tests: the public chat test files are deleted; `tests/database/public-chat-closed.test.mjs` proves it is closed.
+  - Where it is published: see the next lines when it is out.
+
 - **RETENTION WORK (2 Dec, the owner's brief).** Real numbers: 204 users; of the 101 who joined more than 2 days ago
   only 26 are still active; the middle user has 2 friends, 35 have none; only 72 have a push token; 42 friend requests
   pending over a day (only 8 of those people have push on); only 1 person ever joined by an invite link. The owner

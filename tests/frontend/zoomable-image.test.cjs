@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, act, unmount, host } = require('./harness.cjs');
 
-// Pinch-zoom on a photo (src/components/ZoomableImage.tsx: full-screen posts, public chat, group chat, peeks).
+// Pinch-zoom on a photo (src/components/ZoomableImage.tsx: full-screen posts, group chat, peeks).
 // The owner zoomed into a friend's photo and it "snapped out" and stayed pushed half off the screen: lifting two
 // fingers looked like a double tap (zoom out), and the pinch ending a moment later aimed the position at the old
 // zoom while the zoom itself went back to normal. Also: a zoomed photo with black bars (not the same shape as the
@@ -257,7 +257,7 @@ test('dragging a zoomed photo far away springs back to its edge; pinching nearly
 });
 
 // ---------------------------------------------------------------------------
-// Photos that aren't the same shape as the screen (full-screen posts, Public chat and group chat show the whole
+// Photos that aren't the same shape as the screen (full-screen posts and group chat show the whole
 // photo, with black bars above and below a tall photo, or above and below a wide one). The zoom limits must
 // follow the photo's own edges, not the frame's – otherwise dragging a zoomed photo pulls that black bar onto
 // the screen and it stays there after you let go.

@@ -121,8 +121,7 @@ describe('copying a message', () => {
     expect(files.filter((file) => /import \{[^}]*\bClipboard\b[^}]*\} from 'react-native'/.test(text(file)))).toEqual([]);
     const users = files.filter((file) => /@\/lib\/copyText/.test(text(file))).sort();
     expect(users).toEqual(['src/app/(app)/chat/[id].tsx', 'src/app/(app)/groups/chat/[id].tsx']);
-    // Not the public chat and not comments (the owner: "only for messages in group chats and DMs").
-    expect(text('src/app/(app)/public-chat.tsx')).not.toMatch(/copy/i);
+    // Not in comments (the owner: "only for messages in group chats and DMs").
     expect(text('src/app/(app)/comments/[postId].tsx')).not.toMatch(/copyText|📋/);
     // The package is at the version this Expo SDK expects.
     expect(JSON.parse(text('package.json')).dependencies['expo-clipboard']).toBe('~58.0.4');

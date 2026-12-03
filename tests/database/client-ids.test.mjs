@@ -2,7 +2,6 @@
 // real migrations (PGlite, invented users) to make sure that works for every table it sends to: an app user can
 // insert with an id of their own, a second insert with the same id is refused as a duplicate (23505, the outbox's
 // "it was saved after all"), and the sender can look the row up by id (what a retry does after a lost answer).
-// The public chat has no id from the phone: its unique file name is the key.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -73,18 +72,3 @@ test('posts (a drop too), stories, Guess Who and comments take the id from the p
   await sameIdTwice('comments', 1, { id: randomUUID(), post_id: postId, user_id: users[1], body: 'nice one' });
 });
 
-test('the public chat: the sender finds the photo by its file; the same file again is refused (slow mode first, then 23505)', async () => {
-  await db.query("insert into age_checks(user_id,birthday,blocked) values($1, (current_date - interval '25 years')::date, false)", [users[0]]);
-  const photo = await file(0, `${users[0]}/public/${randomUUID()}.jpg`);
-  assert.equal(await code(as(0, 'insert into public_photos(media_path) values($1)', [photo])), 'ok');
-  // Right after: slow mode answers first (23514). That's why the outbox looks the file up before trying again.
-  assert.equal(await code(as(0, 'insert into public_photos(media_path) values($1)', [photo])), '23514');
-  assert.equal((await as(0, 'select count(*)::int as n from public_photos where media_path = $1', [photo])).rows[0].n, 1);
-  // Once slow mode is over: the same file is a duplicate.
-  await db.query("update public_photos set created_at = created_at - interval '1 minute' where sender_id = $1", [users[0]]);
-  // Once the public chat has text messages (20270102000000), slow mode counts sends in its own log: move that back too.
-  if ((await db.query("select to_regclass('private.public_chat_sends') as t")).rows[0].t) {
-    await db.query("update private.public_chat_sends set sent_at = sent_at - interval '1 minute' where sender_id = $1", [users[0]]);
-  }
-  assert.equal(await code(as(0, 'insert into public_photos(media_path) values($1)', [photo])), '23505');
-});

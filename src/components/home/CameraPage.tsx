@@ -35,7 +35,6 @@ import { useLiveBubble } from '@/lib/lives';
 import { videoTooBig } from '@/lib/media';
 import { sendLater, useDropSending } from '@/lib/outbox';
 import { leftOutWords, pickedWords, PICK_AT_ONCE, sortPicked, type Picked } from '@/lib/pickedMedia';
-import { PUBLIC_CHAT } from '@/lib/publicChat';
 import { colors, font, radius, space } from '@/theme';
 import { TAB_BAR_HEIGHT } from './HomeTabBar';
 import type { FaceLensHandle } from './FaceLensCamera';
@@ -515,10 +514,10 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
 
 
   // 📷📷 In a chat or a group chat you can pick several photos (and videos) at once. Not for a dare proof, a Guess
-  // Who or the public chat: those are always one picture.
+  // Who: those are always one picture.
   const pickSeveral =
     !dare && !drop && !guess && !forfeit && !groupGuessOn &&
-    ((!!sendTo && !sendToGroup && !chatDare) || (!!sendToGroup && !sendTo && !groupDare && sendToGroup !== PUBLIC_CHAT));
+    ((!!sendTo && !sendToGroup && !chatDare) || (!!sendToGroup && !sendTo && !groupDare));
 
   // In a 1-on-1 chat the camera roll button is next to the message box (components/chat/RollButton.tsx), so this
   // camera has none (the owner, 30 Nov). A dare's proof camera keeps it.
