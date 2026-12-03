@@ -56,7 +56,7 @@ export default function Groups() {
           ListHeaderComponent={
             groups.length > 0 ? (
               <Text style={styles.explain}>
-                Everyone&apos;s Peekaboo drop stays hidden until the whole group has posted. 👀
+                See who in your group has posted today&apos;s Peekaboo drop, and chat together. 👀
               </Text>
             ) : undefined
           }
@@ -64,7 +64,7 @@ export default function Groups() {
             <EmptyState
               emoji="👯"
               title="No groups yet"
-              message="Make a group with your friends. Everyone's Peekaboo drop stays hidden until the whole group has posted!">
+              message="Make a group with your friends: a chat for all of you, and who has posted today's Peekaboo drop.">
               <Button title="Make a group" icon="people" onPress={() => router.push('/groups/new')} />
             </EmptyState>
           }

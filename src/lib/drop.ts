@@ -261,7 +261,15 @@ export function useDropDone(me: string, enabled: boolean): boolean | null {
   return known?.done ?? null;
 }
 
-// Why someone else's drop photo is still blurred for you (the database enforces this too):
+// 👀 You don't have to post to see drops any more (the owner, 3 Dec 2026: "a bunch of people don't want to post,
+// they just want to view other people's things … allow people to view posts without posting themselves").
+// false = every drop you're allowed to see is open, whether you posted or not, and a Group Peek group no longer
+// waits for everyone. The server says the same (supabase/migrations/20270120000000_drops_open_without_posting.sql).
+// true = the old "give a peek to get a peek" rules below (then run 20261228000000_drop_unlock.sql again too).
+export const DROPS_NEED_A_POST: boolean = false;
+
+// Why someone else's drop photo is still blurred for you – only while DROPS_NEED_A_POST (the database enforces
+// this too):
 // - 'drop': you haven't posted a drop since the latest one went off ("give a peek to get a peek"). Posting it
 //   opens every drop – friends' and everyone's, old ones too – until the next day's drop goes off (drops from
 //   your drop's day and before: an hour longer). Drops from a day you posted your own drop always stay open.
@@ -272,6 +280,7 @@ export type DropLock = 'drop' | 'group' | null;
 type DropPost = { drop_day: string | null; user_id: string; group_hold?: boolean | null };
 
 export function dropLock(post: DropPost, me: string, mine: MyDrops | null, now = Date.now()): DropLock {
+  if (!DROPS_NEED_A_POST) return null;
   if (post.drop_day === null || post.user_id === me) return null;
   if (!dropDayOpen(mine, post.drop_day, now)) return 'drop';
   return post.group_hold ? 'group' : null;

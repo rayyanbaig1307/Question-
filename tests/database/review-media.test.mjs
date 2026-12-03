@@ -257,14 +257,17 @@ test('Every report the current app sends still works', async () => {
   assert.ok(rows.every((r) => r.reported_user_id === users[0] && r.status === 'open'));
 });
 
-test('A locked drop post can be reported, but only the blurry preview is kept as evidence', async () => {
+// Until 3 Dec 2026 a drop was "locked" for someone who hadn't posted their own, and a report on it kept only the
+// blurry preview. Nobody has to post to see drops any more (20270120000000_drops_open_without_posting.sql), so the
+// reporter saw the real photo – and that is what is kept.
+test('A drop reported by a friend who has not posted their own keeps the real photo as evidence (it was open for them)', async () => {
   await friend(db, users[0], users[1]);
   const p = await post(0, { blur_path: await upload(0, 'blurs') });
   await db.exec('set session_replication_role = replica');
   try { await db.query('update posts set drop_day=current_date where id=$1', [p.id]); } finally { await db.exec('set session_replication_role = origin'); }
   const blur = (await db.query('select blur_path from posts where id=$1', [p.id])).rows[0].blur_path;
   await report(1, 'post', p.id);
-  assert.deepEqual(await evidence(), [blur]);
+  assert.deepEqual(await evidence(), [blur, p.path].sort());
 });
 
 // ---------------------------------------------------------------------------

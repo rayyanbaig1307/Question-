@@ -9,13 +9,25 @@ import ts from 'typescript';
 const compiledOnce = new Map();
 
 // Loads actual library code without starting Expo or contacting a service.
-export function loadLibrary(name, { supabase = {}, mocks = {}, globals = {} } = {}) {
+// "Give a peek to get a peek" is switched off in the app since 3 Dec 2026 (DROPS_NEED_A_POST in src/lib/drop.ts).
+// The old rule is still in the code behind that switch; tests of the old rule load drop.ts with the switch ON
+// ({ rewrite: oldDropRule }), so bringing it back later stays safe.
+export function oldDropRule(source, path) {
+  if (!path.split('\\').join('/').endsWith('src/lib/drop.ts')) return source;
+  const off = 'export const DROPS_NEED_A_POST: boolean = false;';
+  if (!source.includes(off)) throw new Error('DROPS_NEED_A_POST is not where the tests expect it');
+  return source.replace(off, 'export const DROPS_NEED_A_POST: boolean = true;');
+}
+
+// `rewrite(source, path)`: change a file's source before it is loaded (see oldDropRule).
+export function loadLibrary(name, { supabase = {}, mocks = {}, globals = {}, rewrite = null } = {}) {
   const loaded = new Map();
   function load(path) {
     if (loaded.has(path)) return loaded.get(path);
-    const source = process.env.QA_ORIGINAL === '1'
+    const original = process.env.QA_ORIGINAL === '1'
       ? execFileSync('git', ['show', `a9e5ddf88e785bd8378b2b7d9dcd7e341df439b1:${relative(process.cwd(), path).split('\\').join('/')}`], { encoding: 'utf8' })
       : readFileSync(path, 'utf8');
+    const source = rewrite && process.env.QA_ORIGINAL !== '1' ? rewrite(original, path) : original;
     const cacheKey = `${path}\n${source}`;
     const compiled = compiledOnce.get(cacheKey) ?? ts.transpileModule(source, {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },

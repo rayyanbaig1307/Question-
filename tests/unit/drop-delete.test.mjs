@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { loadLibrary } from './libHarness.mjs';
+import { loadLibrary, oldDropRule } from './libHarness.mjs';
 
 // Deleting your own drop (src/lib/posts.ts deletePost → forgetMyDrop in src/lib/drop.ts). The drop you just posted
 // is remembered on the phone so your friends' drops unlock the moment it's saved. Before this fix, deleting it
@@ -16,7 +16,7 @@ function setup({ deleteError = null } = {}) {
     useEffect() {},
     useState: (start) => [typeof start === 'function' ? start() : start, () => {}],
   };
-  const drop = loadLibrary('drop', { mocks: { react } });
+  const drop = loadLibrary('drop', { mocks: { react }, rewrite: oldDropRule });
   const deleted = [];
   const supabase = {
     from: (table) => ({
@@ -128,7 +128,7 @@ function withServer({ deleteAnswer }) {
       return query;
     },
   };
-  const drop = loadLibrary('drop', { supabase, mocks: { react } });
+  const drop = loadLibrary('drop', { supabase, mocks: { react }, rewrite: oldDropRule });
   const posts = loadLibrary('posts', {
     supabase,
     mocks: {

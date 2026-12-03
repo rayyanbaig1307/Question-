@@ -479,7 +479,7 @@ function GroupsSection({ groups, chats, pins, onMenu }: {
           </View>
           <View style={styles.rowText}>
             <Text style={styles.name}>Make a group</Text>
-            <Text style={styles.statusText}>Your group&apos;s drops stay hidden until everyone posts</Text>
+            <Text style={styles.statusText}>A chat for your friends, and who posted today&apos;s drop</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.textFaint} />
         </Pressable>

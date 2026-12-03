@@ -10,7 +10,7 @@ import { FeedCard } from '@/components/FeedCard';
 import { useOverlays } from '@/components/Overlays';
 import { PlansHomeButton } from '@/components/Plans';
 import { useMe } from '@/lib/auth';
-import { fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
+import { DROPS_NEED_A_POST, fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
 import { fetchDiscover, fetchPostStats, setLiked, type DiscoverCursor, type DiscoverPost } from '@/lib/feed';
 import { countUnguessed } from '@/lib/guess';
@@ -195,7 +195,8 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
     if (!myDrops) return;
     if (hadKey.current === false && dropKey) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast('🔓 All drops unlocked!');
+      // (Nothing is locked any more unless DROPS_NEED_A_POST, so it only says the drop is up.)
+      showToast(DROPS_NEED_A_POST ? '🔓 All drops unlocked!' : '🎉 Your drop is up!');
     }
     hadKey.current = dropKey;
   }, [myDrops, dropKey, showToast]);

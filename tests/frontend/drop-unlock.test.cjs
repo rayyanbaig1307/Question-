@@ -20,9 +20,15 @@ const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 // "which drops have I posted?" with `state.mine`. `reactCompiler`: built the way the app is (babel-preset-expo with
 // the React Compiler, which remembers answers inside hooks), not just with its types taken off.
 // The days the camera asked "have you posted that day's drop?" for go in `state.askedDays` (when the test gives one).
-function loadDrop(state, { reactCompiler = false } = {}) {
+// `needsAPost`: the old "give a peek to get a peek" rule is switched ON for the test (it is off in the app since
+// 3 Dec 2026 – DROPS_NEED_A_POST – but still in the code, so these tests keep it safe to bring back). The tests at the
+// end of this file use `needsAPost: false`: the app as it is, where nobody has to post to see.
+function loadDrop(state, { reactCompiler = false, needsAPost = true } = {}) {
   const file = path.resolve(__dirname, '../../src/lib/drop.ts');
-  const source = fs.readFileSync(file, 'utf8');
+  const off = 'export const DROPS_NEED_A_POST: boolean = false;';
+  const real = fs.readFileSync(file, 'utf8');
+  assert.ok(real.includes(off), 'DROPS_NEED_A_POST is off in the app');
+  const source = needsAPost ? real.replace(off, 'export const DROPS_NEED_A_POST: boolean = true;') : real;
   const compiled = reactCompiler
     ? require('@babel/core').transformSync(source, {
       presets: [['babel-preset-expo', { 'react-compiler': {} }]],
@@ -92,10 +98,10 @@ function dropPost(id, user, day, extra = {}) {
 // Home
 // ---------------------------------------------------------------------------
 
-function loadHome(state, posts, extra = {}) {
+function loadHome(state, posts, extra = {}, { needsAPost = true } = {}) {
   const toasts = [];
   const loads = { feed: 0 };
-  const drop = loadDrop(state);
+  const drop = loadDrop(state, { needsAPost });
   const screen = loadScreen('src/components/home/HomePage.tsx', {
     '@/components/FeedCard': { FeedCard: host('FeedCard') },
     '@/components/Overlays': { useOverlays: () => ({ showToast: (text) => toasts.push(text), showOptions() {} }) },
@@ -558,4 +564,62 @@ test('a drop delete whose answer got lost: the next Home load locks your friends
       assert.match(shown[id].url, /\/blurs\//, id);
     }
   } finally { await unmount(tree); }
+});
+
+// ---------------------------------------------------------------------------
+// The app as it is since 3 Dec 2026: nobody has to post to see drops (DROPS_NEED_A_POST is off)
+// The owner: "a bunch of people don't want to post, they just want to view other people's things … allow people to
+// view posts without them posting themselves."
+// ---------------------------------------------------------------------------
+
+test('Home: someone who has never posted a drop sees every drop open – today\'s, old ones, and a Group Peek one', async () => {
+  const state = newState({ mine: [] });
+  const today = utcDay(state.now);
+  const setup = loadHome(state, [
+    dropPost('todays', 'prab', today),
+    dropPost('old', 'prab', utcDay(state.now - 6 * 24 * 60 * 60 * 1000)),
+    dropPost('group-drop', 'sam', today, { group_hold: true }),
+    dropPost('normal', 'zoe', null),
+  ], {}, { needsAPost: false });
+  const tree = await renderHome(setup);
+  try {
+    const shown = cards(tree);
+    for (const id of ['todays', 'old', 'group-drop', 'normal']) {
+      assert.equal(shown[id].lock, null, id);
+      assert.match(shown[id].url, /\/posts\//, `${id} gets the real photo, not the blurry preview`);
+    }
+  } finally { await unmount(tree); }
+});
+
+test('Home: posting your drop says "Your drop is up" – nothing was locked, so nothing "unlocks"', async () => {
+  const state = newState({ mine: [] });
+  const setup = loadHome(state, [dropPost('todays', 'prab', utcDay(state.now))], {}, { needsAPost: false });
+  const tree = await renderHome(setup);
+  try {
+    assert.equal(cards(tree).todays.lock, null);
+    await act(async () => { setup.drop.noteMyDropPosted('alice', { drop_day: utcDay(state.now), drop_offset_minutes: 0 }); });
+    await act(async () => {});
+    assert.equal(cards(tree).todays.lock, null);
+    assert.ok(!setup.toasts.some((text) => /unlocked/i.test(text)), JSON.stringify(setup.toasts));
+  } finally { await unmount(tree); }
+});
+
+test('the rule with the switch off: nothing is ever locked, whatever you posted; with it on, the old rule is still there', async () => {
+  const state = newState({ mine: [] });
+  const open = loadDrop(state, { needsAPost: false });
+  const old = loadDrop(state, { needsAPost: true });
+  assert.equal(open.DROPS_NEED_A_POST, false);
+  assert.equal(old.DROPS_NEED_A_POST, true);
+  const post = { drop_day: utcDay(state.now), user_id: 'prab', media_path: 'prab/posts/a.jpg', media_type: 'photo', poster_path: null, overlay_path: null, blur_path: 'prab/blurs/a.jpg' };
+  // Never posted, and not even loaded yet (null): still open.
+  for (const mine of [null, { days: new Set(), windows: [] }]) {
+    assert.equal(open.dropLock(post, 'alice', mine, state.now), null);
+    assert.equal(open.isDropLocked({ ...post, group_hold: true }, 'alice', mine, state.now), false);
+    const media = open.postMedia(post, 'alice', mine, state.now);
+    assert.equal(media.locked, false);
+    assert.equal(media.still, 'prab/posts/a.jpg');
+    assert.equal(open.visiblePath(post, 'alice', mine, state.now), 'prab/posts/a.jpg');
+  }
+  // The old rule (for when it is switched back on): not loaded yet counts as locked.
+  assert.equal(old.dropLock(post, 'alice', null, state.now), 'drop');
 });

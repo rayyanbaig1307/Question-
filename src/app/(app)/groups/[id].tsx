@@ -23,7 +23,7 @@ import { RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { leaveOrDeleteOptions } from '@/components/groups/leaveOrDelete';
 import { useMe } from '@/lib/auth';
-import { postMedia, useDropStatus, useMyDrops } from '@/lib/drop';
+import { DROPS_NEED_A_POST, postMedia, useDropStatus, useMyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
 import {
   counting,
@@ -43,8 +43,8 @@ import { colors, font, gradients, radius, space } from '@/theme';
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-// One group: who has posted today's drop, a Nudge button for whoever hasn't, and everyone's drops –
-// hidden until the whole group has posted, then revealed all at once.
+// One group: who has posted today's drop, a Nudge button for whoever hasn't, and everyone's drops. (They used to
+// stay hidden until the whole group had posted; since 3 Dec 2026 nobody has to post to see – lib/drop.ts.)
 export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useMe();
@@ -212,7 +212,7 @@ export default function GroupScreen() {
           <Text style={styles.statusText}>
             {complete
               ? "Today's drops are out – have a look!"
-              : `${posted} of ${members.length} posted today. Drops stay hidden until everyone has.`}
+              : `${posted} of ${members.length} posted today.${DROPS_NEED_A_POST ? ' Drops stay hidden until everyone has.' : ''}`}
           </Text>
           {!iPosted ? (
             drop.kind === 'waiting' ? (

@@ -5,14 +5,18 @@
 // (dropDayOpen and private.drop_open_for), including the extra hour for older drops. Runs locally in PGlite;
 // no live project.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createLocalDatabase, seedUsers } from '../database/local-db.mjs';
-import { loadLibrary } from './libHarness.mjs';
+import { applyMigrationFile, createLocalDatabase, seedUsers } from '../database/local-db.mjs';
+import { loadLibrary, oldDropRule } from './libHarness.mjs';
 
 let db;
 let drop;
 beforeAll(async () => {
-  drop = loadLibrary('drop');
+  // "Post to see" is switched off since 3 Dec 2026, in the app (DROPS_NEED_A_POST) and on the server
+  // (20270120000000_drops_open_without_posting.sql). The rule is still there on both sides; these checks switch it
+  // back on on both sides – the app's switch, and the server's file run again – so it stays safe to bring back.
+  drop = loadLibrary('drop', { rewrite: oldDropRule });
   db = await createLocalDatabase();
+  await applyMigrationFile(db, '20261228000000_drop_unlock.sql');
 });
 afterAll(async () => { await db?.close(); });
 

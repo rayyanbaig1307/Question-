@@ -39,6 +39,27 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **NOBODY HAS TO POST TO SEE DROPS ANY MORE (3 Dec, the owner: "a bunch of people don't want to post, they just
+  want to view other people's things … remove the feature where a person has to post in order to view").**
+  - Before: "Give a peek to get a peek" (a friend's drop stayed blurry until you posted your own) and Group Peek
+    ("Waiting on your group": a group's drops waited for the whole group – so one person who never posts kept
+    everyone waiting all day). **Both are switched off.** The owner only named the first; the group rule was switched
+    off with it because it is the same thing for a lurker in a group. They were told, and can ask for it back.
+  - App: `DROPS_NEED_A_POST = false` in `lib/drop.ts` → `dropLock()` always answers "open", so the blurry cards on
+    Home, profiles, the post screen and the group screen never show. The old rule stays in the code behind the
+    switch. Words changed: the toast after posting ("🎉 Your drop is up!"), the group screens and the "Make a group"
+    row no longer say drops stay hidden.
+  - Server: `20270120000000_drops_open_without_posting.sql` – `private.drop_open_for` = yes for anyone logged in,
+    `private.group_holds_drop` = no. WHO may see a drop (friends, close friends, private accounts, blocks) is
+    unchanged. Nothing deleted. Side effects: "Who Peeked" counts everyone who saw a drop as a reveal, and a report
+    on a drop keeps the real photo. To bring the old rule back: run `20261228000000_drop_unlock.sql` again AND set
+    the switch to true.
+  - Tests: the old-rule tests still run, with the switch turned on for them (`oldDropRule` in
+    `tests/unit/libHarness.mjs`, `needsAPost` in `tests/frontend/drop-unlock.test.cjs`, the old file run again in
+    `tests/database/drop-unlock.test.mjs`). New: `tests/database/drops-open-without-posting.test.mjs` and three tests
+    at the end of `tests/frontend/drop-unlock.test.cjs`.
+  - Where it is published: see the next lines when it is out.
+
 - **THE PUBLIC CHAT (18+) IS GONE (3 Dec, the owner: "Remove and delete the public chat 18+ from live app").**
   - It was hardly used: 1 photo ever (22 Nov), 0 messages, 0 reports.
   - App: `app/(app)/public-chat.tsx`, `lib/publicChat.ts` and `lib/publicText.ts` are deleted. The "Public chat · 18+"

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { query } from '../api/edgeHarness.mjs';
-import { loadLibrary } from './libHarness.mjs';
+import { loadLibrary, oldDropRule } from './libHarness.mjs';
 
 describe('shared peek media integrity during failures', () => {
   const expired = {
@@ -151,7 +151,7 @@ describe('username boundaries', () => {
 });
 
 describe('drop privacy and clock boundaries', () => {
-  const drop = loadLibrary('drop');
+  const drop = loadLibrary('drop', { rewrite: oldDropRule });
   it('never loads full-resolution media for locked drops', () => {
     const post = { user_id: 'A', drop_day: '2026-11-04', media_path: 'secret', media_type: 'video', poster_path: 'poster', overlay_path: 'overlay', blur_path: 'blur' };
     const sameDay = { days: new Set(['2026-11-04']), windows: [] };

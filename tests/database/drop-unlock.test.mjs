@@ -8,11 +8,17 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { asUser, createLocalDatabase, friend, seedUsers } from './local-db.mjs';
+import { applyMigrationFile, asUser, createLocalDatabase, friend, seedUsers } from './local-db.mjs';
 
 let db;
 let users;
-before(async () => { db = await createLocalDatabase(); });
+// Since 3 Dec 2026 nobody has to post to see drops (20270120000000_drops_open_without_posting.sql – its own test is
+// drops-open-without-posting.test.mjs). The rule tested here is still in this file's migration, and running that
+// file again is how it would be brought back – so that is exactly what these tests do first.
+before(async () => {
+  db = await createLocalDatabase();
+  await applyMigrationFile(db, '20261228000000_drop_unlock.sql');
+});
 after(async () => { await db?.close(); });
 beforeEach(async () => {
   await db.exec('truncate auth.users cascade; truncate storage.objects, net.sent restart identity;');

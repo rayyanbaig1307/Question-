@@ -2686,3 +2686,14 @@ tidy-up, and that an account's days go when it is deleted.
    up to 10 at once.
 4. Settings → Legal: the Terms have no section 6.5, and the Community Guidelines have no "Public chat" part.
 
+## Step 95 – You don't have to post to see drops (3 Dec)
+
+1. Use an account that has NOT posted today's drop (or has never posted one). Open Home: your friends' drops show
+   as normal photos. No blurry card, no "Give a peek to get a peek 👀".
+2. Open a friend's profile: their old drops are normal pictures in the grid (no 🙈 tiles). Tap one: it opens.
+3. A group (Chat → your group → the group screen): everyone's drops for today show even if not everyone has posted.
+   No "Waiting on your group 👀" card. The line says "2 of 4 posted today." without "Drops stay hidden…".
+4. Post your own drop: the toast says "🎉 Your drop is up!".
+5. Still the same: a private account's drops are only for its friends; a "close friends only" drop is only for close
+   friends; someone you blocked (or who blocked you) sees nothing.
+
