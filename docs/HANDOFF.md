@@ -44,8 +44,9 @@ and the owner's standing preferences.
   is already showing raises `homeToTop` instead of asking the pager; `components/home/HomePage.tsx` takes it as
   `toTop` and calls `scrollToOffset({ offset: 0, animated: true })` on the feed. From Chat or the Camera the Home tab
   just goes to Home, as before. Test: `tests/frontend/home-tab-top.test.cjs`. Published on **`testing` only** (4 Dec):
-  `50136ea0-2299-438d-9673-80a2afbe3b73` (iOS `01a23ff5-c9c8-735a-afca-478411b9e85b`), commit `bd296a3`. **NOT on
-  `production` yet** – waiting for the owner's "send it".
+  `50136ea0-2299-438d-9673-80a2afbe3b73` (iOS `01a23ff5-c9c8-735a-afca-478411b9e85b`), commit `bd296a3`. **Also LIVE on
+  `production`** (4 Dec, the owner: "push it to the live app"): `1975dd75-d93e-45a5-a836-a982b10b4802` (iOS
+  `01a23ffa-880f-74d9-9073-e99b006afe0a`), commit `d382724` (the same code, only this file differs).
 
 - **NOBODY HAS TO POST TO SEE DROPS ANY MORE (3 Dec, the owner: "a bunch of people don't want to post, they just
   want to view other people's things … remove the feature where a person has to post in order to view").**
