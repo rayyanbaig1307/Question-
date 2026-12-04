@@ -38,7 +38,16 @@ const DROP_WAIT_MS = 3000;
 
 // Home, like Instagram: story circles along the top, then the feed – your friends' posts (and yours) first,
 // then everyone else's public posts.
-export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: () => void }) {
+// `toTop`: a number that goes up each time the Home tab is tapped while Home is already showing – the feed then
+// scrolls back to the top.
+export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; onCamera: () => void; toTop?: number }) {
+  const list = useRef<FlatList<DiscoverPost>>(null);
+  const lastToTop = useRef(toTop);
+  useEffect(() => {
+    if (toTop === lastToTop.current) return;
+    lastToTop.current = toTop;
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [toTop]);
   const { userId, profile } = useMe();
   const { showOptions, showToast } = useOverlays();
   const { report, confirmBlock } = useSafetyActions();
@@ -326,6 +335,7 @@ export function HomePage({ visible, onCamera }: { visible: boolean; onCamera: ()
     <View style={styles.fill}>
       <PageHeader logo left={<PlansHomeButton visible={visible} />} right={<DownNowButton visible={visible} />} />
       <FlatList
+        ref={list}
         data={posts ?? []}
         keyExtractor={(post) => post.id}
         contentContainerStyle={[styles.content, { paddingBottom: tabSpace + space.lg }]}

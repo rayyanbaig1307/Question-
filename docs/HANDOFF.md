@@ -39,6 +39,13 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **Tap Home to go back to the top (4 Dec, the owner: "when I scroll down the home feed and then click the home
+  button, it should take me back to the top").** `app/(app)/index.tsx`: `selectTab` – the Home tab tapped while Home
+  is already showing raises `homeToTop` instead of asking the pager; `components/home/HomePage.tsx` takes it as
+  `toTop` and calls `scrollToOffset({ offset: 0, animated: true })` on the feed. From Chat or the Camera the Home tab
+  just goes to Home, as before. Test: `tests/frontend/home-tab-top.test.cjs`. Where it is published: see the next
+  lines when it is out.
+
 - **NOBODY HAS TO POST TO SEE DROPS ANY MORE (3 Dec, the owner: "a bunch of people don't want to post, they just
   want to view other people's things … remove the feature where a person has to post in order to view").**
   - Before: "Give a peek to get a peek" (a friend's drop stayed blurry until you posted your own) and Group Peek

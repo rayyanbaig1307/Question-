@@ -114,6 +114,17 @@ export default function Home() {
   });
 
   const goTo = (index: number) => pager.current?.setPage(index);
+  // 🏠 Tapping the Home tab while you're already on Home takes the feed back to the top (the owner, 4 Dec 2026).
+  // Each tap raises this number; the Home page scrolls up when it changes.
+  const [homeToTop, setHomeToTop] = useState(0);
+  const selectTab = (index: number) => {
+    if (index === HOME && page === HOME) {
+      Haptics.selectionAsync();
+      setHomeToTop((taps) => taps + 1);
+      return;
+    }
+    goTo(index);
+  };
 
   useEffect(() => {
     const wanted = wantedPage === 'camera' ? CAMERA : wantedPage === 'home' ? HOME : wantedPage === 'chat' ? CHAT : null;
@@ -138,7 +149,7 @@ export default function Home() {
       <Animated.View style={swipe.pageStyles[CAMERA].dim} pointerEvents="none" />
     </Animated.View>,
     <Animated.View key="home" style={swipe.pageStyles[HOME].page}>
-      <HomePage visible={focused && page === HOME} onCamera={() => goTo(CAMERA)} />
+      <HomePage visible={focused && page === HOME} onCamera={() => goTo(CAMERA)} toTop={homeToTop} />
       <Animated.View style={swipe.pageStyles[HOME].dim} pointerEvents="none" />
     </Animated.View>,
   ];
@@ -162,7 +173,7 @@ export default function Home() {
 
       <HomeTabBar
         page={page}
-        onSelect={goTo}
+        onSelect={selectTab}
         unread={unread + inboxCount}
         solid={swipe.tabBarSolid}
       />

@@ -2697,3 +2697,10 @@ tidy-up, and that an account's days go when it is deleted.
 5. Still the same: a private account's drops are only for its friends; a "close friends only" drop is only for close
    friends; someone you blocked (or who blocked you) sees nothing.
 
+## Step 96 – Tap Home to go back to the top (4 Dec)
+
+1. On Home, scroll a long way down the feed. Tap the **Home** tab at the bottom → the feed glides back to the top
+   (stories row and the first post), with a little tap you can feel.
+2. Scroll down, go to Chat, come back with the Home tab → Home shows where you left it (one tap only switches pages).
+   Tap Home again → now it goes to the top.
+
