@@ -63,7 +63,9 @@ and the owner's standing preferences.
   - Tests: `tests/unit/drop-alerts.test.mjs`, `tests/database/drop-reminders-no-gap.test.mjs`, and the app-start
     test in `tests/frontend/social-setup.test.cjs`.
   - Not done, asked the owner: they also said "it should be twice" – unclear whether they want a second reminder.
-  - Where it is published: see the next lines when it is out.
+  - Published (5 Dec): the app fixes are on **`testing` only** – `f7bc877c-a886-440e-aa4f-ad44711c8759` (iOS
+    `01a2481f-e5b5-7e10-8391-47a47200ec59`), commit `c91c6da`. **NOT on `production` yet** (waiting for the owner's
+    "send it"), and the server file is not applied (see Fix 3).
 
 - **Tap Home to go back to the top (4 Dec, the owner: "when I scroll down the home feed and then click the home
   button, it should take me back to the top").** `app/(app)/index.tsx`: `selectTab` – the Home tab tapped while Home
