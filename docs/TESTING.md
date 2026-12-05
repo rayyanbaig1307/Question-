@@ -2704,3 +2704,15 @@ tidy-up, and that an account's days go when it is deleted.
 2. Scroll down, go to Chat, come back with the Home tab → Home shows where you left it (one tap only switches pages).
    Tap Home again → now it goes to the top.
 
+## Step 97 – The daily drop alert comes every day (5 Dec)
+
+1. Notifications must be allowed for Peekaboo (iPhone Settings → Notifications → Peekaboo → Allow), and Peekaboo →
+   Settings → Notifications → **Drops** must be on. Check iPhone Settings → Focus: a Focus (Work, Sleep, Do Not
+   Disturb) silences it unless Peekaboo is allowed there.
+2. Open Peekaboo once after the update (close and open it twice). That sets the alerts for the next 7 days.
+3. For the next week: every day, between 10:00 and 22:00, "Peekaboo! 👀 – You have 2 minutes to show what you're
+   doing." arrives – also on days you opened the app in the morning (that used to be when it could go missing).
+4. If Peekaboo is open on screen at that moment, it shows as a banner at the top only (it isn't kept in the
+   phone's notification list).
+5. A day with no alert: write down the date, and whether you had opened the app earlier that day.
+

@@ -225,34 +225,69 @@ export async function unregisterPush(): Promise<void> {
 // The daily Peekaboo drop alert is set by the phone itself: every phone works out the same times, so everyone
 // is pinged together. Runs each time the app opens, to keep the next week topped up.
 // ---------------------------------------------------------------------------
-// `ask`: the person just switched drop alerts on themselves (Settings), so the phone's popup may be shown.
-export async function scheduleDropNotifications(enabled: boolean, options: { ask?: boolean } = {}): Promise<void> {
-  if (!(await getReady(options.ask === true && enabled)) || !Notifications) return;
-
-  // Start fresh, then schedule today's drop (if it's still to come) and the next few days.
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  await Promise.all(
-    scheduled
-      .filter((notification) => notification.identifier.startsWith(DROP_ID))
-      .map((notification) => Notifications.cancelScheduledNotificationAsync(notification.identifier)),
-  );
-  if (!enabled) return; // switched off in Settings
-
-  const now = Date.now();
+// The drop alerts that should be waiting on this phone: one for each of the next 7 days whose drop is still to come
+// (today's too, until it has gone off). `id` is the same for a day every time, so setting it again replaces it.
+export function wantedDropAlerts(now: number): { id: string; day: string; at: Date }[] {
+  const wanted: { id: string; day: string; at: Date }[] = [];
   for (let i = 0; i < DROP_DAYS_AHEAD; i++) {
     const day = localDay(new Date(now + i * 24 * 60 * 60 * 1000));
     const at = dropAt(day);
-    if (at.getTime() <= now) continue;
-    await Notifications.scheduleNotificationAsync({
-      identifier: DROP_ID + day,
-      content: {
-        title: 'Peekaboo! 👀',
-        body: "You have 2 minutes to show what you're doing.",
-        data: { type: 'drop', day },
-        sound: true,
-      },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: 'drops' },
-    });
+    if (at.getTime() > now) wanted.push({ id: DROP_ID + day, day, at });
+  }
+  return wanted;
+}
+
+// Makes sure the phone has its drop alerts for the next 7 days. Runs each time the app opens and when you come
+// back to it.
+//
+// It never takes away an alert that is still wanted (the owner, 5 Dec 2026: "some days I'm not getting any
+// notifications"). It used to delete every waiting alert first and then set them all again. On an iPhone a delete
+// can land a moment late – after the same day's alert was set again – and then that day had no alert at all, today's
+// first. Now:
+// * an alert that is already waiting for the right time is left alone;
+// * a missing one (or one for the wrong time) is set – setting a day again replaces it, nothing is deleted first;
+// * only leftovers for other days are deleted, and everything when drop alerts are switched off in Settings.
+// `ask`: the person just switched drop alerts on themselves (Settings), so the phone's popup may be shown.
+export async function scheduleDropNotifications(enabled: boolean, options: { ask?: boolean } = {}): Promise<void> {
+  if (!(await getReady(options.ask === true && enabled)) || !Notifications) return;
+  const notifications = Notifications;
+  const waiting = (await notifications.getAllScheduledNotificationsAsync()).filter((notification) =>
+    notification.identifier.startsWith(DROP_ID),
+  );
+  const cancel = (identifier: string) => notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
+  if (!enabled) {
+    // Switched off in Settings: none are left.
+    await Promise.all(waiting.map((notification) => cancel(notification.identifier)));
+    return;
+  }
+
+  const wanted = wantedDropAlerts(Date.now());
+  const wantedIds = new Set(wanted.map((alert) => alert.id));
+  await Promise.all(
+    waiting.filter((notification) => !wantedIds.has(notification.identifier)).map((notification) => cancel(notification.identifier)),
+  );
+  // When each waiting alert goes off (saved with it when it was set; alerts from an older app version have none,
+  // so they are set again once).
+  const waitingFor = new Map(
+    waiting.map((notification) => [notification.identifier, (notification.content.data as { at?: unknown } | null | undefined)?.at]),
+  );
+  for (const alert of wanted) {
+    if (waitingFor.get(alert.id) === alert.at.getTime()) continue;
+    try {
+      await notifications.scheduleNotificationAsync({
+        identifier: alert.id,
+        content: {
+          title: 'Peekaboo! 👀',
+          body: "You have 2 minutes to show what you're doing.",
+          data: { type: 'drop', day: alert.day, at: alert.at.getTime() },
+          sound: true,
+        },
+        trigger: { type: notifications.SchedulableTriggerInputTypes.DATE, date: alert.at, channelId: 'drops' },
+      });
+    } catch (error) {
+      // One day that couldn't be set must not stop the others.
+      console.warn('Could not set the drop alert for', alert.day, error);
+    }
   }
 }
 

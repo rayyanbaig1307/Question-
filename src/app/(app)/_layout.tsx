@@ -23,6 +23,9 @@ import { cleanLeftoverUploads } from '@/lib/preupload';
 import { afterStartup, useStartupDone } from '@/lib/startup';
 import { colors } from '@/theme';
 
+// Coming back to the app tops the drop alerts up again if the last time was this long ago (see below).
+const TOP_UP_AFTER_MS = 3 * 60 * 60 * 1000;
+
 // Every screen you can reach once you're logged in.
 export default function AppLayout() {
   const { userId, profile } = useAuth();
@@ -36,18 +39,23 @@ export default function AppLayout() {
   // stops in the background and when you log out.
   useOnlinePings(later ? userId : null);
 
-  // Notifications: when they're allowed, set this week's Peekaboo drop alerts (unless switched off) and save this
-  // phone's push address – every time the app opens, and again when you come back to the app (you may have just
-  // turned them on in the phone's Settings). Nothing is ASKED here any more: the question comes after you've sent
+  // Notifications: when they're allowed, make sure this week's Peekaboo drop alerts are set (unless switched off)
+  // and save this phone's push address – every time the app opens, and again when you come back to the app (you may
+  // have just turned them on in the phone's Settings). Nothing is ASKED here any more: the question comes after you've sent
   // something (components/NotificationAsk.tsx). A notification that is tapped opens the right screen straight away.
   useEffect(() => {
     if (!userId || !later) return;
+    let startedAt = 0;
     const start = () => {
+      startedAt = Date.now();
       startNotifications(userId).catch((error) => console.warn('Could not start notifications', error));
     };
     start();
+    // Coming back to the app: again if this phone isn't signed up for pushes yet, or if the last time was hours ago.
+    // An app that stays in the phone's memory for days is never "opened" again, so without this its drop alerts
+    // (set for 7 days ahead) would quietly run out.
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && !pushRegistered()) start();
+      if (state === 'active' && (!pushRegistered() || Date.now() - startedAt >= TOP_UP_AFTER_MS)) start();
     });
     return () => subscription.remove();
   }, [userId, later]);

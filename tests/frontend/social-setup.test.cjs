@@ -323,6 +323,21 @@ test('drop alerts, push sign-up, community dares, payments, the map spot and lef
     registered = true;
     await act(async () => { for (const listener of screen.calls.appState) listener('active'); });
     assert.equal(asked.start.length, 2);
+    // ⏰ An app that stays in the phone's memory for days is never "opened" again: coming back to it hours later
+    // tops the drop alerts up (the owner, 5 Dec: "some days I'm not getting any notifications").
+    const clock = screen.getBinding('Date');
+    const realNow = clock.now;
+    try {
+      const start = realNow.call(clock);
+      clock.now = () => start + 2 * 60 * 60 * 1000;
+      await act(async () => { for (const listener of screen.calls.appState) listener('active'); });
+      assert.equal(asked.start.length, 2, 'two hours later: not yet');
+      clock.now = () => start + 3 * 60 * 60 * 1000 + 1000;
+      await act(async () => { for (const listener of screen.calls.appState) listener('active'); });
+      assert.equal(asked.start.length, 3, 'three hours later: topped up');
+      await act(async () => { for (const listener of screen.calls.appState) listener('active'); });
+      assert.equal(asked.start.length, 3, 'and not again straight after');
+    } finally { clock.now = realNow; }
   } finally { await unmount(tree); }
 });
 

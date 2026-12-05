@@ -39,6 +39,32 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **DROP ALERTS: "some days I'm not getting any notifications" (5 Dec, the owner).**
+  - How the daily "You have 2 minutes to show what you're doing" alert works: the PHONE sets it itself, 7 days ahead
+    (local notifications, `scheduleDropNotifications` in `lib/notifications.ts`); only someone away 7–45 days gets it
+    from the server as a push (`private.send_drop_reminders`, every minute).
+  - What was found (the owner's own account: notifications allowed, push address fresh, Drops switch on; on time on
+    26, 28, 30 Nov and 1 Dec; late or nothing on other days): each app open **deleted every waiting alert and set
+    them all again**. On an iPhone a delete can land a moment late – after that day's alert was set again – and then
+    that day had no alert, today's first. Not proven on the owner's phone (it can't be seen from here), but it fits
+    "some days yes, some days no" and it was a real weakness.
+  - Fix 1 (app): `scheduleDropNotifications` never deletes an alert that is still wanted: one already waiting for the
+    right time is left alone (its time is saved with it as `data.at`), a missing or wrong one is set again (the same
+    id replaces it), only leftovers for other days are deleted (and all of them when Drops is switched off).
+    `wantedDropAlerts(now)` lists what should be there.
+  - Fix 2 (app): `(app)/_layout.tsx` runs `startNotifications` again when you come back to the app if the last time
+    was 3+ hours ago (`TOP_UP_AFTER_MS`) – an app that stays in the phone's memory for days was never "opened" again,
+    so its 7 days of alerts could run out. (It also refreshes the push address, which is the server's "last opened".)
+  - Fix 3 (server): `20270121000000_drop_reminders_no_gap.sql` – the server counted "7 days away" in hours, the phone
+    in calendar days, so the first day after the phone's alerts ran out could have none. Now the server takes over
+    on the 7th calendar day (the person's own clock). **NOT APPLIED LIVE YET**: the Supabase tool asked the owner to
+    approve it and timed out (5 Dec). Apply it when the owner says yes (the file is tested; it only replaces
+    `private.send_drop_reminders`).
+  - Tests: `tests/unit/drop-alerts.test.mjs`, `tests/database/drop-reminders-no-gap.test.mjs`, and the app-start
+    test in `tests/frontend/social-setup.test.cjs`.
+  - Not done, asked the owner: they also said "it should be twice" – unclear whether they want a second reminder.
+  - Where it is published: see the next lines when it is out.
+
 - **Tap Home to go back to the top (4 Dec, the owner: "when I scroll down the home feed and then click the home
   button, it should take me back to the top").** `app/(app)/index.tsx`: `selectTab` – the Home tab tapped while Home
   is already showing raises `homeToTop` instead of asking the pager; `components/home/HomePage.tsx` takes it as
