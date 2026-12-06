@@ -41,7 +41,7 @@ and the owner's standing preferences.
 
 - **QA PASS (6 Dec, the owner: "act as a tough QA tester"): done – see "QA pass (6 Dec)" below.** Break-in test:
   nobody's private things could be read or changed. Small database locks are LIVE
-  (`20270125000000_qa_hardening.sql`), app fixes are on `testing` only (QA_PUBLISH_LINE). **Waiting on the owner:**
+  (`20270125000000_qa_hardening.sql`), app fixes are on `testing` only (update group `300f7c93-acc7-421a-b02f-62b51bc0c5b2`, iOS `01a24a38-f8e0-7645-b123-5a37ad7a6fda`, commit `86dc5f6`; NOT on `production`). **Waiting on the owner:**
   switch on "Leaked password protection" in Supabase, and decide the kids'-safety questions listed there (group
   chats mixing adults and under-18s, under-18 accounts public by default, adults adding under-18s, changing your
   birthday to 18+, 49 accounts with no birthday), sandbox Plus, the offline log-in fix and the speed work.
@@ -758,7 +758,7 @@ indexes (`friendships_requester_addressee_idx`, `posts_created_idx`, `messages_u
 list" for visitors now expect "permission denied" (`security.test.mjs`, `group-guess-who.test.mjs`,
 `review-media.test.mjs`, `tests/integration/postgrest.mjs`).
 
-**Fixed in the app – on `testing` only (QA_PUBLISH_LINE):**
+**Fixed in the app – on `testing` only (update group `300f7c93-acc7-421a-b02f-62b51bc0c5b2`, iOS `01a24a38-f8e0-7645-b123-5a37ad7a6fda`, commit `86dc5f6`; NOT on `production`):**
 - Story viewer (`stories/[user].tsx`): the timer kept running under a profile / Peekaboo+ / the report sheet and
   closed whatever was on top; a report could be lost when the story ended. Now it waits while it isn't the front
   screen (`useIsFocused`) and while you report ("Paused while you report 🚩 Tap to carry on."), and a story opened
@@ -769,6 +769,13 @@ list" for visitors now expect "permission denied" (`security.test.mjs`, `group-g
 - `home/HomePage.tsx` "load more" keeps a like made meanwhile; `Avatar.tsx` shows a whole emoji as the letter;
   `legal/[doc].tsx` no longer crashes on a link like `legal/constructor`.
 - Tests: `tests/frontend/qa-fixes.test.cjs`.
+
+**Checked after going live (6 Dec):** 0 tables without RLS, 0 table grants and 0 runnable functions for visitors,
+both triggers on, all six indexes valid, the two new functions hash the same as the files; a logged-in stranger
+still sees what they did before (231 profiles, 82 public posts, no messages). Security advisor now: only "Leaked
+password protection" (below), plus two by-design notes (55 server-only tables with RLS and no policy; 136 functions
+the app is meant to call). Suites: 1,790 node tests, 112 vitest files, 78 real-HTTP tests (`npm run test:rest` – it
+needs an ordinary user, not root: `useradd -m qa; chown -R qa .qa; su qa -c "npm run test:rest"`), type check, lint.
 
 **The owner must do (dashboard):** Supabase → Authentication → Sign In / Providers → Email → switch on "Prevent use
 of leaked passwords" (the security advisor's last warning).
