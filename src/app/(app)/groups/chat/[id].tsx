@@ -36,6 +36,7 @@ import { GroupPollCard } from '@/components/groups/GroupPollCard';
 import { leaveOrDeleteOptions } from '@/components/groups/leaveOrDelete';
 import { IconButton } from '@/components/IconButton';
 import { useOverlays, type SheetOption } from '@/components/Overlays';
+import { PlusStar } from '@/components/PlusStar';
 import { RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { SafeEdge } from '@/components/SafeEdge';
 import { ZoomableImage } from '@/components/ZoomableImage';
@@ -84,7 +85,7 @@ import { fetchGroup, type PeekGroup } from '@/lib/groups';
 import { fetchGroupGuesses, subscribeToGroupGuesses, type GroupGuess, type GroupGuessFeed } from '@/lib/groupGuess';
 import { closeGroupPoll, fetchMyPollVotes, pollCountsOf, pollIsOver, pollOf, pollPreview, pollsLastKnown, voteGroupPoll } from '@/lib/groupPolls';
 import { blockMysteryPoster, deleteMystery, guessMystery, reportMystery } from '@/lib/guess';
-import { usePlus } from '@/lib/plus';
+import { usePlus, usePlusFor } from '@/lib/plus';
 import { useMediaUrls } from '@/lib/media';
 import { ackSent, discard, getVisibleScope, inScope, onOutboxDone, retry, sendLater, setVisibleScope, useOutbox, type Job } from '@/lib/outbox';
 import { fetchReactions, subscribeToReactions, toggleReaction, type Reaction } from '@/lib/reactions';
@@ -510,6 +511,8 @@ export default function GroupChat() {
 
   const people = new Map<string, Profile>();
   for (const member of group?.members ?? []) if (member.profile) people.set(member.userId, member.profile);
+  // ⭐ Who has Peekaboo+ in this group: one question for everyone in it (lib/plus.ts).
+  usePlusFor((group?.members ?? []).map((member) => member.userId));
   const nameOf = (id: string) => {
     const person = people.get(id);
     return person ? person.display_name || person.username : 'Someone';
@@ -1386,13 +1389,17 @@ export default function GroupChat() {
                               profile to open from here.) */}
                           {!mine && firstOfRun ? (
                             sender ? (
-                              <Pressable
-                                onPress={() => router.push(`/profile/${sender.id}`)}
-                                hitSlop={6}
-                                accessibilityRole="link"
-                                accessibilityLabel={`${name}'s profile`}>
-                                <Text style={[styles.sender, ink]}>{name}</Text>
-                              </Pressable>
+                              <View style={styles.senderLine}>
+                                <Pressable
+                                  onPress={() => router.push(`/profile/${sender.id}`)}
+                                  hitSlop={6}
+                                  accessibilityRole="link"
+                                  accessibilityLabel={`${name}'s profile`}>
+                                  <Text style={[styles.sender, ink]}>{name}</Text>
+                                </Pressable>
+                                {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
+                                <PlusStar userId={sender.id} name={name} size={12} onDark />
+                              </View>
                             ) : (
                               <Text style={[styles.sender, ink]}>{name}</Text>
                             )
@@ -1817,6 +1824,11 @@ const styles = StyleSheet.create({
   },
   alignLeft: {
     alignItems: 'flex-start',
+  },
+  senderLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
   },
   sender: {
     ...font.small,

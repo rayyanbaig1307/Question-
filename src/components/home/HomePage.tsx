@@ -21,6 +21,7 @@ import { onNotificationArrived } from '@/lib/notifications';
 import { onOutboxDone, useDropSending } from '@/lib/outbox';
 import { noteDropSeen } from '@/lib/peeks';
 import { useMediaUrls } from '@/lib/media';
+import { usePlusFor } from '@/lib/plus';
 import { deletePost } from '@/lib/posts';
 import { fetchStoryRings } from '@/lib/stories';
 import { setStoryRings, storyRingsTicket } from '@/lib/storyRings';
@@ -325,6 +326,9 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
       noteDropSeen(post.id, !locked);
     }
   }, [visible, onScreen, posts, myDrops, dropKey, userId]);
+
+  // ⭐ Who has Peekaboo+ among the people in the feed: one question for all of them (lib/plus.ts).
+  usePlusFor((posts ?? []).map((post) => post.user_id));
 
   const loading = posts === null || rings === null;
   // Nothing at all yet (no friends' stories, no posts): one friendly message instead of two empty sections.

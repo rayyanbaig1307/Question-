@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { OnlineDot } from '@/components/OnlineDot';
 import { StoryAvatar } from '@/components/StoryAvatar';
-import { PlusBadge } from '@/components/PlusBadge';
+import { PlusStar } from '@/components/PlusStar';
 import type { Profile } from '@/lib/types';
 import { colors, font, radius, space } from '@/theme';
 
@@ -53,7 +53,7 @@ export function PersonRow({ person, right, plain = false, status, note, online =
               {person.display_name || person.username}
             </Text>
             {birthday ? <Text style={styles.cake}>🎂</Text> : null}
-            <PlusBadge userId={person.id} small />
+            <PlusStar userId={person.id} name={person.display_name || person.username} />
           </View>
           <Text style={styles.username} numberOfLines={1}>
             @{person.username}

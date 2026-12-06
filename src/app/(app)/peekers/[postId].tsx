@@ -3,9 +3,11 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { PlusStar } from '@/components/PlusStar';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { fetchPeekers, type Peeker } from '@/lib/peeks';
+import { usePlusFor } from '@/lib/plus';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
 
@@ -13,6 +15,8 @@ import { colors, font, radius, space } from '@/theme';
 export default function Peekers() {
   const { postId } = useLocalSearchParams<{ postId: string }>();
   const [peekers, setPeekers] = useState<Peeker[] | null>(null);
+  // ⭐ Who has Peekaboo+ among the people who peeked: one question for all of them (lib/plus.ts).
+  usePlusFor((peekers ?? []).map((peeker) => peeker.viewer_id));
 
   useFocusEffect(
     useCallback(() => {
@@ -56,9 +60,13 @@ export default function Peekers() {
               <Pressable style={styles.row} onPress={() => router.push(`/profile/${item.viewer_id}`)}>
                 <Avatar path={item.viewer?.avatar_path} name={name} size={44} />
                 <View style={styles.names}>
-                  <Text style={styles.name} numberOfLines={1}>
-                    {name}
-                  </Text>
+                  <View style={styles.nameLine}>
+                    <Text style={[styles.name, styles.nameText]} numberOfLines={1}>
+                      {name}
+                    </Text>
+                    {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
+                    <PlusStar userId={item.viewer_id} name={name} />
+                  </View>
                   <Text style={styles.when}>{timeAgo(item.revealed_at ?? item.seen_at)}</Text>
                 </View>
                 <Text style={styles.emoji}>{item.revealed ? '👀' : '💨'}</Text>
@@ -108,6 +116,14 @@ const styles = StyleSheet.create({
   },
   names: {
     flex: 1,
+  },
+  nameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  nameText: {
+    flexShrink: 1,
   },
   name: {
     ...font.body,

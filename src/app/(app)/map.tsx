@@ -27,6 +27,7 @@ import { GLOBE_AVAILABLE, Globe, type GlobePerson, type GlobeSpot } from '@/comp
 import { IconButton } from '@/components/IconButton';
 import { LocationIntro } from '@/components/map/LocationIntro';
 import { useOverlays } from '@/components/Overlays';
+import { PlusStar } from '@/components/PlusStar';
 import { PullUpMapRow } from '@/components/PullUp';
 import { SafeEdge } from '@/components/SafeEdge';
 import { useMe } from '@/lib/auth';
@@ -39,6 +40,7 @@ import { useMapTitle } from '@/lib/mapTitle';
 import { locationNeverAsked, useLocationSettings, whereAmI } from '@/lib/worldMap';
 import { EARTH, spotWords } from '@/lib/placeNames';
 import { usePlans } from '@/lib/plans';
+import { usePlusFor } from '@/lib/plus';
 import { PULL_UP_MAX_FRIENDS, usePullUps } from '@/lib/pullUp';
 import { supabase } from '@/lib/supabase';
 import { timeAgo } from '@/lib/time';
@@ -477,6 +479,8 @@ export default function FriendMap() {
   }
 
   const friendSpots = (spots ?? []).filter((spot) => spot.user_id !== userId);
+  // ⭐ Who has Peekaboo+ among the people on the map: one question for all of them (lib/plus.ts).
+  usePlusFor((spots ?? []).map((spot) => spot.user_id));
   // 🌍 Everyone for the globe: you first (so your bubble leads when friends are right next to you).
   const mySpot = (spots ?? []).find((spot) => spot.user_id === userId);
   const globePeople: GlobePerson[] = onGlobe
@@ -704,9 +708,13 @@ export default function FriendMap() {
                   ) : null}
                 </View>
                 <View style={styles.label}>
-                  <Text style={styles.labelName} numberOfLines={1}>
-                    {name}
-                  </Text>
+                  <View style={styles.labelNameLine}>
+                    <Text style={[styles.labelName, styles.labelNameText]} numberOfLines={1}>
+                      {name}
+                    </Text>
+                    {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
+                    <PlusStar userId={spot.user_id} name={name} size={11} plain />
+                  </View>
                   <Text style={styles.labelTime}>{spot.rough ? `rough area · ${timeAgo(spot.updated_at)}` : timeAgo(spot.updated_at)}</Text>
                   {until ? (
                     <Text style={styles.labelDown} numberOfLines={1}>
@@ -943,6 +951,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
     maxWidth: 120,
+  },
+  labelNameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  labelNameText: {
+    flexShrink: 1,
   },
   labelName: {
     color: colors.white,

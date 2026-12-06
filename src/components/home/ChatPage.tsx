@@ -10,6 +10,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { FriendButton } from '@/components/FriendButton';
 import { GroupFaces } from '@/components/GroupFaces';
 import { OnlineDot } from '@/components/OnlineDot';
+import { PlusStar } from '@/components/PlusStar';
+import { usePlusFor } from '@/lib/plus';
 import { useOverlays } from '@/components/Overlays';
 import { PersonRow } from '@/components/PersonRow';
 import { StoryAvatar } from '@/components/StoryAvatar';
@@ -60,6 +62,8 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   const { confirmBlock } = useSafetyActions();
   const tabSpace = useTabBarSpace();
   const [rows, setRows] = useState<ChatRow[] | null>(null);
+  // ⭐ Who has Peekaboo+ among your chats: one question for all of them (lib/plus.ts).
+  usePlusFor((rows ?? []).map((row) => row.friend.id));
   const [groups, setGroups] = useState<PeekGroup[]>([]);
   // Each group's chat: unread count and latest message.
   const [groupChats, setGroupChats] = useState<Map<string, GroupChatSummary>>(new Map());
@@ -690,6 +694,8 @@ function ChatRowView({ row, me, pinned, muted, presence, birthday, streak, onMen
           <Text style={[styles.name, styles.nameText]} numberOfLines={1}>
             {name}
           </Text>
+          {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
+          <PlusStar userId={row.friend.id} name={name} />
           {/* The 🎂, the "3h" and the 📌 grow with big text only a little, so the name gives way first and they
               can never push the 📌 and the bell off. */}
           {birthday ? (

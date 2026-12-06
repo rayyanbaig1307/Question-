@@ -2727,3 +2727,23 @@ tidy-up, and that an account's days go when it is deleted.
 4. Pick a photo from the camera roll and post it: just as sharp.
 5. Sending is still quick on normal signal (a photo is under 1 MB).
 
+## Step 99 – The Plus star ⭐ next to names everywhere (6 Dec)
+
+Use two accounts: A has Peekaboo+, B doesn't. On B's phone:
+1. **Feed:** A's post has a small gold star right after A's name. Open the post: the star is there too.
+2. **Comments:** A's comment reads "A ⭐ nice one" – the star sits in the line, after the name.
+3. **Chats:** the chat list row for A has the star after the name; so does the top of the chat with A. In a group
+   chat, A's name over their messages has it.
+4. **Who peeked** (on B's own drop, after A looked at it): A's row has the star.
+5. **Friends:** My friends, friend requests, search results and People you may know all show the star after A's name
+   (a small star now, not the "⭐ Plus" pill).
+6. **Friend map:** the name under A's bubble has a tiny star.
+7. **Profile:** A's profile still has the full "⭐ Plus" pill – and nowhere else has the pill.
+8. **Tap the star** next to A's name (anywhere but the map): a small sheet says "⭐ A has Peekaboo+" with
+   **Get Peekaboo+ ⭐** → the Peekaboo+ screen. On the map a tap on the bubble still picks the friend.
+9. On A's phone: A's own name has the star in the feed; tapping it does nothing. Tapping another Plus user's star
+   says "… has Peekaboo+ too".
+10. People without Plus have no star anywhere, and names are not pushed out of place (try a long name on a small
+    phone: the name ends in "…", the star stays).
+11. When A's Plus ends, the star disappears everywhere (at the latest the next time the screen loads).
+

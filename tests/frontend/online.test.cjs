@@ -235,11 +235,16 @@ test('Chat list: at 320 wide or with big text the name gives way ("…"); the "3
     const styles = screen.getBinding('styles');
     const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
     const cara = chatRows(tree).find((row) => row.name === 'Cara');
-    // The name's line, left to right: the name, 🎂, "● 3h", 📌, the muted bell.
+    // The name's line, left to right: the name, (⭐ the Plus star – nothing here, Cara has no Plus), 🎂, "● 3h", 📌,
+    // the muted bell.
     const nameLine = cara.node.findAll((node) => node.type === 'View' && node.props.style === styles.nameRow)[0];
-    const parts = nameLine.children.map((child) => (child.props.name ? `icon:${child.props.name}` : textOf(child)));
+    const star = screen.modules['@/components/PlusStar'].PlusStar;
+    assert.equal(nameLine.children[1].type, star, 'the Plus star comes right after the name');
+    assert.equal(nameLine.children[1].props.userId, 'cara');
+    const shown = nameLine.children.filter((child) => child.type !== star);
+    const parts = shown.map((child) => (child.props.name ? `icon:${child.props.name}` : textOf(child)));
     assert.deepEqual(parts, ['Cara', '🎂', '3h', '📌', 'icon:notifications-off']);
-    const [name, cake, agoBox, pin] = nameLine.children;
+    const [name, cake, agoBox, pin] = shown;
     assert.equal(name.props.numberOfLines, 1);
     assert.equal(flat(name.props.style).flexShrink, 1, 'the name ends in "…"');
     assert.equal(flat(agoBox.props.style).flexShrink, 0, 'the "● 3h" is never cut');

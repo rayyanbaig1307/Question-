@@ -19,6 +19,7 @@ import {
 } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
 import { inviteFriends } from '@/lib/invite';
+import { usePlusFor } from '@/lib/plus';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
 import { colors, font, radius, space } from '@/theme';
@@ -109,6 +110,12 @@ export default function AddFriends() {
   const mayKnow = (suggestions ?? []).filter((suggestion) => !askedMe.has(suggestion.person.id));
 
   const searchResults = results && results.query === trimmed ? results.people : null;
+  // ⭐ Who has Peekaboo+ among everyone on this screen: one question for all of them (lib/plus.ts).
+  usePlusFor([
+    ...received.map((link) => link.requester_id),
+    ...(searchResults ?? []).map((person) => person.id),
+    ...mayKnow.map((suggestion) => suggestion.person.id),
+  ]);
   const invite = () => inviteFriends(profile?.username);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const loading = links === null || suggestions === null;

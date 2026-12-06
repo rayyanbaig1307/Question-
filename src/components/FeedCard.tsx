@@ -21,6 +21,7 @@ import { DareTag, ForfeitTag } from '@/components/DareBanner';
 import { DropBadge } from '@/components/DropPill';
 import { HypeRating } from '@/components/HypeRating';
 import { VideoClip } from '@/components/VideoClipSafe';
+import { PlusStar } from '@/components/PlusStar';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { dropNotYetAt, dropStatus, type DropLock } from '@/lib/drop';
 import type { FeedPost } from '@/lib/feed';
@@ -125,9 +126,13 @@ export function FeedCard({
           accessibilityLabel={`Open ${name}'s profile`}>
           <StoryAvatar person={author} size={36} />
           <View style={styles.authorText}>
-            <Text style={styles.name} numberOfLines={1}>
-              {name}
-            </Text>
+            <View style={styles.nameLine}>
+              <Text style={styles.name} numberOfLines={1}>
+                {name}
+              </Text>
+              {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
+              <PlusStar userId={author?.id} name={name} />
+            </View>
             <View style={styles.meta}>
               <Text style={styles.time}>{timeAgo(post.created_at)}</Text>
               {post.drop_day && post.drop_late_seconds !== null ? <DropBadge lateSeconds={post.drop_late_seconds} /> : null}
@@ -409,9 +414,15 @@ const styles = StyleSheet.create({
   authorText: {
     flex: 1,
   },
+  nameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
   name: {
     ...font.body,
     fontWeight: '800',
+    flexShrink: 1,
   },
   meta: {
     flexDirection: 'row',

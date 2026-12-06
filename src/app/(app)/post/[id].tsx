@@ -19,6 +19,7 @@ import { commentsLabel, DropLockAction } from '@/components/FeedCard';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { useOverlays } from '@/components/Overlays';
+import { PlusStar } from '@/components/PlusStar';
 import { SafeEdge } from '@/components/SafeEdge';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { useMe } from '@/lib/auth';
@@ -233,9 +234,12 @@ export default function PostViewer() {
           <Pressable style={styles.author} onPress={() => router.push(`/profile/${author.id}`)}>
             <StoryAvatar person={author} size={36} />
             <View style={styles.authorText}>
-              <Text style={styles.authorName} numberOfLines={1}>
-                {authorName}
-              </Text>
+              <View style={styles.authorNameLine}>
+                <Text style={[styles.authorName, styles.authorNameText]} numberOfLines={1}>
+                  {authorName}
+                </Text>
+                <PlusStar userId={author.id} name={authorName} onDark />
+              </View>
               <Text style={styles.authorMeta} numberOfLines={1}>
                 @{author.username} · {post ? timeAgo(post.created_at) : ''}
               </Text>
@@ -451,6 +455,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
+  },
+  authorNameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  authorNameText: {
+    flexShrink: 1,
   },
   authorName: {
     ...font.body,

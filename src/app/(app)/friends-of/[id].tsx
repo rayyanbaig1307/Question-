@@ -8,6 +8,7 @@ import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
 import { fetchFriendsOf, fetchMyFriendLinks, relationFrom, type FriendLink } from '@/lib/friends';
+import { usePlusFor } from '@/lib/plus';
 import { fetchProfile } from '@/lib/profiles';
 import type { Profile } from '@/lib/types';
 import { colors, space } from '@/theme';
@@ -20,6 +21,8 @@ export default function FriendsOf() {
   const [person, setPerson] = useState<Profile | null>(null);
   const [friends, setFriends] = useState<Profile[] | null>(null);
   const [links, setLinks] = useState<FriendLink[]>([]);
+  // ⭐ Who has Peekaboo+ among their friends: one question for all of them (lib/plus.ts).
+  usePlusFor((friends ?? []).map((friend) => friend.id));
 
   const load = useCallback(() => {
     if (!id) return;

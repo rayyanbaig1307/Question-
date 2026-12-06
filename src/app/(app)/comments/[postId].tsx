@@ -24,12 +24,14 @@ import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { KeyboardSafeView } from '@/components/KeyboardSafeView';
 import { useOverlays } from '@/components/Overlays';
+import { PlusStar } from '@/components/PlusStar';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { friendlyError } from '@/lib/errors';
 import { deleteComment, fetchComments, setCommentLiked, type Comment } from '@/lib/feed';
 import { ackSent, discard, getVisibleScope, inScope, onOutboxDone, retry, sendLater, setVisibleScope, useOutbox, type Job } from '@/lib/outbox';
+import { usePlusFor } from '@/lib/plus';
 import { fetchPost } from '@/lib/posts';
 import { timeAgo } from '@/lib/time';
 import { useSafetyActions } from '@/lib/useSafetyActions';
@@ -132,6 +134,8 @@ export default function Comments() {
       .flatMap((top) => [top, ...all.filter((comment) => comment.parent_id === top.id)]);
   }, [comments]);
 
+  // ⭐ Who has Peekaboo+ among the people who commented: one question for all of them (lib/plus.ts).
+  usePlusFor((comments ?? []).map((comment) => comment.user_id));
   const nameOf = (comment: Comment) => (comment.author ? comment.author.display_name || comment.author.username : 'Someone');
   const myName = profile ? profile.display_name || profile.username : 'You';
   // Your comments on their way (one that already came back in the list isn't shown twice).
@@ -299,6 +303,8 @@ export default function Comments() {
                     <View style={styles.commentText}>
                       <Text style={styles.body}>
                         <Text style={styles.name}>{name} </Text>
+                        {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
+                        <PlusStar userId={item.user_id} name={name} size={13} inline />
                         {item.body}
                       </Text>
                       <View style={styles.meta}>

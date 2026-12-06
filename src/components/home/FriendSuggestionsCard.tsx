@@ -15,6 +15,7 @@ import {
   type Suggestion,
 } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, relationFrom, type FriendLink } from '@/lib/friends';
+import { usePlusFor } from '@/lib/plus';
 import { useStartupDone } from '@/lib/startup';
 import { colors, font, radius, space } from '@/theme';
 
@@ -59,6 +60,9 @@ export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolea
   useEffect(() => {
     if (watch && later) load(false);
   }, [watch, later, load]);
+
+  // ⭐ Who has Peekaboo+ among the people on the card: one question for all of them (lib/plus.ts).
+  usePlusFor((state?.suggestions ?? []).map((suggestion) => suggestion.person.id));
 
   if (!state || state.me !== me) return null;
 

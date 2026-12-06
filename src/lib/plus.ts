@@ -250,7 +250,7 @@ export function hasPlus(userId: string | null | undefined): boolean {
   if (!userId) return false;
   if (TESTERS.has(userId)) return true;
   if (userId === mine.userId) return mine.store || serverHasPlus(mine);
-  return cache.get(userId)?.plus ?? false;
+  return rememberedPlus(userId);
 }
 
 // True only when we're SURE the person using the app doesn't have Peekaboo+: the server answered "no" and (on an
@@ -491,44 +491,115 @@ export async function openManageSubscription(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 const CACHE_MINUTES = 10;
-const cache = new Map<string, { plus: boolean; at: number }>();
+// `until`: the moment their Plus runs out (ms). The ⭐ goes away at that moment, on every screen, without waiting
+// for the next question to the server.
+const cache = new Map<string, { plus: boolean; at: number; until: number | null }>();
 const cacheWatchers = new Map<string, Set<() => void>>();
 let waiting = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
+// One timer per person whose Plus ends soon, to take their ⭐ away right then.
+const endTimers = new Map<string, ReturnType<typeof setTimeout>>();
+// The longest wait a timer is set for (longer waits are simply asked again – the answer is only kept 10 minutes).
+const SOON_MS = 60 * 60 * 1000;
 
-function remember(userId: string, plus: boolean) {
-  cache.set(userId, { plus, at: Date.now() });
+function tellWatchers(userId: string) {
   cacheWatchers.get(userId)?.forEach((watcher) => watcher());
 }
 
+function remember(userId: string, plus: boolean, until: number | null = null) {
+  cache.set(userId, { plus, at: Date.now(), until });
+  const old = endTimers.get(userId);
+  if (old) clearTimeout(old);
+  endTimers.delete(userId);
+  const left = plus && until !== null ? until - Date.now() : null;
+  if (left !== null && left > 0 && left <= SOON_MS) {
+    endTimers.set(
+      userId,
+      setTimeout(() => {
+        endTimers.delete(userId);
+        tellWatchers(userId);
+      }, left + 50),
+    );
+  }
+  tellWatchers(userId);
+}
+
+// Does what we remember say this person has Plus right now? (Not once it has run out.)
+function rememberedPlus(userId: string): boolean {
+  const known = cache.get(userId);
+  if (!known?.plus) return false;
+  return known.until === null || known.until > Date.now();
+}
+
 async function askServer(ids: string[]) {
-  const found = new Set<string>();
+  const found = new Map<string, number | null>();
   try {
     const { data, error } = await supabase
       .from('plus_members')
-      .select('user_id')
+      .select('user_id, expires_at')
       .in('user_id', ids)
       .gt('expires_at', new Date().toISOString());
-    if (!error) (data ?? []).forEach((row: { user_id: string }) => found.add(row.user_id));
+    if (!error) {
+      (data ?? []).forEach((row: { user_id: string; expires_at?: string | null }) => {
+        const until = typeof row.expires_at === 'string' ? Date.parse(row.expires_at) : NaN;
+        found.set(row.user_id, Number.isFinite(until) ? until : null);
+      });
+    }
   } catch {
     // counts as "no Plus"
   }
-  ids.forEach((id) => remember(id, found.has(id)));
+  ids.forEach((id) => remember(id, found.has(id), found.get(id) ?? null));
+}
+
+// Is what we know about this person fresh enough (asked in the last 10 minutes)?
+function fresh(userId: string): boolean {
+  const known = cache.get(userId);
+  return !!known && Date.now() - known.at < CACHE_MINUTES * 60_000;
+}
+
+// Marks these people as being looked up (so they aren't asked twice) and asks the server about all of them at once.
+function askAbout(ids: string[]) {
+  ids.forEach((id) => {
+    const known = cache.get(id);
+    cache.set(id, { plus: known?.plus ?? false, at: Date.now(), until: known?.until ?? null });
+  });
+  askServer(ids);
 }
 
 function lookUp(userId: string) {
-  const known = cache.get(userId);
-  if (known && Date.now() - known.at < CACHE_MINUTES * 60_000) return;
+  if (fresh(userId)) return;
   waiting.add(userId);
   if (timer) return;
   timer = setTimeout(() => {
     const ids = [...waiting];
     waiting = new Set();
     timer = null;
-    // Mark them as being looked up, so they aren't asked twice.
-    ids.forEach((id) => cache.set(id, { plus: cache.get(id)?.plus ?? false, at: Date.now() }));
-    askServer(ids);
+    // (A screen that handed its whole list over in the meantime has already asked about them.)
+    if (ids.length > 0) askAbout(ids);
   }, 50);
+}
+
+// For a screen that just loaded a list of people (a feed, comments, a chat list, friends, the map): asks about all of
+// them in ONE question to the server, straight away – so the ⭐ next to each name doesn't cost a question per name.
+// People already known (asked in the last 10 minutes), you yourself and empty ids are left out; nothing is asked when
+// nobody is left.
+export function primePlus(userIds: readonly (string | null | undefined)[]): void {
+  const ids = [...new Set(userIds)].filter(
+    (id): id is string => typeof id === 'string' && id !== '' && id !== mine.userId && !TESTERS.has(id) && !fresh(id),
+  );
+  if (ids.length === 0) return;
+  ids.forEach((id) => waiting.delete(id));
+  askAbout(ids);
+}
+
+// For a screen: "these are the people on me right now". Whenever the list changes, everyone new on it is looked up
+// in one question (see primePlus). Give it the ids the screen already has from its own data – nothing extra is loaded
+// per name.
+export function usePlusFor(userIds: readonly (string | null | undefined)[]): void {
+  const key = [...new Set(userIds.filter((id): id is string => typeof id === 'string' && id !== ''))].sort().join(',');
+  useEffect(() => {
+    if (key) primePlus(key.split(','));
+  }, [key]);
 }
 
 // True when this person has Peekaboo+ (for the ⭐ badge next to their name).

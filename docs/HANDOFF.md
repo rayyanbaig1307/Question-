@@ -39,6 +39,29 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **THE PLUS STAR ⭐ NEXT TO NAMES EVERYWHERE (6 Dec, the owner).** Before, the "⭐ Plus" pill showed on the profile
+  page and (smaller) in friends lists only.
+  - `components/PlusStar.tsx`: a small gold star (`PLUS_GOLD`), nothing for people without Plus. Tap on someone
+    else's star → the bottom sheet "⭐ Sam has Peekaboo+" with **Get Peekaboo+ ⭐** → `/plus` (if you have Plus
+    yourself: "… too" / **See my Peekaboo+**). Your own star takes no tap. `inline`: for inside a line of text
+    (comments). `plain`: no tap (map pins). The full pill (`PlusBadge`) is on `profile/[id].tsx` only.
+  - Where it is: feed post headers (`FeedCard`), the open post (`post/[id]`), comments, the chat list rows
+    (`home/ChatPage`), the top of a 1-on-1 chat, group chat sender names, Who peeked (`peekers/[postId]`),
+    `PersonRow` (friends, requests, search results, people you may know, friends-of, Add your friends, the Home
+    card), and the name label under each bubble on the friend map. **Not the public chat – it was removed on
+    3 Dec.** Not (yet) in: the Inbox, the story viewer, Send to…, group member lists, hit ups.
+  - One question per screen: `usePlusFor(ids)` / `primePlus(ids)` in `lib/plus.ts` – each screen hands over the ids
+    it already has from its own data, and everyone not known yet is asked about in ONE `plus_members` query (kept
+    10 minutes, shared by all screens). It is not joined into each screen's own query (that would have meant
+    changing ~10 queries); the cost is one extra small request per screen, not one per name.
+  - Running out: the answer now keeps `expires_at`; the star goes away at that moment on every screen (a timer for
+    anything ending within the hour, and `hasPlus` checks the time).
+  - No database change. Tests: `tests/unit/plus-star.test.mjs`, `tests/frontend/plus-star.test.cjs`.
+  - The owner's 4-feature brief (adults can't message under-18s they aren't friends with; "someone peeked" pushes;
+    hints on profile views; songs on posts) was sent just before this and **interrupted by it – not started**. Ask
+    whether they still want it.
+  - Where it is published: see the next lines when it is out.
+
 - **PHOTO QUALITY: "the resolution's not coming out good" (6 Dec, the owner's dad).**
   - What was found: every photo was shrunk to **1080 px wide** (`resizePhoto(uri, 1080)`) and saved at **quality
     0.8**, after an earlier save at 0.85–0.9 (the camera, then the editor's view-shot "screenshot"). Phone screens are

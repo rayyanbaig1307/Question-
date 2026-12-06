@@ -38,6 +38,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { PeekASaveCard } from '@/components/PeekASaveCard';
 import { useOverlays } from '@/components/Overlays';
+import { PlusStar } from '@/components/PlusStar';
 import { MicButton, VoiceBubble, type Recording } from '@/components/VoiceNote';
 import { RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { KeyboardSafeView } from '@/components/KeyboardSafeView';
@@ -595,6 +596,8 @@ export default function ChatScreen() {
                   <Text style={[styles.headerName, styles.headerNameText]} numberOfLines={1}>
                     {name}
                   </Text>
+                  {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
+                  <PlusStar userId={friend.id} name={name} />
                   {birthday ? (
                     <Text style={styles.headerCake} accessibilityLabel="Birthday today">
                       🎂

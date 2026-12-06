@@ -467,6 +467,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // Peekaboo+ (payments, chat backgrounds, pinned chats): off by default, so screens look like they do without it.
     '@/lib/plus': {
       CAN_BUY_PLUS: false, usePlus: () => false, usePlusAnswer: () => 'no', hasPlus: () => false, usePersonPlus: () => false,
+      // ⭐ The gold star next to names: nobody has Plus unless a test says so, and nothing is looked up.
+      usePlusFor() {}, primePlus() {},
       useStorePlus: () => false, useServerPlus: () => false, refreshServerPlus: async () => {},
       configurePurchases: async () => {}, logOutPurchases: async () => {},
       getPlusPrice: async () => null, buyPlus: async () => 'cancelled', restorePurchases: async () => 'not-found',
@@ -582,6 +584,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       whatToAsk: async () => null, noteAsked: async () => {}, askWords: () => ({ title: '', body: '', yes: '', no: '' }),
     },
     '@/components/NotificationAsk': { NotificationAsk: () => null },
+    // ⭐ The little gold star next to a Plus user's name (its own test is plus-star.test.cjs): nothing by default,
+    // so every older screen looks the way it did.
+    '@/components/PlusStar': { PlusStar: () => null, PLUS_GOLD: '#FFB300' },
     // 🖼️ The camera roll button next to the message box in a 1-on-1 chat (its own test is roll-button.test.cjs).
     '@/components/chat/RollButton': { RollButton: host('RollButton') },
     '@/components/map/LocationIntro': { LocationIntro: host('LocationIntro') },
@@ -635,6 +640,11 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     }
   }
   Object.assign(modules, overrides);
+  // ⭐ A test that brings its own '@/lib/plus' (who has Plus) still gets the two "look these people up" helpers, as
+  // do-nothings, unless it gives its own.
+  if (modules['@/lib/plus'] && (!modules['@/lib/plus'].usePlusFor || !modules['@/lib/plus'].primePlus)) {
+    modules['@/lib/plus'] = { usePlusFor() {}, primePlus() {}, ...modules['@/lib/plus'] };
+  }
   // 🔎 The search box over your friends ("Send to…") uses the real filter, also when a test brings its own friends.
   if (modules['@/lib/friends'] && !modules['@/lib/friends'].filterPeople) {
     modules['@/lib/friends'] = { ...modules['@/lib/friends'], filterPeople: realFilterPeople() };
