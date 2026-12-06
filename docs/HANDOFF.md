@@ -58,7 +58,7 @@ and the owner's standing preferences.
     should show it everywhere the plus pill"): `components/PlusStar.tsx` (the name is from when it was a star)
     always draws `PlusPill` from `PlusBadge.tsx` – 'small' next to names (feed, post, chats, chat list, Who
     peeked, friends lists, search), `tiny` on map pins and group-chat sender names, `inline` inside a comment's
-    line. There is no star icon for Plus any more; don't bring it back. PILL_PUBLISH_LINE.
+    line. There is no star icon for Plus any more; don't bring it back. On `testing` only: update group `00d795e9-b906-49ce-b33d-cfe1c3598e09`, iOS `01a24a56-e6fa-732b-926c-ca16a07ff290`, commit `d33c694`.
   - Tests: `tests/database/profile-view-hints.test.mjs`, `tests/frontend/plus-unlocking.test.cjs`,
     `tests/frontend/plus-star.test.cjs`.
   - **The owner's own Peekaboo+ ran out on 4 Dec** (a TestFlight test purchase `peekaboo_plus_monthly` replaced
