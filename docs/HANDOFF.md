@@ -39,6 +39,12 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **QA PASS (6 Dec, the owner: "act as a tough QA tester"): done – see "QA pass (6 Dec)" below.** Break-in test:
+  nobody's private things could be read or changed. Small database locks are LIVE
+  (`20270125000000_qa_hardening.sql`), app fixes are on `testing` only (QA_PUBLISH_LINE). **Waiting on the owner:**
+  switch on "Leaked password protection" in Supabase, and decide the kids'-safety questions listed there (group
+  chats mixing adults and under-18s, under-18 accounts public by default, adults adding under-18s, changing your
+  birthday to 18+, 49 accounts with no birthday), sandbox Plus, the offline log-in fix and the speed work.
 - **THREE FEATURES ASKED TOGETHER ON 6 DEC: A social links · B pin a bestie · C choose who sees a post.** Built one
   at a time, in that order. (The 4-feature brief from earlier that day – under-18 messaging rules, "someone peeked"
   pushes, profile view hints, songs on posts – was interrupted and is NOT started.)
@@ -726,6 +732,81 @@ and the owner's standing preferences.
 - **History note:** the hotfix commit `f2dc7fb` (the older `testing` update `01a216cf`) was never pushed and is gone;
   its changes are all on this branch (`5dd5b6f`, `add3160`, `e40284a`, `813a82b`), so nothing was lost.
 - **Owner to test next:** `docs/TESTING.md` Step 8 (comment count), Steps 76–79, and Step 77 checks 17–18 (map card, Who's invited).
+
+## QA pass (6 Dec, owner: "Act as a tough QA tester … find as many bugs, errors and security holes as you can")
+
+Rules for it: no real user data touched. Supabase branches cost money, so the tests ran on the local test database
+(PGlite, built from `supabase/migrations`), which was first proved to be the same as live (417 functions, RLS flags
+of 112 tables, every policy, trigger and grant compared by hash – only comments and the unreleased "Main Character
+art" bucket differ). Live was only ever read (counts, structure), never written, until the migration below.
+
+**How the break-in test works** (`tests/database/qa-world.mjs` + `tests/database/qa-break-in.test.mjs`, 14 tests):
+nine made-up people – V (adult, private account), T (16, private), F (a friend), A (adult stranger), B (blocked by V
+and T), K (15, stranger), X (friend of a friend), H (ghost mode), P (Plus). Every private thing they own carries a
+tag `canary_<letters>_<name>` where the letters say who may see it. Then each attacker reads every table, calls
+every app-callable function with the victims' ids, tries ~26 forged inserts, and updates/deletes on every table. A
+leak = a tag seen by someone whose letter isn't in it. **Result: 0 leaks, 0 changes to other people's rows** (4,708
+tries in the first sweep). Keep these tests green; add a tagged row to `qa-world.mjs` for every new private table.
+
+**Fixed on the server – LIVE (`20270125000000_qa_hardening.sql`):** RLS on the 28 `private` tables that had it off;
+no table access and no `username_available` for people who aren't logged in; `plus_members` and `age_checks` can't
+be written by the app's login at all; no TRUNCATE / REFERENCES / TRIGGER for the app's login; you can't change your
+own `profiles.created_at` (trigger `profiles_keep_created_at`); a speed limit on adding people – 100 an hour, 250 a
+day (trigger `friendships_speed_limit`, undo: `drop trigger friendships_speed_limit on public.friendships;`); five
+indexes (`friendships_requester_addressee_idx`, `posts_created_idx`, `messages_unread_idx`, `stories_expires_idx`,
+`messages_story_id_idx`) plus `friendships_requester_created`. No `\u` in it. Older tests that expected "an empty
+list" for visitors now expect "permission denied" (`security.test.mjs`, `group-guess-who.test.mjs`,
+`review-media.test.mjs`, `tests/integration/postgrest.mjs`).
+
+**Fixed in the app – on `testing` only (QA_PUBLISH_LINE):**
+- Story viewer (`stories/[user].tsx`): the timer kept running under a profile / Peekaboo+ / the report sheet and
+  closed whatever was on top; a report could be lost when the story ended. Now it waits while it isn't the front
+  screen (`useIsFocused`) and while you report ("Paused while you report 🚩 Tap to carry on."), and a story opened
+  from a link with nothing behind it goes Home instead of a black screen.
+- `lib/auth.tsx`: your own profile is asked for again after a failed first try (2 s, 5 s, 10 s, 20 s, then every 30 s).
+- People search (`add-friends.tsx`, `friends.tsx`, `home/ChatPage.tsx`) and `song.tsx`: the spinner stops when a
+  search fails, and a late answer for older typing is dropped.
+- `home/HomePage.tsx` "load more" keeps a like made meanwhile; `Avatar.tsx` shows a whole emoji as the letter;
+  `legal/[doc].tsx` no longer crashes on a link like `legal/constructor`.
+- Tests: `tests/frontend/qa-fixes.test.cjs`.
+
+**The owner must do (dashboard):** Supabase → Authentication → Sign In / Providers → Email → switch on "Prevent use
+of leaked passwords" (the security advisor's last warning).
+
+**Kids' safety – found, NOT changed (the owner decides; "tell me before changing anything big"):**
+1. A mutual friend can put an adult and an under-18 who aren't friends into one group chat, and they can then talk
+   there (live on 6 Dec: 4 groups, 1 mixed, 1 adult–teen pair who aren't friends).
+2. New accounts are public; all 46 under-18 accounts are public, so any logged-in person sees their profile and
+   posts (only 4 of 231 accounts are private).
+3. Adults can send friend requests to under-18s (the teen must accept): 85 accepted adult–teen friendships, 43
+   waiting adult→teen requests. Friends can message each other.
+4. An under-18 can change their birthday to 18+ at any time (`change_birthday`, the owner's earlier choice) and
+   unlock hit ups. Changes are logged; 0 so far.
+5. 49 accounts have no birthday (treated as under 18).
+
+**Other open findings (not fixed – need the owner's yes or a phone):**
+- High: opening the app with no internet more than an hour after last use shows the Welcome screen (auth-js gives
+  `session: null` when the refresh fails; the login comes back by itself when online). Proposed fix: on a network
+  error read the saved session and treat the person as logged in. Boot path → test on a phone first.
+- Medium: sandbox / TestFlight purchases give real Plus (`revenuecat-webhook` ignores `environment`; it was set up
+  that way on purpose); `username-auth` rate limit trusts `cf-connecting-ip` / `x-forwarded-for`; logout doesn't
+  always unregister the push token; edit-profile says "Taken!" after a lost save answer; the chat list is built from
+  the newest 500 messages; chats load only the newest 100/150 messages (no "load older"); many screens show an
+  empty state when loading failed; long id lists in URLs (`stories.ts`, `feed.ts`, `reactions.ts`).
+- Speed (bigger work): like/comment counts run `can_see_post` per row (make them counted columns); realtime
+  subscriptions without a filter (`chat.ts`, friends, reactions, groupChat, map, inbox); the chat list refetches on
+  every message; stories / map / down now / plans / pull ups ask for the whole table; the profile grid loads every
+  post full size; long friend lists in a ScrollView (`share.tsx`, `friends.tsx`, `dare-friend.tsx`);
+  `cleanup-media` handles 1,000 files a day.
+- Low / by design: `get_profile_stats` gives counts for private accounts and to blocked people; `plus_members` is
+  readable by everyone logged in; a sender can insert a fake "screenshot" notice about themselves;
+  `register_push_token` takes over a token you know; Plus-only looks (themes, chat backgrounds, app icons, pinned
+  chats, Plus filters, 60-second videos) are only checked in the app; `.gitignore` lacks `*.keystore` / `.env.*`;
+  no `supabase/config.toml` for verify_jwt.
+- Next native build only: `npx expo install --check` wants newer patch versions (expo-splash-screen, expo-status-bar,
+  expo-updates, expo-video, expo-video-thumbnails).
+- Could not be tested from here: real phone walk-throughs, a Plus sandbox purchase, receiving pushes, huge media
+  and losing the connection mid-upload. `docs/TESTING.md` step 103 has the phone checks for the fixes.
 
 ## How long ago, for 2 days (30 Nov, owner: "it should show how long ago the user was on the app") – on `testing`, migration live
 

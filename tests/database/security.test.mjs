@@ -50,14 +50,17 @@ test('Privileged public RPCs are not executable by anonymous users', async () =>
 });
 test('Anonymous users cannot read profiles or posts', async () => {
   await post();
-  const result = await asUser(db, null, tx => tx.query('select * from public.posts'), 'anon');
-  assert.deepEqual(result.rows, []);
+  // Not logged in: no access to any table at all (QA pass, 6 Dec 2026).
+  await rejected(() => asUser(db, null, tx => tx.query('select * from public.posts'), 'anon'), /permission denied/i);
+  await rejected(() => asUser(db, null, tx => tx.query('select * from public.profiles'), 'anon'), /permission denied/i);
 });
 test('Missing authenticated identity cannot create a post', async () => {
   await rejected(() => asUser(db, null, tx => tx.query('insert into posts(user_id,media_path) values ($1,$2)', [users[0], `${users[0]}/posts/a.jpg`])));
 });
 test('Username availability is case insensitive', async () => {
-  assert.equal((await asUser(db, null, tx => tx.query("select username_available(' QA_USER_0 ') as free"), 'anon')).rows[0].free, false);
+  assert.equal((await rpc(1, "select username_available(' QA_USER_0 ') as free")).rows[0].free, false);
+  // Only logged-in people can ask (QA pass, 6 Dec 2026).
+  await rejected(() => asUser(db, null, tx => tx.query("select username_available('qa_user_0')"), 'anon'), /permission denied/i);
 });
 test('Users cannot change another profile', async () => {
   assert.equal((await rpc(1, "update profiles set bio='stolen' where id=$1 returning id", [users[0]])).rows.length, 0);
@@ -236,7 +239,9 @@ test('Birthdays reject future, underage, over-100 and duplicate values', async (
 test('Birthdays are private and immutable outside their RPC', async () => {
   await birthday(0);
   assert.equal((await rpc(1, 'select * from age_checks')).rows.length, 0);
-  assert.equal((await rpc(0, "update age_checks set birthday='1990-01-01' returning user_id")).rows.length, 0);
+  // The app's login can't write this table at all (QA pass, 6 Dec 2026) – only change_birthday / set_birthday can.
+  await rejected(() => rpc(0, "update age_checks set birthday='1990-01-01' returning user_id"), /permission denied/i);
+  await rejected(() => rpc(0, 'delete from age_checks'), /permission denied/i);
 });
 test('Hit ups reject teens and teen targets', async () => {
   await birthday(0,17); await birthday(1,25);

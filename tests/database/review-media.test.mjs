@@ -703,9 +703,8 @@ const AUTHENTICATED_ALLOWED = [
   'public.vote_group_poll(poll uuid, pick integer, expected_user_id uuid)',
   'public.vote_group_proof(proof uuid, legit boolean, expected_user_id uuid)',
 ];
-const ANON_ALLOWED = [
-  'public.username_available(name text)',
-];
+// Someone who isn't logged in can run nothing (the username check is for logged-in people since 6 Dec 2026).
+const ANON_ALLOWED = [];
 async function executable(role) {
   return (await db.query(`
     select n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as fn

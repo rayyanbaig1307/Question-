@@ -17,7 +17,8 @@ type Props = {
 // Round profile picture. Shows a colorful first letter when there's no photo.
 export function Avatar({ path, localUri, name, size = 40, ring = false }: Props) {
   const uri = localUri ?? avatarUrl(path);
-  const letter = (name?.trim()[0] ?? '?').toUpperCase();
+  // Array.from keeps an emoji whole ("🦋Mia" → 🦋, not half of it).
+  const letter = (Array.from(name?.trim() ?? '')[0] ?? '?').toUpperCase();
   const inner = ring ? size - 8 : size;
 
   const picture = uri ? (

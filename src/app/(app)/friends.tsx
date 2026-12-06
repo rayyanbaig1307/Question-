@@ -98,12 +98,21 @@ export default function Friends() {
   const trimmed = query.trim().replace(/^@/, '');
   useEffect(() => {
     if (!trimmed) return;
+    // Only the answer for what is typed NOW counts: an older answer that arrives late is dropped, and a search
+    // that failed stops the spinner (it shows as "nobody found") instead of spinning forever.
+    let current = true;
     const timer = setTimeout(() => {
       searchUsers(trimmed, userId)
-        .then((people) => setResults({ query: trimmed, people }))
-        .catch((error) => console.warn('Search failed', error));
+        .then((people) => current && setResults({ query: trimmed, people }))
+        .catch((error) => {
+          console.warn('Search failed', error);
+          if (current) setResults({ query: trimmed, people: [] });
+        });
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [trimmed, userId]);
 
   const all = links ?? [];

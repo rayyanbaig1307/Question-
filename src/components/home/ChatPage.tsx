@@ -162,15 +162,25 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   // Look people up a moment after you stop typing (and know who you've already asked).
   useEffect(() => {
     if (!trimmed) return;
+    // Only the answer for what is typed NOW counts: an older answer that arrives late is dropped, and a search
+    // that failed stops the spinner instead of spinning forever.
+    let current = true;
     const timer = setTimeout(() => {
       Promise.all([searchUsers(trimmed, userId), fetchMyFriendLinks(userId)])
         .then(([people, myLinks]) => {
+          if (!current) return;
           setFound({ query: trimmed, people });
           setLinks(myLinks);
         })
-        .catch((error) => console.warn('Search failed', error));
+        .catch((error) => {
+          console.warn('Search failed', error);
+          if (current) setFound({ query: trimmed, people: [] });
+        });
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [trimmed, userId]);
   const reloadLinks = () => {
     fetchMyFriendLinks(userId)

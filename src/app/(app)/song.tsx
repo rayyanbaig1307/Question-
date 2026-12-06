@@ -38,6 +38,8 @@ export default function SongPicker() {
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      // The box changed while a search was on its way: that search no longer counts, so its spinner stops.
+      setSearching(false);
     };
   }, [query]);
 

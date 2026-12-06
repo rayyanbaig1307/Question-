@@ -80,17 +80,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const currentUserId = useCallback(() => sessionUser.current, []);
 
-  // Load the profile whenever someone logs in.
+  // Load the profile whenever someone logs in. If that fails (a weak signal when the app opens), try again after
+  // 2, 5, 10, 20 and then every 30 seconds until it works – otherwise Settings and Edit profile would stay empty
+  // until the app is opened again.
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    fetchProfile(userId)
-      .then((loaded) => {
-        if (!cancelled) setProfile(loaded);
-      })
-      .catch((error) => console.warn('Could not load your profile', error));
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const waits = [2000, 5000, 10000, 20000];
+    const load = (attempt: number) => {
+      fetchProfile(userId)
+        .then((loaded) => {
+          if (!cancelled) setProfile(loaded);
+        })
+        .catch((error) => {
+          console.warn('Could not load your profile', error);
+          if (!cancelled) timer = setTimeout(() => load(attempt + 1), waits[attempt] ?? 30000);
+        });
+    };
+    load(0);
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [userId]);
 

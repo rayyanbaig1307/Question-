@@ -2797,3 +2797,20 @@ Three accounts are best: A (posts), B and C (both friends of A).
 11. Light and Dark mode, big text and a small phone: the row and the sheet stay readable; the screen reader says
     "Who sees this? …" on the row and reads each answer as a radio button.
 
+## Step 103 – QA fixes (6 Dec)
+
+Needs the database change `20270125000000_qa_hardening.sql` for steps 6–7 only.
+
+1. **Stories:** open a friend's story → tap their name to open their profile → wait 10 seconds. You stay on the
+   profile (before, it closed by itself). Go back: the story carries on from where it was.
+2. Open a story → **⋯** → **Report story**. The story waits ("Paused while you report 🚩 Tap to carry on.") while
+   you pick a reason. Send or cancel, then tap the story: it carries on.
+3. **Search:** Add friends → switch on Airplane mode → type a name. The spinner stops after a moment (before, it
+   span for ever). Switch Airplane mode off and type again: results come.
+4. Profile → Song → same Airplane-mode check: no endless spinner.
+5. Give an account a name that starts with an emoji (🦋Mia) and no photo: the round picture shows 🦋, not a broken
+   box.
+6. **Adding people:** normal adding works as before. (Only an account that adds more than 100 people in one hour
+   sees "Slow down! You've added lots of people – try again in a little while. 🙏".)
+7. Edit profile → change your username → "taken / free" still works while logged in.
+8. Home: scroll to the bottom so more posts load, liking one while they load: the like stays.

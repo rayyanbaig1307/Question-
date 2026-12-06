@@ -12,7 +12,9 @@ import { colors, space } from '@/theme';
 export default function LegalScreen() {
   const { doc } = useLocalSearchParams<{ doc: string }>();
   const insets = useSafeAreaInsets();
-  const page: LegalPage = doc in LEGAL_PAGES ? (doc as LegalPage) : 'terms';
+  // Only the pages in the list count (a link like legal/constructor must not be taken for one).
+  const page: LegalPage =
+    typeof doc === 'string' && Object.prototype.hasOwnProperty.call(LEGAL_PAGES, doc) ? (doc as LegalPage) : 'terms';
 
   return (
     <View style={styles.fill}>

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -55,6 +55,12 @@ export default function StoryViewer() {
   const [round, setRound] = useState(0); // bumps to replay the current photo
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  // The photo you are reporting. It waits (the timer stops) until you tap it or move on, so it can't run out and
+  // close the screen before you've picked why – the report would be lost.
+  const [reportingId, setReportingId] = useState<string | null>(null);
+  // Is this screen the one on top? A profile, the caption screen or Peekaboo+ opened from here covers it: the
+  // story must wait then, or it would close whatever is on top when it ends.
+  const focused = useIsFocused();
   const [viewers, setViewers] = useState<{ storyId: string; people: Profile[] } | null>(null);
   const [viewersOpen, setViewersOpen] = useState(false);
   // Peekaboo+ insights for your own story: who rewatched it 🔁 and who screenshotted it 📸.
@@ -106,7 +112,7 @@ export default function StoryViewer() {
   // Finished this person's stories (or they have none) → next friend in line, or close.
   const finished = ring === null || (ring !== undefined && index >= ring.stories.length);
   useEffect(() => {
-    if (!finished) return;
+    if (!finished || !focused) return;
     const rest = queue ? queue.split(',').filter(Boolean) : [];
     if (rest.length > 0) {
       router.replace({
@@ -115,8 +121,11 @@ export default function StoryViewer() {
       });
     } else if (router.canGoBack()) {
       router.back();
+    } else {
+      // Opened straight from a link: there is nothing to go back to, so go Home.
+      router.replace('/');
     }
-  }, [finished, queue]);
+  }, [finished, focused, queue]);
 
   const next = useCallback(() => setIndex((current) => current + 1), []);
   const previous = () => (index > 0 ? setIndex(index - 1) : setRound(round + 1));
@@ -127,7 +136,8 @@ export default function StoryViewer() {
     progress.set(0);
   }, [storyId, round, progress]);
 
-  const running = storyId !== undefined && loadedId === storyId && !paused && !viewersOpen;
+  const reporting = reportingId !== null && reportingId === storyId;
+  const running = storyId !== undefined && loadedId === storyId && !paused && !viewersOpen && !reporting && focused;
   useEffect(() => {
     if (!running) return;
     const remaining = (1 - progress.get()) * seconds * 1000;
@@ -244,7 +254,10 @@ export default function StoryViewer() {
         options: [
           {
             label: 'Report story',
-            onPress: () => report({ user: ring.author, contentType: 'story', contentId: story.id }),
+            onPress: () => {
+              setReportingId(story.id);
+              report({ user: ring.author, contentType: 'story', contentId: story.id });
+            },
           },
         ],
       });
@@ -305,7 +318,7 @@ export default function StoryViewer() {
       <View style={styles.tapZones}>
         <Pressable
           style={styles.backZone}
-          onPress={previous}
+          onPress={reporting ? () => setReportingId(null) : previous}
           onLongPress={() => setPaused(true)}
           onPressOut={() => paused && setPaused(false)}
           delayLongPress={200}
@@ -313,7 +326,7 @@ export default function StoryViewer() {
         />
         <Pressable
           style={styles.nextZone}
-          onPress={next}
+          onPress={reporting ? () => setReportingId(null) : next}
           onLongPress={() => setPaused(true)}
           onPressOut={() => paused && setPaused(false)}
           delayLongPress={200}
@@ -321,6 +334,11 @@ export default function StoryViewer() {
         />
       </View>
       </GestureDetector>
+      {reporting ? (
+        <View style={styles.reportingNote} pointerEvents="none">
+          <Text style={styles.reportingText}>Paused while you report 🚩 Tap to carry on.</Text>
+        </View>
+      ) : null}
 
       <SafeEdge edge="top" style={styles.top} pointerEvents="box-none">
         <LinearGradient colors={['rgba(0,0,0,0.55)', 'transparent']} style={StyleSheet.absoluteFill} pointerEvents="none" />
@@ -463,6 +481,23 @@ const styles = StyleSheet.create({
   tapZones: {
     ...StyleSheet.absoluteFill,
     flexDirection: 'row',
+  },
+  reportingNote: {
+    position: 'absolute',
+    left: space.lg,
+    right: space.lg,
+    top: '45%',
+    alignItems: 'center',
+  },
+  reportingText: {
+    ...font.body,
+    color: colors.white,
+    textAlign: 'center',
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    overflow: 'hidden',
   },
   backZone: {
     flex: 1,

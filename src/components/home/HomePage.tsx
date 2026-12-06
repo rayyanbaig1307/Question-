@@ -258,7 +258,11 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
       const startedAt = Date.now();
       const page = await fetchDiscover(userId, next);
       const fresh = keepFreshCounts(page.posts, startedAt);
-      setPosts([...posts, ...fresh.filter((post) => !posts.some((p) => p.id === post.id))]);
+      // Add to the list as it is NOW: a like or a delete done while this was loading stays as it is.
+      setPosts((current) => {
+        const shown = current ?? posts;
+        return [...shown, ...fresh.filter((post) => !shown.some((p) => p.id === post.id))];
+      });
       setNext(page.next);
     } catch (error) {
       console.warn('Could not load more posts', error);

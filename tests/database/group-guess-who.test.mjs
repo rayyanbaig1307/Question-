@@ -234,7 +234,8 @@ test('Nobody but the poster can read a group Guess Who, its people or its guesse
   }
   // The poster reads only their own row.
   assert.deepEqual((await rpc(1, 'select id from mystery_posts')).rows.map((r) => r.id), [post.id]);
-  assert.deepEqual((await asUser(db, null, (tx) => tx.query('select * from mystery_posts'), 'anon')).rows, []);
+  // Not logged in: no way into the table at all (QA pass, 6 Dec 2026).
+  await assert.rejects(() => asUser(db, null, (tx) => tx.query('select * from mystery_posts'), 'anon'), /permission denied/i);
 });
 
 test('The group chat list of Guess Whos: no poster and no counts until you guess, everyone else in the group to pick from', async () => {

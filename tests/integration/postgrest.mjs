@@ -36,8 +36,9 @@ try {
     assert.equal(result.status, 200); assert.equal(result.data[0].id, post);
   });
   await check('anonymous request cannot read profile rows', async () => {
+    // Not logged in: no access to the table at all (QA pass, 6 Dec 2026), so PostgREST says 401, not an empty list.
     const result = await request('profiles?select=id', { user: null });
-    assert.equal(result.status, 200); assert.deepEqual(result.data, []);
+    assert.ok([401, 403].includes(result.status), `status ${result.status}`);
   });
   for (const [name, jwt] of [
     ['expired token', token(0, { exp: Math.floor(Date.now()/1000)-300 })],
@@ -597,7 +598,7 @@ try {
       }
       const visitorCan = (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute') and has_schema_privilege('anon', n.oid, 'usage')`)).rows.map((r) => r.proname);
-      assert.deepEqual(visitorCan, ['username_available']);
+      assert.deepEqual(visitorCan, []);
       // The owner's code.
       const mine = await call('my_invite_code', {}, owner);
       assert.equal(mine.status, 200, JSON.stringify(mine.data)); assert.match(mine.data, /^[23456789BCDFGHJKLMNPQRSTVWXZ]{10}$/);
