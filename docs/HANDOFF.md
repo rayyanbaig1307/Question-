@@ -39,6 +39,15 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **LIVE ON THE APP STORE APP (`production`) since 6 Dec, the owner: "looks good push to the live app" – update
+  group `c50440f7-329e-41b4-92fb-ae55c25f5ab8` (iOS `01a24a5c-7ed0-714f-8821-1a2e0d6deeac`), published from commit
+  `d33c694` (the one tried on `testing`).** `production` and `testing` now run the same code. Went out with it,
+  all at once (the live app was still on `6b776d7`): the gold "⭐ Plus" pill everywhere, hints on Profile views,
+  the QA fixes (stories, search spinners, profile retry), social links, pin a bestie, choose who sees a post.
+  Every database file for these was already live. **The owner still has to change one App Store answer for social
+  links:** App Store Connect → App Privacy → Contact Info → Other User Contact Info = Yes (linked to the user, App
+  Functionality, not tracking) – see `legal/APPLE_APP_STORE_CHECKLIST.md`. Lines further down that say "NOT on
+  `production`" for these features are older than this one.
 - **HINTS ON PROFILE VIEWS + THE PLUS PILL IN CHATS (6 Dec, the owner: "I want the plus badge like how it is on the
   profile to be there on the messages. Instead of just a star. Also profile views aren't hinting") – done
   (migration LIVE and checked – 608 clues saved, functions hash the same as the files; app on `testing` only: update group `368282f0-8d41-471b-b3d9-b3563e837c3d`, iOS `01a24a4c-7207-78ca-b1d9-d7656c857e2d`, commit `23ed7a4`; NOT on `production`).** This is item 3 of the interrupted 4-feature brief; items 1, 2 and 4 are still NOT started.
