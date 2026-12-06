@@ -587,6 +587,18 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // ⭐ The little gold star next to a Plus user's name (its own test is plus-star.test.cjs): nothing by default,
     // so every older screen looks the way it did.
     '@/components/PlusStar': { PlusStar: () => null, PLUS_GOLD: '#FFB300' },
+    // 🔗 Social links (Snapchat, Instagram, TikTok): by default this server has none (like the App Store app before the
+    // database change), so every older screen looks the way it did. The cleaning and checking are the real ones.
+    '@/lib/socials': {
+      ...loadPure('src/lib/socials.ts', {
+        'react-native': { Linking: { openURL: async () => {} } },
+        './cleanWords': { checkClean: () => null },
+        './supabase': { supabase: {} },
+      }),
+      fetchSocials: async () => null, socialsAvailable: async () => null, saveMySocials: async () => ({}), setSocialsShown: async () => {},
+      openSocial: async () => {},
+    },
+    '@/components/SocialPills': { SocialPills: host('SocialPills') },
     // 🖼️ The camera roll button next to the message box in a 1-on-1 chat (its own test is roll-button.test.cjs).
     '@/components/chat/RollButton': { RollButton: host('RollButton') },
     '@/components/map/LocationIntro': { LocationIntro: host('LocationIntro') },

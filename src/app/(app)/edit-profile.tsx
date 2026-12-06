@@ -20,6 +20,17 @@ import {
   updateMyProfile,
   USERNAME_RULES,
 } from '@/lib/profiles';
+import {
+  checkSocial,
+  cleanSocial,
+  NO_SOCIALS,
+  saveMySocials,
+  SOCIAL_APPS,
+  SOCIAL_MAX,
+  socialsAvailable,
+  type SocialKey,
+  type Socials,
+} from '@/lib/socials';
 import { colors, font, radius, space } from '@/theme';
 
 const BIO_LIMIT = 160;
@@ -36,6 +47,25 @@ export default function EditProfile() {
   const [photo, setPhoto] = useState<{ kind: 'keep' } | { kind: 'new'; uri: string } | { kind: 'remove' }>({ kind: 'keep' });
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // 🔗 Your other apps (Snapchat, Instagram, TikTok) – all optional. `saved`: what the server has (null until it has
+  // answered, or when this server has no social links yet – then the boxes aren't shown).
+  const [socials, setSocials] = useState<Socials>(NO_SOCIALS);
+  const [savedSocials, setSavedSocials] = useState<Socials | null>(null);
+  const [socialErrors, setSocialErrors] = useState<Partial<Record<SocialKey, string>>>({});
+  useEffect(() => {
+    let live = true;
+    socialsAvailable(userId)
+      .then((mine) => {
+        if (!live || !mine) return;
+        const { snapchat, instagram, tiktok } = mine;
+        setSavedSocials({ snapchat, instagram, tiktok });
+        setSocials({ snapchat, instagram, tiktok });
+      })
+      .catch((error) => console.warn('Could not load your social links', error));
+    return () => {
+      live = false;
+    };
+  }, [userId]);
   // 📤 A new picture starts uploading as soon as you pick it (lib/preupload.ts), so Save only has to save your
   // profile. One you don't save (you pick another, or leave) is deleted again.
   const avatar = useRef<PreparedAvatar | null>(null);
@@ -118,6 +148,14 @@ export default function EditProfile() {
       Alert.alert('Pick something else', notAllowed);
       return;
     }
+    // 🔗 Your other apps: each one is just a username (or empty).
+    const wrong: Partial<Record<SocialKey, string>> = {};
+    for (const app of SOCIAL_APPS) {
+      const problem = checkSocial(socials[app.key] ?? '');
+      if (problem) wrong[app.key] = problem;
+    }
+    setSocialErrors(wrong);
+    if (Object.keys(wrong).length > 0) return;
     setBusy(true);
     setUsernameError(null);
     try {
@@ -146,6 +184,10 @@ export default function EditProfile() {
         avatar_path: avatarPath,
       });
       if (picked) markAvatarUsed(picked);
+      // 🔗 Your other apps are saved on their own (only your friends may see them), and only when they changed.
+      if (savedSocials && SOCIAL_APPS.some((app) => (socials[app.key] ?? '') !== (savedSocials[app.key] ?? ''))) {
+        await saveMySocials(userId, socials);
+      }
       // Clean up the old picture once the new one is saved.
       if (photo.kind !== 'keep' && profile.avatar_path) deleteAvatar(profile.avatar_path).catch(() => {});
       // Updating the saved profile makes the new picture show up everywhere in the app right away.
@@ -196,6 +238,34 @@ export default function EditProfile() {
         hint={`${bio.length}/${BIO_LIMIT}`}
       />
 
+      {/* 🔗 Your other apps. Only shown once the server has social links. */}
+      {savedSocials ? (
+        <View style={styles.socials}>
+          <Text style={styles.socialsTitle}>My other apps</Text>
+          <Text style={styles.switchHint}>
+            Optional. Only your friends see these on your profile. You can hide them in Settings → Privacy &amp; safety.
+          </Text>
+          {SOCIAL_APPS.map((app) => (
+            <TextField
+              key={app.key}
+              label={app.label}
+              prefix="@"
+              value={socials[app.key] ?? ''}
+              onChangeText={(text) => {
+                setSocials((now) => ({ ...now, [app.key]: cleanSocial(text) || null }));
+                setSocialErrors((now) => ({ ...now, [app.key]: undefined }));
+              }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={200}
+              placeholder={`Your ${app.label} username`}
+              error={socialErrors[app.key] ?? null}
+              hint={(socials[app.key] ?? '').length > SOCIAL_MAX - 5 ? `${(socials[app.key] ?? '').length}/${SOCIAL_MAX}` : null}
+            />
+          ))}
+        </View>
+      ) : null}
+
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
           <Text style={styles.switchTitle}>🔒 Private account</Text>
@@ -242,6 +312,13 @@ const styles = StyleSheet.create({
   },
   switchHint: {
     ...font.small,
+  },
+  socials: {
+    gap: space.sm,
+  },
+  socialsTitle: {
+    ...font.body,
+    fontWeight: '800',
   },
   save: {
     marginTop: space.sm,

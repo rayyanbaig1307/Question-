@@ -39,6 +39,27 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **THREE FEATURES ASKED TOGETHER ON 6 DEC: A social links · B pin a bestie · C choose who sees a post.** Built one
+  at a time, in that order. (The 4-feature brief from earlier that day – under-18 messaging rules, "someone peeked"
+  pushes, profile view hints, songs on posts – was interrupted and is NOT started.)
+  - **A. Social links 🔗 (done):** Snapchat / Instagram / TikTok usernames on your profile, for friends only.
+    - Server: `20270122000000_profile_socials.sql` – table `public.profile_socials` (own row readable only; no
+      direct writes), `public.save_my_socials(snapchat, instagram, tiktok, expected_user_id)` (tidies, checks the
+      format `^[A-Za-z0-9._-]{1,30}$` and the word filter), `public.set_socials_shown(shown, expected_user_id)` and
+      `public.socials_of(person)` – answers only for yourself, or for an accepted friend while the owner's switch is
+      on, using `private.live_friends` (so an under-18's links never reach an adult the teen didn't accept), never
+      for banned accounts. Profiles are readable by everyone logged in, which is why this is NOT columns on
+      `profiles`. Emergency off: `revoke execute on function public.socials_of(uuid) from authenticated;`
+    - App: `lib/socials.ts` (`cleanSocial` strips "@" and pasted links, `checkSocial`, `socialPills`, the three
+      links – plain https links, which the phone opens in the app when it is installed), `components/SocialPills.tsx`
+      under the bio on `profile/[id].tsx`, three optional boxes in `edit-profile.tsx` ("My other apps"), and
+      "Show my socials to friends" in Settings → Privacy & safety. Everything hides itself until the server has it.
+    - Legal: Privacy Policy row + bullet, effective date 6 Dec. **App Store: App Privacy → Contact Info → Other
+      User Contact Info becomes Yes** (noted in `legal/APPLE_APP_STORE_CHECKLIST.md`) – the owner must change that
+      answer in App Store Connect. Website regenerated, not uploaded.
+    - Tests: `tests/database/profile-socials.test.mjs`, `tests/unit/socials.test.mjs`, `tests/frontend/socials.test.cjs`.
+    - Where it is published: see the next lines when it is out.
+
 - **THE PLUS STAR ⭐ NEXT TO NAMES EVERYWHERE (6 Dec, the owner).** Before, the "⭐ Plus" pill showed on the profile
   page and (smaller) in friends lists only.
   - `components/PlusStar.tsx`: a small gold star (`PLUS_GOLD`), nothing for people without Plus. Tap on someone

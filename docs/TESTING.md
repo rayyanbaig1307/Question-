@@ -2747,3 +2747,20 @@ Use two accounts: A has Peekaboo+, B doesn't. On B's phone:
     phone: the name ends in "…", the star stays).
 11. When A's Plus ends, the star disappears everywhere (at the latest the next time the screen loads).
 
+## Step 100 – Social links on your profile 🔗 (6 Dec)
+
+Three accounts: A (adds links), B (A's friend), C (not A's friend).
+1. A: Profile → Edit profile → **My other apps** has Snapchat, Instagram and TikTok boxes. Type `@ray.snap` in
+   Snapchat → it becomes `ray.snap`. Paste `https://www.tiktok.com/@ray_tok?lang=en` in TikTok → `ray_tok`. Leave
+   Instagram empty. **Save**.
+2. Type `ray!snap` → Save → "Just the username: letters, numbers, dots, underscores and dashes." under that box,
+   and nothing is saved.
+3. A's own profile shows two pills under the bio: 👻 `@ray.snap` and 🎵 `@ray_tok` (no Instagram pill).
+4. B opens A's profile: the same two pills. Tap one → Snapchat / TikTok opens on that profile (or the website if
+   the app isn't installed).
+5. C opens A's profile: **no pills at all**. Send A a friend request from C (not accepted yet): still none.
+6. A: Settings → Privacy & safety → **Show my socials to friends** off → B sees no pills any more; A still sees
+   them on their own profile with "🙈 Hidden from your friends". On again → B sees them again.
+7. A empties the boxes and saves → the pills are gone for everyone.
+8. Under 18: if A is under 18, an adult only sees A's pills when A accepted that adult's friend request.
+

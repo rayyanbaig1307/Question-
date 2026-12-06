@@ -21,6 +21,7 @@ import { setLocationSharing } from '@/lib/location';
 import { setRoughArea, useLocationSettings } from '@/lib/worldMap';
 import { ALL_ON, fetchNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
 import { wantNotifications } from '@/lib/notificationAsk';
+import { setSocialsShown, socialsAvailable } from '@/lib/socials';
 import { scheduleDropNotifications } from '@/lib/notifications';
 import { fetchShowOnline, setShowOnline } from '@/lib/online';
 import { markOnlineNoticeSeen } from '@/lib/onlineNotice';
@@ -67,6 +68,9 @@ export default function Settings() {
   const [showInViews, setShowInViews] = useState<boolean | null>(null);
   // "Show when I'm online" (null while loading, or before the server has it – then the switch isn't shown).
   const [showOnline, setShowOnlineSwitch] = useState<boolean | null>(null);
+  // 🔗 "Show my socials to friends" (null while loading, or before the server has social links – then no switch).
+  const [showSocials, setShowSocialsSwitch] = useState<boolean | null>(null);
+  const socialsRequest = useRef(0);
   const onlineRequest = useRef(0);
   // "Let friends know when it's my birthday" (null while loading, or before the server has it – then the switch isn't
   // shown). Off unless you turn it on.
@@ -121,6 +125,9 @@ export default function Settings() {
 
   useEffect(() => {
     fetchShowOnline().then((on) => active.current && setShowOnlineSwitch(on));
+    socialsAvailable(userId)
+      .then((mine) => active.current && setShowSocialsSwitch(mine ? mine.shown : null))
+      .catch(() => {});
   }, [userId]);
 
   useEffect(() => {
@@ -165,6 +172,22 @@ export default function Settings() {
     } catch (error) {
       if (!active.current || request !== onlineRequest.current) return;
       setShowOnlineSwitch(before);
+      Alert.alert('Could not save', friendlyError(error));
+    }
+  }
+
+  // 🔗 Saved straight away. If you flick it twice quickly, only the last answer is shown.
+  async function changeShowSocials(on: boolean) {
+    const before = showSocials;
+    const request = ++socialsRequest.current;
+    setShowSocialsSwitch(on);
+    try {
+      await setSocialsShown(userId, on);
+      if (!active.current || request !== socialsRequest.current) return;
+      showToast(on ? '🔗 Your friends can see your other apps on your profile' : '🙈 Your other apps are hidden from everyone');
+    } catch (error) {
+      if (!active.current || request !== socialsRequest.current) return;
+      setShowSocialsSwitch(before);
       Alert.alert('Could not save', friendlyError(error));
     }
   }
@@ -462,6 +485,22 @@ export default function Settings() {
                   value={showOnline}
                   onValueChange={changeShowOnline}
                   trackColor={{ true: colors.green, false: colors.border }}
+                  thumbColor={colors.white}
+                />
+              }
+            />
+          ) : null}
+          {showSocials !== null ? (
+            <Row
+              icon="link"
+              color={colors.purple}
+              title="Show my socials to friends"
+              subtitle="Your Snapchat, Instagram and TikTok names (Edit profile) show on your profile for your friends only. Off hides them from everyone."
+              right={
+                <Switch
+                  value={showSocials}
+                  onValueChange={changeShowSocials}
+                  trackColor={{ true: colors.pink, false: colors.border }}
                   thumbColor={colors.white}
                 />
               }

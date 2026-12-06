@@ -12,6 +12,7 @@ import { PostGrid } from '@/components/PostGrid';
 import { PullUpButton } from '@/components/PullUp';
 import { ProfilePhotoZoom, zoomBuzz } from '@/components/ProfilePhotoZoom';
 import { BrandIconButton, RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
+import { SocialPills } from '@/components/SocialPills';
 import { SongCard } from '@/components/SongCard';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { useMe } from '@/lib/auth';
@@ -19,6 +20,7 @@ import { fetchRelation, type Relation } from '@/lib/friends';
 import { recordProfileView } from '@/lib/insights';
 import { fetchUserPosts } from '@/lib/posts';
 import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
+import { fetchSocials, socialPills, type ProfileSocials } from '@/lib/socials';
 import { profileSong } from '@/lib/songs';
 import { fetchStoryRing } from '@/lib/stories';
 import type { StoryBadge } from '@/lib/storyRings';
@@ -88,6 +90,24 @@ export default function ProfileScreen() {
     }, [load]),
   );
 
+  // 🔗 Their social links (Snapchat, Instagram, TikTok). The server only sends them to their friends – and to
+  // themselves – so for everyone else this stays empty. Loaded on its own, so it never holds the profile up.
+  const [socialsFor, setSocialsFor] = useState<{ id: string; socials: ProfileSocials | null } | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      let live = true;
+      fetchSocials(id)
+        .then((found) => {
+          if (live) setSocialsFor({ id, socials: found });
+        })
+        .catch((error) => console.warn('Could not load their social links', error));
+      return () => {
+        live = false;
+      };
+    }, [id]),
+  );
+
   async function refresh() {
     setRefreshing(true);
     await load();
@@ -96,6 +116,8 @@ export default function ProfileScreen() {
 
   const profile = data?.profile ?? null;
   const song = profileSong(profile);
+  // 🔗 Only for the person this screen is showing right now (never someone else's from a moment ago).
+  const socials = socialsFor?.id === id ? socialsFor.socials : null;
 
   function openMenu() {
     if (!profile) return;
@@ -179,6 +201,11 @@ export default function ProfileScreen() {
           {isFriend ? <Text style={[styles.badge, styles.friendBadge]}>👯 Friends</Text> : null}
         </View>
         {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+        {/* 🔗 Their other apps – only sent to their friends (and to themselves). */}
+        <SocialPills socials={socials} />
+        {isMe && socials && !socials.shown && socialPills(socials).length > 0 ? (
+          <Text style={styles.socialsHidden}>🙈 Hidden from your friends (Settings → Privacy &amp; safety)</Text>
+        ) : null}
         {song ? (
           <SongCard
             song={song}
@@ -333,6 +360,9 @@ const styles = StyleSheet.create({
     ...font.body,
     lineHeight: 22,
     marginTop: space.xs,
+  },
+  socialsHidden: {
+    ...font.small,
   },
   actions: {
     flexDirection: 'row',
