@@ -59,8 +59,7 @@ and the owner's standing preferences.
       answer in App Store Connect. Website regenerated, not uploaded.
     - Tests: `tests/database/profile-socials.test.mjs`, `tests/unit/socials.test.mjs`, `tests/frontend/socials.test.cjs`.
     - Published: the app side is on `testing` (`24f93dfd-415d-41df-8fd3-c63cfb8fdc31`, commit `30c8415`).
-      **The database file is NOT applied** – the Supabase tool asked the owner to approve it and timed out. Until
-      it is, the app shows no social links anywhere (by design).
+      The database file went live on 6 Dec (see "Database: all four LIVE" under C).
   - **B. Pin a bestie 💗 (done):**
     - Server: `20270123000000_besties.sql` – `public.besties (owner, friend, pinned_at)`: only your own rows are
       readable, no direct writes; `public.pin_bestie(friend, expected_user_id)` (accepted friend, not blocked, max
@@ -77,8 +76,7 @@ and the owner's standing preferences.
     - Decided: "always at the top" is limited to posts from the last 7 days, so a months-old post doesn't sit at
       the top of Home for ever. Told the owner.
     - Tests: `tests/database/besties.test.mjs`, `tests/unit/besties.test.mjs`, `tests/frontend/besties.test.cjs`.
-    - Saved in commit `a6a57a9`. **The database file is NOT applied yet** (needs the owner's approval in the
-      Supabase tool) – until it is, there is no bestie option anywhere in the app (by design).
+    - Saved in commit `a6a57a9`. The database file went live on 6 Dec (see "Database: all four LIVE" under C).
   - **C. Choose who sees a post 👀 (done):**
     - What was there before: `posts.audience` / `stories.audience` = `'everyone'` or `'close_friends'`, a "Close
       friends only" switch on Send to…, and ONE server question for every rule about who may see a post or story:
@@ -113,11 +111,13 @@ and the owner's standing preferences.
     - Published (A + B + C, app side): `testing` = update group `033c49ae-f448-42b6-94ca-de192944a8f0` (iOS
       `01a24a12-bbe7-7d28-8926-882aea5a2ef2`, commit `8c24e09`). `production` is unchanged (`5c4eab6a…`, commit
       `6b776d7`) – the owner has not said "send it" for the Plus star, social links, besties or the picker.
-    - **Database files still waiting for the owner's approval in the Supabase tool** (each is safe to apply
-      before the app update, in this order): `20270121000000_drop_reminders_no_gap.sql`,
-      `20270122000000_profile_socials.sql`, `20270123000000_besties.sql`,
-      `20270124000000_post_audience_people.sql`. After applying, check each with md5 of `prosrc` against a local
-      build. Until then the app hides social links, besties and "Specific people".
+    - **Database: all four LIVE (6 Dec)**, applied through the Supabase tool in this order:
+      `20270121000000_drop_reminders_no_gap.sql`, `20270122000000_profile_socials.sql`,
+      `20270123000000_besties.sql`, `20270124000000_post_audience_people.sql`. Checked after: md5 of `prosrc` of
+      all 14 functions matches a local build; RLS is on for `profile_socials`, `besties`, `audience_people`; only
+      `authenticated` may call the new public functions; both check constraints and both friendship triggers are
+      there; all 82 live posts and 35 stories still pass `in_audience`. So on TestFlight the three features work
+      now; the App Store app (which doesn't know them) is unchanged.
 
 - **THE PLUS STAR ⭐ NEXT TO NAMES EVERYWHERE (6 Dec, the owner).** Before, the "⭐ Plus" pill showed on the profile
   page and (smaller) in friends lists only.
@@ -183,15 +183,14 @@ and the owner's standing preferences.
     so its 7 days of alerts could run out. (It also refreshes the push address, which is the server's "last opened".)
   - Fix 3 (server): `20270121000000_drop_reminders_no_gap.sql` – the server counted "7 days away" in hours, the phone
     in calendar days, so the first day after the phone's alerts ran out could have none. Now the server takes over
-    on the 7th calendar day (the person's own clock). **NOT APPLIED LIVE YET**: the Supabase tool asked the owner to
-    approve it and timed out (5 Dec). Apply it when the owner says yes (the file is tested; it only replaces
-    `private.send_drop_reminders`).
+    on the 7th calendar day (the person's own clock). **LIVE since 6 Dec** (the first try on 5 Dec timed out
+    waiting for the owner's approval; it went through on 6 Dec, md5 checked).
   - Tests: `tests/unit/drop-alerts.test.mjs`, `tests/database/drop-reminders-no-gap.test.mjs`, and the app-start
     test in `tests/frontend/social-setup.test.cjs`.
   - Not done, asked the owner: they also said "it should be twice" – unclear whether they want a second reminder.
   - Published (5 Dec): the app fixes are on **`testing` only** – `f7bc877c-a886-440e-aa4f-ad44711c8759` (iOS
     `01a2481f-e5b5-7e10-8391-47a47200ec59`), commit `c91c6da`. **LIVE on `production` since 6 Dec** with the
-    sharper photos (`5c4eab6a`, see above). The server file is still NOT applied (see Fix 3).
+    sharper photos (`5c4eab6a`, see above). The server file is live too (see Fix 3).
 
 - **Tap Home to go back to the top (4 Dec, the owner: "when I scroll down the home feed and then click the home
   button, it should take me back to the top").** `app/(app)/index.tsx`: `selectTab` – the Home tab tapped while Home
