@@ -41,7 +41,7 @@ and the owner's standing preferences.
 
 - **HINTS ON PROFILE VIEWS + THE PLUS PILL IN CHATS (6 Dec, the owner: "I want the plus badge like how it is on the
   profile to be there on the messages. Instead of just a star. Also profile views aren't hinting") – done
-  (HINTS_PUBLISH_LINE).** This is item 3 of the interrupted 4-feature brief; items 1, 2 and 4 are still NOT started.
+  (migration LIVE and checked – 608 clues saved, functions hash the same as the files; app on `testing` only: update group `368282f0-8d41-471b-b3d9-b3563e837c3d`, iOS `01a24a4c-7207-78ca-b1d9-d7656c857e2d`, commit `23ed7a4`; NOT on `production`).** This is item 3 of the interrupted 4-feature brief; items 1, 2 and 4 are still NOT started.
   - Server: `20270126000000_profile_view_hints.sql` (no `\u` in it). Without Peekaboo+, `my_profile_views()` now
     also sends `hints`: one clue for each of the newest 20 viewers – `letter` ("L•••• viewed you"), `friend` ("A
     friend of Bentley's viewed you", first name of a friend you both have), `count` ("Someone viewed you 3 times
