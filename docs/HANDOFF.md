@@ -60,7 +60,8 @@ and the owner's standing preferences.
   - The owner's 4-feature brief (adults can't message under-18s they aren't friends with; "someone peeked" pushes;
     hints on profile views; songs on posts) was sent just before this and **interrupted by it – not started**. Ask
     whether they still want it.
-  - Where it is published: see the next lines when it is out.
+  - Published (6 Dec) on **`testing` only**: `28437860-0dd0-4192-81de-3bc10b3ccadc` (iOS
+    `01a249d9-9ccc-74fd-8574-038c11b612eb`), commit `0c86679`. **NOT on `production` yet** (waiting for "send it").
 
 - **PHOTO QUALITY: "the resolution's not coming out good" (6 Dec, the owner's dad).**
   - What was found: every photo was shrunk to **1080 px wide** (`resizePhoto(uri, 1080)`) and saved at **quality
