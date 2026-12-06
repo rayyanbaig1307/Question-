@@ -41,7 +41,7 @@ and the owner's standing preferences.
 
 - **SMALL BUTTONS ON A FRIEND'S PROFILE (6 Dec, the owner: "Add the send a message button here as well as pin as a
   bestie button here make them small and not super big… super simple and symmetrical") – on `testing` only
-  (BUTTONS_PUBLISH_LINE).** `components/FriendActions.tsx`: one row of equal small tiles – 💬 Message (opens the
+  (update group `e1e84409-c067-4fc3-aeb0-a070a4e7d222`, iOS `01a24a67-d02e-7103-894c-8d3c41bdadbf`, commit `2519da2`; NOT on `production`).** `components/FriendActions.tsx`: one row of equal small tiles – 💬 Message (opens the
   chat), 💗 Bestie (pin / unpin; filled heart + pink edge when pinned), 📍 Pull up, ✓ Friends (asks before
   unfriending). It replaces the two big buttons ("Friends ✓" and "📍 Pull up") for friends; a tile whose feature the
   server lacks is left out. Not a friend: still the big Add friend + Hit up. `PullUpButton` lost its `person` look
