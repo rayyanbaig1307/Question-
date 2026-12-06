@@ -39,6 +39,14 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **SMALL BUTTONS ON A FRIEND'S PROFILE (6 Dec, the owner: "Add the send a message button here as well as pin as a
+  bestie button here make them small and not super big… super simple and symmetrical") – on `testing` only
+  (BUTTONS_PUBLISH_LINE).** `components/FriendActions.tsx`: one row of equal small tiles – 💬 Message (opens the
+  chat), 💗 Bestie (pin / unpin; filled heart + pink edge when pinned), 📍 Pull up, ✓ Friends (asks before
+  unfriending). It replaces the two big buttons ("Friends ✓" and "📍 Pull up") for friends; a tile whose feature the
+  server lacks is left out. Not a friend: still the big Add friend + Hit up. `PullUpButton` lost its `person` look
+  (only the web map's row is left). The ••• menu still has "Pin as bestie" too. Tests:
+  `tests/frontend/friend-actions.test.cjs`, `besties.test.cjs`, `pull-up.test.cjs`.
 - **LIVE ON THE APP STORE APP (`production`) since 6 Dec, the owner: "looks good push to the live app" – update
   group `c50440f7-329e-41b4-92fb-ae55c25f5ab8` (iOS `01a24a5c-7ed0-714f-8821-1a2e0d6deeac`), published from commit
   `d33c694` (the one tried on `testing`).** `production` and `testing` now run the same code. Went out with it,

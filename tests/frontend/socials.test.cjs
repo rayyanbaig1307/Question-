@@ -65,12 +65,12 @@ function profileScreen({ id = 'bob', me = 'alice', sent = null, fails = false } 
   const asked = [];
   const screen = loadScreen('src/app/(app)/profile/[id].tsx', {
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]), useLocalSearchParams: () => ({ id }) },
+    '@/components/FriendActions': { FriendActions: host('FriendActions') },
     '@/components/FriendButton': { FriendButton: host('FriendButton') },
     '@/components/HitUpButton': { HitUpButton: host('HitUpButton') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions() {}, showToast() {} }) },
     '@/components/PlusBadge': { PlusBadge: host('PlusBadge') },
     '@/components/PostGrid': { PostGrid: (props) => React.createElement('PostGrid', props, props.header) },
-    '@/components/PullUp': { PullUpButton: host('PullUpButton') },
     '@/components/ScreenHeader': { ScreenHeader: host('ScreenHeader'), RoundIconButton: host('RoundIconButton'), BrandIconButton: host('BrandIconButton') },
     '@/components/SongCard': { SongCard: host('SongCard') },
     '@/components/StoryAvatar': { StoryAvatar: host('StoryAvatar') },

@@ -4,12 +4,12 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { FriendActions } from '@/components/FriendActions';
 import { FriendButton } from '@/components/FriendButton';
 import { HitUpButton } from '@/components/HitUpButton';
 import { useOverlays } from '@/components/Overlays';
 import { PlusBadge } from '@/components/PlusBadge';
 import { PostGrid } from '@/components/PostGrid';
-import { PullUpButton } from '@/components/PullUp';
 import { ProfilePhotoZoom, zoomBuzz } from '@/components/ProfilePhotoZoom';
 import { BrandIconButton, RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { SocialPills } from '@/components/SocialPills';
@@ -123,38 +123,38 @@ export default function ProfileScreen() {
   // 🔗 Only for the person this screen is showing right now (never someone else's from a moment ago).
   const socials = socialsFor?.id === id ? socialsFor.socials : null;
 
+  // 💗 Pin or unpin them as a bestie (friends only; private – they are never told). From the small "Bestie" button
+  // and from the ••• menu.
+  const isBestie = !!profile && besties.ids.includes(profile.id);
+  async function toggleBestie() {
+    if (!profile) return;
+    try {
+      if (isBestie) {
+        await unpinBestie(userId, profile.id);
+        showToast('Unpinned');
+      } else {
+        await pinBestie(userId, profile.id);
+        showToast('💗 Pinned – their newest post shows first on Home. Only you can see this.');
+      }
+    } catch (error) {
+      const words = friendlyError(error);
+      if (words.includes(TOO_MANY_BESTIES)) {
+        Alert.alert('3 besties is the most', 'Unpin one first, then pin someone new.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'My besties', onPress: () => router.push('/besties') },
+        ]);
+      } else {
+        Alert.alert('Could not update', words);
+      }
+    }
+  }
+
   function openMenu() {
     if (!profile) return;
-    // 💗 Pin as bestie (friends only; private – they are never told). Nothing until the server has besties.
-    const isBestie = besties.ids.includes(profile.id);
+    // Nothing about besties until the server has them.
     const bestieOption =
       besties.available && data?.relation.kind === 'friends'
-        ? [
-            {
-              label: isBestie ? '💔 Unpin bestie' : '💗 Pin as bestie',
-              onPress: async () => {
-                try {
-                  if (isBestie) {
-                    await unpinBestie(userId, profile.id);
-                    showToast('Unpinned');
-                  } else {
-                    await pinBestie(userId, profile.id);
-                    showToast('💗 Pinned – their newest post shows first on Home. Only you can see this.');
-                  }
-                } catch (error) {
-                  const words = friendlyError(error);
-                  if (words.includes(TOO_MANY_BESTIES)) {
-                    Alert.alert('3 besties is the most', 'Unpin one first, then pin someone new.', [
-                      { text: 'Not now', style: 'cancel' },
-                      { text: 'My besties', onPress: () => router.push('/besties') },
-                    ]);
-                  } else {
-                    Alert.alert('Could not update', words);
-                  }
-                }
-              },
-            },
-          ]
+        ? [{ label: isBestie ? '💔 Unpin bestie' : '💗 Pin as bestie', onPress: toggleBestie }]
         : [];
     showOptions({
       title: `@${profile.username}`,
@@ -275,11 +275,20 @@ export default function ProfileScreen() {
       ) : null}
       {isMe ? (
         <Button title="👀 Profile views" variant="secondary" small onPress={() => router.push('/profile-views')} />
+      ) : data.relation.kind === 'friends' ? (
+        // A friend: one tidy row of small buttons – Message, Bestie, Pull up, Friends.
+        <FriendActions
+          person={profile}
+          linkId={data.relation.linkId}
+          bestie={besties.available ? isBestie : undefined}
+          onBestie={toggleBestie}
+          onChanged={load}
+        />
       ) : (
+        // Not a friend (yet): add them, or hit up 👋.
         <View style={styles.personActions}>
           <FriendButton person={profile} relation={data.relation} onChanged={load} />
-          {/* Friends: invite them to pull up 📍 (hidden until the server has it). Everyone else: hit up 👋. */}
-          {isFriend ? <PullUpButton person={profile} /> : <HitUpButton person={profile} onConnected={load} />}
+          <HitUpButton person={profile} onConnected={load} />
         </View>
       )}
     </View>

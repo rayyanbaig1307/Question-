@@ -111,12 +111,12 @@ function profileScreen({ besties = [], available = true, relation = 'friends', p
   const calls = { pinned: [], unpinned: [], sheets: [], toasts: [], pushed: [] };
   const screen = loadScreen('src/app/(app)/profile/[id].tsx', {
     'expo-router': { router: { push: (to) => calls.pushed.push(to) }, useFocusEffect: (callback) => React.useEffect(callback, [callback]), useLocalSearchParams: () => ({ id: 'bob' }) },
+    '@/components/FriendActions': { FriendActions: host('FriendActions') },
     '@/components/FriendButton': { FriendButton: host('FriendButton') },
     '@/components/HitUpButton': { HitUpButton: host('HitUpButton') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: (sheet) => calls.sheets.push(sheet), showToast: (text) => calls.toasts.push(text) }) },
     '@/components/PlusBadge': { PlusBadge: host('PlusBadge') },
     '@/components/PostGrid': { PostGrid: (props) => React.createElement('PostGrid', props, props.header) },
-    '@/components/PullUp': { PullUpButton: host('PullUpButton') },
     '@/components/ScreenHeader': { ScreenHeader: host('ScreenHeader'), RoundIconButton: host('RoundIconButton'), BrandIconButton: host('BrandIconButton') },
     '@/components/SongCard': { SongCard: host('SongCard') },
     '@/components/StoryAvatar': { StoryAvatar: host('StoryAvatar') },
@@ -192,6 +192,54 @@ test('profile menu: no bestie option for someone who isn\'t your friend, or befo
       const menu = await menuOf(tree, setup.calls);
       assert.ok(!menu.some((option) => /bestie/i.test(option.label)), JSON.stringify(options));
       assert.ok(menu.some((option) => option.label === 'Report'), 'Report and Block are still there');
+    } finally { await unmount(tree); }
+  }
+});
+
+// The small "Bestie" button in the row on a friend's profile (the owner, 6 Dec 2026).
+test('a friend\'s profile: the row of small buttons gets the bestie state, and its button pins and unpins', async () => {
+  const setup = profileScreen();
+  const tree = await renderScreen(setup.screen);
+  try {
+    await flush();
+    const row = tree.root.findByType('FriendActions');
+    assert.equal(row.props.bestie, false);
+    assert.equal(row.props.person.id, 'bob');
+    assert.equal(tree.root.findAllByType('FriendButton').length, 0, 'no big buttons for a friend');
+    assert.equal(tree.root.findAllByType('HitUpButton').length, 0);
+    await act(() => row.props.onBestie());
+    assert.deepEqual(setup.calls.pinned, [[ME, 'bob']]);
+    assert.match(setup.calls.toasts.at(-1), /Only you can see this/);
+  } finally { await unmount(tree); }
+
+  const pinned = profileScreen({ besties: ['bob'] });
+  const again = await renderScreen(pinned.screen);
+  try {
+    await flush();
+    const row = again.root.findByType('FriendActions');
+    assert.equal(row.props.bestie, true);
+    await act(() => row.props.onBestie());
+    assert.deepEqual(pinned.calls.unpinned, [[ME, 'bob']]);
+  } finally { await unmount(again); }
+
+  // Before the server has besties: the row is told to leave the button out.
+  const old = profileScreen({ available: false });
+  const oldTree = await renderScreen(old.screen);
+  try {
+    await flush();
+    assert.equal(oldTree.root.findByType('FriendActions').props.bestie, undefined);
+  } finally { await unmount(oldTree); }
+});
+
+test('someone who isn\'t your friend keeps Add friend and Hit up, and gets no row of small buttons', async () => {
+  for (const relation of ['none', 'sent', 'received']) {
+    const setup = profileScreen({ relation });
+    const tree = await renderScreen(setup.screen);
+    try {
+      await flush();
+      assert.equal(tree.root.findAllByType('FriendActions').length, 0, relation);
+      assert.equal(tree.root.findAllByType('FriendButton').length, 1, relation);
+      assert.equal(tree.root.findAllByType('HitUpButton').length, 1, relation);
     } finally { await unmount(tree); }
   }
 });

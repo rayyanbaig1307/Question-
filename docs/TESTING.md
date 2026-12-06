@@ -2836,3 +2836,15 @@ Needs the database change `20270126000000_profile_view_hints.sql`. Two accounts:
    pin, it does nothing. Someone without Plus shows nothing.
 9. Light and Dark mode, big text and a small phone: a long name ends in "…" and the pill stays next to it.
 
+## Step 105 – Small buttons on a friend's profile (6 Dec)
+
+1. Open a friend's profile. Under their name there is one row of four small, equal buttons: **Message**, **Bestie**,
+   **Pull up**, **Friends** (no more big "Friends" and "Pull up" buttons).
+2. **Message** opens your chat with them.
+3. **Bestie** pins them (the heart fills in and the button gets a pink edge; a note says only you can see it). Tap
+   again to unpin. With 3 besties already it says "3 besties is the most".
+4. **Pull up** opens the invite with them already ticked.
+5. **Friends** shows "Unfriend" – nothing happens until you choose it.
+6. Open someone who is NOT your friend: still the big **Add friend** and **Hit up** buttons.
+7. Light and Dark mode, big text and a small phone: the four buttons stay side by side and the same size.
+

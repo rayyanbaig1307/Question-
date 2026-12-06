@@ -8,6 +8,7 @@ const bob = { id: 'bob', username: 'bob', display_name: 'Bob', avatar_path: 'bob
 function screen({ story = null } = {}) {
   return loadScreen('src/app/(app)/profile/[id].tsx', {
     'expo-router': { router: { push() {} }, useFocusEffect: callback => require('./harness.cjs').React.useEffect(callback, [callback]), useLocalSearchParams: () => ({ id: 'bob' }) },
+    '@/components/FriendActions': { FriendActions: host('FriendActions') },
     '@/components/FriendButton': { FriendButton: host('FriendButton') },
     '@/components/HitUpButton': { HitUpButton: host('HitUpButton') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions() {}, showToast() {} }) },

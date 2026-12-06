@@ -521,7 +521,6 @@ test('the real map row: nothing picked → "Pull up" opens the invite; picked �
   for (const element of [
     React.createElement(none.PullUpMapRow, { picked: [spot('bob')], onGo() {}, onProfile() {} }),
     React.createElement(none.PullUpButton),
-    React.createElement(none.PullUpButton, { person: person('bob') }),
   ]) {
     tree = await renderElement(element);
     assert.equal(tree.toJSON(), null);
@@ -529,16 +528,12 @@ test('the real map row: nothing picked → "Pull up" opens the invite; picked �
   }
 });
 
-test('the buttons: "📍 Pull up" on a friend\'s profile ticks them; the "Pull up" row (My friends, web map) opens the invite', async () => {
+test('the "Pull up" row (web map) opens the invite', async () => {
   const routes = [];
   const { exports } = realComponents(pullUpLib(), { routes });
-  let tree = await renderElement(React.createElement(exports.PullUpButton, { person: person('bob') }));
-  // Like "👋 Hit up" (the button it takes the place of) and the Chat menu's "📍 Pull up": an emoji, no icon.
-  const profileButton = button(tree, '📍 Pull up');
-  assert.equal(profileButton.props.icon, undefined);
-  await act(() => profileButton.props.onPress());
-  await unmount(tree);
-  // Without a person: the same kind of row as Down now and Plans board next to it, saying what Pull up is.
+  // (A friend's profile has its own small "Pull up" button – components/FriendActions.tsx, friend-actions.test.cjs.)
+  // The same kind of row as Down now and Plans board next to it, saying what Pull up is.
+  let tree;
   tree = await renderElement(React.createElement(exports.PullUpButton));
   assert.equal(tree.root.findAllByType('Button').length, 0);
   assert.deepEqual(tree.root.findAllByType('Text').map(textOf), ['📍', 'Pull up', 'Invite friends to hang out – a party, food, chilling']);
@@ -547,7 +542,7 @@ test('the buttons: "📍 Pull up" on a friend\'s profile ticks them; the "Pull u
   assert.equal(tree.root.findAllByType('Ionicons').map((icon) => icon.props.name).join(), 'chevron-forward');
   await act(() => row.props.onPress());
   await unmount(tree);
-  assert.deepEqual(plain(routes), [['push', { pathname: '/pull-up/new', params: { friends: 'bob' } }], ['push', '/pull-up/new']]);
+  assert.deepEqual(plain(routes), [['push', '/pull-up/new']]);
 });
 
 // ---------------------------------------------------------------------------
@@ -1802,26 +1797,18 @@ test('Settings: "Pull up invites 📍" only once the server has Pull up; every s
   } finally { await unmount(tree); }
 });
 
-test('the other ways in: a friend\'s profile uses the Pull up button (not the friends list any more); the Chat menu opens it too', () => {
+test('the other ways in: a friend\'s profile has a small Pull up button (not the friends list any more); the Chat menu opens it too', () => {
   const { readSource } = require('./harness.cjs');
-  // A friend's profile: "Pull up" instead of Hit up (strangers keep Hit up).
-  assert.match(readSource('src/app/(app)/profile/[id].tsx'), /\{isFriend \? <PullUpButton person=\{profile\} \/> : <HitUpButton person=\{profile\} onConnected=\{load\} \/>\}/);
+  // A friend's profile: the row of small buttons has "Pull up" (strangers get Add friend and Hit up instead).
+  const profile = readSource('src/app/(app)/profile/[id].tsx');
+  assert.match(profile, /data\.relation\.kind === 'friends' \? \(\s+\/\/[^\n]*\n\s+<FriendActions/);
+  assert.match(profile, /<HitUpButton person=\{profile\} onConnected=\{load\} \/>/);
+  assert.doesNotMatch(profile, /PullUpButton/);
+  assert.match(readSource('src/components/FriendActions.tsx'), /pullUps\.available \? \(\s+<Tile\s+icon="location"\s+word="Pull up"/);
   // My friends: no Pull up row (the owner, 28 Nov – the map and a friend's profile have it).
   assert.doesNotMatch(readSource('src/app/(app)/friends.tsx'), /PullUpButton/);
   assert.match(readSource('src/app/(app)/map.web.tsx'), /<PullUpButton \/>/);
   // The Chat friend menu, only once the server has it.
   const chat = readSource('src/components/home/ChatPage.tsx');
   assert.match(chat, /pullUps\.available\s*\?\s*\[\{ label: '📍 Pull up', onPress: \(\) => router\.push\(\{ pathname: '\/pull-up\/new', params: \{ friends: friend\.id \} \}\) \}\]/);
-});
-
-test('a friend\'s profile shows "Pull up" only for friends', async () => {
-  const source = require('./harness.cjs').readSource('src/app/(app)/profile/[id].tsx');
-  const line = source.split('\n').find((text) => text.includes('<PullUpButton'));
-  assert.ok(line.includes('isFriend ?'));
-  // The real button stays hidden without the server part (above), so strangers and old servers see Hit up only.
-  const routes = [];
-  const { exports } = realComponents(pullUpLib(), { routes });
-  const tree = await renderElement(React.createElement(exports.PullUpButton, { person: person('bob') }));
-  assert.equal(button(tree, '📍 Pull up').props.icon, undefined);
-  await unmount(tree);
 });

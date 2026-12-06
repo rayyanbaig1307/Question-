@@ -15,7 +15,8 @@ import { colors, font, radius, space } from '@/theme';
 
 // Pull up 📍: invite friends to a hangout (a short note, a place and a time), and they answer "I'm coming" or
 // "Can't make it". The pieces other screens use:
-// - PullUpButton: on a friend's profile ("📍 Pull up"), and on the web map (a "Pull up" row).
+// - PullUpButton: on the web map (a "Pull up" row). (A friend's profile has its own small "Pull up" button in
+//   components/FriendActions.tsx.)
 // - PullUpMapRow: the row in the friend map's bottom card (tap friends' bubbles to pick them, then "Pull up" – the
 //   main way to invite friends).
 // - PullUpCard: a pull up in the Inbox, with the two answer buttons (or, on your own, who answered what).
@@ -30,15 +31,10 @@ const personName = (person: Profile | null | undefined, fallback = 'A friend') =
 // Starts a pull up. With `person` (a friend's profile): a "📍 Pull up" button (like "👋 Hit up") with that friend
 // ticked. Without (the friends list and the web map): a "Pull up" row that says what it is, the same shape as the
 // Down now and Plans board rows next to it (pick friends on the next screen).
-export function PullUpButton({ person }: { person?: Profile }) {
+export function PullUpButton() {
   const { userId } = useMe();
   const pull = usePullUps(userId);
   if (!pull.available) return null;
-  if (person) {
-    return (
-      <Button title="📍 Pull up" onPress={() => router.push({ pathname: '/pull-up/new', params: { friends: person.id } })} />
-    );
-  }
   return (
     <Pressable
       style={styles.row}
