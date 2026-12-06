@@ -303,8 +303,8 @@ export default function Comments() {
                     <View style={styles.commentText}>
                       <Text style={styles.body}>
                         <Text style={styles.name}>{name} </Text>
-                        {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
-                        <PlusStar userId={item.user_id} name={name} size={13} inline />
+                        {/* The gold "⭐ Plus" badge, as on their profile (nothing for everyone else). */}
+                        <PlusStar userId={item.user_id} name={name} inline />
                         {item.body}
                       </Text>
                       <View style={styles.meta}>

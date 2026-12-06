@@ -134,7 +134,7 @@ export function FeedCard({
               <Text style={styles.name} numberOfLines={1}>
                 {name}
               </Text>
-              {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
+              {/* The gold "⭐ Plus" badge, as on their profile (nothing for everyone else). */}
               <PlusStar userId={author?.id} name={name} />
             </View>
             <View style={styles.meta}>

@@ -54,8 +54,11 @@ and the owner's standing preferences.
     migration. Plus members get the full list and no hints, as before. No school clue: schools aren't stored.
   - App: `lib/insights.ts` (`ViewHint`, `viewHintText`), `profile-views.tsx` (`HintRow`: 🙈 face, the clue, "2h
     ago"; "…and N more"; the button now says "Unlock with Plus to see who ⭐"; an older server → the blank rows).
-    `PlusStar` has a `badge` look (the gold "⭐ Plus" pill, `PlusPill` in `PlusBadge.tsx`) used in the chat's top
-    bar and the chat list; the feed, comments, lists and the map keep the small star.
+    **The gold "⭐ Plus" pill is now the ONLY Plus mark, everywhere a name shows** (the owner, later on 6 Dec: "It
+    should show it everywhere the plus pill"): `components/PlusStar.tsx` (the name is from when it was a star)
+    always draws `PlusPill` from `PlusBadge.tsx` – 'small' next to names (feed, post, chats, chat list, Who
+    peeked, friends lists, search), `tiny` on map pins and group-chat sender names, `inline` inside a comment's
+    line. There is no star icon for Plus any more; don't bring it back. PILL_PUBLISH_LINE.
   - Tests: `tests/database/profile-view-hints.test.mjs`, `tests/frontend/plus-unlocking.test.cjs`,
     `tests/frontend/plus-star.test.cjs`.
   - **The owner's own Peekaboo+ ran out on 4 Dec** (a TestFlight test purchase `peekaboo_plus_monthly` replaced

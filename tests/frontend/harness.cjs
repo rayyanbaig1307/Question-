@@ -611,7 +611,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/NotificationAsk': { NotificationAsk: () => null },
     // ⭐ The little gold star next to a Plus user's name (its own test is plus-star.test.cjs): nothing by default,
     // so every older screen looks the way it did.
-    '@/components/PlusStar': { PlusStar: () => null, PLUS_GOLD: '#FFB300' },
+    '@/components/PlusStar': { PlusStar: () => null },
     // 💗 Besties: by default this server has none (like the App Store app before the database change), so every
     // older screen looks the way it did. The "besties first" order is the real one; its own tests pass their own.
     '@/lib/besties': {

@@ -597,7 +597,7 @@ export default function ChatScreen() {
                     {name}
                   </Text>
                   {/* The gold "⭐ Plus" badge, as on their profile (nothing for everyone else). */}
-                  <PlusStar userId={friend.id} name={name} badge />
+                  <PlusStar userId={friend.id} name={name} />
                   {birthday ? (
                     <Text style={styles.headerCake} accessibilityLabel="Birthday today">
                       🎂

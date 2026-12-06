@@ -712,8 +712,8 @@ export default function FriendMap() {
                     <Text style={[styles.labelName, styles.labelNameText]} numberOfLines={1}>
                       {name}
                     </Text>
-                    {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
-                    <PlusStar userId={spot.user_id} name={name} size={11} plain />
+                    {/* The gold "⭐ Plus" badge, as on their profile (nothing for everyone else). */}
+                    <PlusStar userId={spot.user_id} name={name} tiny plain />
                   </View>
                   <Text style={styles.labelTime}>{spot.rough ? `rough area · ${timeAgo(spot.updated_at)}` : timeAgo(spot.updated_at)}</Text>
                   {until ? (

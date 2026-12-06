@@ -238,7 +238,7 @@ export default function PostViewer() {
                 <Text style={[styles.authorName, styles.authorNameText]} numberOfLines={1}>
                   {authorName}
                 </Text>
-                <PlusStar userId={author.id} name={authorName} onDark />
+                <PlusStar userId={author.id} name={authorName} />
               </View>
               <Text style={styles.authorMeta} numberOfLines={1}>
                 @{author.username} · {post ? timeAgo(post.created_at) : ''}

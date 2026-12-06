@@ -64,7 +64,7 @@ export default function Peekers() {
                     <Text style={[styles.name, styles.nameText]} numberOfLines={1}>
                       {name}
                     </Text>
-                    {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
+                    {/* The gold "⭐ Plus" badge, as on their profile (nothing for everyone else). */}
                     <PlusStar userId={item.viewer_id} name={name} />
                   </View>
                   <Text style={styles.when}>{timeAgo(item.revealed_at ?? item.seen_at)}</Text>

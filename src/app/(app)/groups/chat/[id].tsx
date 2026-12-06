@@ -1397,8 +1397,8 @@ export default function GroupChat() {
                                   accessibilityLabel={`${name}'s profile`}>
                                   <Text style={[styles.sender, ink]}>{name}</Text>
                                 </Pressable>
-                                {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
-                                <PlusStar userId={sender.id} name={name} size={12} onDark />
+                                {/* The gold "⭐ Plus" badge, as on their profile (nothing for everyone else). */}
+                                <PlusStar userId={sender.id} name={name} tiny />
                               </View>
                             ) : (
                               <Text style={[styles.sender, ink]}>{name}</Text>

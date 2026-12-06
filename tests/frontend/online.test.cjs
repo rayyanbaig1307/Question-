@@ -235,11 +235,11 @@ test('Chat list: at 320 wide or with big text the name gives way ("…"); the "3
     const styles = screen.getBinding('styles');
     const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
     const cara = chatRows(tree).find((row) => row.name === 'Cara');
-    // The name's line, left to right: the name, (⭐ the Plus star – nothing here, Cara has no Plus), 🎂, "● 3h", 📌,
+    // The name's line, left to right: the name, (the ⭐ Plus pill – nothing here, Cara has no Plus), 🎂, "● 3h", 📌,
     // the muted bell.
     const nameLine = cara.node.findAll((node) => node.type === 'View' && node.props.style === styles.nameRow)[0];
     const star = screen.modules['@/components/PlusStar'].PlusStar;
-    assert.equal(nameLine.children[1].type, star, 'the Plus star comes right after the name');
+    assert.equal(nameLine.children[1].type, star, 'the Plus pill comes right after the name');
     assert.equal(nameLine.children[1].props.userId, 'cara');
     const shown = nameLine.children.filter((child) => child.type !== star);
     const parts = shown.map((child) => (child.props.name ? `icon:${child.props.name}` : textOf(child)));

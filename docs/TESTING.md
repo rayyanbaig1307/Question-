@@ -2828,8 +2828,11 @@ Needs the database change `20270126000000_profile_view_hints.sql`. Two accounts:
 4. With more than 20 viewers the list ends with "…and N more".
 5. The button at the bottom says **Unlock with Plus to see who ⭐** and opens Peekaboo+.
 6. On an account WITH Peekaboo+: the full list with names and photos, as before, no clues.
-7. **Chats:** open a chat with someone who has Peekaboo+. Next to their name at the top is the gold **⭐ Plus**
-   pill (the same as on their profile) instead of the small star. The chat list shows it too. Tapping it opens the
-   small "has Peekaboo+" sheet. Someone without Plus shows nothing.
-8. Light and Dark mode, big text and a small phone: a long name ends in "…" and the pill stays next to it.
+7. **The Plus pill everywhere:** someone with Peekaboo+ has the gold **⭐ Plus** pill (the same as on their
+   profile) next to their name – no small star anywhere any more. Check: Home feed, an opened post, comments (the
+   pill sits in the line, before the words), the chat list, the top of a chat, sender names in a group chat (a
+   smaller pill), Who peeked, My friends, search, and the friend map's pins (a smaller pill).
+8. Tapping the pill on someone else's name opens the small "has Peekaboo+" sheet. On your own name, and on a map
+   pin, it does nothing. Someone without Plus shows nothing.
+9. Light and Dark mode, big text and a small phone: a long name ends in "…" and the pill stays next to it.
 
