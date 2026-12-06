@@ -1,3 +1,4 @@
+import { AudienceTag } from '@/components/AudienceTag';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -141,7 +142,8 @@ export function FeedCard({
               {post.drop_day && post.drop_late_seconds !== null ? <DropBadge lateSeconds={post.drop_late_seconds} /> : null}
               {/* 💗 One of your pinned besties (only you see this). */}
               {bestie ? <Text style={styles.bestieTag}>💗 Bestie</Text> : null}
-              {post.audience === 'close_friends' ? <Text style={styles.closeTag}>⭐ Close friends</Text> : null}
+              {/* ⭐ / 🔒 Not for all friends: close friends, or only the people the poster ticked. */}
+              <AudienceTag audience={post.audience} ownerId={post.user_id} style={styles.closeTag} />
             </View>
           </View>
         </Pressable>

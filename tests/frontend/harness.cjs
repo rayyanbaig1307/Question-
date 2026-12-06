@@ -207,6 +207,31 @@ function outboxStore() {
   return store;
 }
 
+// lib/audienceList.ts for real, with a server that isn't there (saving a list does nothing unless a test says so).
+function audienceListMock(supabase = { rpc: async () => ({ data: 0, error: null }) }) {
+  return loadPure('src/lib/audienceList.ts', { './errors': { serverFailure: error => new Error(error.message) }, './supabase': { supabase } });
+}
+
+// lib/audience.ts: the real words and planning; the server and the phone's memory are stand-ins a test can replace.
+function audienceMock(overrides = {}) {
+  const real = loadPure('src/lib/audience.ts', {
+    '@react-native-async-storage/async-storage': { __esModule: true, default: { getItem: async () => null, setItem: async () => {} } },
+    'expo-crypto': { randomUUID: () => '11111111-2222-4333-8444-555555555555' },
+    react: React,
+    './audienceList': audienceListMock(),
+    './supabase': { supabase: {} },
+  });
+  return {
+    ...real,
+    audiencePeopleAvailable: async () => false,
+    loadLastAudience: async () => ({ kind: 'everyone' }),
+    rememberAudience: () => {},
+    noteMyAudience: () => {},
+    useAudienceInfo: () => null,
+    ...overrides,
+  };
+}
+
 function host(name) {
   return function Host(props) {
     if (name === 'Modal' && !props.visible) return null;
@@ -597,6 +622,16 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       }),
       useBesties: () => ({ ids: [], available: false }), refreshBesties: async () => {}, pinBestie: async () => {}, unpinBestie: async () => {},
     },
+    // 👀 "Who sees this?" (All friends / Close friends / Specific people): by default this server can't share with
+    // specific people yet (like the App Store app before the database change), nothing is remembered, and the label
+    // on a post is the old "⭐ Close friends" one – so every older screen looks the way it did. The words and the
+    // planning are the real ones. Its own tests (audience.test.cjs) pass their own.
+    '@/lib/audience': audienceMock(),
+    './audienceList': audienceListMock(),
+    '@/components/AudiencePicker': { AudiencePicker: host('AudiencePicker') },
+    '@/components/AudienceTag': {
+      AudienceTag: ({ audience, style }) => (audience === 'close_friends' ? React.createElement('Text', { style }, '⭐ Close friends') : null),
+    },
     // 🔗 Social links (Snapchat, Instagram, TikTok): by default this server has none (like the App Store app before the
     // database change), so every older screen looks the way it did. The cleaning and checking are the real ones.
     '@/lib/socials': {
@@ -701,5 +736,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn };
+module.exports = { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

@@ -4,6 +4,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import { prepareAudience } from './audienceList';
 import { runBeforeLogOut } from './auth';
 import { claimChatDare, findMessages, insertMessage, insertSnaps, setSnapSaved } from './chat';
 import { todayDareDay } from './dares';
@@ -83,12 +84,14 @@ export type What =
   | { kind: 'groupGuess'; groupId: string }
   // 📊 A poll in a group chat (lib/groupPolls.ts): the server makes the message, with the id from the phone.
   | { kind: 'groupPoll'; groupId: string; question: string; options: string[] }
-  | { kind: 'story'; audience: Audience }
+  // `people`: the friends ticked for a "Specific people" story or post (its audience is then `list:<id>`).
+  | { kind: 'story'; audience: Audience; people?: string[] }
   // `dropDay` / `dareDay`: the day a drop or dare post was made for (set when it's queued; see dayIsOver).
   | {
       kind: 'post';
       caption: string;
       audience: Audience;
+      people?: string[];
       dare?: boolean;
       drop?: boolean;
       rewind?: boolean;
@@ -162,6 +165,8 @@ export type SharePlan = {
   guess: boolean;
   caption: string;
   audience: Audience;
+  // The friends ticked for "Specific people" (the audience is then `list:<id>`; lib/audience.ts).
+  audiencePeople?: string[];
   post: null | { dare: boolean; drop: boolean; rewind: boolean; forfeit?: string };
 };
 
@@ -393,8 +398,10 @@ export function queueShare(
   const group = randomUUID();
   const made: Job[] = [];
   let postJob: Job | null = null;
+  // Who it is for: the audience, plus the ticked friends when it is for specific people.
+  const who = { audience: plan.audience, ...(plan.audiencePeople?.length ? { people: plan.audiencePeople } : {}) };
   if (plan.post) {
-    postJob = makeJob(owner, 'me', { kind: 'post', caption: plan.caption, audience: plan.audience, ...plan.post }, { prepared, group });
+    postJob = makeJob(owner, 'me', { kind: 'post', caption: plan.caption, ...who, ...plan.post }, { prepared, group });
     made.push(postJob);
   }
   const after = postJob?.key;
@@ -403,9 +410,9 @@ export function queueShare(
     const scope: Scope = plan.friendIds.length === 1 ? `friend:${plan.friendIds[0]}` : 'me';
     made.push(makeJob(owner, scope, { kind: 'peek', friendIds: plan.friendIds, ...(plan.names ? { names: plan.names } : {}) }, { prepared, group, after }));
   }
-  if (plan.story) made.push(makeJob(owner, 'me', { kind: 'story', audience: plan.audience }, { prepared, group, after }));
+  if (plan.story) made.push(makeJob(owner, 'me', { kind: 'story', ...who }, { prepared, group, after }));
   if (plan.profile && !plan.post) {
-    made.push(makeJob(owner, 'me', { kind: 'post', caption: plan.caption, audience: plan.audience }, { prepared, group, after }));
+    made.push(makeJob(owner, 'me', { kind: 'post', caption: plan.caption, ...who }, { prepared, group, after }));
   }
   groupSizes.set(group, made.length);
   for (const job of made) jobs.set(job.key, job);
@@ -952,8 +959,11 @@ async function insertRows(job: Job, ids: string[]): Promise<unknown[]> {
     case 'guess':
       return [await insertMystery(owner, { id, fields: plainFields(fields), caption: what.caption })];
     case 'story':
+      // For specific people: their list is saved first (the same list every time this send is tried).
+      await prepareAudience(owner, what.audience, what.people);
       return [await insertStory(owner, { id, fields: plainFields(fields), audience: what.audience })];
     case 'post':
+      await prepareAudience(owner, what.audience, what.people);
       return [
         await insertPost(owner, {
           id,

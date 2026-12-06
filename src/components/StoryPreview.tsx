@@ -11,12 +11,14 @@ import { colors, radius, space } from '@/theme';
 
 // Before something goes on your story: full screen, just like your friends will see it.
 // "Edit" goes back to the editor (your text and stickers are still there); "Share to story" posts it.
-export function StoryPreview({ visible, uri, isVideo, overlayUri, audience, avatarPath, name, busy, onEdit, onShare, onClose }: {
+export function StoryPreview({ visible, uri, isVideo, overlayUri, audience, peopleTag, avatarPath, name, busy, onEdit, onShare, onClose }: {
   visible: boolean;
   uri: string;
   isVideo: boolean;
   overlayUri?: string | null;
   audience: Audience;
+  // "🔒 Only Sam" – shown when the story is for specific people (the friends ticked on "Send to…").
+  peopleTag?: string | null;
   avatarPath?: string | null;
   name: string;
   busy: boolean;
@@ -41,6 +43,11 @@ export function StoryPreview({ visible, uri, isVideo, overlayUri, audience, avat
             <Text style={styles.title}>My Story</Text>
             <Text style={styles.now}>now</Text>
             {audience === 'close_friends' ? <Text style={styles.closeTag}>⭐ Close friends</Text> : null}
+            {peopleTag ? (
+              <Text style={[styles.closeTag, styles.peopleTag]} numberOfLines={1}>
+                {peopleTag}
+              </Text>
+            ) : null}
             <View style={styles.spacer} />
             <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close preview">
               <Ionicons name="close" size={28} color={colors.white} />
@@ -116,6 +123,11 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.pill,
     backgroundColor: colors.green,
+  },
+  peopleTag: {
+    flexShrink: 1,
+    color: colors.black,
+    backgroundColor: colors.white,
   },
   spacer: {
     flex: 1,

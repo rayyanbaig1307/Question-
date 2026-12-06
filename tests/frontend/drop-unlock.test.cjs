@@ -454,6 +454,7 @@ function loadPosts(state, drop) {
   };
   return loadScreen('src/lib/posts.ts', {
     'expo-crypto': { randomUUID: () => 'qa-id' },
+    './audienceList': { prepareAudience: async () => {} },
     './dares': { todayDareDay: () => '2026-11-23' },
     './drop': drop,
     './errors': { serverFailure: () => null },

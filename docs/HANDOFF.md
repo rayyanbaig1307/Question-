@@ -77,6 +77,39 @@ and the owner's standing preferences.
     - Decided: "always at the top" is limited to posts from the last 7 days, so a months-old post doesn't sit at
       the top of Home for ever. Told the owner.
     - Tests: `tests/database/besties.test.mjs`, `tests/unit/besties.test.mjs`, `tests/frontend/besties.test.cjs`.
+    - Saved in commit `a6a57a9`. **The database file is NOT applied yet** (needs the owner's approval in the
+      Supabase tool) – until it is, there is no bestie option anywhere in the app (by design).
+  - **C. Choose who sees a post 👀 (done):**
+    - What was there before: `posts.audience` / `stories.audience` = `'everyone'` or `'close_friends'`, a "Close
+      friends only" switch on Send to…, and ONE server question for every rule about who may see a post or story:
+      `private.in_audience(poster, audience)` (the posts/stories policies, `can_see_post`, `can_read_media` for the
+      files and the blurry preview, likes, comments, comment likes, activity, dare votes, reports).
+    - Server: `20270124000000_post_audience_people.sql`. "Specific people" is `audience = 'list:<id>'`;
+      `public.audience_people (list_id, owner, member)` holds who is on the list (only the poster can read it; no
+      direct writes). `private.in_audience` learned about lists (on the list AND still friends), so every rule above
+      follows with no other change. `public.save_audience_list(list, people, expected_user_id)` (friends only, not
+      blocked, 1–50, the phone picks the id so a retried send makes the same list; tidies your unused old lists),
+      `public.audience_info(lists)` (how many – and for the poster, who – for the label), a trigger that takes
+      people off lists when a friendship ends. Also: `public.mark_drop_seen` ("Who peeked") now asks
+      `can_see_post` (before: `can_see_posts`, which ignored the audience) and `public.get_profile_stats` only
+      counts posts shared with you. The posts/stories check constraints allow `list:<uuid>`.
+      Emergency off: `revoke execute on function public.save_audience_list(uuid, uuid[], uuid) from authenticated;`
+      (the app then hides "Specific people"; posts already shared stay limited).
+    - Not changed on purpose: a limited post still counts as posting (drop, dare, streaks, Group Peek never look
+      at the audience). There is no "X posted" push in the app, so no notification leaks a limited post; the
+      "Forfeit paid – go and look" push still goes to the person who set the forfeit even if the post isn't for
+      them (it opens to nothing) – left as it is, told the owner.
+    - App: `lib/audience.ts` (choices, words, remembering the last choice under `peekaboo-audience:<you>`, the
+      label info store – all lists on screen are asked about in one call) and `lib/audienceList.ts` (the tiny
+      server part that `lib/posts.ts` and `lib/outbox.ts` use: the list is saved just before the post or story,
+      every time the send is tried). `components/AudiencePicker.tsx` (the "Who sees this?" row + sheet) replaces
+      the switch on `share.tsx` and the chips on `post-compose.tsx`. `components/AudienceTag.tsx` is the label on
+      `FeedCard` and the story viewer: "⭐ Close friends", "🔒 Just you", "🔒 Only some friends", and for the poster
+      "🔒 Only Sam" / "🔒 Only 3 people". `Audience` in `lib/types.ts` now also allows `list:${string}`.
+    - Before the database has it: "Specific people" isn't offered (`audiencePeopleAvailable()`), a remembered
+      "Specific people" becomes All friends, and the other two answers work as always.
+    - Tests: `tests/database/post-audience-people.test.mjs` (11), `tests/unit/audience.test.mjs` (18),
+      `tests/frontend/audience.test.cjs` (15).
     - Where it is published: see the next lines when it is out.
 
 - **THE PLUS STAR ⭐ NEXT TO NAMES EVERYWHERE (6 Dec, the owner).** Before, the "⭐ Plus" pill showed on the profile

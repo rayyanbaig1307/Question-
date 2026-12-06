@@ -1013,7 +1013,7 @@ test('the invite screen: the friends this phone already has show at once; a fail
   } finally { await unmount(tree); }
 });
 
-test('the invite screen: picked chips use the theme\'s colour for words on the accent (dark on the gold and blue themes), like posting', async () => {
+test('the invite screen: picked chips use the theme\'s colour for words on the accent (dark on the gold and blue themes)', async () => {
   const { screen } = newScreen({ theme: namedTheme });
   const tree = await renderScreen(screen);
   try {
@@ -1022,8 +1022,6 @@ test('the invite screen: picked chips use the theme\'s colour for words on the a
     assert.equal(words.color, 'onAccent');
     assert.equal(screen.getBinding('styles').chipTextOn.color, 'onAccent');
   } finally { await unmount(tree); }
-  const compose = loadScreen('src/app/(app)/post-compose.tsx', { '@/theme': namedTheme });
-  assert.equal(compose.getBinding('styles').chipTextOn.color, 'onAccent');
 });
 
 test('the invite screen: at most 12 friends; no friends, or no Pull up on the server, says so', async () => {

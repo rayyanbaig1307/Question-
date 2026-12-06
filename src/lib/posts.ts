@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 
+import { prepareAudience } from './audienceList';
 import { todayDareDay } from './dares';
 import { forgetMyDrop, timeZoneOffsetMinutes } from './drop';
 import { serverFailure } from './errors';
@@ -116,7 +117,14 @@ export async function updatePostCaption(postId: string, caption: string): Promis
 
 // Put one of your stories on your profile grid for good: its photo/video is copied, so the post stays
 // after the story disappears.
-export async function postFromStory(userId: string, story: Story, caption: string, audience: Audience): Promise<Post> {
+// `people`: the friends ticked when the post is for specific people (its audience is then `list:<id>`).
+export async function postFromStory(
+  userId: string,
+  story: Story,
+  caption: string,
+  audience: Audience,
+  people?: string[],
+): Promise<Post> {
   const copied: string[] = [];
   const copy = async (path: string | null) => {
     if (!path) return null;
@@ -134,6 +142,7 @@ export async function postFromStory(userId: string, story: Story, caption: strin
       poster_path: await copy(story.poster_path),
       overlay_path: await copy(story.overlay_path),
     };
+    await prepareAudience(userId, audience, people);
     const { data, error } = await supabase
       .from('posts')
       .insert({ user_id: userId, ...fields, caption: caption.trim(), audience })

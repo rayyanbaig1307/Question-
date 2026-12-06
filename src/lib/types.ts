@@ -24,8 +24,9 @@ export type HitUpsFrom = 'everyone' | 'friends_of_friends' | 'nobody';
 
 // Photos and videos are stored the same way. A video also has a still picture from it (poster) and, if you
 // added text or stickers, a see-through picture with them (overlay) that's shown on top while it plays.
-// Who a story or post is for: everyone who can normally see it, or only your close friends.
-export type Audience = 'everyone' | 'close_friends';
+// Who a story or post is for: everyone who can normally see it, only your close friends, or only the friends
+// you ticked for this one (`list:<id>` – the server keeps who is on the list; see lib/audience.ts).
+export type Audience = 'everyone' | 'close_friends' | `list:${string}`;
 
 export type MediaFields = {
   media_path: string;

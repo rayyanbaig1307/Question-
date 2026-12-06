@@ -2775,3 +2775,25 @@ Three accounts: A (adds links), B (A's friend), C (not A's friend).
 5. Private: on the bestie's phone nothing changes and no notification arrives. Nobody else can see your besties.
 6. Someone who isn't your friend has no "Pin as bestie" in their menu. Unfriend or block a bestie → the pin is gone.
 
+## Step 102 – Choose who sees a post 👀 (6 Dec)
+
+Needs the database change `20270124000000_post_audience_people.sql`. Before it, only "All friends" and "Close
+friends" show in the picker.
+
+Three accounts are best: A (posts), B and C (both friends of A).
+
+1. On A: take a photo → **Send to…** → tick **My Profile** → the row **👀 Who sees this?** says "All friends".
+2. Tap it → **Specific people** → tick **B** → **Done**. The row turns pink and says "🔒 B". Send.
+3. On A: the post on Home has a white label **🔒 Only B**.
+4. On B: the post is there with **🔒 Just you**. B can like and comment.
+5. On C: the post is nowhere – not on Home, not on A's profile (A's post count is one lower for C), and a link to
+   it opens nothing.
+6. On A: take another photo → Send to… → the picker already says "🔒 B" (it remembers). Change it to
+   **Close friends** → send → the post says **⭐ Close friends** for A and for the people on A's list.
+7. Tick two people instead: they each see **🔒 Only some friends**; A sees "🔒 Only B and C".
+8. A story sent the same way follows the same rule (only the ticked friends get the ring).
+9. A drop or a dare posted for one person still counts as today's drop / dare for A.
+10. Unfriend B on A → the "Just you" post is gone for B.
+11. Light and Dark mode, big text and a small phone: the row and the sheet stay readable; the screen reader says
+    "Who sees this? …" on the row and reads each answer as a radio button.
+

@@ -153,7 +153,7 @@ test('close-friends choice also protects a dare, drop, or forfeit posted with a 
     const tree = await renderScreen(screen);
     try {
       await act(() => option(tree, 'My Story').props.onPress());
-      await act(() => tree.root.findByType('Switch').props.onValueChange(true));
+      await act(() => tree.root.findByType('AudiencePicker').props.onChange({ kind: 'close_friends' }));
       await act(() => button(tree, /^Send to/).props.onPress());
       await act(() => tree.root.findByType('StoryPreview').props.onShare());
       await act(() => screen.calls.timers.shift()());

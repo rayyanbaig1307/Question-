@@ -2,9 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AudiencePicker } from '@/components/AudiencePicker';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { DareRulesSheet } from '@/components/DareRulesSheet';
@@ -15,6 +16,17 @@ import { StoryPreview } from '@/components/StoryPreview';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { TextField } from '@/components/TextField';
 import { useNoRestartWhileOpen } from '@/lib/appUpdates';
+import {
+  ALL_FRIENDS,
+  audiencePeopleAvailable,
+  choiceLabel,
+  loadLastAudience,
+  noteMyAudience,
+  planAudience,
+  rememberAudience,
+  usableChoice,
+  type AudienceChoice,
+} from '@/lib/audience';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { cachedFriends, fetchFriends, filterPeople } from '@/lib/friends';
@@ -25,7 +37,7 @@ import { useDareRulesAccepted } from '@/lib/legal';
 import { dropSendingKey, queueShare, useDropSending, type SharePlan } from '@/lib/outbox';
 import { fetchPlusAllowances, type PlusAllowances } from '@/lib/plusExtras';
 import { discardUpload, markUsed, prepareUpload, type Prepared, type UploadFolder } from '@/lib/preupload';
-import type { Audience, Profile } from '@/lib/types';
+import type { Profile } from '@/lib/types';
 import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
 // "Send to…": choose where your photo goes – your story, your profile, and/or friends as a peek.
@@ -76,8 +88,13 @@ export default function Share() {
   const [toForfeit, setToForfeit] = useState(fromForfeit);
   // Guess Who goes nowhere else (otherwise the same photo on your story would give you away).
   const [toGuess, setToGuess] = useState(fromGuess);
-  // Your story and profile post: for everyone, or just your close friends.
-  const [audience, setAudience] = useState<Audience>('everyone');
+  // 👀 "Who sees this?" – your story and post: all friends, close friends, or only the friends you tick.
+  // It starts on what you picked last time (lib/audience.ts).
+  const [choice, setChoice] = useState<AudienceChoice>(ALL_FRIENDS);
+  // This server can share with specific people (false until it says so; then that answer isn't offered).
+  const [peopleAvailable, setPeopleAvailable] = useState(false);
+  // You changed it on this screen: what was remembered doesn't overwrite it any more.
+  const audienceTouched = useRef(false);
   const [toProfile, setToProfile] = useState(false);
   const [toDare, setToDare] = useState(fromDare);
   // Your drop from a moment ago is still on its way: this photo doesn't start as a second drop (there's only one
@@ -108,6 +125,24 @@ export default function Share() {
       .then(setFriends)
       .catch(() => setFriends((current) => current ?? []));
   }, [userId]);
+
+  // Your last "Who sees this?" choice, made safe for now (see usableChoice).
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadLastAudience(userId), audiencePeopleAvailable()]).then(([last, available]) => {
+      if (cancelled) return;
+      setPeopleAvailable(available);
+      if (!audienceTouched.current) setChoice(usableChoice(last, cachedFriends(userId)?.map((friend) => friend.id) ?? null, available));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+  // What is really used: ticked people who aren't your friends any more come off once your friends are known.
+  const audienceChoice = useMemo(
+    () => (choice.kind === 'people' && friends ? usableChoice(choice, friends.map((friend) => friend.id), true) : choice),
+    [choice, friends],
+  );
 
   // 📤 The early upload: starts now, while you pick where it goes. Into the folder it most likely needs (a drop,
   // dare or forfeit → posts, with the drop's blurry preview; Guess Who → its own folder; a peek → snaps; else your
@@ -244,6 +279,13 @@ export default function Share() {
     if (!upload) return;
     sent.current = true;
     const names = Object.fromEntries(picked.map((id) => [id, friendName(id)]));
+    // Who sees the story / post. Only when one is being made (a peek to friends has no audience).
+    const audienceUsed = (toStory && !toGuess) || postToProfile || toDare || toDrop || toForfeit;
+    const who = planAudience(audienceUsed ? audienceChoice : ALL_FRIENDS);
+    if (audienceUsed) {
+      rememberAudience(userId, audienceChoice);
+      noteMyAudience(who.audience, who.people);
+    }
     const plan: SharePlan = {
       friendIds: toGuess ? [] : picked,
       names,
@@ -251,7 +293,8 @@ export default function Share() {
       profile: postToProfile,
       guess: toGuess,
       caption,
-      audience,
+      audience: who.audience,
+      ...(who.people ? { audiencePeople: who.people } : {}),
       post:
         toDare || toDrop || toForfeit
           ? { dare: toDare, drop: toDrop, rewind: toDrop && rewind, ...(toForfeit && forfeit ? { forfeit } : {}) }
@@ -379,20 +422,17 @@ export default function Share() {
             />
           )}
           {toStory || postToProfile || toDare || toDrop || toForfeit ? (
-            <View style={styles.closeRow}>
-              <View style={styles.optionText}>
-                <Text style={styles.optionTitle}>⭐ Close friends only</Text>
-                <Text style={styles.optionSubtitle}>
-                  {audience === 'close_friends' ? 'Only your close friends will see it' : 'Off – uses your account’s privacy setting'}
-                </Text>
-              </View>
-              <Switch
-                value={audience === 'close_friends'}
-                onValueChange={(on) => setAudience(on ? 'close_friends' : 'everyone')}
-                trackColor={{ true: colors.green, false: colors.border }}
-                thumbColor={colors.white}
-              />
-            </View>
+            <AudiencePicker
+              me={userId}
+              value={audienceChoice}
+              onChange={(next) => {
+                audienceTouched.current = true;
+                setChoice(next);
+              }}
+              friends={friends}
+              peopleAvailable={peopleAvailable}
+              publicAccount={profile?.is_private === false}
+            />
           ) : null}
           {postToProfile || toDare || toDrop || toGuess || toForfeit ? (
             <TextField
@@ -508,7 +548,8 @@ export default function Share() {
         uri={uri}
         isVideo={isVideo}
         overlayUri={overlay}
-        audience={audience}
+        audience={audienceChoice.kind === 'close_friends' ? 'close_friends' : 'everyone'}
+        peopleTag={audienceChoice.kind === 'people' ? choiceLabel(audienceChoice, (id) => friendName(id) || null) : null}
         avatarPath={profile?.avatar_path}
         name={profile?.display_name || profile?.username || 'You'}
         busy={false}
@@ -675,15 +716,6 @@ const styles = StyleSheet.create({
     ...font.small,
     marginTop: -space.sm,
     marginLeft: space.xs,
-  },
-  closeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
   },
   friendName: {
     flex: 1,

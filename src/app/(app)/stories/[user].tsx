@@ -18,6 +18,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 
 import { VideoClip } from '@/components/VideoClipSafe';
+import { AudienceTag } from '@/components/AudienceTag';
 import { Avatar } from '@/components/Avatar';
 import { Bouncy } from '@/components/Bouncy';
 import { ReactionBurst } from '@/components/FloatingEmoji';
@@ -335,7 +336,7 @@ export default function StoryViewer() {
               {isMine ? 'My Story' : name}
             </Text>
             <Text style={styles.time}>{timeAgo(story.created_at)}</Text>
-            {story.audience === 'close_friends' ? <Text style={styles.closeTag}>⭐ Close friends</Text> : null}
+            <AudienceTag audience={story.audience} ownerId={story.user_id} style={styles.closeTag} />
           </Pressable>
           <IconButton icon="ellipsis-horizontal" label="More" size={38} onPress={openMenu} />
           <IconButton icon="close" label="Close" size={38} onPress={() => router.back()} />
