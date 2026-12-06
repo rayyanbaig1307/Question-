@@ -55,7 +55,11 @@ and the owner's standing preferences.
     store limit raised (a 60-second Plus video would be ~38 MB) and about doubles video data. Waiting for their yes.
   - Test: `tests/unit/photo-quality.test.mjs`. Published (6 Dec) on **`testing` only**:
     `8cba9e8a-b53a-4da5-8a16-21b265f73766` (iOS `01a24949-95cc-7e76-b5d4-5557e1fcd894`), commit `9bb5636` – this
-    update also carries the drop alert fix below. **NOT on `production` yet** (waiting for the owner's "send it").
+    update also carries the drop alert fix below. **Also LIVE on `production`** (6 Dec, the owner: "notification
+    fix plus sharper photos" – they first asked for the notification fix only, to save money, then chose both):
+    `5c4eab6a-a740-4cf8-a84a-d896ed285f85` (iOS `01a249a9-3a7c-7716-b012-f15bd5d8e95a`), commit `6b776d7`. The owner
+    watches cost: storage was ~0.2 GB on 6 Dec (344 photos averaging 291 KB, 21 videos). After a few new photos are
+    posted, check the real new file size (`storage.objects`, bucket `media`) and tell them.
 
 - **DROP ALERTS: "some days I'm not getting any notifications" (5 Dec, the owner).**
   - How the daily "You have 2 minutes to show what you're doing" alert works: the PHONE sets it itself, 7 days ahead
@@ -82,8 +86,8 @@ and the owner's standing preferences.
     test in `tests/frontend/social-setup.test.cjs`.
   - Not done, asked the owner: they also said "it should be twice" – unclear whether they want a second reminder.
   - Published (5 Dec): the app fixes are on **`testing` only** – `f7bc877c-a886-440e-aa4f-ad44711c8759` (iOS
-    `01a2481f-e5b5-7e10-8391-47a47200ec59`), commit `c91c6da`. **NOT on `production` yet** (waiting for the owner's
-    "send it"), and the server file is not applied (see Fix 3).
+    `01a2481f-e5b5-7e10-8391-47a47200ec59`), commit `c91c6da`. **LIVE on `production` since 6 Dec** with the
+    sharper photos (`5c4eab6a`, see above). The server file is still NOT applied (see Fix 3).
 
 - **Tap Home to go back to the top (4 Dec, the owner: "when I scroll down the home feed and then click the home
   button, it should take me back to the top").** `app/(app)/index.tsx`: `selectTab` – the Home tab tapped while Home
