@@ -2764,3 +2764,14 @@ Three accounts: A (adds links), B (A's friend), C (not A's friend).
 7. A empties the boxes and saves → the pills are gone for everyone.
 8. Under 18: if A is under 18, an adult only sees A's pills when A accepted that adult's friend request.
 
+## Step 101 – Pin a bestie 💗 (6 Dec)
+
+1. Open a friend's profile → **•••** → **💗 Pin as bestie** → "Pinned – their newest post shows first on Home. Only
+   you can see this." The same menu now says **💔 Unpin bestie**.
+2. Home: that friend's newest post (if it is from the last 7 days) is the first card, with a pink **💗 Bestie** tag
+   next to the time. Pin a second friend: their newest post comes second (the order you pinned them).
+3. Pin 3, then try a fourth → "3 besties is the most – unpin one first", with **My besties**.
+4. Settings → **Besties** shows "3 of 3 pinned" and your friends with hearts; tap a heart to unpin or pin.
+5. Private: on the bestie's phone nothing changes and no notification arrives. Nobody else can see your besties.
+6. Someone who isn't your friend has no "Pin as bestie" in their menu. Unfriend or block a bestie → the pin is gone.
+

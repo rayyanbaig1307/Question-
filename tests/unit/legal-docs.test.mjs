@@ -687,6 +687,11 @@ describe('legal documents', () => {
     expect(effectiveDate(privacy)).toBe('2026-12-06');
   });
 
+  it('Besties 💗: the Privacy Policy says the pins are private', () => {
+    expect(privacy).toContain('the friends you pinned as besties (only you can see them, and they are never told)');
+    expect(file('website/privacy.html')).toContain('pinned as besties');
+  });
+
   it('Social links 🔗: the documents match the server rules', () => {
     const sql = file('supabase/migrations/20270122000000_profile_socials.sql');
     // A table of its own that only the owner can read; friends go through the function that checks the rules.

@@ -12,7 +12,7 @@ import { PlansHomeButton } from '@/components/Plans';
 import { useMe } from '@/lib/auth';
 import { DROPS_NEED_A_POST, fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
-import { fetchDiscover, fetchPostStats, setLiked, type DiscoverCursor, type DiscoverPost } from '@/lib/feed';
+import { fetchDiscover, fetchNewestPostsOf, fetchPostStats, setLiked, type DiscoverCursor, type DiscoverPost } from '@/lib/feed';
 import { countUnguessed } from '@/lib/guess';
 import { inviteFriends } from '@/lib/invite';
 import { liveMaybeAvailable } from '@/lib/liveAccess';
@@ -22,6 +22,7 @@ import { onOutboxDone, useDropSending } from '@/lib/outbox';
 import { noteDropSeen } from '@/lib/peeks';
 import { useMediaUrls } from '@/lib/media';
 import { usePlusFor } from '@/lib/plus';
+import { bestiePostsSince, bestiesFirst, useBesties } from '@/lib/besties';
 import { deletePost } from '@/lib/posts';
 import { fetchStoryRings } from '@/lib/stories';
 import { setStoryRings, storyRingsTicket } from '@/lib/storyRings';
@@ -105,6 +106,38 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
       return fresh && fresh.askedAt >= startedAt ? { ...post, commentCount: fresh.count } : post;
     });
 
+  // 💗 Your pinned besties (lib/besties.ts). Their newest post is put first below. A bestie whose newest post isn't
+  // among the posts that just arrived (it is older than the first page) is asked for on its own and added, so
+  // "besties first" doesn't depend on how busy the feed is.
+  const besties = useBesties(userId, visible);
+  const bestieIds = useRef<readonly string[]>(besties.ids);
+  const bestieKey = besties.ids.join(',');
+  useEffect(() => {
+    bestieIds.current = besties.ids;
+  });
+  const addBestiePosts = useCallback(
+    (have: DiscoverPost[]) => {
+      const missing = bestieIds.current.filter((id) => !have.some((post) => post.user_id === id));
+      if (missing.length === 0) return;
+      fetchNewestPostsOf(userId, missing, bestiePostsSince())
+        .then((found) => {
+          if (found.length === 0) return;
+          setPosts((current) => (current ? [...current, ...found.filter((post) => !current.some((p) => p.id === post.id))] : current));
+        })
+        .catch((error) => console.warn("Could not load your besties' posts", error));
+    },
+    [userId],
+  );
+  // You pinned someone while Home was already loaded: their newest post is fetched if it isn't here yet.
+  const postsLoaded = posts !== null;
+  const postsRef = useRef<DiscoverPost[] | null>(posts);
+  useEffect(() => {
+    postsRef.current = posts;
+  });
+  useEffect(() => {
+    if (postsLoaded && bestieKey && postsRef.current) addBestiePosts(postsRef.current);
+  }, [bestieKey, postsLoaded, addBestiePosts]);
+
   // Loads everything on Home. Each part shows the moment it arrives: the posts never wait for the stories, your
   // drops, the Guess Who number or the lives (before, the slowest of them held up all the others). `current()` says
   // whether this load still counts (Home may have been left meanwhile). Resolves once every part is done.
@@ -130,6 +163,7 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
           if (!current()) return;
           setPosts(keepFreshCounts(page.posts, startedAt));
           setNext(page.next);
+          addBestiePosts(page.posts);
         })
         .catch((error) => {
           console.warn('Could not load Home', error);
@@ -154,7 +188,7 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
         : Promise.resolve();
       return Promise.all([stories, feed, drops, guess, live]).then(() => {});
     },
-    [userId],
+    [userId, addBestiePosts],
   );
 
   // Friends who are live: checked again every 30 seconds while Home is on screen, and when a "… is live"
@@ -327,6 +361,10 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
     }
   }, [visible, onScreen, posts, myDrops, dropKey, userId]);
 
+  // 💗 Besties first: each pinned bestie's newest post (from the last 7 days) goes to the top, in the order you
+  // pinned them, with a "💗 Bestie" label (lib/besties.ts). Everything else keeps its place.
+  const ordered = bestiesFirst(posts ?? [], besties.ids);
+
   // ⭐ Who has Peekaboo+ among the people in the feed: one question for all of them (lib/plus.ts).
   usePlusFor((posts ?? []).map((post) => post.user_id));
 
@@ -340,7 +378,7 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
       <PageHeader logo left={<PlansHomeButton visible={visible} />} right={<DownNowButton visible={visible} />} />
       <FlatList
         ref={list}
-        data={posts ?? []}
+        data={ordered.list}
         keyExtractor={(post) => post.id}
         contentContainerStyle={[styles.content, { paddingBottom: tabSpace + space.lg }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
@@ -386,7 +424,7 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
         renderItem={({ item, index }) => (
           <>
             {/* A little divider where your friends' posts end and everyone else's begin. */}
-            {item.fromEveryone && (index === 0 || !posts?.[index - 1]?.fromEveryone) ? (
+            {item.fromEveryone && (index === 0 || !ordered.list[index - 1]?.fromEveryone) ? (
               <Text style={styles.divider}>✨ More from everyone on Peekaboo</Text>
             ) : null}
             <FeedCard
@@ -401,6 +439,7 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
               // Only friends rate dares (🔥 😬 💀) – not your own.
               canVote={item.user_id !== userId && !item.fromEveryone}
               canDareBack={item.user_id !== userId && !item.fromEveryone}
+              bestie={ordered.top.has(item.id)}
             />
           </>
         )}

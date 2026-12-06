@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -16,6 +16,8 @@ import { SocialPills } from '@/components/SocialPills';
 import { SongCard } from '@/components/SongCard';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { useMe } from '@/lib/auth';
+import { pinBestie, TOO_MANY_BESTIES, unpinBestie, useBesties } from '@/lib/besties';
+import { friendlyError } from '@/lib/errors';
 import { fetchRelation, type Relation } from '@/lib/friends';
 import { recordProfileView } from '@/lib/insights';
 import { fetchUserPosts } from '@/lib/posts';
@@ -41,7 +43,7 @@ export default function ProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useMe();
   const isMe = id === userId;
-  const { showOptions } = useOverlays();
+  const { showOptions, showToast } = useOverlays();
   const { report, confirmBlock } = useSafetyActions();
 
   const [data, setData] = useState<Loaded | null>(null);
@@ -116,14 +118,48 @@ export default function ProfileScreen() {
 
   const profile = data?.profile ?? null;
   const song = profileSong(profile);
+  // 💗 Your pinned besties (only you see them).
+  const besties = useBesties(userId);
   // 🔗 Only for the person this screen is showing right now (never someone else's from a moment ago).
   const socials = socialsFor?.id === id ? socialsFor.socials : null;
 
   function openMenu() {
     if (!profile) return;
+    // 💗 Pin as bestie (friends only; private – they are never told). Nothing until the server has besties.
+    const isBestie = besties.ids.includes(profile.id);
+    const bestieOption =
+      besties.available && data?.relation.kind === 'friends'
+        ? [
+            {
+              label: isBestie ? '💔 Unpin bestie' : '💗 Pin as bestie',
+              onPress: async () => {
+                try {
+                  if (isBestie) {
+                    await unpinBestie(userId, profile.id);
+                    showToast('Unpinned');
+                  } else {
+                    await pinBestie(userId, profile.id);
+                    showToast('💗 Pinned – their newest post shows first on Home. Only you can see this.');
+                  }
+                } catch (error) {
+                  const words = friendlyError(error);
+                  if (words.includes(TOO_MANY_BESTIES)) {
+                    Alert.alert('3 besties is the most', 'Unpin one first, then pin someone new.', [
+                      { text: 'Not now', style: 'cancel' },
+                      { text: 'My besties', onPress: () => router.push('/besties') },
+                    ]);
+                  } else {
+                    Alert.alert('Could not update', words);
+                  }
+                }
+              },
+            },
+          ]
+        : [];
     showOptions({
       title: `@${profile.username}`,
       options: [
+        ...bestieOption,
         {
           label: 'Report',
           onPress: () => report({ user: profile, contentType: 'user', contentId: profile.id }),

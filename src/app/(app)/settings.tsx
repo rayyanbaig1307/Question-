@@ -20,6 +20,7 @@ import { liveMaybeAvailable } from '@/lib/liveAccess';
 import { setLocationSharing } from '@/lib/location';
 import { setRoughArea, useLocationSettings } from '@/lib/worldMap';
 import { ALL_ON, fetchNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
+import { BESTIE_MAX, useBesties } from '@/lib/besties';
 import { wantNotifications } from '@/lib/notificationAsk';
 import { setSocialsShown, socialsAvailable } from '@/lib/socials';
 import { scheduleDropNotifications } from '@/lib/notifications';
@@ -68,6 +69,8 @@ export default function Settings() {
   const [showInViews, setShowInViews] = useState<boolean | null>(null);
   // "Show when I'm online" (null while loading, or before the server has it – then the switch isn't shown).
   const [showOnline, setShowOnlineSwitch] = useState<boolean | null>(null);
+  // 💗 Your pinned besties (for the Besties row).
+  const besties = useBesties(userId);
   // 🔗 "Show my socials to friends" (null while loading, or before the server has social links – then no switch).
   const [showSocials, setShowSocialsSwitch] = useState<boolean | null>(null);
   const socialsRequest = useRef(0);
@@ -598,6 +601,16 @@ export default function Settings() {
             subtitle="Share stories and posts with just them"
             onPress={() => router.push('/close-friends')}
           />
+          {/* 💗 Pin up to 3 besties (nothing until the server has besties). */}
+          {besties.available ? (
+            <Row
+              icon="heart"
+              color={colors.pink}
+              title="Besties"
+              subtitle={`${besties.ids.length} of ${BESTIE_MAX} pinned · their newest post shows first on Home · only you see this`}
+              onPress={() => router.push('/besties')}
+            />
+          ) : null}
         </Section>
 
         <Section title="Appearance">

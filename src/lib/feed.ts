@@ -99,6 +99,22 @@ async function postsPage(me: string, circle: string[], everyone: boolean, before
   return rows.map((post) => ({ ...post, fromEveryone: everyone }));
 }
 
+// The newest posts of a few people since `since` (your besties' – lib/besties.ts – so their newest post can be put
+// first on Home even when it isn't among the first 20). The server only gives posts you may see.
+export async function fetchNewestPostsOf(me: string, people: readonly string[], since: string): Promise<DiscoverPost[]> {
+  if (people.length === 0) return [];
+  const { data, error } = await supabase
+    .from('posts')
+    .select(POST_FIELDS)
+    .in('user_id', [...people])
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(30);
+  if (error) throw error;
+  const rows = await withLikes(me, (data ?? []) as unknown as PostRow[]);
+  return rows.map((post) => ({ ...post, fromEveryone: false }));
+}
+
 // Did your friends' posts run out on the first page last time (per person)? Then the first page asks for
 // everyone's posts at the same time as your friends' (one round trip instead of two). With plenty of friends'
 // posts, it doesn't (no wasted download).

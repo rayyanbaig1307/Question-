@@ -44,6 +44,7 @@ export function FeedCard({
   onMenu,
   canVote = false,
   canDareBack = false,
+  bestie = false,
 }: {
   post: FeedPost;
   // The photo's link (for a video: its still picture) – or, while `locked`, the link of its tiny blurry preview.
@@ -62,6 +63,8 @@ export function FeedCard({
   canVote?: boolean;
   // A friend's dare post: show "Dare them back" (sends a dare to your chat with them).
   canDareBack?: boolean;
+  // 💗 This is the newest post of one of your pinned besties, put first on Home (lib/besties.ts).
+  bestie?: boolean;
 }) {
   const lastTap = useRef(0);
   const locked = lock !== null;
@@ -136,6 +139,8 @@ export function FeedCard({
             <View style={styles.meta}>
               <Text style={styles.time}>{timeAgo(post.created_at)}</Text>
               {post.drop_day && post.drop_late_seconds !== null ? <DropBadge lateSeconds={post.drop_late_seconds} /> : null}
+              {/* 💗 One of your pinned besties (only you see this). */}
+              {bestie ? <Text style={styles.bestieTag}>💗 Bestie</Text> : null}
               {post.audience === 'close_friends' ? <Text style={styles.closeTag}>⭐ Close friends</Text> : null}
             </View>
           </View>
@@ -369,6 +374,16 @@ export function DropLockAction({ text, waitingText, small = false }: { text: str
 }
 
 const styles = StyleSheet.create({
+  bestieTag: {
+    paddingHorizontal: space.sm,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    backgroundColor: colors.pink,
+    color: colors.white,
+    fontSize: 11,
+    fontWeight: '900',
+    overflow: 'hidden',
+  },
   closeTag: {
     paddingHorizontal: space.sm,
     paddingVertical: 1,

@@ -58,6 +58,25 @@ and the owner's standing preferences.
       User Contact Info becomes Yes** (noted in `legal/APPLE_APP_STORE_CHECKLIST.md`) – the owner must change that
       answer in App Store Connect. Website regenerated, not uploaded.
     - Tests: `tests/database/profile-socials.test.mjs`, `tests/unit/socials.test.mjs`, `tests/frontend/socials.test.cjs`.
+    - Published: the app side is on `testing` (`24f93dfd-415d-41df-8fd3-c63cfb8fdc31`, commit `30c8415`).
+      **The database file is NOT applied** – the Supabase tool asked the owner to approve it and timed out. Until
+      it is, the app shows no social links anywhere (by design).
+  - **B. Pin a bestie 💗 (done):**
+    - Server: `20270123000000_besties.sql` – `public.besties (owner, friend, pinned_at)`: only your own rows are
+      readable, no direct writes; `public.pin_bestie(friend, expected_user_id)` (accepted friend, not blocked, max
+      3 – "You can pin up to 3 besties – unpin one first") and `public.unpin_bestie`; a trigger on `friendships`
+      removes pins both ways when a friendship ends (a block removes the friendship). No push, no activity row.
+      Emergency off: `revoke execute on function public.pin_bestie(uuid, uuid) from authenticated;`
+    - App: `lib/besties.ts` (shared list `useBesties`, `pinBestie`/`unpinBestie`, `bestiesFirst(posts, ids)`; the
+      list is also kept on the phone under `peekaboo-besties:<you>` – that, and the one small table readable with
+      the person's own login, is what a bestie-only home screen widget can use later). Home (`HomePage.tsx`) puts
+      each bestie's newest post from the last 7 days first, in pin order, with "💗 Bestie" on the card
+      (`FeedCard` `bestie`); a bestie whose newest post isn't in the first page is fetched with
+      `fetchNewestPostsOf` (`lib/feed.ts`). Profile ••• → "💗 Pin as bestie" / "💔 Unpin bestie" (friends only).
+      Settings → Besties → `app/(app)/besties.tsx`.
+    - Decided: "always at the top" is limited to posts from the last 7 days, so a months-old post doesn't sit at
+      the top of Home for ever. Told the owner.
+    - Tests: `tests/database/besties.test.mjs`, `tests/unit/besties.test.mjs`, `tests/frontend/besties.test.cjs`.
     - Where it is published: see the next lines when it is out.
 
 - **THE PLUS STAR ⭐ NEXT TO NAMES EVERYWHERE (6 Dec, the owner).** Before, the "⭐ Plus" pill showed on the profile
