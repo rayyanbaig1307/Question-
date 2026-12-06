@@ -39,6 +39,16 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **NEW LOOK + NEW ONBOARDING (6 Dec, the owner sent 6 mockups) – NOT STARTED. Say "starting the build now" before
+  any code: the owner wants to turn on ultracode first.** Mockups: 2 onboarding screens for new accounts (find
+  friends: a wall of friend bubbles; invite: a tilted card with your name, a QR code, "Scan a code" and Copy link /
+  Instagram / WhatsApp / Snapchat / Messages), then Home (Friends / Besties pills, a "Today's drop is live" card
+  with Post, feed cards with likes, comments and "peeked"), Friends (search, invite card, people you may know with
+  Add / Accept / ✕), Me (Posts / Friends / Views, PLUS badge, Share profile, song, tabs Posts / Keeps / Peeked) and
+  Chat (a row of groups, then chats), all with a bottom bar: Home · Friends · big camera button · Chat · Me.
+  The owner's answers: **no contacts** (no phone numbers exist to match; no `expo-contacts`) – people you may know,
+  search and invite instead; **drops stay open** (no "post to unblur"); **dark AND light**; **the app still opens
+  on the camera**. Only show numbers and labels that are real (songs on posts aren't built). `testing` only.
 - **QA PASS (6 Dec, the owner: "act as a tough QA tester"): done – see "QA pass (6 Dec)" below.** Break-in test:
   nobody's private things could be read or changed. Small database locks are LIVE
   (`20270125000000_qa_hardening.sql`), app fixes are on `testing` only (update group `300f7c93-acc7-421a-b02f-62b51bc0c5b2`, iOS `01a24a38-f8e0-7645-b123-5a37ad7a6fda`, commit `86dc5f6`; NOT on `production`). **Waiting on the owner:**
