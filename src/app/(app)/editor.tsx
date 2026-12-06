@@ -26,7 +26,7 @@ import { GROUP_GUESS_PHOTOS_ONLY } from '@/lib/groupGuess';
 import { friendlyError } from '@/lib/errors';
 import { addTrackToPng, CAN_TRACK_EYES, trackEyes, type EyeTrack } from '@/lib/eyeTrack';
 import { addKeep } from '@/lib/keeps';
-import { resizePhoto, videoTooBig, type Capture } from '@/lib/media';
+import { PHOTO_WIDTH, resizePhoto, videoTooBig, type Capture } from '@/lib/media';
 import { sendLater } from '@/lib/outbox';
 import { TOO_BIG_VIDEO } from '@/lib/videoLimits';
 import { saveOut } from '@/lib/shareOut';
@@ -40,6 +40,10 @@ const WORD_COLORS = [colors.pink, colors.purple, colors.blue, colors.yellow, col
 // Send and Save say so in a message people can see, instead of failing quietly (pop-up alerts don't show on the web).
 const CAN_MAKE_PICTURE = Platform.OS !== 'web';
 const PICTURE_NOT_ON_WEB = "Sending and saving from the web isn't ready yet. Please use the Peekaboo phone app.";
+
+// The finished picture is taken at full quality: it is saved once more before it's uploaded (lib/media.ts
+// resizePhoto), and saving a picture twice at reduced quality is what made photos look soft.
+const FULL_QUALITY = { format: 'jpg', quality: 1, result: 'tmpfile' } as const;
 
 // Decorate your photo or video: swipe left/right for a color filter (photos), add text and stickers, move them
 // around, then send it.
@@ -294,7 +298,7 @@ export default function Editor() {
         overlayUri: await videoLayer(),
       };
     }
-    return { kind: 'photo', uri: await resizePhoto(await snapshot({ format: 'jpg', quality: 0.9, result: 'tmpfile' }), 1080) };
+    return { kind: 'photo', uri: await resizePhoto(await snapshot(FULL_QUALITY), PHOTO_WIDTH) };
   }
 
   // On the web: when this needs the finished picture, which the web can't make yet, show why and stop.
@@ -347,7 +351,7 @@ export default function Editor() {
         // saving happen in the background (lib/outbox.ts): the chat shows "Sending…" until it's in.
         const photo: Capture = isVideo
           ? { kind: 'video', uri, overlayUri: await videoLayer() }
-          : { kind: 'photo', uri: await snapshot({ format: 'jpg', quality: 0.9, result: 'tmpfile' }) };
+          : { kind: 'photo', uri: await snapshot(FULL_QUALITY) };
         // Said now, before leaving: a video that's too big, and a video where only photos go.
         if (photo.kind === 'video' && videoTooBig(photo.uri)) {
           Alert.alert('Could not send', TOO_BIG_VIDEO);
@@ -398,7 +402,7 @@ export default function Editor() {
           Alert.alert('Photos only', 'A check-in is a photo – take one with the camera.');
           return;
         }
-        const finished = await snapshot({ format: 'jpg', quality: 0.9, result: 'tmpfile' });
+        const finished = await snapshot(FULL_QUALITY);
         router.push({ pathname: '/check-ins/post', params: { uri: finished } });
         return;
       }
@@ -409,7 +413,7 @@ export default function Editor() {
         return;
       }
       // Take a "screenshot" of the photo with all the text and stickers on it.
-      const finished = await snapshot({ format: 'jpg', quality: 0.9, result: 'tmpfile' });
+      const finished = await snapshot(FULL_QUALITY);
       router.push({ pathname: '/share', params: { uri: finished, ...extra } });
     } catch (error) {
       // Only the picture itself can fail here (sending goes on in the background).

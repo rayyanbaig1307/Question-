@@ -3,7 +3,7 @@ import { File } from 'expo-file-system';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 
-import { resizePhoto } from './media';
+import { PHOTO_WIDTH, resizePhoto } from './media';
 import { spotChoices, type PlaceParts, type Spot } from './placeNames';
 import { supabase } from './supabase';
 
@@ -193,7 +193,7 @@ export function newCheckInSend(me: string, uri: string): CheckInSend {
 // `onMap` false (you're hidden from the map): where the phone is isn't sent at all – only the names you picked.
 export async function postCheckIn(me: string, send: CheckInSend, picked: CheckInDraft, audience: CheckInAudience, onMap: boolean): Promise<CheckIn> {
   if (!send.uploaded) {
-    const small = await resizePhoto(send.uri, 1080);
+    const small = await resizePhoto(send.uri, PHOTO_WIDTH);
     const bytes = await new File(small).arrayBuffer();
     const { error } = await supabase.storage.from('check-ins').upload(send.photoPath, bytes, { contentType: 'image/jpeg' });
     // "Already there": an earlier try uploaded it and only the answer got lost.

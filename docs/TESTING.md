@@ -2716,3 +2716,14 @@ tidy-up, and that an account's days go when it is deleted.
    phone's notification list).
 5. A day with no alert: write down the date, and whether you had opened the app earlier that day.
 
+## Step 98 – Sharper photos (6 Dec)
+
+1. After the update, take a NEW photo of something with fine detail (text on a page, hair, a tiled floor) and post it
+   to your story and your profile, and send it as a peek.
+2. Open it on another phone, full screen: text is crisp and edges are clean – no soft, slightly blurry look, no
+   blocky patches in plain areas.
+3. Compare with a photo posted before the update: the new one is clearly sharper. (Old photos stay as they were –
+   they were saved small and can't be made sharper.)
+4. Pick a photo from the camera roll and post it: just as sharp.
+5. Sending is still quick on normal signal (a photo is under 1 MB).
+

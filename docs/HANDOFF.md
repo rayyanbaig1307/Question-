@@ -39,6 +39,22 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **PHOTO QUALITY: "the resolution's not coming out good" (6 Dec, the owner's dad).**
+  - What was found: every photo was shrunk to **1080 px wide** (`resizePhoto(uri, 1080)`) and saved at **quality
+    0.8**, after an earlier save at 0.85–0.9 (the camera, then the editor's view-shot "screenshot"). Phone screens are
+    1170–1320 px wide, so photos were stretched to fill the screen. A capture narrower than 1080 (a small phone) was
+    even stretched UP to 1080. Those small sizes were chosen on 30 Nov to keep uploads quick and Supabase egress low.
+  - Fixed (photos): `lib/media.ts` – `PHOTO_WIDTH = 1440`, `PHOTO_QUALITY = 0.9`, `POSTER_WIDTH = 1080` (a video's
+    still picture, was 720); `resizePhoto` never enlarges (a narrower photo keeps its own size) and always saves a
+    fresh JPEG. The editor's finished picture is taken at quality 1 (`FULL_QUALITY`), the camera at 0.95, so the one
+    reduced-quality save is the last one. Callers use `PHOTO_WIDTH` (editor, outbox, preupload, check-ins). Group
+    Guess Who stays exactly 1080 × 1440 on purpose; profile pictures stay 512.
+  - Cost: a photo file is about 2–3 times bigger (roughly 0.3 MB → 0.8 MB). Photos were about 8% of the egress.
+  - NOT changed, asked the owner: **videos** – the Peekaboo camera records 720p at 2.5 Mbps and camera-roll videos
+    are exported at 960 × 540 (both chosen for the egress bill). Sharper video (1080p at ~5 Mbps) needs the 30 MB
+    store limit raised (a 60-second Plus video would be ~38 MB) and about doubles video data. Waiting for their yes.
+  - Test: `tests/unit/photo-quality.test.mjs`. Where it is published: see the next lines when it is out.
+
 - **DROP ALERTS: "some days I'm not getting any notifications" (5 Dec, the owner).**
   - How the daily "You have 2 minutes to show what you're doing" alert works: the PHONE sets it itself, 7 days ahead
     (local notifications, `scheduleDropNotifications` in `lib/notifications.ts`); only someone away 7–45 days gets it

@@ -374,7 +374,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
         return;
       }
       if (!cameraRef.current) return;
-      const photo = await cameraRef.current.takePictureAsync({ quality: 0.85 });
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.95 });
       openEditor(photo.uri, 'cover');
     } catch (error) {
       Alert.alert('Could not take photo', friendlyError(error));

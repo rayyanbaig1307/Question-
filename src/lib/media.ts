@@ -27,7 +27,7 @@ export async function makePoster(videoUri: string): Promise<string | null> {
   if (!Thumbnails) return null;
   try {
     const { uri } = await Thumbnails.getThumbnailAsync(videoUri, { time: 0, quality: 0.8 });
-    return resizePhoto(uri, 720);
+    return resizePhoto(uri, POSTER_WIDTH);
   } catch {
     return null;
   }
@@ -108,10 +108,24 @@ export async function makeBlurPreview(uri: string): Promise<string> {
   return saved.uri;
 }
 
-// Shrinks a photo so uploads are quick (and don't eat your data plan).
+// How wide a photo is saved at the most. Phone screens are 1170–1320 pixels wide these days; photos used to be
+// shrunk to 1080 and saved at quality 80, so they were stretched to fill the screen and looked soft (the owner,
+// 6 Dec 2026: "the resolution's not coming out good"). 1440 is wider than every phone screen.
+export const PHOTO_WIDTH = 1440;
+// The still picture of a video (shown before it plays, and in grids).
+export const POSTER_WIDTH = 1080;
+// How good the saved JPEG is (0–1). 0.9 keeps fine detail; the file is about twice the size it was at 0.8.
+export const PHOTO_QUALITY = 0.9;
+
+// Gets a photo ready to upload: a fresh JPEG, at most `maxWidth` wide. A photo that is wider is shrunk (so uploads
+// stay quick); one that is already narrower keeps its own size – it is NEVER made bigger (stretching a small picture
+// only blurs it and makes the file larger). Saving it fresh also leaves the camera's hidden details (like where it
+// was taken) out of the file.
 export async function resizePhoto(uri: string, maxWidth: number): Promise<string> {
-  const rendered = await ImageManipulator.manipulate(uri).resize({ width: maxWidth }).renderAsync();
-  const saved = await rendered.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
+  const original = await ImageManipulator.manipulate(uri).renderAsync();
+  const rendered =
+    original.width > maxWidth ? await ImageManipulator.manipulate(original).resize({ width: maxWidth }).renderAsync() : original;
+  const saved = await rendered.saveAsync({ compress: PHOTO_QUALITY, format: SaveFormat.JPEG });
   return saved.uri;
 }
 

@@ -10,6 +10,7 @@ import {
   makePoster,
   mediaPath,
   planCapturePaths,
+  PHOTO_WIDTH,
   resizePhoto,
   uploadAvatar,
   uploadCapture,
@@ -53,7 +54,7 @@ export type Prepared = {
   // The picture the screen showed (the one that's being sent).
   uri: string;
   folder: UploadFolder;
-  // What's uploaded: a photo is shrunk to 1080 wide first (until then this is the original).
+  // What's uploaded: a photo wider than 1440 is shrunk first (until then this is the original).
   capture: Capture;
   // The same, once it's ready.
   ready: Promise<Capture>;
@@ -257,7 +258,7 @@ export function prepareUpload(owner: string, capture: Capture, folder: UploadFol
   };
   prepared.ready =
     capture.kind === 'photo'
-      ? resizePhoto(capture.uri, 1080)
+      ? resizePhoto(capture.uri, PHOTO_WIDTH)
           .then((uri) => ({ kind: 'photo' as const, uri }))
           .catch(() => capture)
       : Promise.resolve(capture);

@@ -21,6 +21,7 @@ import {
   mediaPath,
   planCapturePaths,
   planVoicePath,
+  PHOTO_WIDTH,
   resizePhoto,
   uploadCapture,
   uploadMedia,
@@ -771,12 +772,12 @@ async function files(job: Job): Promise<MediaFields & { blur_path?: string | nul
   }
   if (!job.capture) throw new Error("This picture isn't on the phone any more");
   let capture = job.capture;
-  // Photos are shrunk first so they upload quickly (a group Guess Who is always exactly 1080 × 1440).
+  // Photos wider than 1440 are shrunk first so they upload quickly (a group Guess Who is always exactly 1080 × 1440).
   if (what.kind === 'groupGuess') {
     if (capture.kind !== 'photo') throw new Error(GROUP_GUESS_PHOTOS_ONLY);
     capture = { kind: 'photo', uri: await fixedSizePhoto(capture.uri, GROUP_GUESS_WIDTH, GROUP_GUESS_HEIGHT) };
   } else if (capture.kind === 'photo') {
-    capture = { kind: 'photo', uri: await resizePhoto(capture.uri, 1080) };
+    capture = { kind: 'photo', uri: await resizePhoto(capture.uri, PHOTO_WIDTH) };
   }
   if (!job.paths) {
     // The names are written down before anything is uploaded.
