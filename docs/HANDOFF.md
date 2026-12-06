@@ -53,7 +53,9 @@ and the owner's standing preferences.
   - NOT changed, asked the owner: **videos** – the Peekaboo camera records 720p at 2.5 Mbps and camera-roll videos
     are exported at 960 × 540 (both chosen for the egress bill). Sharper video (1080p at ~5 Mbps) needs the 30 MB
     store limit raised (a 60-second Plus video would be ~38 MB) and about doubles video data. Waiting for their yes.
-  - Test: `tests/unit/photo-quality.test.mjs`. Where it is published: see the next lines when it is out.
+  - Test: `tests/unit/photo-quality.test.mjs`. Published (6 Dec) on **`testing` only**:
+    `8cba9e8a-b53a-4da5-8a16-21b265f73766` (iOS `01a24949-95cc-7e76-b5d4-5557e1fcd894`), commit `9bb5636` – this
+    update also carries the drop alert fix below. **NOT on `production` yet** (waiting for the owner's "send it").
 
 - **DROP ALERTS: "some days I'm not getting any notifications" (5 Dec, the owner).**
   - How the daily "You have 2 minutes to show what you're doing" alert works: the PHONE sets it itself, 7 days ahead
