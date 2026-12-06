@@ -596,8 +596,8 @@ export default function ChatScreen() {
                   <Text style={[styles.headerName, styles.headerNameText]} numberOfLines={1}>
                     {name}
                   </Text>
-                  {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
-                  <PlusStar userId={friend.id} name={name} />
+                  {/* The gold "⭐ Plus" badge, as on their profile (nothing for everyone else). */}
+                  <PlusStar userId={friend.id} name={name} badge />
                   {birthday ? (
                     <Text style={styles.headerCake} accessibilityLabel="Birthday today">
                       🎂

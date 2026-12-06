@@ -2814,3 +2814,22 @@ Needs the database change `20270125000000_qa_hardening.sql` for steps 6–7 only
    sees "Slow down! You've added lots of people – try again in a little while. 🙏".)
 7. Edit profile → change your username → "taken / free" still works while logged in.
 8. Home: scroll to the bottom so more posts load, liking one while they load: the like stays.
+
+## Step 104 – Hints on Profile views, and the Plus badge in chats (6 Dec)
+
+Needs the database change `20270126000000_profile_view_hints.sql`. Two accounts: A (no Peekaboo+) and B.
+
+1. On B: open A's profile.
+2. On A: **Me → 👀 Profile views**. Instead of a blank row there is one clue, like **"B•••• viewed you"**, **"A
+   friend of Sam's viewed you"** or **"Someone viewed you 👀"**, with how long ago under it. The face is still 🙈 –
+   no name, no photo.
+3. Pull down to refresh a few times, and open A's profile again on B after an hour: that row keeps the **same**
+   clue (a "times" clue only counts up).
+4. With more than 20 viewers the list ends with "…and N more".
+5. The button at the bottom says **Unlock with Plus to see who ⭐** and opens Peekaboo+.
+6. On an account WITH Peekaboo+: the full list with names and photos, as before, no clues.
+7. **Chats:** open a chat with someone who has Peekaboo+. Next to their name at the top is the gold **⭐ Plus**
+   pill (the same as on their profile) instead of the small star. The chat list shows it too. Tapping it opens the
+   small "has Peekaboo+" sheet. Someone without Plus shows nothing.
+8. Light and Dark mode, big text and a small phone: a long name ends in "…" and the pill stays next to it.
+

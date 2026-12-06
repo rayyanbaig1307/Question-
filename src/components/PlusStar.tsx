@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useOverlays } from '@/components/Overlays';
+import { PlusPill } from '@/components/PlusBadge';
 import { useMe } from '@/lib/auth';
 import { usePersonPlus, usePlus } from '@/lib/plus';
 
@@ -27,13 +28,16 @@ export const PLUS_GOLD = '#FFB300';
 // `inline`: the star sits INSIDE a line of text (a comment: "Sam ⭐ nice one!") – then it is a piece of text itself,
 // with a space after it.
 // `plain`: just the star, no tap (on a map pin, where a tap belongs to the pin).
-export function PlusStar({ userId, name, size = 14, onDark = false, inline = false, plain = false }: {
+// `badge`: the gold "⭐ Plus" pill from the profile instead of the star – in chats (the chat's top bar and the chat
+// list), where the owner wanted the same badge as on the profile (6 Dec 2026). The tap works the same.
+export function PlusStar({ userId, name, size = 14, onDark = false, inline = false, plain = false, badge = false }: {
   userId: string | null | undefined;
   name?: string | null;
   size?: number;
   onDark?: boolean;
   inline?: boolean;
   plain?: boolean;
+  badge?: boolean;
 }) {
   const plus = usePersonPlus(userId);
   const iHavePlus = usePlus();
@@ -44,7 +48,11 @@ export function PlusStar({ userId, name, size = 14, onDark = false, inline = fal
   const mine = userId === me;
   const who = name?.trim() || 'They';
   const spoken = mine ? 'You have Peekaboo+' : `${who} has Peekaboo+`;
-  const star = <Ionicons name="star" size={size} color={PLUS_GOLD} style={onDark ? styles.onDark : undefined} />;
+  const star = badge ? (
+    <PlusPill small />
+  ) : (
+    <Ionicons name="star" size={size} color={PLUS_GOLD} style={onDark ? styles.onDark : undefined} />
+  );
   // Your own star, or one that isn't for tapping: just the star.
   if (mine || plain) {
     if (inline) {

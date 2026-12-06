@@ -704,8 +704,8 @@ function ChatRowView({ row, me, pinned, muted, presence, birthday, streak, onMen
           <Text style={[styles.name, styles.nameText]} numberOfLines={1}>
             {name}
           </Text>
-          {/* ⭐ They have Peekaboo+ (nothing for everyone else). */}
-          <PlusStar userId={row.friend.id} name={name} />
+          {/* The gold "⭐ Plus" badge, as on their profile (nothing for everyone else). */}
+          <PlusStar userId={row.friend.id} name={name} badge />
           {/* The 🎂, the "3h" and the 📌 grow with big text only a little, so the name gives way first and they
               can never push the 📌 and the bell off. */}
           {birthday ? (

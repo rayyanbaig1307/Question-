@@ -11,6 +11,7 @@ async function renderStar(props, { plus = ['sam'], iHavePlus = false, me = 'alic
   const screen = loadScreen('src/components/PlusStar.tsx', {
     'expo-router': { router: { push: (to) => calls.pushed.push(to) } },
     '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions: (sheet) => calls.sheets.push(sheet) }) },
+    '@/components/PlusBadge': { PlusPill: host('PlusPill') },
     '@/lib/auth': { useMe: () => ({ userId: me }) },
     '@/lib/plus': { usePersonPlus: (id) => !!id && state.plus.has(id), usePlus: () => iHavePlus },
   });
@@ -103,3 +104,37 @@ test('inside a line of text (a comment) the star is text itself, takes the tap, 
     assert.equal(inline.calls.sheets[0].title, '⭐ Sam has Peekaboo+');
   } finally { await unmount(inline.tree); }
 });
+
+// The owner, 6 Dec 2026: "I want the plus badge like how it is on the profile to be there on the messages. Instead of
+// just a star."
+test('in chats the star is the gold "⭐ Plus" pill from the profile, and the tap works the same', async () => {
+  const badge = await renderStar({ userId: 'sam', name: 'Sam', badge: true });
+  try {
+    assert.equal(badge.icons().length, 0, 'no star');
+    const [pill] = badge.tree.root.findAllByType('PlusPill');
+    assert.equal(pill.props.small, true);
+    assert.equal(badge.pressable().props.accessibilityLabel, 'Sam has Peekaboo+');
+    await act(() => badge.pressable().props.onPress());
+    assert.equal(badge.calls.sheets.length, 1);
+    assert.match(badge.calls.sheets[0].title, /Sam has Peekaboo\+/);
+  } finally { await unmount(badge.tree); }
+
+  // Your own name: the pill, without a tap. Someone without Plus: nothing.
+  const mine = await renderStar({ userId: 'alice', name: 'Alice', badge: true }, { plus: ['alice'] });
+  try {
+    assert.equal(mine.tree.root.findAllByType('PlusPill').length, 1);
+    assert.equal(mine.tree.root.findAllByType('Pressable').length, 0);
+  } finally { await unmount(mine.tree); }
+  const none = await renderStar({ userId: 'bob', name: 'Bob', badge: true });
+  try { assert.equal(none.tree.toJSON(), null); } finally { await unmount(none.tree); }
+});
+
+test('the chat top bar and the chat list ask for the pill; the feed, comments and lists keep the small star', () => {
+  const { readSource } = require('./harness.cjs');
+  assert.match(readSource('src/app/(app)/chat/[id].tsx'), /<PlusStar userId=\{friend\.id\} name=\{name\} badge \/>/);
+  assert.match(readSource('src/components/home/ChatPage.tsx'), /<PlusStar userId=\{row\.friend\.id\} name=\{name\} badge \/>/);
+  for (const file of ['src/components/FeedCard.tsx', 'src/components/PersonRow.tsx', 'src/app/(app)/peekers/[postId].tsx']) {
+    assert.doesNotMatch(readSource(file), /<PlusStar[^>]* badge/, file);
+  }
+});
+

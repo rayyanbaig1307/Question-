@@ -8,15 +8,24 @@ import { radius, space } from '@/theme';
 export function PlusBadge({ userId, small = false }: { userId: string | null | undefined; small?: boolean }) {
   const plus = usePersonPlus(userId);
   if (!plus) return null;
+  return <PlusPill small={small} label="Has Peekaboo+" />;
+}
+
+// Just the gold "⭐ Plus" pill, for whoever already knows the person has Peekaboo+ (PlusBadge above, and PlusStar's
+// `badge` look in chats). `label`: what a screen reader says; leave it out when the thing around it says it.
+// The words grow only a little with very big text, so the pill never pushes a name off the screen.
+export function PlusPill({ small = false, label }: { small?: boolean; label?: string }) {
   return (
     <LinearGradient
       colors={GOLD}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={[styles.badge, small && styles.small]}
-      accessible
-      accessibilityLabel="Has Peekaboo+">
-      <Text style={[styles.text, small && styles.smallText]}>⭐ Plus</Text>
+      accessible={!!label}
+      accessibilityLabel={label}>
+      <Text style={[styles.text, small && styles.smallText]} maxFontSizeMultiplier={1.3}>
+        ⭐ Plus
+      </Text>
     </LinearGradient>
   );
 }

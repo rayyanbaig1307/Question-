@@ -41,19 +41,29 @@ const pull = (tree) => tree.root.findByType('FlatList').props.onRefresh();
 // --- 👀 Profile views ---------------------------------------------------------------------------------------
 
 const VIEWER = { profile: { id: 'bob', username: 'bob', display_name: 'Bob' }, lastViewedAt: '2026-11-06T10:00:00Z', visits: 2 };
-const views = (plus) => ({ sharing: true, plus, people: 1, visits: 2, viewers: plus ? [VIEWER] : [] });
+const views = (plus, hints = []) => ({ sharing: true, plus, people: 1, visits: 2, viewers: plus ? [VIEWER] : [], hints: plus ? [] : hints });
+// The real words for a clue (src/lib/insights.ts), so the screen is tested with what people will read.
+const { viewHintText } = loadScreen('src/lib/insights.ts', {
+  './screenshots': { useScreenshotDetector() {} },
+  './stories': { markStorySeen: async () => {} },
+  './supabase': { supabase: {} },
+}).exports;
 
-function profileViews(plus, { serverPlus, routes } = {}) {
+function profileViews(plus, { serverPlus, routes, hints, people } = {}) {
   const loads = { count: 0 };
   // What the server answers: names only once it knows about your Plus.
-  const fetchMyProfileViews = async () => { loads.count++; return views(serverPlus ? serverPlus() : false); };
+  const fetchMyProfileViews = async () => {
+    loads.count++;
+    const answer = views(serverPlus ? serverPlus() : false, hints);
+    return people ? { ...answer, people } : answer;
+  };
   const screen = loadScreen('src/app/(app)/profile-views.tsx', {
     'expo-router': router(routes),
     '@/components/HiddenPersonRow': { HiddenPersonRow: host('HiddenPersonRow') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
-    '@/lib/insights': { fetchMyProfileViews },
+    '@/lib/insights': { fetchMyProfileViews, viewHintText },
     '@/lib/plus': plus.mock,
-    '@/lib/time': { timeAgo: () => '1h' },
+    '@/lib/time': { timeAgo: (iso) => (iso === 'now' ? 'now' : '1h') },
   });
   return { screen, loads };
 }
@@ -65,7 +75,7 @@ test('Profile views right after buying: "Unlocking…" instead of the buy button
   try {
     assert.ok(texts(tree).includes(UNLOCKING));
     assert.ok(texts(tree).includes('This takes a few seconds. Pull down to refresh.'));
-    assert.equal(button(tree, 'See who with Peekaboo+ ⭐'), undefined, 'never asked to buy it again');
+    assert.equal(button(tree, 'Unlock with Plus to see who ⭐'), undefined, 'never asked to buy it again');
     assert.equal(tree.root.findAllByType('HiddenPersonRow').length, 1, 'the faces stay hidden until the server knows');
     assert.equal(plus.state.refreshes, 1, 'opening the screen asks the server again');
   } finally { await unmount(tree); }
@@ -106,10 +116,61 @@ test('Profile views without Peekaboo+: the buy button, and no extra questions to
   const tree = await renderScreen(screen);
   try {
     assert.ok(!texts(tree).includes(UNLOCKING));
-    await act(() => button(tree, 'See who with Peekaboo+ ⭐').props.onPress());
+    await act(() => button(tree, 'Unlock with Plus to see who ⭐').props.onPress());
     assert.deepEqual(routes, ['/plus']);
     assert.equal(plus.state.refreshes, 0);
   } finally { await unmount(tree); }
+});
+
+// Hints (the owner, 6 Dec 2026): without Peekaboo+ each viewer gives one small clue instead of a blank row.
+test('Profile views without Peekaboo+: one clue per viewer, the face stays hidden, and the button to unlock', async () => {
+  const plus = plusState();
+  const routes = [];
+  const hints = [
+    { kind: 'letter', letter: 'L', lastViewedAt: '2026-12-06T10:00:00Z' },
+    { kind: 'friend', friend: 'Bentley', lastViewedAt: '2026-12-06T09:00:00Z' },
+    { kind: 'count', visits: 3, lastViewedAt: '2026-12-06T08:00:00Z' },
+    { kind: 'someone', lastViewedAt: 'now' },
+  ];
+  const { screen } = profileViews(plus, { routes, hints, people: 9 });
+  const tree = await renderScreen(screen);
+  try {
+    const shown = texts(tree);
+    for (const words of ['L•••• viewed you', "A friend of Bentley's viewed you", 'Someone viewed you 3 times 👀', 'Someone viewed you 👀']) {
+      assert.ok(shown.includes(words), words);
+    }
+    assert.ok(shown.includes('1h ago') && shown.includes('just now'));
+    assert.equal(tree.root.findAllByType('HiddenPersonRow').length, 0, 'clues instead of blank rows');
+    assert.equal(tree.root.findAllByType('PersonRow').length, 0, 'never a real person');
+    assert.equal(shown.filter((text) => text === '🙈').length, 4, 'every face stays hidden');
+    assert.ok(shown.includes('…and 5 more'), 'says how many more there are');
+    // A screen reader hears the clue and the time as one thing.
+    const labels = tree.root.findAll((node) => node.props.accessible === true && typeof node.props.accessibilityLabel === 'string')
+      .map((node) => node.props.accessibilityLabel);
+    assert.ok(labels.includes('L•••• viewed you, 1h ago'));
+    assert.ok(labels.includes('Someone viewed you 👀, just now'));
+    await act(() => button(tree, 'Unlock with Plus to see who ⭐').props.onPress());
+    assert.deepEqual(routes, ['/plus']);
+  } finally { await unmount(tree); }
+});
+
+test('Profile views with an older server (no clues): the blank rows, as before', async () => {
+  const plus = plusState();
+  const { screen } = profileViews(plus, { people: 12 });
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(tree.root.findAllByType('HiddenPersonRow').length, 8);
+    assert.ok(!texts(tree).some((text) => /more$/.test(text)));
+  } finally { await unmount(tree); }
+});
+
+test('The words for a clue, and a clue with a missing piece falls back to "Someone"', () => {
+  assert.equal(viewHintText({ kind: 'letter', letter: 'É' }), 'É•••• viewed you');
+  assert.equal(viewHintText({ kind: 'friend', friend: 'Zoë' }), "A friend of Zoë's viewed you");
+  assert.equal(viewHintText({ kind: 'count', visits: 2 }), 'Someone viewed you 2 times 👀');
+  for (const hint of [{ kind: 'letter' }, { kind: 'friend' }, { kind: 'count', visits: 1 }, { kind: 'someone' }]) {
+    assert.equal(viewHintText(hint), 'Someone viewed you 👀');
+  }
 });
 
 // --- 📸 Who screenshotted your post ----------------------------------------------------------------------------

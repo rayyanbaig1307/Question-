@@ -7,12 +7,13 @@ import { EmptyState } from '@/components/EmptyState';
 import { HiddenPersonRow } from '@/components/HiddenPersonRow';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { fetchMyProfileViews, type ProfileViews } from '@/lib/insights';
+import { fetchMyProfileViews, viewHintText, type ProfileViews, type ViewHint } from '@/lib/insights';
 import { refreshServerPlus, useServerPlus, useStorePlus } from '@/lib/plus';
 import { timeAgo } from '@/lib/time';
-import { colors, font, space } from '@/theme';
+import { colors, font, radius, space } from '@/theme';
 
 // 👀 Who viewed your profile in the last 30 days. Everyone sees how many; Peekaboo+ shows who.
+// Without Peekaboo+ each viewer gives one small clue ("L•••• viewed you") – never who it is.
 // The server decides who sees the names. Right after buying, the App Store knows a few seconds before the
 // server does: then this screen says "Unlocking your Peekaboo+…" instead of asking you to buy it again.
 export default function ProfileViewsScreen() {
@@ -85,29 +86,35 @@ export default function ProfileViewsScreen() {
     );
   } else {
     // Free: the count, with the faces hidden. (The server doesn't send names without Peekaboo+.)
+    // Each viewer gives one small clue. An older server sends no clues: then the rows are blank, as before.
     // Just bought it: the faces stay hidden until the server knows, with "Unlocking…" instead of the buy button.
-    const hidden = Array.from({ length: Math.min(views.people, 8) }, (_, index) => index);
+    const rows: (ViewHint | null)[] =
+      views.hints.length > 0 ? views.hints : Array.from({ length: Math.min(views.people, 8) }, () => null);
+    const more = views.hints.length > 0 ? views.people - views.hints.length : 0;
     body = (
       <FlatList
-        data={hidden}
-        keyExtractor={(index) => String(index)}
+        data={rows}
+        keyExtractor={(_, index) => String(index)}
         contentContainerStyle={styles.list}
         refreshing={refreshing}
         onRefresh={refresh}
         ListHeaderComponent={<Summary views={views} />}
-        renderItem={() => <HiddenPersonRow />}
+        renderItem={({ item }) => (item ? <HintRow hint={item} /> : <HiddenPersonRow />)}
         ListFooterComponent={
-          storePlus ? (
-            <View style={styles.upsell}>
-              <Text style={styles.upsellText}>⏳ Unlocking your Peekaboo+…</Text>
-              <Text style={styles.unlockingText}>This takes a few seconds. Pull down to refresh.</Text>
-            </View>
-          ) : (
-            <View style={styles.upsell}>
-              <Text style={styles.upsellText}>{"Find out who's been checking you out 👀"}</Text>
-              <Button title="See who with Peekaboo+ ⭐" onPress={() => router.push('/plus')} />
-            </View>
-          )
+          <View>
+            {more > 0 ? <Text style={styles.more}>…and {more} more</Text> : null}
+            {storePlus ? (
+              <View style={styles.upsell}>
+                <Text style={styles.upsellText}>⏳ Unlocking your Peekaboo+…</Text>
+                <Text style={styles.unlockingText}>This takes a few seconds. Pull down to refresh.</Text>
+              </View>
+            ) : (
+              <View style={styles.upsell}>
+                <Text style={styles.upsellText}>{"Find out who's been checking you out 👀"}</Text>
+                <Button title="Unlock with Plus to see who ⭐" onPress={() => router.push('/plus')} />
+              </View>
+            )}
+          </View>
         }
       />
     );
@@ -117,6 +124,26 @@ export default function ProfileViewsScreen() {
     <View style={styles.fill}>
       <ScreenHeader title="👀 Profile views" />
       {body}
+    </View>
+  );
+}
+
+// One viewer without Peekaboo+: the face stays hidden, with one small clue and how long ago.
+function HintRow({ hint }: { hint: ViewHint }) {
+  const words = viewHintText(hint);
+  const ago = timeAgo(hint.lastViewedAt);
+  const when = ago === 'now' ? 'just now' : `${ago} ago`;
+  return (
+    <View style={styles.hintRow} accessible accessibilityLabel={`${words}, ${when}`}>
+      <View style={styles.hintFace}>
+        <Text style={styles.hintEmoji}>🙈</Text>
+      </View>
+      <View style={styles.hintWords}>
+        <Text style={styles.hintText} numberOfLines={2}>
+          {words}
+        </Text>
+        <Text style={styles.when}>{when}</Text>
+      </View>
     </View>
   );
 }
@@ -175,6 +202,38 @@ const styles = StyleSheet.create({
     ...font.small,
     color: colors.text,
     fontWeight: '800',
+  },
+  hintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: colors.card,
+    padding: space.md,
+    borderRadius: radius.md,
+  },
+  hintFace: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hintEmoji: {
+    fontSize: 22,
+  },
+  hintWords: {
+    flex: 1,
+    gap: 2,
+  },
+  hintText: {
+    ...font.body,
+    fontWeight: '800',
+  },
+  more: {
+    ...font.small,
+    textAlign: 'center',
+    marginTop: space.sm,
   },
   upsell: {
     gap: space.md,

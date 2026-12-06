@@ -39,6 +39,28 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **HINTS ON PROFILE VIEWS + THE PLUS PILL IN CHATS (6 Dec, the owner: "I want the plus badge like how it is on the
+  profile to be there on the messages. Instead of just a star. Also profile views aren't hinting") – done
+  (HINTS_PUBLISH_LINE).** This is item 3 of the interrupted 4-feature brief; items 1, 2 and 4 are still NOT started.
+  - Server: `20270126000000_profile_view_hints.sql` (no `\u` in it). Without Peekaboo+, `my_profile_views()` now
+    also sends `hints`: one clue for each of the newest 20 viewers – `letter` ("L•••• viewed you"), `friend` ("A
+    friend of Bentley's viewed you", first name of a friend you both have), `count` ("Someone viewed you 3 times
+    👀") or `someone`. Never the viewer's id, username, full name or photo. **One clue per viewer, for good:** the
+    kind (and which shared friend) is decided at the first visit and saved in `private.profile_view_clues`
+    (`private.save_profile_view_clue`, called by `record_profile_view`; wish = 2 in 5 letter, 2 in 5 friend, 1 in 5
+    count, `private.profile_view_clue_wish`), so a refresh, more visits or a new friendship never add a second
+    clue (letter + shared friend together could give someone away). A shared friend who is no longer the owner's
+    friend turns the clue into `someone`, never into a letter. Existing visits (608 pairs) got their clue in the
+    migration. Plus members get the full list and no hints, as before. No school clue: schools aren't stored.
+  - App: `lib/insights.ts` (`ViewHint`, `viewHintText`), `profile-views.tsx` (`HintRow`: 🙈 face, the clue, "2h
+    ago"; "…and N more"; the button now says "Unlock with Plus to see who ⭐"; an older server → the blank rows).
+    `PlusStar` has a `badge` look (the gold "⭐ Plus" pill, `PlusPill` in `PlusBadge.tsx`) used in the chat's top
+    bar and the chat list; the feed, comments, lists and the map keep the small star.
+  - Tests: `tests/database/profile-view-hints.test.mjs`, `tests/frontend/plus-unlocking.test.cjs`,
+    `tests/frontend/plus-star.test.cjs`.
+  - **The owner's own Peekaboo+ ran out on 4 Dec** (a TestFlight test purchase `peekaboo_plus_monthly` replaced
+    the free lifetime row – the sandbox finding from the QA pass). That is why the owner saw blank rows. NOT
+    changed; give the lifetime row back only if the owner says so (then they see names, not hints).
 - **NEW LOOK + NEW ONBOARDING (6 Dec, the owner sent 6 mockups) – NOT STARTED. Say "starting the build now" before
   any code: the owner wants to turn on ultracode first.** Mockups: 2 onboarding screens for new accounts (find
   friends: a wall of friend bubbles; invite: a tilted card with your name, a QR code, "Scan a code" and Copy link /

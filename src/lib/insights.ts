@@ -40,6 +40,44 @@ export async function recordProfileView(target: string): Promise<void> {
 
 export type ProfileViewer = { profile: Profile; visits: number; lastViewedAt: string };
 
+// One small clue about someone who viewed you, for people without Peekaboo+. The server works it out and sends
+// only the clue – never who it is. Each viewer gives one clue, and it stays the same clue.
+//   letter:  "L•••• viewed you"                  friend: "A friend of Bentley's viewed you"
+//   count:   "Someone viewed you 3 times 👀"       someone: "Someone viewed you 👀"
+export type ViewHint = {
+  kind: 'letter' | 'friend' | 'count' | 'someone';
+  letter?: string;
+  friend?: string;
+  visits?: number;
+  lastViewedAt: string;
+};
+
+// The words for one clue.
+export function viewHintText(hint: Pick<ViewHint, 'kind' | 'letter' | 'friend' | 'visits'>): string {
+  if (hint.kind === 'letter' && hint.letter) return `${hint.letter}•••• viewed you`;
+  if (hint.kind === 'friend' && hint.friend) return `A friend of ${hint.friend}'s viewed you`;
+  if (hint.kind === 'count' && hint.visits && hint.visits > 1) return `Someone viewed you ${hint.visits} times 👀`;
+  return 'Someone viewed you 👀';
+}
+
+// Takes the server's clues as they come and keeps only well-formed ones (an older server sends none).
+function readHints(raw: unknown): ViewHint[] {
+  if (!Array.isArray(raw)) return [];
+  const hints: ViewHint[] = [];
+  for (const item of raw as Record<string, unknown>[]) {
+    if (!item || typeof item.last_viewed_at !== 'string') continue;
+    const kind = item.kind === 'letter' || item.kind === 'friend' || item.kind === 'count' ? item.kind : 'someone';
+    hints.push({
+      kind,
+      letter: typeof item.letter === 'string' ? Array.from(item.letter)[0] : undefined,
+      friend: typeof item.friend === 'string' ? item.friend : undefined,
+      visits: typeof item.visits === 'number' ? item.visits : undefined,
+      lastViewedAt: item.last_viewed_at,
+    });
+  }
+  return hints;
+}
+
 export type ProfileViews = {
   // false = you turned "Show me in Profile views" off, so you can't see your viewers either.
   sharing: boolean;
@@ -50,6 +88,8 @@ export type ProfileViews = {
   visits: number;
   // Newest first. Empty without Peekaboo+.
   viewers: ProfileViewer[];
+  // Without Peekaboo+: one clue for each of the newest viewers (newest first). Empty with Peekaboo+.
+  hints: ViewHint[];
 };
 
 // Your profile views for the last 30 days, or null if they can't be loaded right now.
@@ -63,6 +103,7 @@ export async function fetchMyProfileViews(): Promise<ProfileViews | null> {
       people?: number;
       visits?: number;
       viewers?: { viewer_id: string; visits: number; last_viewed_at: string }[];
+      hints?: unknown;
     };
     const rows = raw.viewers ?? [];
     const profiles = await profilesById(rows.map((row) => row.viewer_id));
@@ -77,6 +118,7 @@ export async function fetchMyProfileViews(): Promise<ProfileViews | null> {
       people: raw.people ?? 0,
       visits: raw.visits ?? 0,
       viewers,
+      hints: readHints(raw.hints),
     };
   } catch {
     return null;
