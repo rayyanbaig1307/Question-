@@ -110,7 +110,14 @@ and the owner's standing preferences.
       "Specific people" becomes All friends, and the other two answers work as always.
     - Tests: `tests/database/post-audience-people.test.mjs` (11), `tests/unit/audience.test.mjs` (18),
       `tests/frontend/audience.test.cjs` (15).
-    - Where it is published: see the next lines when it is out.
+    - Published (A + B + C, app side): `testing` = update group `033c49ae-f448-42b6-94ca-de192944a8f0` (iOS
+      `01a24a12-bbe7-7d28-8926-882aea5a2ef2`, commit `8c24e09`). `production` is unchanged (`5c4eab6a…`, commit
+      `6b776d7`) – the owner has not said "send it" for the Plus star, social links, besties or the picker.
+    - **Database files still waiting for the owner's approval in the Supabase tool** (each is safe to apply
+      before the app update, in this order): `20270121000000_drop_reminders_no_gap.sql`,
+      `20270122000000_profile_socials.sql`, `20270123000000_besties.sql`,
+      `20270124000000_post_audience_people.sql`. After applying, check each with md5 of `prosrc` against a local
+      build. Until then the app hides social links, besties and "Specific people".
 
 - **THE PLUS STAR ⭐ NEXT TO NAMES EVERYWHERE (6 Dec, the owner).** Before, the "⭐ Plus" pill showed on the profile
   page and (smaller) in friends lists only.
