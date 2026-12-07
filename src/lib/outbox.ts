@@ -30,6 +30,7 @@ import {
 } from './media';
 import { findPost, insertPost } from './posts';
 import { deleteUnused, fieldsFor, markFilesSaved, noteFiles, type Prepared, type UploadFolder } from './preupload';
+import type { Song } from './songs';
 import { findStory, insertStory } from './stories';
 import { refreshStoryBadges } from './storyRings';
 import { supabase } from './supabase';
@@ -96,6 +97,8 @@ export type What =
       drop?: boolean;
       rewind?: boolean;
       forfeit?: string;
+      // 🎵 The song picked for the post (lib/songs.ts).
+      song?: Song;
       dropDay?: string;
       dareDay?: string;
     }
@@ -167,6 +170,8 @@ export type SharePlan = {
   audience: Audience;
   // The friends ticked for "Specific people" (the audience is then `list:<id>`; lib/audience.ts).
   audiencePeople?: string[];
+  // 🎵 The song for the post (only used when a post is made).
+  song?: Song | null;
   post: null | { dare: boolean; drop: boolean; rewind: boolean; forfeit?: string };
 };
 
@@ -400,8 +405,10 @@ export function queueShare(
   let postJob: Job | null = null;
   // Who it is for: the audience, plus the ticked friends when it is for specific people.
   const who = { audience: plan.audience, ...(plan.audiencePeople?.length ? { people: plan.audiencePeople } : {}) };
+  // 🎵 Only posts carry the song (not the story, not the peeks).
+  const song = plan.song ? { song: plan.song } : {};
   if (plan.post) {
-    postJob = makeJob(owner, 'me', { kind: 'post', caption: plan.caption, ...who, ...plan.post }, { prepared, group });
+    postJob = makeJob(owner, 'me', { kind: 'post', caption: plan.caption, ...who, ...song, ...plan.post }, { prepared, group });
     made.push(postJob);
   }
   const after = postJob?.key;
@@ -412,7 +419,7 @@ export function queueShare(
   }
   if (plan.story) made.push(makeJob(owner, 'me', { kind: 'story', ...who }, { prepared, group, after }));
   if (plan.profile && !plan.post) {
-    made.push(makeJob(owner, 'me', { kind: 'post', caption: plan.caption, ...who }, { prepared, group, after }));
+    made.push(makeJob(owner, 'me', { kind: 'post', caption: plan.caption, ...who, ...song }, { prepared, group, after }));
   }
   groupSizes.set(group, made.length);
   for (const job of made) jobs.set(job.key, job);
@@ -975,6 +982,7 @@ async function insertRows(job: Job, ids: string[]): Promise<unknown[]> {
           drop: what.drop,
           rewind: what.rewind,
           forfeit: what.forfeit,
+          song: what.song,
         }),
       ];
     case 'comment':

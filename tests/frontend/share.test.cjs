@@ -472,3 +472,95 @@ test('"Add more": nothing picked changes nothing; only too-long videos picked sa
     } finally { await unmount(tree); }
   }
 });
+
+// 🎵 A song on a post (the owner, 7 Dec 2026): "Add a song" shows whenever a post is being made, and the picked song
+// is handed to the outbox with the post.
+const SONG = {
+  id: 42, title: 'Dancing Queen', artist: 'ABBA',
+  artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/a/300x300bb.jpg',
+  previewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/preview.m4a',
+  linkUrl: 'https://music.apple.com/us/album/dancing-queen/1?i=2',
+};
+const dareRulesAgreed = { useDareRulesAccepted: () => ({ accepted: true, accept: async () => {}, ensure: async () => true }) };
+
+test('"Add a song" shows when a post is being made (profile, dare, drop, forfeit) – not for a story, a chat or Guess Who', async () => {
+  for (const [params, tick, offered] of [
+    [{}, null, false],
+    [{}, 'My Profile', true],
+    [{}, 'My Story', false],
+    [{ dare: '1' }, null, true],
+    [{ drop: '1' }, null, true],
+    [{ forfeit: 'f1' }, null, true],
+    [{ guess: '1' }, null, false],
+    [{ to: 'bob' }, null, false],
+  ]) {
+    const screen = loadScreen('src/app/(app)/share.tsx', {
+      'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', ...params }) },
+    });
+    const tree = await renderScreen(screen);
+    try {
+      if (tick) {
+        const row = tree.root.findAll((node) => node.props.title === tick && typeof node.props.onPress === 'function')[0];
+        await act(() => { row.props.onPress(); });
+      }
+      assert.equal(tree.root.findAllByType('AddSong').length, offered ? 1 : 0, JSON.stringify([params, tick]));
+    } finally { await unmount(tree); }
+  }
+});
+
+test('a dare post sent with a song: the song goes to the outbox with it, and is forgotten afterwards', async () => {
+  const screen = loadScreen('src/app/(app)/share.tsx', {
+    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', dare: '1' }) },
+    '@/lib/legal': dareRulesAgreed,
+  });
+  const store = screen.modules['@/lib/postSong'];
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => { store.setPostSong(SONG); });
+    await act(() => button(tree, /^Send to/).props.onPress());
+    const plan = screen.calls.outbox.queueShare[0][1];
+    assert.deepEqual(plain(plan.song), SONG);
+    assert.equal(plan.post.dare, true);
+    assert.equal(store.getPostSong(), null);
+  } finally { await unmount(tree); }
+});
+
+test('no song picked: the send says nothing about a song', async () => {
+  const screen = loadScreen('src/app/(app)/share.tsx', {
+    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', dare: '1' }) },
+    '@/lib/legal': dareRulesAgreed,
+  });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => button(tree, /^Send to/).props.onPress());
+    assert.equal('song' in screen.calls.outbox.queueShare[0][1], false);
+  } finally { await unmount(tree); }
+});
+
+test('a new "Send to…" starts without a song (one left over from a post you did not send is dropped)', async () => {
+  const screen = loadScreen('src/app/(app)/share.tsx', {
+    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', dare: '1' }) },
+    '@/lib/legal': dareRulesAgreed,
+  });
+  const store = screen.modules['@/lib/postSong'];
+  store.setPostSong(SONG);
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(store.getPostSong(), null);
+    await act(() => button(tree, /^Send to/).props.onPress());
+    assert.equal('song' in screen.calls.outbox.queueShare[0][1], false);
+  } finally { await unmount(tree); }
+});
+
+test('a peek to a friend never carries a song, even if one is still picked', async () => {
+  const screen = loadScreen('src/app/(app)/share.tsx', {
+    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', to: 'ray' }) },
+  });
+  const store = screen.modules['@/lib/postSong'];
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => { store.setPostSong(SONG); });
+    await act(() => { button(tree, /^Send to/).props.onPress(); });
+    assert.equal('song' in screen.calls.outbox.queueShare[0][1], false);
+  } finally { await unmount(tree); }
+});

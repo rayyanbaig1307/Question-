@@ -2880,3 +2880,34 @@ the App Store app.
     or any of its photos.
 15. Light and Dark mode, big text, a small phone: the New post screen and the swipe view still fit.
 
+
+## Step 107 – A song on a post 🎵 (7 Dec)
+
+You need 2 phones with the TestFlight app (A and B are friends) – and, if you have it, a third phone that still has
+the App Store app. Turn the phones' sound up, and know where the silent switch is (iPhone: the side switch or
+Control Centre → 🔔).
+
+1. **A**: take a photo → Next → on "Send to…" tick **My Profile**. Under the caption there is a new row:
+   **Add a song – Optional**. Tap it.
+2. The **Song for your post 🎵** screen opens. Search for a song, tap ▶ to hear it, tap **Pick**. You are back on
+   "Send to…" and the row now shows the song with a ✕. (Tap the row to change it; ✕ takes it off.)
+3. Send the post. Open it on your profile: the song starts by itself. At the bottom: the cover, the song's name,
+   the artist and **Full song ↗**.
+4. **B**: find the post on Home. The song strip is under the caption. It does NOT play by itself on Home. Tap ▶:
+   it plays. Scroll the post away: it stops.
+5. **B**: tap the post to open it. The song plays by itself and goes round again when it ends. Tap ⏸: it stops.
+   Tap ▶: it plays again.
+6. **B**: go back (or open the comments). The song stops.
+7. **Silent mode**: put B's phone on silent, open the post again. The song should stay quiet. Tap ▶ yourself
+   (⏸ first, then ▶): now it plays out loud (you asked for it).
+8. **B**: tap the song's name. Apple Music (or its web page) opens with the full song.
+9. **A**: post a **video** with a song. Open it: you hear the song, the video is silent. Tap ⏸ on the song: the
+   video's own sound comes back.
+10. **A**: pick 3 photos (Photos button on the camera) → on **New post** there is the same **Add a song** row. Post
+    it with a song and swipe through: the song keeps playing.
+11. A post **without** a song looks exactly as before (no strip).
+12. The profile song still works as before: Settings/Profile → song → pick one. It does not change any post.
+13. Dare 🎯 and drop 👀 posts can have a song too. Stories, peeks to friends and Guess Who can't (no row there).
+14. **App Store app (third phone)**: the post shows without the song strip, and everything else works.
+15. Light and Dark mode, big text, a small phone: the song row and the strip still fit; long song names are cut
+    with "…".

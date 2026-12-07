@@ -294,6 +294,8 @@ function loadViewer(stats, { video = false } = {}) {
       router: { back() {}, push() {}, replace() {} },
       useLocalSearchParams: () => ({ id: 'p1' }),
       useFocusEffect: (callback) => React.useEffect(() => callback(), [callback]),
+      // 🎵 The post's song plays while the screen is the one you're on.
+      useIsFocused: () => true,
     },
     // The big heart of a double tap: its animation steps are plain numbers here (the last step is what it ends on).
     'react-native-reanimated': {

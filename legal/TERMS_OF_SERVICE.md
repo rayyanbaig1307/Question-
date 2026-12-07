@@ -1,7 +1,7 @@
 # Peekaboo – Terms of Service
 
 **Effective date:** 6 November 2026
-**Last updated:** 3 December 2026 (the public chat has been closed, so section 6.5 about it is gone; before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)
+**Last updated:** 7 December 2026 (3.7: a song can be added to a post too, not only to a profile; before that, 3 December 2026 – the public chat has been closed, so section 6.5 about it is gone; before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)
 **Operator:** 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net ("Peekaboo", "we", "us")
 
 Please read these Terms carefully. They are a legal agreement between you and the operator of the Peekaboo app. By creating an account or using Peekaboo you agree to them, to our [Privacy Policy](PRIVACY_POLICY.md), our [Community Guidelines](COMMUNITY_GUIDELINES.md) and our [Dare Safety Rules](DARE_SAFETY_RULES.md), which are all part of these Terms. If you do not agree, do not use Peekaboo.
@@ -40,7 +40,7 @@ Please read these Terms carefully. They are a legal agreement between you and th
 
 3.6 **Copyright complaints.** If you believe content on Peekaboo infringes your copyright, email rbaig18@z2automation.net with: the content (a screenshot or description), where it appears, your contact details, a statement that you own the rights or act for the owner, and a statement that your complaint is accurate. We act on valid complaints and may terminate repeat infringers.
 
-3.7 Profile songs are 30-second previews provided by Apple's iTunes Search service and remain subject to Apple's terms. Peekaboo does not sell or distribute music.
+3.7 Songs on profiles and on posts are 30-second previews provided by Apple's iTunes Search service and remain subject to Apple's terms. Peekaboo does not sell or distribute music.
 
 ## 4. Dares, Drops, Forfeits and other challenges – important
 

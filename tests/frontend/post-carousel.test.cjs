@@ -218,7 +218,7 @@ test('the feed card, the profile grid and the full-screen post each know a post 
   assert.match(grid, /isMultiPost\(item\) && !locked \? \(\s*<View style=\{styles\.multiBadge\}/);
   const viewer = readSource('src/app/(app)/post/[id].tsx');
   assert.match(viewer, /\) : isMultiPost\(post\) \? \(/);
-  assert.match(viewer, /<PostCarousel post=\{post\} fill active onPress=\{tapVideo\} onDoubleTap=\{doubleTapLike\} \/>/);
+  assert.match(viewer, /<PostCarousel post=\{post\} fill active quiet=\{videoQuiet\} onPress=\{tapVideo\} onDoubleTap=\{doubleTapLike\} \/>/);
   // In the full-screen post the "locked drop" branch comes first, so a locked drop never shows its files.
   assert.ok(viewer.indexOf(') : locked ? (') < viewer.indexOf(') : isMultiPost(post) ? ('));
   const home = readSource('src/components/home/HomePage.tsx');

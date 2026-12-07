@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddSong } from '@/components/AddSong';
 import { AudiencePicker } from '@/components/AudiencePicker';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -40,6 +41,7 @@ import { leftOutWords } from '@/lib/pickedMedia';
 import { pickMoreForPost } from '@/lib/pickForPost';
 import { usePlus } from '@/lib/plus';
 import { MAX_POST_ITEMS } from '@/lib/postItems';
+import { setPostSong, usePostSong } from '@/lib/postSong';
 import { fetchPlusAllowances, type PlusAllowances } from '@/lib/plusExtras';
 import { discardUpload, markUsed, prepareUpload, type Prepared, type UploadFolder } from '@/lib/preupload';
 import type { Profile } from '@/lib/types';
@@ -114,6 +116,11 @@ export default function Share() {
   const [rewind, setRewind] = useState(false);
   const [rewindInfo, setRewindInfo] = useState<PlusAllowances | null>(null);
   const [caption, setCaption] = useState('');
+  // 🎵 The song for this post, if one is picked (optional). A new "Send to…" starts without one.
+  const song = usePostSong();
+  useEffect(() => {
+    setPostSong(null);
+  }, []);
   // Your friends: the list from earlier straight away (if there is one), then a fresh one.
   const [friends, setFriends] = useState<Profile[] | null>(() => cachedFriends(userId));
   const [picked, setPicked] = useState<string[]>(to ? [to] : []);
@@ -317,12 +324,14 @@ export default function Share() {
       caption,
       audience: who.audience,
       ...(who.people ? { audiencePeople: who.people } : {}),
+      ...(song && (postToProfile || toDare || toDrop || toForfeit) ? { song } : {}),
       post:
         toDare || toDrop || toForfeit
           ? { dare: toDare, drop: toDrop, rewind: toDrop && rewind, ...(toForfeit && forfeit ? { forfeit } : {}) }
           : null,
     };
     const { postId, postJob } = queueShare(userId, plan, upload);
+    setPostSong(null);
     markUsed(upload);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const leave = () => {
@@ -476,6 +485,8 @@ export default function Share() {
               multiline
             />
           ) : null}
+          {/* 🎵 A song on the post (profile, dare, drop and forfeit posts – not a story, a peek or Guess Who). */}
+          {postToProfile || toDare || toDrop || toForfeit ? <AddSong /> : null}
 
           {toGuess ? null : (
             <>

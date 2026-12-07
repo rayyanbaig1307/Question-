@@ -23,6 +23,7 @@ export function PostCarousel({
   active,
   shape = 3 / 4,
   fill = false,
+  quiet = false,
   onFirstShape,
   onPress,
   onLongPress,
@@ -36,6 +37,8 @@ export function PostCarousel({
   // Feed look: the frame's width ÷ height.
   shape?: number;
   fill?: boolean;
+  // 🎵 The post's song is playing: the videos stay silent and the speaker button is hidden.
+  quiet?: boolean;
   // Told the first photo's real shape once it has loaded (the feed makes the card that shape).
   onFirstShape?: (shape: number) => void;
   onPress?: () => void;
@@ -121,7 +124,7 @@ export function PostCarousel({
                       overlayUri={file.overlay ? urls[file.overlay] : undefined}
                       contentFit={item.overlay_path ? 'cover' : 'contain'}
                       playing={active && place === current}
-                      muted={muted}
+                      muted={muted || quiet}
                       // Only fetched while it's the one on screen, and kept on the phone once watched.
                       keepAs={file.video}
                       fetchOnlyWhilePlaying
@@ -185,7 +188,7 @@ export function PostCarousel({
         ))}
       </View>
 
-      {onVideo ? (
+      {onVideo && !quiet ? (
         <Bouncy
           style={styles.sound}
           pressScale={0.85}

@@ -11,6 +11,18 @@ import { colors, font, radius, space } from '@/theme';
 // Only one song preview plays at a time.
 let nowPlaying: { pause: () => void } | null = null;
 
+// This one is about to play: whichever other song was playing stops. (Also used by a post's song – PostSong.tsx.)
+export function onlyThisPlays(player: { pause: () => void }) {
+  if (nowPlaying && nowPlaying !== player) {
+    try {
+      nowPlaying.pause();
+    } catch {
+      // that preview is gone from the screen
+    }
+  }
+  nowPlaying = player;
+}
+
 // A song: cover art, name and artist, a ▶ for its 30-second preview, and a link to the full song.
 export function SongCard({ song, right }: { song: Song; right?: ReactNode }) {
   return (
@@ -46,14 +58,7 @@ export function PreviewButton({ url }: { url: string }) {
       player.pause();
       return;
     }
-    if (nowPlaying && nowPlaying !== player) {
-      try {
-        nowPlaying.pause();
-      } catch {
-        // that preview is gone from the screen
-      }
-    }
-    nowPlaying = player;
+    onlyThisPlays(player);
     Audio.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
     if (loaded !== url) {
       player.replace({ uri: url });

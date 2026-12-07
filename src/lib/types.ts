@@ -55,6 +55,12 @@ export type Post = MediaFields & {
   // 📸📸 A post with several photos and videos: the ones AFTER the first (read them with lib/postItems.ts).
   // Missing or empty for a normal post.
   more?: MediaFields[] | null;
+  // 🎵 A song on the post: just its details and Apple links, like a profile song (read it with songOf, lib/songs.ts).
+  song_title?: string | null;
+  song_artist?: string | null;
+  song_artwork_url?: string | null;
+  song_preview_url?: string | null;
+  song_link_url?: string | null;
   created_at: string;
   // Asked for along with a drop post: true while a Group Peek you share with them is still waiting on someone.
   group_hold?: boolean | null;

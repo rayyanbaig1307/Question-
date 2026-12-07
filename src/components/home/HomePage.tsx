@@ -439,6 +439,7 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
               videoUrl={urls[media(item).video ?? '']}
               overlayUrl={urls[media(item).overlay ?? '']}
               active={visible && inView === item.id}
+              onScreen={visible && onScreen.includes(item.id)}
               lock={media(item).lock}
               onLike={(liked) => like(item, liked)}
               onMenu={() => openMenu(item)}

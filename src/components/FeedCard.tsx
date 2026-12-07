@@ -22,12 +22,14 @@ import { DareTag, ForfeitTag } from '@/components/DareBanner';
 import { DropBadge } from '@/components/DropPill';
 import { HypeRating } from '@/components/HypeRating';
 import { PostCarousel } from '@/components/PostCarousel';
+import { PostSong } from '@/components/PostSong';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { PlusStar } from '@/components/PlusStar';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { dropNotYetAt, dropStatus, type DropLock } from '@/lib/drop';
 import type { FeedPost } from '@/lib/feed';
 import { isMultiPost } from '@/lib/postItems';
+import { songOf } from '@/lib/songs';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
 
@@ -42,6 +44,7 @@ export function FeedCard({
   videoUrl,
   overlayUrl,
   active = false,
+  onScreen = false,
   lock = null,
   onLike,
   onMenu,
@@ -57,6 +60,8 @@ export function FeedCard({
   overlayUrl?: string;
   // On screen right now (videos only play then).
   active?: boolean;
+  // 🎵 This card is on screen right now, video or not (its song stops when it scrolls away).
+  onScreen?: boolean;
   // Peek to see: someone's drop you can't see yet – until you've posted your drop ('drop'; it opens every
   // drop until the next day's drop goes off), or until everyone in a Group Peek you share has posted ('group').
   lock?: DropLock;
@@ -78,6 +83,8 @@ export function FeedCard({
   const isVideo = post.media_type === 'video';
   // Videos start without sound; tap the speaker to hear them.
   const [muted, setMuted] = useState(true);
+  // 🎵 The song picked for this post, if any (not shown on a post you can't see yet).
+  const song = locked ? null : songOf(post);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   // A video with text/stickers is shown in the full-screen shape it was decorated in, so they line up.
   const cardShape = isVideo && post.overlay_path ? screenWidth / screenHeight : shape;
@@ -333,6 +340,10 @@ export function FeedCard({
           <Text style={styles.captionName}>{name} </Text>
           {post.caption}
         </Text>
+      ) : null}
+      {song ? (
+        // 🎵 The post's song: tap ▶ to hear it (it stops when the post scrolls away). A video goes quiet for it.
+        <PostSong song={song} active={onScreen} onToggle={(playing) => playing && setMuted(true)} />
       ) : null}
     </View>
   );

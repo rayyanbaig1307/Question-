@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -9,15 +9,22 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { SongCard } from '@/components/SongCard';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
+import { setPostSong, usePostSong } from '@/lib/postSong';
 import { updateMyProfile } from '@/lib/profiles';
 import { profileSong, searchSongs, songFields, type Song } from '@/lib/songs';
 import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
-// Pick a song for your profile: search Apple Music, play the 30-second preview, tap Pick.
+// Pick a song: search Apple Music, play the 30-second preview, tap Pick.
+// - for your profile (the usual way in): it is saved on your profile;
+// - for the post you're making (`?for=post`, from "Send to…" or "New post"): it is only remembered for that post
+//   (lib/postSong.ts) and saved with the post when you send it.
 export default function SongPicker() {
+  const params = useLocalSearchParams<{ for?: string }>();
+  const forPost = params.for === 'post';
   const { userId, profile, setProfile } = useMe();
   const { showToast } = useOverlays();
-  const current = profileSong(profile);
+  const postSong = usePostSong();
+  const current = forPost ? postSong : profileSong(profile);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Song[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -44,6 +51,11 @@ export default function SongPicker() {
   }, [query]);
 
   async function save(song: Song | null) {
+    if (forPost) {
+      setPostSong(song);
+      router.back();
+      return;
+    }
     setSaving(true);
     try {
       const updated = await updateMyProfile(userId, songFields(song));
@@ -59,7 +71,7 @@ export default function SongPicker() {
 
   return (
     <View style={styles.fill}>
-      <ScreenHeader title="Profile song 🎵" />
+      <ScreenHeader title={forPost ? 'Song for your post 🎵' : 'Profile song 🎵'} />
       <FlatList
         data={query.trim().length >= 2 ? (results ?? []) : []}
         keyExtractor={(song) => String(song.id)}
@@ -70,7 +82,7 @@ export default function SongPicker() {
           <View style={styles.header}>
             {current ? (
               <>
-                <Text style={styles.label}>On your profile now</Text>
+                <Text style={styles.label}>{forPost ? 'On this post' : 'On your profile now'}</Text>
                 <SongCard song={current} />
                 <Button title="Remove song" variant="secondary" small loading={saving} onPress={() => save(null)} />
               </>
@@ -91,7 +103,15 @@ export default function SongPicker() {
         }
         ListEmptyComponent={
           query.trim().length < 2 ? (
-            <EmptyState emoji="🎧" title="Pick your song" message="Search for a song – tap ▶ to hear a 30-second preview." />
+            <EmptyState
+              emoji="🎧"
+              title={forPost ? 'Pick a song for your post' : 'Pick your song'}
+              message={
+                forPost
+                  ? 'Search for a song – tap ▶ to hear it. Friends hear a 30-second preview when they open your post.'
+                  : 'Search for a song – tap ▶ to hear a 30-second preview.'
+              }
+            />
           ) : results && !searching ? (
             <Text style={styles.none}>No songs found – try another search.</Text>
           ) : undefined

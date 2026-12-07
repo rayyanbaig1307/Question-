@@ -1,8 +1,8 @@
 import type { Profile } from './types';
 
 // ---------------------------------------------------------------------------
-// Profile songs come from Apple's free iTunes Search (no account or key needed). We only keep the song's
-// details and links: a 30-second preview to play, and the full song on Apple Music. No music is stored.
+// Songs (on a profile, or on a post 🎵) come from Apple's free iTunes Search (no account or key needed). We only
+// keep the song's details and links: a 30-second preview to play, and the full song on Apple Music. No music is stored.
 // ---------------------------------------------------------------------------
 
 export type Song = {
@@ -59,20 +59,34 @@ export async function searchSongs(term: string): Promise<Song[]> {
   }
 }
 
-// The song on someone's profile (or null if they haven't picked one).
-export function profileSong(profile: Profile | null | undefined): Song | null {
-  if (!profile?.song_title || !profile.song_artist || !profile.song_artwork_url || !profile.song_preview_url || !profile.song_link_url) {
+// The five song fields, as they are saved on a profile or on a post.
+export type SongRow = {
+  song_title?: string | null;
+  song_artist?: string | null;
+  song_artwork_url?: string | null;
+  song_preview_url?: string | null;
+  song_link_url?: string | null;
+};
+
+// The song saved on a profile or a post (or null if there isn't one, or it isn't a whole, proper Apple song).
+export function songOf(row: SongRow | null | undefined): Song | null {
+  if (!row?.song_title || !row.song_artist || !row.song_artwork_url || !row.song_preview_url || !row.song_link_url) {
     return null;
   }
-  if (!appleUrl(profile.song_artwork_url) || !appleUrl(profile.song_preview_url) || !appleUrl(profile.song_link_url)) return null;
+  if (!appleUrl(row.song_artwork_url) || !appleUrl(row.song_preview_url) || !appleUrl(row.song_link_url)) return null;
   return {
     id: 0,
-    title: profile.song_title,
-    artist: profile.song_artist,
-    artworkUrl: profile.song_artwork_url,
-    previewUrl: profile.song_preview_url,
-    linkUrl: profile.song_link_url,
+    title: row.song_title,
+    artist: row.song_artist,
+    artworkUrl: row.song_artwork_url,
+    previewUrl: row.song_preview_url,
+    linkUrl: row.song_link_url,
   };
+}
+
+// The song on someone's profile (or null if they haven't picked one).
+export function profileSong(profile: Profile | null | undefined): Song | null {
+  return songOf(profile);
 }
 
 export function songFields(song: Song | null) {

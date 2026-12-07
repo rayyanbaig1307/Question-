@@ -33,7 +33,7 @@ async function newPost(picked, { more = null, fail = [], canGoBack = true, clean
     '@/lib/posts': {
       planMultiPost: (userId, captures) => ({ id: `post-${++calls.plans}`, paths: captures.map((_, i) => ({ media: `m${i}`, poster: null, overlay: null })) }),
       createMultiPost: async (userId, captures, caption, plan, options) => {
-        calls.created.push(plain({ userId, captures, caption, plan, audience: options.audience, people: options.people }));
+        calls.created.push(plain({ userId, captures, caption, plan, audience: options.audience, people: options.people, ...(options.song ? { song: options.song } : {}) }));
         options.onProgress(0, captures.length);
         if (calls.hold) await new Promise((resolve) => { release = resolve; });
         const failure = failures.shift();
@@ -221,4 +221,27 @@ test('opened with nothing picked, or the last one removed: it goes back (home wh
     await one.tapOption('Remove this photo');
     assert.deepEqual(one.calls.routes, [['back']]);
   } finally { await unmount(one.tree); }
+});
+
+// 🎵 A song on the post (the owner, 7 Dec 2026).
+test('New post has "Add a song"; a picked song is saved with the post and forgotten afterwards', async () => {
+  const { tree, postButton, calls, screen } = await newPost([photo(1), photo(2)]);
+  const store = screen.modules['@/lib/postSong'];
+  const song = { id: 1, title: 'Dancing Queen', artist: 'ABBA', artworkUrl: 'https://a.mzstatic.com/x.jpg', previewUrl: 'https://a.apple.com/x.m4a', linkUrl: 'https://music.apple.com/x' };
+  try {
+    assert.equal(tree.root.findAllByType('AddSong').length, 1);
+    await act(async () => { store.setPostSong(song); });
+    await act(async () => { await postButton().props.onPress(); });
+    assert.deepEqual(calls.created[0].song, song);
+    assert.equal(store.getPostSong(), null);
+  } finally { await unmount(tree); }
+});
+
+test('New post without a song saves no song', async () => {
+  const { tree, postButton, calls, screen } = await newPost([photo(1), photo(2)]);
+  screen.modules['@/lib/postSong'].setPostSong(null);
+  try {
+    await act(async () => { await postButton().props.onPress(); });
+    assert.equal('song' in calls.created[0], false);
+  } finally { await unmount(tree); }
 });

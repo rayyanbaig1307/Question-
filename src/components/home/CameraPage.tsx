@@ -35,6 +35,7 @@ import { useLiveBubble } from '@/lib/lives';
 import { videoTooBig } from '@/lib/media';
 import { sendLater, useDropSending } from '@/lib/outbox';
 import { startNewPost } from '@/lib/newPost';
+import { setPostSong } from '@/lib/postSong';
 import { leftOutWords, pickedWords, PICK_AT_ONCE, sortPicked, type Picked } from '@/lib/pickedMedia';
 import { colors, font, radius, space } from '@/theme';
 import { TAB_BAR_HEIGHT } from './HomeTabBar';
@@ -533,6 +534,8 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
       return;
     }
     const go = () => {
+      // A fresh post: no song left over from one you didn't send.
+      setPostSong(null);
       startNewPost(ready);
       router.push('/post-new');
     };

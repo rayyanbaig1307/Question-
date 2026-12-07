@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
@@ -9,6 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { Button } from '@/components/Button';
 import { PostCarousel } from '@/components/PostCarousel';
+import { PostSong } from '@/components/PostSong';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { Bouncy, usePop } from '@/components/Bouncy';
@@ -34,6 +35,8 @@ import { isMultiPost } from '@/lib/postItems';
 import { onOutboxDone } from '@/lib/outbox';
 import { noteDropSeen } from '@/lib/peeks';
 import { deletePost, fetchPost } from '@/lib/posts';
+import { songOf } from '@/lib/songs';
+import { Audio } from '@/lib/voice';
 import { timeAgo } from '@/lib/time';
 import type { PostWithAuthor } from '@/lib/types';
 import { useSafetyActions } from '@/lib/useSafetyActions';
@@ -65,6 +68,12 @@ export default function PostViewer() {
   const lastTap = useRef(0);
   // Long captions show 3 lines; tap to see it all.
   const [captionOpen, setCaptionOpen] = useState(false);
+  // 🎵 The post's song plays while you're on this screen (it stops when you leave, or when you tap ⏸).
+  const focused = useIsFocused();
+  const song = post && !locked ? songOf(post) : null;
+  const [songPaused, setSongPaused] = useState(false);
+  // While the song is on, the post's own video stays silent (two sounds at once is a mess).
+  const videoQuiet = !!song && !!Audio && !songPaused;
 
   // Who Peeked: opening a friend's drop full screen counts as seeing it (if it's unlocked for you).
   const friendsDrop = !!post && post.drop_day !== null && post.user_id !== userId;
@@ -288,7 +297,7 @@ export default function PostViewer() {
           </View>
         ) : isMultiPost(post) ? (
           // 📸📸 Several photos and videos: swipe sideways. Photos zoom with a pinch; a double tap likes the post.
-          <PostCarousel post={post} fill active onPress={tapVideo} onDoubleTap={doubleTapLike} />
+          <PostCarousel post={post} fill active quiet={videoQuiet} onPress={tapVideo} onDoubleTap={doubleTapLike} />
         ) : videoUri ? (
           <Pressable style={StyleSheet.absoluteFill} onPress={tapVideo} accessible={false}>
             <VideoClip
@@ -297,6 +306,7 @@ export default function PostViewer() {
               overlayUri={files?.overlay ? urls[files.overlay] : undefined}
               contentFit={post.overlay_path ? 'cover' : 'contain'}
               playing
+              muted={videoQuiet}
               // Kept on the phone once watched (the same copy the feed uses).
               keepAs={files?.video}
               style={StyleSheet.absoluteFill}
@@ -365,6 +375,9 @@ export default function PostViewer() {
               <Text style={styles.captionName}>{authorName} </Text>
               {post.caption}
             </Text>
+          ) : null}
+          {song ? (
+            <PostSong song={song} autoPlay active={focused} onDark onToggle={(playing) => setSongPaused(!playing)} />
           ) : null}
           {post.peek_stats ? (
             <Pressable

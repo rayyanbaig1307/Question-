@@ -660,6 +660,14 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/newPost': loadPure('src/lib/newPost.ts', { './postItems': loadPure('src/lib/postItems.ts') }),
     '@/lib/pickForPost': { pickMoreForPost: async () => null },
     '@/components/PostCarousel': { PostCarousel: host('PostCarousel') },
+    // 🎵 A song on a post: the real helpers (plain code), stand-ins for the "Add a song" row and the song strip,
+    // and an app without sound unless a test brings its own.
+    '@/lib/songs': loadPure('src/lib/songs.ts'),
+    './songs': loadPure('src/lib/songs.ts'),
+    '@/lib/postSong': loadPure('src/lib/postSong.ts', { react: React }),
+    '@/components/AddSong': { AddSong: host('AddSong') },
+    '@/components/PostSong': { PostSong: host('PostSong') },
+    '@/lib/voice': { Audio: null },
     // Sending pictures out of the app (share sheet, Save to Photos): not possible here unless a test says so.
     '@/lib/shareOut': { CAN_SHARE_FILES: false, saveOut: async () => 'not-possible', shareOut: async () => 'not-possible' },
     // The camera's own pixels for the 4 stretchy face filters: not on this download by default (like App Store
