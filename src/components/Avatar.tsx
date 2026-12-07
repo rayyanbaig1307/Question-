@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { avatarUrl } from '@/lib/media';
-import { colors, gradients } from '@/theme';
+import { avatarTint, colors, gradients } from '@/theme';
 
 type Props = {
   path?: string | null;
@@ -14,7 +14,8 @@ type Props = {
   ring?: boolean;
 };
 
-// Round profile picture. Shows a colorful first letter when there's no photo.
+// Round profile picture. Shows a first letter on a color when there's no photo. The color comes from the name
+// (avatarTint in theme.ts), so each person keeps their own color everywhere in the app.
 export function Avatar({ path, localUri, name, size = 40, ring = false }: Props) {
   const uri = localUri ?? avatarUrl(path);
   // Array.from keeps an emoji whole ("🦋Mia" → 🦋, not half of it).
@@ -29,11 +30,10 @@ export function Avatar({ path, localUri, name, size = 40, ring = false }: Props)
       transition={150}
     />
   ) : (
-    <LinearGradient
-      colors={gradients.ocean}
-      style={[styles.placeholder, { width: inner, height: inner, borderRadius: inner / 2 }]}>
+    <View
+      style={[styles.placeholder, { width: inner, height: inner, borderRadius: inner / 2, backgroundColor: avatarTint(name) }]}>
       <Text style={[styles.letter, { fontSize: inner * 0.42 }]}>{letter}</Text>
-    </LinearGradient>
+    </View>
   );
 
   if (!ring) return picture;
