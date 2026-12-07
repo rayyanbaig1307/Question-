@@ -39,6 +39,13 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **LIVE ON THE APP STORE APP (`production`) since 7 Dec, the owner: "Send all 4 to live app" – update group
+  `f334cc04-3f90-4cbc-b76a-cf3d0b60235b` (iOS `01a25005-8bf7-73dc-8815-99e6c038d7e1`, Android
+  `01a25005-8bf7-7c6e-a2c8-e17bc93d8f96`), from commit `2ea1c8e` (the same app code as `testing` update
+  `07412759`).** `production` and `testing` run the same code again. Went out together: the small buttons on a
+  friend's profile, posts with several photos and videos, a song on a post, and the thin song line above the photo
+  on Home. Their database files were already live. Whether Apple had anything in review was not checked from here.
+  The four entries below that say "NOT on `production`" are older than this one.
 - **THE SONG ON HOME IS ONE THIN LINE ABOVE THE PHOTO (7 Dec, the owner: "move the song bar above the image …
   not super big") – app on `testing` only (update group `07412759-189c-477f-b12f-922b8520fc9c`, iOS
   `01a24ffe-603a-7664-bfa0-a32a1367530c`, Android `01a24ffe-603a-7282-a7fc-41df42670a3d`; NOT on `production`).**
