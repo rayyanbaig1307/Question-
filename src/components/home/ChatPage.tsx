@@ -2,13 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
-import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { FriendButton } from '@/components/FriendButton';
-import { GroupFaces } from '@/components/GroupFaces';
 import { OnlineDot } from '@/components/OnlineDot';
 import { PlusStar } from '@/components/PlusStar';
 import { usePlusFor } from '@/lib/plus';
@@ -17,6 +14,11 @@ import { PersonRow } from '@/components/PersonRow';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { BirthdayAskCard, BirthdaysToday } from '@/components/home/BirthdayCards';
 import { OnlineNoticeCard } from '@/components/home/OnlineNoticeCard';
+import { CircleButton } from '@/components/ui/CircleButton';
+import { PillButton } from '@/components/ui/PillButton';
+import { SearchPill } from '@/components/ui/SearchPill';
+import { SectionLabel } from '@/components/ui/SectionLabel';
+import { TabHeader } from '@/components/ui/TabHeader';
 import { useMe } from '@/lib/auth';
 import { localDay, refreshFriendsBirthdays, useFriendsBirthdays } from '@/lib/birthdays';
 import { MAX_PINS, pinKeyForFriend, pinKeyForGroup, sortByPins, useChatPins } from '@/lib/chatPins';
@@ -27,7 +29,7 @@ import { fetchFriends, fetchMyFriendLinks, relationFrom, searchUsers, type Frien
 import { fetchFriendSettings, saveFriendSettings, type FriendSettings } from '@/lib/friendSettings';
 import { fetchGroupChats, subscribeToGroupChat, type GroupChatSummary } from '@/lib/groupChat';
 import { subscribeToGroupGuesses } from '@/lib/groupGuess';
-import { counting, fetchGroups, stillToPost, type PeekGroup } from '@/lib/groups';
+import { fetchGroups, type PeekGroup } from '@/lib/groups';
 import { inviteFriends } from '@/lib/invite';
 import { refreshFriendsOnline, useFriendsOnline, type Presence } from '@/lib/online';
 import { milestoneWords, onPeekMilestone, refreshPeekStreaks, streakLabel, streakSpoken, usePeekStreaks, type PeekStreak } from '@/lib/peekStreaks';
@@ -37,8 +39,8 @@ import type { Profile } from '@/lib/types';
 import { useSafetyActions } from '@/lib/useSafetyActions';
 import { refreshStoryBadges, useStoryBadge } from '@/lib/storyRings';
 import { colors, font, radius, space, pageBackground } from '@/theme';
+import { GroupTiles } from './GroupTiles';
 import { useTabBarSpace } from './HomeTabBar';
-import { PageHeader } from './PageHeader';
 
 type ChatRow = {
   friend: Profile;
@@ -49,11 +51,14 @@ type ChatRow = {
   newChats: number;
 };
 
-// Left page: your chats, most recent first, with your Group Peek groups above them. Hit ups, friend requests
-// and activity live in the Inbox (the 🔔 bell), so the chat list stays clean. Pull down to refresh.
+// The Chat page: a search box, your groups as a row of tiles, then your chats, most recent first. Hit ups, friend
+// requests and activity live in the Inbox (the 🔔 bell at the top of Home); when something waits there, a row
+// near the top of this list says so. The pencil at the top puts the cursor in the search box: every friend
+// already has a row here, so a "new chat" is just finding that friend. Pull down to refresh.
 export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   visible: boolean;
-  // New things waiting in your Inbox 🔔 (hit ups, friend requests, activity) – the bell's red number.
+  // New things waiting in your Inbox 🔔 (hit ups, friend requests, activity, pull ups): the number in the
+  // "new in your Inbox" row.
   inboxCount: number;
   onRefreshInbox: () => void;
 }) {
@@ -72,6 +77,8 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   const [closeFriends, setCloseFriends] = useState<Set<string>>(new Set());
   // The search bar: filters your chats and finds new people to add.
   const [query, setQuery] = useState('');
+  // The text box inside the search bar, so the pencil at the top can put the cursor in it.
+  const searchBox = useRef<TextInputInstance>(null);
   const [found, setFound] = useState<{ query: string; people: Profile[] } | null>(null);
   const [links, setLinks] = useState<FriendLink[]>([]);
   // Pull up 📍: the friend menu can start one (only once the server has it; loaded elsewhere).
@@ -355,26 +362,18 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
 
   return (
     <View style={styles.fill}>
-      <PageHeader title="Chat" inbox={{ count: inboxCount, onPress: () => router.push('/inbox') }} />
-      <View style={styles.search}>
-        <Ionicons name="search" size={18} color={colors.textMuted} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search friends or add someone new"
-          placeholderTextColor={colors.textMuted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          style={styles.searchInput}
-          accessibilityLabel="Search friends"
-        />
-        {query ? (
-          <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-          </Pressable>
-        ) : null}
-      </View>
+      <TabHeader
+        title="Chat"
+        right={<CircleButton icon="create-outline" label="New chat" onPress={() => searchBox.current?.focus()} />}
+      />
+      <SearchPill
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search chats"
+        label="Search chats"
+        inputRef={searchBox}
+        style={styles.search}
+      />
       {rows === null ? (
         <ActivityIndicator color={colors.accent} style={styles.loading} />
       ) : (
@@ -387,7 +386,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
           contentContainerStyle={[styles.list, { paddingBottom: tabSpace + space.lg }]}
           ListHeaderComponent={
             searching ? (
-              matching.length > 0 ? <Text style={styles.sectionTitle}>💬 Chats</Text> : undefined
+              matching.length > 0 ? <SectionLabel title="CHATS" style={styles.section} /> : undefined
             ) : (
             <>
               {/* 🎂 Friends whose birthday it is today (only friends who said yes), then at most one one-time card: "friends
@@ -397,7 +396,11 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
               <OnlineNoticeCard me={userId} watch={visible && focused} onShowing={setOnlineNoticeUp} />
               {onlineNoticeUp ? null : <BirthdayAskCard me={userId} watch={visible && focused} />}
               {inboxCount > 0 ? (
-                <Pressable style={styles.inboxRow} onPress={() => router.push('/inbox')} accessibilityRole="button">
+                <Pressable
+                  style={({ pressed }) => [styles.inboxRow, pressed && styles.inboxRowPressed]}
+                  onPress={() => router.push('/inbox')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${inboxCount} new in your Inbox`}>
                   <Text style={styles.inboxEmoji}>🔔</Text>
                   <Text style={styles.inboxText}>
                     {inboxCount} new in your Inbox
@@ -407,8 +410,14 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
               ) : null}
               {rows.length > 0 ? (
                 <>
-                  <GroupsSection groups={groups} chats={groupChats} pins={pins} onMenu={openGroupMenu} />
-                  <Text style={styles.sectionTitle}>💬 Chats</Text>
+                  {/* Your groups: a row of tiles you slide sideways (the last tile makes a new group). */}
+                  <SectionLabel
+                    title="GROUPS"
+                    action={{ label: '+ New', onPress: () => router.push('/groups/new'), accessibilityLabel: 'New group' }}
+                    style={styles.section}
+                  />
+                  <GroupTiles groups={groups} chats={groupChats} pins={pins} onMenu={openGroupMenu} />
+                  <SectionLabel title="CHATS" style={styles.section} />
                 </>
               ) : null}
             </>
@@ -417,7 +426,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
           ListFooterComponent={
             searching ? (
               <View>
-                <Text style={styles.sectionTitle}>👋 Add friends</Text>
+                <SectionLabel title="ADD FRIENDS" style={styles.section} />
                 {newPeople === null ? (
                   <ActivityIndicator color={colors.accent} style={styles.searchLoading} />
                 ) : newPeople.length === 0 ? (
@@ -442,8 +451,8 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
               emoji="👀"
               title="It's quiet in here… too quiet"
               message="No friends yet. Invite your crew and start swapping peeks!">
-              <Button title="Invite friends" icon="paper-plane" onPress={() => inviteFriends(profile?.username)} />
-              <Button title="Find friends" icon="search" variant="secondary" onPress={() => router.push('/friends')} />
+              <PillButton title="Invite friends" icon="paper-plane" onPress={() => inviteFriends(profile?.username)} />
+              <PillButton title="Find friends" icon="search" tone="soft" onPress={() => router.push('/friends')} />
             </EmptyState>
             )
           }
@@ -464,97 +473,6 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
     </View>
   );
 }
-
-// Group Peek: your groups (how many posted today's drop), or one row to start your first group.
-// Pinned groups (Peekaboo+) come first, with a 📌. Hold a group for its menu.
-function GroupsSection({ groups, chats, pins, onMenu }: {
-  groups: PeekGroup[];
-  chats: Map<string, GroupChatSummary>;
-  pins: string[];
-  onMenu: (group: PeekGroup) => void;
-}) {
-  return (
-    <>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>👯 Groups</Text>
-        {groups.length > 0 ? (
-          <Pressable onPress={() => router.push('/groups/new')} hitSlop={10} accessibilityRole="button">
-            <Text style={styles.sectionAction}>＋ New</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      {groups.length === 0 ? (
-        <Pressable
-          onPress={() => router.push('/groups/new')}
-          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-          accessibilityRole="button">
-          <View style={styles.groupIcon}>
-            <Text style={styles.groupEmoji}>👯</Text>
-          </View>
-          <View style={styles.rowText}>
-            <Text style={styles.name}>Make a group</Text>
-            <Text style={styles.statusText}>A chat for your friends, and who posted today&apos;s drop</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.textFaint} />
-        </Pressable>
-      ) : (
-        sortByPins(groups, (group) => pinKeyForGroup(group.id), pins).map((group) => {
-          const pinned = pins.includes(pinKeyForGroup(group.id));
-          const total = counting(group).length;
-          const left = stillToPost(group).length;
-          const chat = chats.get(group.id);
-          const lastSender = chat?.last_sender ? group.members.find((m) => m.userId === chat.last_sender)?.profile : null;
-          const unread = chat?.unread ?? 0;
-          return (
-            <Pressable
-              key={group.id}
-              // Opens the group chat (its drops and members are one tap away from there).
-              onPress={() => router.push(`/groups/chat/${group.id}`)}
-              onLongPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                onMenu(group);
-              }}
-              accessibilityHint="Hold for options"
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
-              <View style={styles.groupIcon}>
-                {group.photo_path ? (
-                  <Avatar path={group.photo_path} name={group.name} size={48} />
-                ) : (
-                  <GroupFaces members={group.members} size={24} />
-                )}
-              </View>
-              <View style={styles.rowText}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {group.name}
-                  {pinned ? <Text style={styles.pin}> 📌</Text> : null}
-                </Text>
-                {chat?.last_body ? (
-                  <Text style={[styles.statusText, unread > 0 && styles.groupUnreadText]} numberOfLines={1}>
-                    {chat.muted ? '🔕 ' : ''}
-                    {lastSender ? `${lastSender.display_name || lastSender.username}: ` : ''}
-                    {chat.last_body}
-                  </Text>
-                ) : (
-                  <Text style={[styles.statusText, left === 0 && styles.groupDone]}>
-                    {left === 0 ? "Everyone posted today's drop 🎉" : `${total - left} of ${total} posted today's drop`}
-                  </Text>
-                )}
-              </View>
-              {unread > 0 ? (
-                <View style={styles.groupUnread}>
-                  <Text style={styles.groupUnreadCount}>{unread > 99 ? '99+' : unread}</Text>
-                </View>
-              ) : (
-                <Ionicons name="chevron-forward" size={20} color={colors.textFaint} />
-              )}
-            </Pressable>
-          );
-        })
-      )}
-    </>
-  );
-}
-
 
 async function fetchRows(me: string): Promise<ChatRow[]> {
   const [friends, messages] = await Promise.all([fetchFriends(me), fetchRecentMessages(me)]);
@@ -587,7 +505,8 @@ function describe(row: ChatRow, me: string): {
   if (row.newSnaps > 0) {
     // Only photos picked from Photos are new: say so (they don't disappear like a peek).
     const onlyPhotos = row.newPhotos === row.newSnaps;
-    return { icon: onlyPhotos ? 'image' : 'square', color: colors.accent, label: onlyPhotos ? 'New Photo' : 'New Peek', bold: true };
+    // Pink in every theme, like the dot on the right of the row.
+    return { icon: onlyPhotos ? 'image' : 'square', color: colors.pink, label: onlyPhotos ? 'New Photo' : 'New Peek', bold: true };
   }
   if (row.newChats > 0) return { icon: 'chatbubble', color: colors.blue, label: 'New Chat', bold: true };
   if (!last) return { icon: 'chatbubble-outline', color: colors.textFaint, label: 'Tap to chat', bold: false };
@@ -660,6 +579,8 @@ function ChatRowView({ row, me, pinned, muted, presence, birthday, streak, onMen
   const name = row.friend.display_name || row.friend.username;
   const statusLine = `${status.label}${row.last ? ` · ${timeAgo(row.last.created_at)}` : ''}`;
   const online = presence?.online === true;
+  // Something new from them that you haven't opened (a peek, a photo or a chat): a pink dot on the right.
+  const hasNew = row.newSnaps + row.newPhotos + row.newChats > 0;
   // The green dot, the 🎂, the 📌 and the muted bell can't be heard (or are read out as "pushpin"), and a bare "3h"
   // makes no sense, so the row says them itself: "Online now" or "Active 3 hours ago" first (otherwise it reads the
   // row's words).
@@ -749,7 +670,8 @@ function ChatRowView({ row, me, pinned, muted, presence, birthday, streak, onMen
           </Text>
         </View>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={colors.textFaint} />
+      {/* Only for the eyes: the line under the name already says "New Peek" or "New Chat". */}
+      {hasNew ? <View style={styles.newDot} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /> : null}
     </Pressable>
   );
 }
@@ -765,6 +687,9 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     borderRadius: radius.lg,
     backgroundColor: colors.card,
+  },
+  inboxRowPressed: {
+    backgroundColor: colors.cardPressed,
   },
   inboxEmoji: {
     fontSize: 18,
@@ -848,26 +773,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  // With big text a long line ("Reacted 😂 to your story · 3h") goes onto a second line instead of off the row.
   statusText: {
     ...font.small,
+    flexShrink: 1,
   },
+  // Something new in this chat: a pink dot on the right of the row.
+  newDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.pink,
+  },
+  // The search box has no space at its sides by itself: the page gives it the same as the rows.
   search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
     marginHorizontal: space.lg,
     marginBottom: space.sm,
-    paddingHorizontal: space.md,
-    height: 42,
-    borderRadius: radius.pill,
-    backgroundColor: colors.card,
-  },
-  searchInput: {
-    flex: 1,
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '600',
-    paddingVertical: 0,
   },
   searchLoading: {
     marginTop: space.md,
@@ -881,55 +802,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     gap: space.sm,
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingRight: space.lg,
-  },
-  sectionTitle: {
-    ...font.label,
-    paddingHorizontal: space.lg,
-    paddingTop: space.md,
-    paddingBottom: space.xs,
-  },
-  sectionAction: {
-    ...font.small,
-    color: colors.accent,
-    fontWeight: '800',
-    paddingTop: space.md,
-  },
-  groupIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  groupEmoji: {
-    fontSize: 26,
-  },
-  groupUnread: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.blue,
-  },
-  groupUnreadCount: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  groupUnreadText: {
-    color: colors.text,
-    fontWeight: '800',
-  },
-  groupDone: {
-    color: colors.green,
-    fontWeight: '800',
+  // The small grey labels ("GROUPS", "CHATS") line up with the rows under them.
+  section: {
+    marginHorizontal: space.lg,
+    marginTop: space.sm,
   },
 });

@@ -6,7 +6,7 @@ test('an old native Clear chat confirmation cannot clear the next account’s ch
   let cleared = 0;
   const menus = [], noop = () => {};
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: noop }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => { cleared++; } },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'bob', username: 'bob', display_name: 'Bob' }] },
@@ -16,7 +16,7 @@ test('an old native Clear chat confirmation cannot clear the next account’s ch
     '@/lib/groups': { fetchGroups: async () => [] },
     '@/lib/invite': { inviteFriends: noop }, '@/lib/time': { timeAgo: () => 'now' },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ confirmBlock: noop }) },
-    './HomeTabBar': { useTabBarSpace: () => 60 }, './PageHeader': { PageHeader: host('PageHeader') },
+    './HomeTabBar': { useTabBarSpace: () => 60 },
   });
   screen.Component = () => React.createElement(screen.exports.ChatPage, { visible: true, inboxCount: 0, onRefreshInbox: noop });
   const tree = await renderScreen(screen);
@@ -30,7 +30,31 @@ test('an old native Clear chat confirmation cannot clear the next account’s ch
 // ---------------------------------------------------------------------------
 // Pinned chats (Peekaboo+): the real src/lib/chatPins.ts, with a pretend file on the phone.
 // ---------------------------------------------------------------------------
-const { textOf } = require('./harness.cjs');
+const { textOf, readSource: readSourceOf } = require('./harness.cjs');
+
+// The Chat page with the REAL group tiles inside it (src/components/home/GroupTiles.tsx; every other test of the
+// page gets a stand-in for them). The tiles use the Chat page's own router, pins and colors, so a tap on a tile
+// shows up in screen.calls.routes like a tap on a chat row.
+function loadChatPage(overrides = {}) {
+  let tiles = null;
+  const screen = loadScreen('src/components/home/ChatPage.tsx', {
+    ...overrides,
+    './GroupTiles': { GroupTiles: props => React.createElement(tiles.GroupTiles, props) },
+  });
+  tiles = loadScreen('src/components/home/GroupTiles.tsx', {
+    'expo-router': screen.modules['expo-router'],
+    '@/lib/chatPins': screen.modules['@/lib/chatPins'],
+    '@/theme': screen.modules['@/theme'],
+    'expo-image': { Image: host('Image') },
+    '@/lib/media': { avatarUrl: path => (path ? `https://pictures.test/${path}` : null) },
+  });
+  screen.tiles = tiles;
+  tiles = tiles.exports;
+  return screen;
+}
+// The group tiles, left to right (they sit in the one sideways row), and the name under a tile's square.
+const groupTiles = tree => tree.root.findAllByType('ScrollView').flatMap(row => row.findAllByType('Pressable'));
+const tileName = tile => textOf(tile.findAllByType('Text').at(-1));
 
 function pinsSetup({ plus, file = null }) {
   const disk = { text: file };
@@ -46,33 +70,36 @@ function pinsSetup({ plus, file = null }) {
     './plus': { usePlus: () => plus },
   });
   const menus = [], noop = () => {};
-  const screen = loadScreen('src/components/home/ChatPage.tsx', {
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+  const screen = loadChatPage({
+    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: (...args) => screen.calls.toasts.push(args) }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => ['bob', 'carol', 'dave', 'erin'].map(id => ({ id, username: id, display_name: id.toUpperCase() })) },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
     '@/lib/groupChat': { fetchGroupChats: async () => new Map(), subscribeToGroupChat: () => noop },
-    '@/lib/groups': { fetchGroups: async () => [{ id: 'g1', name: 'Gang', members: [] }, { id: 'g2', name: 'Crew', members: [] }], counting: g => g.members, stillToPost: () => [] },
+    '@/lib/groups': { fetchGroups: async () => [{ id: 'g1', name: 'Gang', members: [] }, { id: 'g2', name: 'Crew', members: [] }] },
     '@/lib/chatPins': pinsModule.exports,
     '@/lib/invite': { inviteFriends: noop }, '@/lib/time': { timeAgo: () => 'now' },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ confirmBlock: noop }) },
-    './HomeTabBar': { useTabBarSpace: () => 60 }, './PageHeader': { PageHeader: host('PageHeader') },
+    './HomeTabBar': { useTabBarSpace: () => 60 },
   });
   screen.Component = () => React.createElement(screen.exports.ChatPage, { visible: true, inboxCount: 0, onRefreshInbox: noop });
   return { screen, menus, disk };
 }
-// The rows you can hold down, top to bottom, by name (groups first, then friends).
+// The things you can hold down, in the order they are drawn, by name: the group tiles first (left to right), then
+// the chat rows (top to bottom).
 const holdable = tree => tree.root.findAllByType('Pressable').filter(node => node.props.onLongPress);
-// A pinned row has a small 📌 by its name; it's written here as "NAME 📌".
+// A group tile's name is the words under its square; a chat row's name is its first words.
+const nameOf = (tree, node) => (groupTiles(tree).includes(node) ? tileName(node) : textOf(node.findAllByType('Text')[0]));
+// A pinned tile or row has a small 📌; it's written here as "NAME 📌".
 const rowNames = tree => holdable(tree).map(node => {
-  const name = textOf(node.findAllByType('Text')[0]).replace(' 📌', '');
+  const name = nameOf(tree, node);
   const pinned = node.findAllByType('Text').some(text => textOf(text).trim() === '📌');
   return pinned ? `${name} 📌` : name;
 });
 async function choose(tree, menus, rowName, label) {
-  const row = holdable(tree).find(node => textOf(node.findAllByType('Text')[0]).startsWith(rowName));
+  const row = holdable(tree).find(node => nameOf(tree, node).startsWith(rowName));
   await act(() => row.props.onLongPress());
   const item = menus.at(-1).options.find(option => option.label === label);
   assert.ok(item, `${rowName} menu has ${label}`);
@@ -124,7 +151,7 @@ test('a vote on a group dare proof (a message UPDATE) does not reload the Chat l
   let loads = 0, onChange = null;
   const noop = () => {};
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [] },
@@ -134,7 +161,7 @@ test('a vote on a group dare proof (a message UPDATE) does not reload the Chat l
     '@/lib/groups': { fetchGroups: async () => [] },
     '@/lib/invite': { inviteFriends: noop }, '@/lib/time': { timeAgo: () => 'now' },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ confirmBlock: noop }) },
-    './HomeTabBar': { useTabBarSpace: () => 60 }, './PageHeader': { PageHeader: host('PageHeader') },
+    './HomeTabBar': { useTabBarSpace: () => 60 },
   });
   screen.Component = () => React.createElement(screen.exports.ChatPage, { visible: true, inboxCount: 0, onRefreshInbox: noop });
   const tree = await renderScreen(screen);
@@ -150,7 +177,7 @@ test('a vote on a group dare proof (a message UPDATE) does not reload the Chat l
 test('each friend\'s picture in the Chat list is a story picture: tap = their story (or the chat), hold = the menu; rings are checked when Chat opens', async () => {
   const menus = [], refreshed = [], noop = () => {};
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: noop }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'bob', username: 'bob', display_name: 'Bob', avatar_path: 'bob/a.jpg' }] },
@@ -161,7 +188,7 @@ test('each friend\'s picture in the Chat list is a story picture: tap = their st
     '@/lib/invite': { inviteFriends: noop }, '@/lib/time': { timeAgo: () => 'now' },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ confirmBlock: noop }) },
     '@/lib/storyRings': { refreshStoryBadges: async (...args) => { refreshed.push(args); }, useStoryBadge: (_me, id) => (id === 'bob' ? { allSeen: false, closeFriends: false } : null) },
-    './HomeTabBar': { useTabBarSpace: () => 60 }, './PageHeader': { PageHeader: host('PageHeader') },
+    './HomeTabBar': { useTabBarSpace: () => 60 },
   });
   screen.Component = () => React.createElement(screen.exports.ChatPage, { visible: true, inboxCount: 0, onRefreshInbox: noop });
   const tree = await renderScreen(screen);
@@ -183,11 +210,11 @@ test('each friend\'s picture in the Chat list is a story picture: tap = their st
   } finally { await unmount(tree); }
 });
 
-test('a group Guess Who posted or deleted in any of your groups reloads the group lines, with its own listener', async () => {
+test('a group Guess Who posted or deleted in any of your groups reloads the group tiles, with its own listener', async () => {
   let loads = 0;
   const listeners = [], stopped = [], noop = () => {};
-  const screen = loadScreen('src/components/home/ChatPage.tsx', {
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+  const screen = loadChatPage({
+    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'carol', username: 'carol', display_name: 'Carol' }] },
@@ -195,20 +222,22 @@ test('a group Guess Who posted or deleted in any of your groups reloads the grou
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
     '@/lib/groupChat': { fetchGroupChats: async () => { loads++; return new Map([['g1', { group_id: 'g1', unread: 1, last_body: '🕵️ Guess Who – who sent it?', last_at: '2026-11-04T12:00:00Z', last_sender: null, muted: false }]]); }, subscribeToGroupChat: () => noop },
     '@/lib/groupGuess': { subscribeToGroupGuesses: (group, onChange) => { listeners.push({ group, onChange }); return () => stopped.push(group); } },
-    '@/lib/groups': { fetchGroups: async () => [{ id: 'g1', name: 'Gang', members: [{ userId: 'bob', profile: { id: 'bob', username: 'bob', display_name: 'Bob' } }] }], counting: g => g.members, stillToPost: () => [] },
+    '@/lib/groups': { fetchGroups: async () => [{ id: 'g1', name: 'Gang', members: [{ userId: 'bob', profile: { id: 'bob', username: 'bob', display_name: 'Bob' } }] }] },
     '@/lib/invite': { inviteFriends: noop }, '@/lib/time': { timeAgo: () => 'now' },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ confirmBlock: noop }) },
-    './HomeTabBar': { useTabBarSpace: () => 60 }, './PageHeader': { PageHeader: host('PageHeader') },
+    './HomeTabBar': { useTabBarSpace: () => 60 },
   });
   screen.Component = () => React.createElement(screen.exports.ChatPage, { visible: true, inboxCount: 0, onRefreshInbox: noop });
   const tree = await renderScreen(screen);
   try {
     assert.equal(listeners.length, 1);
     assert.equal(listeners[0].group, null, 'one listener for all your groups');
-    // The line has no sender in front of it (the server never says who sent a Guess Who).
+    // The unguessed Guess Who counts as something new in the group: its tile says so. The tile shows the group's
+    // name only – never the words of the last message, and never who sent it.
+    const [gang] = groupTiles(tree);
+    assert.equal(gang.props.accessibilityLabel, 'Gang, 1 unread');
     const shown = tree.root.findAllByType('Text').map(textOf);
-    assert.ok(shown.includes('🕵️ Guess Who – who sent it?'), JSON.stringify(shown));
-    assert.ok(!shown.some(text => text.includes(': 🕵️')));
+    assert.ok(!shown.some(text => text.includes('🕵️')), JSON.stringify(shown));
     const before = loads;
     await act(() => listeners[0].onChange());
     assert.equal(loads, before + 1);
@@ -223,7 +252,7 @@ async function rowLabels(messages) {
   const noop = () => {};
   const isChatPhoto = m => m.kind === 'snap' && !!m.saved_at && m.saved_by === m.sender_id && m.saved_at === m.created_at;
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
     '@/lib/chat': { fetchRecentMessages: async () => messages, subscribeToMyMessages: () => noop, clearChat: async () => {}, isChatPhoto },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'bob', username: 'bob', display_name: 'Bob' }] },
@@ -233,7 +262,7 @@ async function rowLabels(messages) {
     '@/lib/groups': { fetchGroups: async () => [] },
     '@/lib/invite': { inviteFriends: noop }, '@/lib/time': { timeAgo: () => 'now' },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ confirmBlock: noop }) },
-    './HomeTabBar': { useTabBarSpace: () => 60 }, './PageHeader': { PageHeader: host('PageHeader') },
+    './HomeTabBar': { useTabBarSpace: () => 60 },
   });
   screen.Component = () => React.createElement(screen.exports.ChatPage, { visible: true, inboxCount: 0, onRefreshInbox: noop });
   const tree = await renderScreen(screen);
@@ -251,4 +280,379 @@ test('a new photo from Photos says "New Photo"; a new peek still says "New Peek"
   // A new peek and a new photo together: "New Peek" (the peek will disappear).
   const both = await rowLabels([fromBob({ id: 'm2', saved_at: '2026-11-21T07:00:00Z', saved_by: 'bob' }), fromBob()]);
   assert.ok(both.includes('New Peek · now'), JSON.stringify(both));
+});
+
+// ---------------------------------------------------------------------------
+// 🎨 The new look (7 Dec 2026): a big "Chat" title with a pencil, a "Search chats" box, your groups as one row of
+// square tiles, then your chats – with a pink dot on the right of a chat that has something new.
+// The Inbox bell moved to the top of Home; the "new in your Inbox" row stays here.
+// ---------------------------------------------------------------------------
+// Colors by name, so a test can see WHICH color something uses (Light, Dark and the Peekaboo+ themes each have
+// their own values). `avatarTint` is the color picked from a name, for a group without a photo.
+const LOOK = {
+  colors: { pink: 'PINK', bg: 'BG', card: 'CARD', cardPressed: 'CARD-PRESSED', text: 'TEXT', textMuted: 'MUTED', textFaint: 'FAINT', white: 'WHITE', accent: 'ACCENT', blue: 'BLUE', purple: 'PURPLE', yellow: 'YELLOW' },
+  font: { body: {}, small: {}, label: {} },
+  radius: { md: 16, lg: 24, pill: 999 },
+  space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 },
+  pageBackground: 'PAGE',
+  avatarTint: name => `tint of ${name}`,
+};
+const flat = style => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+// The real pin rules (src/lib/chatPins.ts), with these pins saved on the phone for alice, who has Peekaboo+.
+function savedPins(pins) {
+  class FakeFile {
+    get exists() { return true; }
+    textSync() { return JSON.stringify({ alice: pins }); }
+    create() {}
+    async write() {}
+  }
+  return loadScreen('src/lib/chatPins.ts', {
+    'expo-file-system': { File: FakeFile, Paths: { document: 'documents' } },
+    './auth': { useMe: () => ({ userId: 'alice' }) },
+    './plus': { usePlus: () => true },
+  }).exports;
+}
+const named = id => ({ id, username: id, display_name: id[0].toUpperCase() + id.slice(1) });
+// The Chat page with the real tiles. `friends`: your friends' ids. `groups`: your groups. `unread`: unread messages
+// per group id. `messages`: your latest messages. `pins`: your pinned chats. `found`: who a search finds.
+function newLook({ friends = ['bob', 'carol'], groups = [], unread = {}, messages = [], pins = [], inboxCount = 0, found = [] } = {}) {
+  const menus = [], noop = () => {};
+  const world = { invited: [], refreshedInbox: 0, searched: [], groupLoads: 0, found };
+  const screen = loadChatPage({
+    '@/theme': LOOK,
+    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: noop }) },
+    '@/lib/chat': { fetchRecentMessages: async () => messages, subscribeToMyMessages: () => noop, clearChat: async () => {}, isChatPhoto: () => false },
+    '@/lib/friends': {
+      fetchFriends: async () => friends.map(named),
+      searchUsers: async (query, me) => { world.searched.push([query, me]); return world.found.map(named); },
+      fetchMyFriendLinks: async () => [],
+      relationFrom: () => ({ kind: 'none' }),
+    },
+    '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
+    '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
+    '@/lib/groupChat': {
+      fetchGroupChats: async () => new Map(Object.entries(unread).map(([id, count]) => [id, { group_id: id, unread: count, last_body: 'see you at 8', last_at: null, last_sender: 'bob', muted: false }])),
+      subscribeToGroupChat: () => noop,
+    },
+    '@/lib/groups': { fetchGroups: async () => { world.groupLoads++; return groups; } },
+    '@/lib/chatPins': savedPins(pins),
+    '@/lib/invite': { inviteFriends: (...args) => world.invited.push(args) }, '@/lib/time': { timeAgo: () => '3h' },
+    '@/lib/useSafetyActions': { useSafetyActions: () => ({ confirmBlock: noop }) },
+    './HomeTabBar': { useTabBarSpace: () => 60 },
+  });
+  screen.Component = function ChatPageOnScreen() {
+    return React.createElement(screen.exports.ChatPage, { visible: true, inboxCount, onRefreshInbox: () => { world.refreshedInbox++; } });
+  };
+  return { screen, menus, world };
+}
+// The chat rows, top to bottom (a chat row is the one a screen reader can "Watch their story" on).
+const chatRows = tree => tree.root.findAllByType('Pressable').filter(node => node.props.onAccessibilityAction);
+// The big parts of the page in the order they are drawn.
+const drawn = tree => tree.root
+  .findAll(node => ['TabHeader', 'SearchPill', 'SectionLabel', 'ScrollView', 'EmptyState', 'PersonRow'].includes(node.type)
+    || (node.type === 'Pressable' && (node.props.onAccessibilityAction || /Inbox/.test(node.props.accessibilityLabel ?? ''))))
+  .map(node => {
+    if (node.type === 'SectionLabel') return `label ${node.props.title}`;
+    if (node.type === 'ScrollView') return 'tiles';
+    if (node.type === 'PersonRow') return `person ${node.props.person.username}`;
+    if (node.type !== 'Pressable') return node.type;
+    return node.props.onAccessibilityAction ? `row ${textOf(node.findAllByType('Text')[0])}` : 'inbox row';
+  });
+const typeIn = (tree, text) => act(() => tree.root.findByType('SearchPill').props.onChangeText(text));
+
+const WEEKEND = { id: 'g1', name: 'Weekend crew', members: [] };
+const REAL_G = { id: 'g2', name: 'REAL G', photo_path: 'groups/g2.jpg', members: [] };
+const ADVENTURE = { id: 'g3', name: 'Adventure', members: [] };
+
+test('the top of Chat: a big "Chat" title and a pencil that puts the cursor in the search box; the bell is gone from here', async () => {
+  const { screen } = newLook({ inboxCount: 4 });
+  const tree = await renderScreen(screen);
+  try {
+    const header = tree.root.findByType('TabHeader');
+    assert.equal(header.props.title, 'Chat');
+    assert.ok(!header.props.logo, 'Chat has a title, not the logo');
+    // One round button at the top: the pencil. (The Inbox bell is at the top of Home now.)
+    const buttons = header.findAllByType('CircleButton');
+    assert.deepEqual(buttons.map(button => [button.props.icon, button.props.label]), [['create-outline', 'New chat']]);
+    assert.equal(tree.root.findAll(node => node.type === 'PageHeader').length, 0);
+    const search = tree.root.findByType('SearchPill');
+    assert.equal(search.props.placeholder, 'Search chats');
+    assert.equal(search.props.label, 'Search chats');
+    assert.equal(search.props.value, '');
+    // The pencil: every friend already has a row, so a "new chat" is finding that friend – the cursor goes into
+    // the search box, and no other screen opens.
+    let focused = 0;
+    search.props.inputRef.current = { focus() { focused++; } };
+    await act(() => buttons[0].props.onPress());
+    assert.equal(focused, 1);
+    assert.deepEqual(screen.calls.routes, []);
+    // Before the box is on screen (nothing to put the cursor in) the pencil does nothing, and nothing breaks.
+    search.props.inputRef.current = null;
+    await act(() => buttons[0].props.onPress());
+    assert.equal(focused, 1);
+  } finally { await unmount(tree); }
+  // The page's code no longer has the old top bar with the bell in it.
+  const source = readSourceOf('src/components/home/ChatPage.tsx');
+  assert.doesNotMatch(source, /PageHeader|inbox=\{\{/);
+});
+
+test('under the search box: GROUPS with "+ New", the row of tiles, then CHATS and the chat rows', async () => {
+  const { screen } = newLook({ groups: [WEEKEND, REAL_G] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Bob', 'row Carol']);
+    const [groupsLabel, chatsLabel] = tree.root.findAllByType('SectionLabel');
+    // "+ New" makes a new group; a screen reader hears what it makes.
+    assert.equal(groupsLabel.props.action.label, '+ New');
+    assert.equal(groupsLabel.props.action.accessibilityLabel, 'New group');
+    await act(() => groupsLabel.props.action.onPress());
+    assert.deepEqual(screen.calls.routes, [['push', '/groups/new']]);
+    assert.equal(chatsLabel.props.action, undefined);
+    // The labels and the search box have no space at their sides by themselves: the page gives them the same as
+    // the rows under them.
+    const styles = screen.getBinding('styles');
+    for (const part of [groupsLabel, chatsLabel, tree.root.findByType('SearchPill')]) {
+      assert.equal(flat(part.props.style).marginHorizontal, 16);
+    }
+    assert.equal(styles.row.paddingHorizontal, 16);
+    // The list ends above the bar at the bottom.
+    assert.equal(flat(tree.root.findByType('FlatList').props.contentContainerStyle).paddingBottom, 60 + 16);
+    // The tiles slide sideways, without a scroll bar.
+    const row = tree.root.findByType('ScrollView');
+    assert.equal(row.props.horizontal, true);
+    assert.equal(row.props.showsHorizontalScrollIndicator, false);
+  } finally { await unmount(tree); }
+});
+
+test('group tiles: pinned first, a photo or the first letters on the group\'s own color, a pink dot when there is something new', async () => {
+  const { screen, menus } = newLook({ groups: [WEEKEND, REAL_G, ADVENTURE], unread: { g1: 2, g3: 0 }, pins: ['group:g3'] });
+  const tree = await renderScreen(screen);
+  try {
+    const styles = screen.tiles.getBinding('styles');
+    const tiles = groupTiles(tree);
+    // Left to right: the pinned group, the others in their order, and "New group" last.
+    assert.deepEqual(tiles.map(tileName), ['Adventure', 'Weekend crew', 'REAL G', 'New group']);
+    // What a screen reader says: the name and how many unread, in words (the dot, the 📌 and the letters can't be heard).
+    assert.deepEqual(tiles.map(tile => tile.props.accessibilityLabel), ['Adventure, pinned', 'Weekend crew, 2 unread', 'REAL G', 'New group']);
+    assert.deepEqual(tiles.map(tile => tile.props.accessibilityRole), ['button', 'button', 'button', 'button']);
+    assert.deepEqual(tiles.map(tile => tile.props.accessibilityHint), ['Hold for options', 'Hold for options', 'Hold for options', undefined]);
+    const [adventure, weekend, realG, add] = tiles;
+    const square = tile => tile.findAll(node => (node.type === 'View' || node.type === 'Image') && [node.props.style].flat(Infinity).includes(styles.square))[0];
+    const dot = tile => tile.findAll(node => node.type === 'View' && node.props.style === styles.dot);
+    const letters = tile => tile.findAllByType('Text').filter(text => text.props.style === styles.letters).map(textOf);
+
+    // No photo: the first letter of the first two words, in white, on the color picked from the group's name.
+    assert.deepEqual(letters(weekend), ['WC']);
+    assert.equal(flat(square(weekend).props.style).backgroundColor, 'tint of Weekend crew');
+    assert.deepEqual(letters(adventure), ['A']);
+    assert.equal(flat(square(adventure).props.style).backgroundColor, 'tint of Adventure');
+    assert.equal(styles.letters.color, 'WHITE');
+    // A photo: the picture, and no letters.
+    assert.equal(square(realG).type, 'Image');
+    assert.equal(square(realG).props.source.uri, 'https://pictures.test/groups/g2.jpg');
+    assert.deepEqual(letters(realG), []);
+    // A rounded square, 56 wide.
+    assert.deepEqual([styles.square.width, styles.square.height, styles.square.borderRadius], [56, 56, 16]);
+
+    // The pink dot: only on the group with something new (2 unread). None for 0, none when nothing is known.
+    assert.deepEqual([dot(adventure).length, dot(weekend).length, dot(realG).length, dot(add).length], [0, 1, 0, 0]);
+    assert.equal(styles.dot.backgroundColor, 'PINK');
+    // The 📌: only on the pinned one.
+    const pin = tile => tile.findAllByType('Text').filter(text => textOf(text).trim() === '📌').length;
+    assert.deepEqual([pin(adventure), pin(weekend), pin(realG)], [1, 0, 0]);
+
+    // The name under the square: one line, and it grows only a little with big text. The tile has no fixed
+    // height, so a taller name is never cut.
+    for (const tile of tiles) {
+      const name = tile.findAllByType('Text').at(-1);
+      assert.equal(name.props.numberOfLines, 1);
+      assert.equal(name.props.maxFontSizeMultiplier, 1.2);
+    }
+    assert.equal(styles.tile.height, undefined);
+    assert.ok(styles.tile.width >= 56 && styles.squareBox.height >= 44, 'room for a finger');
+
+    // Tap: the group chat. Hold: that group's menu (pin or unpin, open the chat).
+    await act(() => weekend.props.onPress());
+    assert.deepEqual(screen.calls.routes.at(-1), ['push', '/groups/chat/g1']);
+    await act(() => weekend.props.onLongPress());
+    assert.equal(menus.at(-1).title, 'Weekend crew');
+    assert.deepEqual(Array.from(menus.at(-1).options, option => option.label), ['📌 Pin to top', '💬 Open group chat']);
+    await act(() => adventure.props.onLongPress());
+    assert.equal(menus.at(-1).title, 'Adventure');
+    assert.deepEqual(Array.from(menus.at(-1).options, option => option.label), ['📌 Unpin', '💬 Open group chat']);
+    await act(() => menus.at(-1).options[1].onPress());
+    assert.deepEqual(screen.calls.routes.at(-1), ['push', '/groups/chat/g3']);
+    // The last tile makes a new group.
+    assert.equal(add.props.onLongPress, undefined);
+    await act(() => add.props.onPress());
+    assert.deepEqual(screen.calls.routes.at(-1), ['push', '/groups/new']);
+  } finally { await unmount(tree); }
+});
+
+test('group tiles: a tile never shows the last message or who sent it – only the group\'s name', async () => {
+  const { screen } = newLook({ groups: [WEEKEND], unread: { g1: 120 } });
+  const tree = await renderScreen(screen);
+  try {
+    const [weekend] = groupTiles(tree);
+    assert.deepEqual(weekend.findAllByType('Text').map(textOf), ['WC', 'Weekend crew']);
+    // The real number is spoken, however big.
+    assert.equal(weekend.props.accessibilityLabel, 'Weekend crew, 120 unread');
+  } finally { await unmount(tree); }
+});
+
+test('group tiles: with no groups yet there is just "New group"; with no friends yet there is no Groups part at all', async () => {
+  let setup = newLook({ groups: [] });
+  let tree = await renderScreen(setup.screen);
+  try {
+    assert.deepEqual(groupTiles(tree).map(tile => tile.props.accessibilityLabel), ['New group']);
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Bob', 'row Carol']);
+  } finally { await unmount(tree); }
+
+  // No friends yet (as before the new look): the friendly empty page, and no groups, even if you are in one.
+  setup = newLook({ friends: [], groups: [WEEKEND] });
+  tree = await renderScreen(setup.screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'EmptyState']);
+    const empty = tree.root.findByType('EmptyState');
+    assert.equal(empty.props.title, "It's quiet in here… too quiet");
+    const [invite, find] = empty.findAllByType('PillButton');
+    assert.deepEqual([invite.props.title, invite.props.tone ?? 'solid'], ['Invite friends', 'solid']);
+    assert.deepEqual([find.props.title, find.props.tone], ['Find friends', 'soft']);
+    await act(() => invite.props.onPress());
+    assert.deepEqual(setup.world.invited, [['alice']]);
+    await act(() => find.props.onPress());
+    assert.deepEqual(setup.screen.calls.routes, [['push', '/friends']]);
+  } finally { await unmount(tree); }
+});
+
+test('searching: the groups and the Inbox row step aside; matching chats under CHATS and new people under ADD FRIENDS', async () => {
+  const { screen, world } = newLook({ groups: [WEEKEND], inboxCount: 2, found: ['bob', 'bonnie'] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'inbox row', 'label GROUPS', 'tiles', 'label CHATS', 'row Bob', 'row Carol']);
+    await typeIn(tree, '@Bo');
+    assert.equal(tree.root.findByType('SearchPill').props.value, '@Bo');
+    // Straight away: only the chats whose name matches. The groups are not searched, so their row is hidden.
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label CHATS', 'row Bob', 'label ADD FRIENDS']);
+    assert.deepEqual(world.searched, [], 'it waits a moment before asking the server');
+    // A moment later the server is asked (without the @): people who are not friends yet get an Add button.
+    await act(async () => { screen.calls.timers.at(-1)(); });
+    assert.deepEqual(world.searched, [['Bo', 'alice']]);
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label CHATS', 'row Bob', 'label ADD FRIENDS', 'person bonnie']);
+    const person = tree.root.findByType('PersonRow');
+    assert.equal(person.props.right.props.person.username, 'bonnie');
+    assert.equal(person.props.right.props.small, true);
+    // Nobody at all: no CHATS label, and a friendly line.
+    world.found = [];
+    await typeIn(tree, 'zzz');
+    await act(async () => { screen.calls.timers.at(-1)(); });
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label ADD FRIENDS']);
+    assert.ok(tree.root.findAllByType('Text').some(text => textOf(text) === 'Nobody new called @zzz. Check the spelling, or invite them!'));
+    // Emptying the box (the ✕) brings everything back.
+    await typeIn(tree, '');
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'inbox row', 'label GROUPS', 'tiles', 'label CHATS', 'row Bob', 'row Carol']);
+  } finally { await unmount(tree); }
+});
+
+test('a chat with something new gets a pink dot on the right (no arrow any more); the line under the name still says what', async () => {
+  const sent = (id, from, to, kind, opened, minute) => ({ id, sender_id: from, recipient_id: to, kind, body: kind === 'snap' ? null : 'hi', opened_at: opened ? '2026-12-07T10:30:00Z' : null, saved_at: null, saved_by: null, created_at: `2026-12-07T10:${minute}:00Z` });
+  const { screen } = newLook({
+    friends: ['bob', 'carol', 'dave', 'erin'],
+    pins: ['friend:dave'],
+    messages: [
+      sent('m1', 'bob', 'alice', 'snap', false, '20'),   // a new peek from Bob
+      sent('m2', 'alice', 'carol', 'snap', true, '15'),  // Carol opened yours
+      sent('m3', 'dave', 'alice', 'text', false, '10'),  // a new chat from Dave
+    ],
+  });
+  const tree = await renderScreen(screen);
+  try {
+    const styles = screen.getBinding('styles');
+    const rows = Object.fromEntries(chatRows(tree).map(row => [textOf(row.findAllByType('Text')[0]), row]));
+    assert.deepEqual(Object.keys(rows), ['Dave', 'Bob', 'Carol', 'Erin']);
+    const dots = row => row.findAll(node => node.type === 'View' && node.props.style === styles.newDot);
+    const words = row => row.findAllByType('Text').map(textOf);
+    const colorOf = (row, line) => flat(row.findAllByType('Text').find(text => textOf(text) === line).props.style).color;
+
+    // New things: the dot. Nothing new (opened, or never talked): nothing on the right.
+    assert.deepEqual([dots(rows.Bob).length, dots(rows.Dave).length, dots(rows.Carol).length, dots(rows.Erin).length], [1, 1, 0, 0]);
+    assert.equal(styles.newDot.backgroundColor, 'PINK');
+    for (const row of Object.values(rows)) {
+      assert.ok(row.findAllByType('Ionicons').every(icon => icon.props.name !== 'chevron-forward'), 'no arrow on the right');
+    }
+    // The dot is only for the eyes…
+    const [dot] = dots(rows.Bob);
+    assert.equal(dot.props.accessibilityElementsHidden, true);
+    assert.equal(dot.props.importantForAccessibility, 'no-hide-descendants');
+    // …the row's own words say it: our status words, unchanged.
+    assert.ok(words(rows.Bob).includes('New Peek · 3h'), JSON.stringify(words(rows.Bob)));
+    assert.ok(words(rows.Dave).includes('New Chat · 3h'));
+    assert.ok(words(rows.Carol).includes('Opened · 3h'));
+    assert.ok(words(rows.Erin).includes('Tap to chat'));
+    // A new peek is pink in every theme (like its dot); a new chat keeps its blue.
+    assert.equal(colorOf(rows.Bob, 'New Peek · 3h'), 'PINK');
+    assert.equal(colorOf(rows.Dave, 'New Chat · 3h'), 'BLUE');
+
+    // Screen readers: a row without extras reads its own words (name + status line); a row with extras (here:
+    // pinned) says them and still ends with the status line.
+    for (const row of Object.values(rows)) assert.equal(row.props.accessibilityHint, 'Hold for options');
+    assert.equal(rows.Bob.props.accessibilityLabel, undefined);
+    assert.equal(rows.Dave.props.accessibilityLabel, 'Dave. Pinned. New Chat · 3h');
+  } finally { await unmount(tree); }
+});
+
+test('the "new in your Inbox" row stays on Chat: it shows the real count, opens the Inbox, and is gone at 0', async () => {
+  const inboxRows = tree => tree.root.findAllByType('Pressable').filter(node => /Inbox/.test(node.props.accessibilityLabel ?? ''));
+  let setup = newLook({ groups: [WEEKEND], inboxCount: 3 });
+  let tree = await renderScreen(setup.screen);
+  try {
+    // Above the groups and the chats.
+    assert.deepEqual(drawn(tree).slice(0, 4), ['TabHeader', 'SearchPill', 'inbox row', 'label GROUPS']);
+    const [row] = inboxRows(tree);
+    assert.equal(row.props.accessibilityRole, 'button');
+    assert.equal(row.props.accessibilityLabel, '3 new in your Inbox');
+    assert.deepEqual(row.findAllByType('Text').map(textOf), ['🔔', '3 new in your Inbox']);
+    await act(() => row.props.onPress());
+    assert.deepEqual(setup.screen.calls.routes, [['push', '/inbox']]);
+    // Pulling the list down asks for the Inbox again (and for the groups).
+    const loadsBefore = setup.world.groupLoads;
+    await act(() => tree.root.findByType('FlatList').props.refreshControl.props.onRefresh());
+    assert.equal(setup.world.refreshedInbox, 1);
+    assert.equal(setup.world.groupLoads, loadsBefore + 1);
+  } finally { await unmount(tree); }
+
+  // It also shows for someone with no friends yet (a friend request is waiting in the Inbox).
+  setup = newLook({ friends: [], inboxCount: 1 });
+  tree = await renderScreen(setup.screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'inbox row', 'EmptyState']);
+    assert.equal(inboxRows(tree)[0].props.accessibilityLabel, '1 new in your Inbox');
+  } finally { await unmount(tree); }
+
+  // Nothing waiting: no row (never "0 new").
+  setup = newLook({ inboxCount: 0 });
+  tree = await renderScreen(setup.screen);
+  try {
+    assert.equal(inboxRows(tree).length, 0);
+    assert.ok(!tree.root.findAllByType('Text').some(text => /new in your Inbox/.test(textOf(text))));
+  } finally { await unmount(tree); }
+});
+
+test('the letters on a group tile and what a screen reader says for it', () => {
+  const { groupLetters, groupTileLabel } = loadScreen('src/components/home/GroupTiles.tsx', {
+    'expo-image': { Image: host('Image') }, '@/lib/media': { avatarUrl: () => null },
+  }).exports;
+  assert.equal(groupLetters('Weekend crew'), 'WC');
+  assert.equal(groupLetters('REAL G'), 'RG');
+  assert.equal(groupLetters('gang'), 'G');
+  // Never more than two letters, and spaces around or between the words don't matter.
+  assert.equal(groupLetters('  the   best friends ever '), 'TB');
+  // An emoji stays whole.
+  assert.equal(groupLetters('🔥 squad'), '🔥S');
+  assert.equal(groupLetters(''), '?');
+  assert.equal(groupTileLabel('Gang', 0, false), 'Gang');
+  assert.equal(groupTileLabel('Gang', 1, false), 'Gang, 1 unread');
+  assert.equal(groupTileLabel('Gang', 12, true), 'Gang, 12 unread, pinned');
+  assert.equal(groupTileLabel('Gang', 0, true), 'Gang, pinned');
 });

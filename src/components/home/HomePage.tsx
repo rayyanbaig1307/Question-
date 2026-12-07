@@ -9,6 +9,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { FeedCard } from '@/components/FeedCard';
 import { useOverlays } from '@/components/Overlays';
 import { PlansHomeButton } from '@/components/Plans';
+import { CircleButton } from '@/components/ui/CircleButton';
+import { TabHeader } from '@/components/ui/TabHeader';
 import { useMe } from '@/lib/auth';
 import { DROPS_NEED_A_POST, fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
@@ -23,28 +25,33 @@ import { noteDropSeen } from '@/lib/peeks';
 import { useMediaUrls } from '@/lib/media';
 import { postHasVideo } from '@/lib/postItems';
 import { usePlusFor } from '@/lib/plus';
-import { bestiePostsSince, bestiesFirst, useBesties } from '@/lib/besties';
+import { BESTIE_MAX, bestiePostsSince, bestiesFirst, useBesties } from '@/lib/besties';
 import { deletePost } from '@/lib/posts';
 import { fetchStoryRings } from '@/lib/stories';
 import { setStoryRings, storyRingsTicket } from '@/lib/storyRings';
 import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, space, pageBackground } from '@/theme';
+import { DropLiveCard } from './DropLiveCard';
+import { FeedPills, type FeedTab } from './FeedPills';
 import { useTabBarSpace } from './HomeTabBar';
 import { FirstDareCard } from './FirstDareCard';
 import { FriendRequestsBanner } from './FriendRequestsBanner';
 import { FriendSuggestionsCard } from './FriendSuggestionsCard';
-import { PageHeader } from './PageHeader';
 import { StoryRow, type Rings } from './StoryRow';
 
 // How long Home waits for a drop you just sent before loading again anyway.
 const DROP_WAIT_MS = 3000;
+// The Besties pill shows your besties' newest posts, however old they are (the server gives the newest ones).
+const FROM_THE_START = new Date(0).toISOString();
 
-// Home, like Instagram: story circles along the top, then the feed – your friends' posts (and yours) first,
-// then everyone else's public posts.
+// Home: the logo with the 📋 Plans, 🙋 Down now and 🔔 Inbox buttons, the Friends | Besties pills, then one
+// list – the getting-started cards, the story circles, the "Today's drop is live" card and the posts.
+// Friends = your friends' posts (and yours) first, then everyone else's public posts.
+// Besties = only posts by the friends you pinned as besties.
 // `toTop`: a number that goes up each time the Home tab is tapped while Home is already showing – the feed then
 // scrolls back to the top.
 // `inboxCount`: how many new things wait in the Inbox 🔔 (for the bell at the top of Home).
-export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; onCamera: () => void; toTop?: number; inboxCount?: number }) {
+export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { visible: boolean; onCamera: () => void; toTop?: number; inboxCount?: number }) {
   const list = useRef<FlatList<DiscoverPost>>(null);
   const lastToTop = useRef(toTop);
   useEffect(() => {
@@ -61,6 +68,12 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
   const [next, setNext] = useState<DiscoverCursor | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // The pill you're on: Friends (the usual feed) or Besties (only your besties' posts).
+  const [tab, setTab] = useState<FeedTab>('friends');
+  // Your besties' own posts, for the Besties pill (null = not asked for yet). They are only loaded once you tap
+  // that pill – never before, so nothing extra is downloaded for people who don't use it.
+  const [bestiePosts, setBestiePosts] = useState<DiscoverPost[] | null>(null);
+  const [bestiesFailed, setBestiesFailed] = useState(false);
   // Your own drops: posting one opens every drop until the next day's drop goes off ("give a peek to get a peek").
   // The drop you just posted counts the moment it's saved, before Home has loaded your drops again.
   const [loadedDrops, setMyDrops] = useState<MyDrops | null>(null);
@@ -74,12 +87,12 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
 
   // 💬 A comment you wrote that finished sending after you closed the comments (a slow signal): the number on its post
   // catches up. Only while Home is on screen (coming back to Home loads everything again anyway) and only for posts
-  // Home shows. An older answer never replaces a newer one: each post remembers its newest ask, and a feed load that
-  // started before a fresh number was asked for keeps that fresh number.
+  // Home shows (under either pill). An older answer never replaces a newer one: each post remembers its newest ask,
+  // and a feed load that started before a fresh number was asked for keeps that fresh number.
   const shownIds = useRef(new Set<string>());
   useEffect(() => {
-    shownIds.current = new Set((posts ?? []).map((post) => post.id));
-  }, [posts]);
+    shownIds.current = new Set([...(posts ?? []), ...(bestiePosts ?? [])].map((post) => post.id));
+  }, [posts, bestiePosts]);
   const latestAsk = useRef(new Map<string, number>());
   const askCount = useRef(0);
   const freshComments = useRef(new Map<string, { count: number; askedAt: number }>());
@@ -96,7 +109,11 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
         .then((stats) => {
           if (!stats || latestAsk.current.get(postId) !== ask) return;
           freshComments.current.set(postId, { count: stats.commentCount, askedAt });
-          setPosts((current) => current?.map((p) => (p.id === postId ? { ...p, commentCount: stats.commentCount } : p)) ?? null);
+          // (The same post can be in both lists.)
+          const withCount = (current: DiscoverPost[] | null) =>
+            current?.map((p) => (p.id === postId ? { ...p, commentCount: stats.commentCount } : p)) ?? null;
+          setPosts(withCount);
+          setBestiePosts(withCount);
         })
         .catch(() => {});
     });
@@ -139,6 +156,37 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
   useEffect(() => {
     if (postsLoaded && bestieKey && postsRef.current) addBestiePosts(postsRef.current);
   }, [bestieKey, postsLoaded, addBestiePosts]);
+
+  // 💗 The Besties pill: only posts by your pinned besties, newest first. (The pills only show when this server has
+  // besties; without them Home is always the usual feed.) The posts are asked for when you tap the pill, each time
+  // you come back to Home on it, when you pin or unpin someone, and on pull-down. The server only gives posts you
+  // may see. `current()` says whether this load still counts.
+  const onBesties = besties.available && tab === 'besties';
+  const loadBestiePosts = useCallback(
+    (people: readonly string[], current: () => boolean) => {
+      if (people.length === 0) return Promise.resolve();
+      const startedAt = Date.now();
+      return fetchNewestPostsOf(userId, people, FROM_THE_START)
+        .then((found) => {
+          if (!current()) return;
+          setBestiePosts(keepFreshCounts(found, startedAt));
+          setBestiesFailed(false);
+        })
+        .catch((error) => {
+          console.warn("Could not load your besties' posts", error);
+          if (current()) setBestiesFailed(true);
+        });
+    },
+    [userId],
+  );
+  useEffect(() => {
+    if (!visible || !onBesties || !bestieKey) return;
+    let cancelled = false;
+    void loadBestiePosts(bestieKey.split(','), () => !cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, onBesties, bestieKey, loadBestiePosts]);
 
   // Loads everything on Home. Each part shows the moment it arrives: the posts never wait for the stories, your
   // drops, the Guess Who number or the lives (before, the slowest of them held up all the others). `current()` says
@@ -247,14 +295,16 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
     hadKey.current = dropKey;
   }, [myDrops, dropKey, showToast]);
 
+  // Pull down: everything on Home again – and your besties' posts too, when that is the pill you're on.
   async function refresh() {
     setRefreshing(true);
-    await loadAll(() => true);
+    await Promise.all([loadAll(() => true), onBesties ? loadBestiePosts(besties.ids, () => true) : null]);
     setRefreshing(false);
   }
 
   async function loadMore() {
-    if (!posts || !next || loadingMore) return;
+    // (The Besties pill has no more pages: it shows your besties' newest posts.)
+    if (onBesties || !posts || !next || loadingMore) return;
     setLoadingMore(true);
     try {
       const startedAt = Date.now();
@@ -273,8 +323,17 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
     }
   }
 
-  const updatePost = (id: string, change: (post: DiscoverPost) => DiscoverPost) =>
-    setPosts((current) => current?.map((post) => (post.id === id ? change(post) : post)) ?? null);
+  // A change to a post, or posts taken away, shows under both pills (the same post can be in both lists).
+  const updatePost = (id: string, change: (post: DiscoverPost) => DiscoverPost) => {
+    const apply = (current: DiscoverPost[] | null) => current?.map((post) => (post.id === id ? change(post) : post)) ?? null;
+    setPosts(apply);
+    setBestiePosts(apply);
+  };
+  const removePosts = (gone: (post: DiscoverPost) => boolean) => {
+    const apply = (current: DiscoverPost[] | null) => current?.filter((post) => !gone(post)) ?? null;
+    setPosts(apply);
+    setBestiePosts(apply);
+  };
 
   async function like(post: DiscoverPost, liked: boolean) {
     const flip = (p: DiscoverPost, on: boolean): DiscoverPost => ({
@@ -308,7 +367,7 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
                   onPress: async () => {
                     try {
                       await deletePost(post);
-                      setPosts((current) => current?.filter((p) => p.id !== post.id) ?? null);
+                      removePosts((p) => p.id === post.id);
                       showToast('Post deleted 🗑️');
                     } catch (error) {
                       Alert.alert('Could not delete', friendlyError(error));
@@ -328,8 +387,7 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
             label: `Block @${author.username}`,
             destructive: true,
             // Their posts disappear from your feed straight away.
-            onPress: () =>
-              confirmBlock(author, () => setPosts((current) => current?.filter((p) => p.user_id !== author.id) ?? null)),
+            onPress: () => confirmBlock(author, () => removePosts((p) => p.user_id === author.id)),
           },
         ],
       });
@@ -337,15 +395,18 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
   }
 
   // Locked drops only get their tiny blurry preview; videos also need the video and its text/sticker layer.
+  // (The pictures of both lists are looked up together, so nothing blinks when you change pill.)
   const media = (post: DiscoverPost) => postMedia(post, userId, myDrops);
-  const urls = useMediaUrls(
-    (posts ?? [])
-      .flatMap((post) => {
-        const files = media(post);
-        return [files.still, files.video, files.overlay];
-      })
-      .filter((path): path is string => !!path),
-  );
+  const urls = useMediaUrls([
+    ...new Set(
+      [...(posts ?? []), ...(bestiePosts ?? [])]
+        .flatMap((post) => {
+          const files = media(post);
+          return [files.still, files.video, files.overlay];
+        })
+        .filter((path): path is string => !!path),
+    ),
+  ]);
 
   // The video most in view plays; the others wait.
   const [inView, setInView] = useState<string | null>(null);
@@ -359,33 +420,105 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
   }, []);
 
   // Who Peeked: tell the database when a friend's drop is on your screen – and whether you can actually see
-  // it (unlocked).
+  // it (unlocked). Under either pill.
   useEffect(() => {
-    for (const post of posts ?? []) {
+    for (const post of [...(posts ?? []), ...(bestiePosts ?? [])]) {
       if (!visible || post.drop_day === null || post.user_id === userId || !onScreen.includes(post.id)) continue;
       const { locked } = postMedia(post, userId, myDrops);
       noteDropSeen(post.id, !locked);
     }
-  }, [visible, onScreen, posts, myDrops, dropKey, userId]);
+  }, [visible, onScreen, posts, bestiePosts, myDrops, dropKey, userId]);
 
   // 💗 Besties first: each pinned bestie's newest post (from the last 7 days) goes to the top, in the order you
   // pinned them, with a "💗 Bestie" label (lib/besties.ts). Everything else keeps its place.
   const ordered = bestiesFirst(posts ?? [], besties.ids);
+  // The Besties pill: only posts by people who are your besties right now (someone you just unpinned goes at once).
+  const bestieList = (bestiePosts ?? []).filter((post) => besties.ids.includes(post.user_id));
+  // The posts in the list right now.
+  const showing = onBesties ? bestieList : ordered.list;
 
   // ⭐ Who has Peekaboo+ among the people in the feed: one question for all of them (lib/plus.ts).
-  usePlusFor((posts ?? []).map((post) => post.user_id));
+  usePlusFor([...(posts ?? []), ...(bestiePosts ?? [])].map((post) => post.user_id));
 
   const loading = posts === null || rings === null;
   // Nothing at all yet (no friends' stories, no posts): one friendly message instead of two empty sections.
   const nothingYet = !loading && rings.friends.length === 0 && posts.length === 0 && lives.length === 0;
   const invite = () => inviteFriends(profile?.username);
 
+  // Tapping a pill: the other list starts at its top.
+  function pickTab(picked: FeedTab) {
+    if (picked === tab) return;
+    setTab(picked);
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }
+  // "Try again" after your besties' posts could not be loaded: the spinner shows while it asks once more.
+  function tryBestiesAgain() {
+    setBestiesFailed(false);
+    setBestiePosts(null);
+    void loadBestiePosts(besties.ids, () => true);
+  }
+
+  // What the list says when it has no posts to show.
+  const empty = loading ? (
+    <ActivityIndicator color={colors.accent} style={styles.loading} />
+  ) : onBesties ? (
+    besties.ids.length === 0 ? (
+      <EmptyState
+        emoji="💗"
+        title="No besties yet"
+        message={`Pin up to ${BESTIE_MAX} friends as your besties and their posts show up here. Only you can see who they are.`}>
+        <Button title="Pick my besties" icon="heart" onPress={() => router.push('/besties')} />
+      </EmptyState>
+    ) : bestiesFailed ? (
+      // The last try got no answer: say so, instead of "nothing yet" (which may not be true).
+      <EmptyState emoji="📡" title="Couldn't load your besties' posts" message="Check your internet and try again.">
+        <Button title="Try again" onPress={tryBestiesAgain} />
+      </EmptyState>
+    ) : bestiePosts !== null ? (
+      <EmptyState emoji="🌱" title="Nothing from your besties yet" message="When one of your besties posts, it shows up here.">
+        <Button title="See friends' posts" variant="secondary" onPress={() => pickTab('friends')} />
+      </EmptyState>
+    ) : (
+      <ActivityIndicator color={colors.accent} style={styles.loading} />
+    )
+  ) : nothingYet ? (
+    <EmptyState
+      emoji="👋"
+      title="Welcome to Peekaboo!"
+      message="Your friends' stories and posts will show up here. Take a photo to start, or invite some friends!">
+      <Button title="Take a photo" icon="camera" onPress={onCamera} />
+      <Button title="Invite friends" icon="paper-plane" variant="secondary" onPress={invite} />
+    </EmptyState>
+  ) : (
+    <EmptyState emoji="🔭" title="No posts yet" message="Posts from your friends and everyone on Peekaboo land here.">
+      <Button title="Take a photo" icon="camera" onPress={onCamera} />
+    </EmptyState>
+  );
+
   return (
     <View style={styles.fill}>
-      <PageHeader logo left={<PlansHomeButton visible={visible} />} right={<DownNowButton visible={visible} />} />
+      <TabHeader
+        logo
+        right={
+          <>
+            {/* 📋 Plans and 🙋 Down now: each one only shows once the server has it. */}
+            <PlansHomeButton visible={visible} />
+            <DownNowButton visible={visible} />
+            {/* 🔔 The Inbox, with a pink dot when something new waits there. */}
+            <CircleButton
+              icon="notifications-outline"
+              label={inboxCount > 0 ? `Inbox, ${inboxCount} new` : 'Inbox'}
+              dot={inboxCount > 0}
+              onPress={() => router.push('/inbox')}
+            />
+          </>
+        }
+      />
+      {/* Friends | Besties – only when this server has besties. */}
+      {besties.available ? <FeedPills value={tab} onChange={pickTab} /> : null}
       <FlatList
         ref={list}
-        data={ordered.list}
+        data={showing}
         keyExtractor={(post) => post.id}
         contentContainerStyle={[styles.content, { paddingBottom: tabSpace + space.lg }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
@@ -402,27 +535,17 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
             {/* 👯 Fewer than 3 friends: people you may know, and a way to add more (nothing at all otherwise). */}
             <FriendSuggestionsCard me={userId} watch={visible} />
             {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}
+            {/* 👀 Today's drop has gone off and you haven't posted yours (nothing at all otherwise). */}
+            {loading ? null : <DropLiveCard me={userId} watch={visible} />}
           </View>
         }
-        ListEmptyComponent={
-          loading ? (
-            <ActivityIndicator color={colors.accent} style={styles.loading} />
-          ) : nothingYet ? (
-            <EmptyState
-              emoji="👋"
-              title="Welcome to Peekaboo!"
-              message="Your friends' stories and posts will show up here. Take a photo to start, or invite some friends!">
-              <Button title="Take a photo" icon="camera" onPress={onCamera} />
-              <Button title="Invite friends" icon="paper-plane" variant="secondary" onPress={invite} />
-            </EmptyState>
-          ) : (
-            <EmptyState emoji="🔭" title="No posts yet" message="Posts from your friends and everyone on Peekaboo land here.">
-              <Button title="Take a photo" icon="camera" onPress={onCamera} />
-            </EmptyState>
-          )
-        }
+        ListEmptyComponent={empty}
         ListFooterComponent={
-          loadingMore ? (
+          onBesties ? (
+            bestieList.length > 0 ? (
+              <Text style={styles.end}>That&apos;s the latest from your besties 💗</Text>
+            ) : undefined
+          ) : loadingMore ? (
             <ActivityIndicator color={colors.accent} />
           ) : posts && posts.length > 0 && !next ? (
             <Text style={styles.end}>You&apos;re all caught up 🌱</Text>
@@ -431,7 +554,7 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
         renderItem={({ item, index }) => (
           <>
             {/* A little divider where your friends' posts end and everyone else's begin. */}
-            {item.fromEveryone && (index === 0 || !ordered.list[index - 1]?.fromEveryone) ? (
+            {item.fromEveryone && (index === 0 || !showing[index - 1]?.fromEveryone) ? (
               <Text style={styles.divider}>✨ More from everyone on Peekaboo</Text>
             ) : null}
             <FeedCard
@@ -447,7 +570,8 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
               // Only friends rate dares (🔥 😬 💀) – not your own.
               canVote={item.user_id !== userId && !item.fromEveryone}
               canDareBack={item.user_id !== userId && !item.fromEveryone}
-              bestie={ordered.top.has(item.id)}
+              // (No "💗 Bestie" label under the Besties pill: every post there is a bestie's.)
+              bestie={!onBesties && ordered.top.has(item.id)}
             />
           </>
         )}
@@ -464,7 +588,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: space.lg,
-    paddingTop: space.sm,
+    paddingTop: space.xs,
     flexGrow: 1,
   },
   top: {

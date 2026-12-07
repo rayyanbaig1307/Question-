@@ -379,8 +379,12 @@ test('the Home button: a first check that got no answer is tried again every 30 
   await unmount(noneTree);
 });
 
-test('Home puts the 🙋 button at the top right (and Plans 📋 at the top left), and tells both when Home is on screen', () => {
-  assert.match(readSource('src/components/home/HomePage.tsx'), /<PageHeader logo left=\{<PlansHomeButton visible=\{visible\} \/>\} right=\{<DownNowButton visible=\{visible\} \/>\} \/>/);
+test('Home puts the 🙋 button at the top right (after Plans 📋, before the Inbox bell), and tells both when Home is on screen', () => {
+  // (Home's new top, 7 Dec 2026: the logo on the left, the round buttons on the right.)
+  const home = readSource('src/components/home/HomePage.tsx');
+  const top = home.slice(home.indexOf('<TabHeader'), home.lastIndexOf('<FlatList'));
+  assert.match(top, /<TabHeader\s+logo\s+right=\{/);
+  assert.match(top, /<PlansHomeButton visible=\{visible\} \/>\s*<DownNowButton visible=\{visible\} \/>[\s\S]*<CircleButton/);
 });
 
 // ---------------------------------------------------------------------------

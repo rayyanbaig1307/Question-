@@ -91,6 +91,8 @@ export function FriendButton({ person, relation, onChanged, small }: {
         />
         <Button
           title={small ? '✕' : 'Decline'}
+          // The small one is only a ✕: a screen reader says what it does, and to whom.
+          accessibilityLabel={small ? `Decline @${person.username}` : undefined}
           variant="secondary"
           small={small}
           disabled={busy}

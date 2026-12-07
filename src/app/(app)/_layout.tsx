@@ -128,6 +128,10 @@ export default function AppLayout() {
       <Stack.Screen name="camera" options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="map" options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="plus" options={{ animation: 'slide_from_bottom' }} />
+      {/* New accounts 👯: Find your friends, then your invite card. Scan a code slides up like the camera. */}
+      <Stack.Screen name="onboarding/friends" />
+      <Stack.Screen name="invite-friends" />
+      <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />
       {/* Lives 🔴: going live, and watching a friend's live. No swipe-back, so a swipe can't end a live by accident. */}
       <Stack.Screen
         name="go-live"

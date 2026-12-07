@@ -113,8 +113,10 @@ describe('how it is wired up', () => {
   it('Home puts besties first with the label, the profile menu pins, and Settings has the Besties screen', () => {
     const home = read('src/components/home/HomePage.tsx');
     expect(home).toContain('const ordered = bestiesFirst(posts ?? [], besties.ids);');
-    expect(home).toContain('data={ordered.list}');
-    expect(home).toContain('bestie={ordered.top.has(item.id)}');
+    // (Home's Friends pill shows this list; the Besties pill shows only your besties' posts, without the label.)
+    expect(home).toContain('const showing = onBesties ? bestieList : ordered.list;');
+    expect(home).toContain('data={showing}');
+    expect(home).toContain('bestie={!onBesties && ordered.top.has(item.id)}');
     expect(read('src/components/FeedCard.tsx')).toContain('{bestie ? <Text style={styles.bestieTag}>💗 Bestie</Text> : null}');
     const profile = read('src/app/(app)/profile/[id].tsx');
     expect(profile).toContain("label: isBestie ? '💔 Unpin bestie' : '💗 Pin as bestie'");

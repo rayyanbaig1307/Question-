@@ -262,17 +262,21 @@ test('Chat list: at 320 wide or with big text the name gives way ("…"); the "3
   } finally { await unmount(tree); }
 });
 
-test('Chat list: group chat rows show nothing of it, even with a friend in the group who was on 3 hours ago', async () => {
+test('Chat list: the group tiles show nothing of it, even with a friend in the group who was on 3 hours ago', async () => {
   const groups = [{ id: 'g1', name: 'Gang', members: [{ userId: 'cara', profile: person('cara') }] }];
   const tree = await renderScreen(chatPage(onlineMock({ bob: ONLINE, cara: HOURS }), { groups })(true));
   await act(async () => {});
   try {
-    const group = chatRows(tree).find((row) => row.name.startsWith('Gang'));
-    assert.ok(group, 'the group row is there');
-    assert.deepEqual(group.ago, []);
-    assert.equal(group.dot, 0);
-    assert.doesNotMatch(group.label ?? '', /Active|Online/);
+    // The groups are a row of tiles now (GroupTiles – a stand-in here; the tiles' own tests are in chat-list.test.cjs).
+    // The tiles are never told who is online: they get the groups, their unread counts, the pins and the menu.
+    const tiles = tree.root.findByType('GroupTiles');
+    assert.deepEqual(Array.from(tiles.props.groups, (group) => group.name), ['Gang'], 'the group tile is there');
+    assert.deepEqual(Object.keys(tiles.props).filter((name) => name !== 'children').sort(), ['chats', 'groups', 'onMenu', 'pins']);
+    // Only the three friends' rows can have a dot or a "3h".
+    assert.deepEqual(chatRows(tree).map((row) => row.name), ['Bob', 'Cara', 'Dan']);
   } finally { await unmount(tree); }
+  // And the tiles' own code knows nothing of it.
+  assert.doesNotMatch(readSource('src/components/home/GroupTiles.tsx'), /lib\/online|OnlineDot|Online now|Active /);
 });
 
 test('Chat list: a row with a label still says it is pinned or muted (the 📌 and the bell can\'t be heard)', async () => {

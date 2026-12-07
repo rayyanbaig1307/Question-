@@ -1,0 +1,571 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readSource } = require('./harness.cjs');
+
+// 🏠 Home's new look (the owner's mockup 3, 7 Dec 2026) – src/components/home/HomePage.tsx:
+// - the top: the logo, then 📋 Plans, 🙋 Down now and the 🔔 Inbox bell (it moved here from Chat);
+// - the Friends | Besties pills (src/components/home/FeedPills.tsx), only when this server has besties;
+// - the "Today's drop is live" card (src/components/home/DropLiveCard.tsx), only when the drop has gone off and
+//   you have not posted yours.
+// The post card's new look is in feed-card.test.cjs, the song pill in post-song.test.cjs.
+
+const ME = 'alice';
+const flush = () => act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const flat = (style) => [style].flat(Infinity).reduce((all, part) => ({ ...all, ...(part || {}) }), {});
+const hoursAgo = (hours) => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+const feedPost = (id, user, hours, extra = {}) => ({
+  id, user_id: user, drop_day: null, media_type: 'photo', media_path: `${user}/posts/${id}.jpg`, poster_path: null, overlay_path: null,
+  blur_path: null, created_at: hoursAgo(hours), likeCount: 0, commentCount: 0, likedByMe: false, fromEveryone: false,
+  author: { id: user, username: user, display_name: user }, ...extra,
+});
+// Colors by their name, so a test can tell which one is used.
+const namedTheme = {
+  colors: new Proxy({}, { get: (_target, name) => String(name) }), pill: { bg: 'pill.bg', text: 'pill.text' },
+  font: {}, radius: {}, space: {}, pageBackground: 'pageBackground',
+};
+
+// ---------------------------------------------------------------------------
+// Home, with the server's answers given by the test
+// ---------------------------------------------------------------------------
+// `state.besties` / `state.available`: your pins and whether this server has besties (a test can change them).
+// `state.bestiePosts`: what the server gives for "the newest posts of these people". `state.bestiesFail`: that
+// question fails.
+function loadHome({ posts = [], besties = [], available = true, bestiePosts = [], next = null } = {}) {
+  const state = { besties, available, bestiePosts, bestiesFail: false, liked: [] };
+  const asked = { discover: [], newest: [] };
+  const menus = [];
+  const scrolls = [];
+  const realBesties = loadPure('src/lib/besties.ts', {
+    '@react-native-async-storage/async-storage': { getItem: async () => null, setItem: async () => {} },
+    react: React,
+    './supabase': { supabase: {} },
+  });
+  const screen = loadScreen('src/components/home/HomePage.tsx', {
+    '@/components/FeedCard': { FeedCard: host('FeedCard') },
+    '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions: (menu) => menus.push(menu) }) },
+    '@/lib/besties': { ...realBesties, useBesties: () => ({ ids: state.besties, available: state.available }) },
+    '@/lib/drop': {
+      DROPS_NEED_A_POST: false,
+      fetchMyDrops: async () => ({ days: new Set(), windows: [] }), NO_DROPS: { days: new Set(), windows: [] },
+      useDropKeyOpen: () => false, useMyDropPosts: () => 0, useWithMyNewDrop: (_me, mine) => mine,
+      postMedia: () => ({ still: null, video: null, overlay: null, locked: false, lock: null }),
+    },
+    '@/lib/feed': {
+      fetchDiscover: async (me, cursor) => { asked.discover.push(cursor ?? null); return cursor ? { posts: [], next: null } : { posts, next }; },
+      fetchNewestPostsOf: async (me, people, since) => {
+        asked.newest.push([me, [...people], since]);
+        if (state.bestiesFail) throw new Error('no internet');
+        // The Besties pill asks from the very start, and gets the server's answer as it is. Home's "besties
+        // first" asks only for the last 7 days: those people's posts since then.
+        if (Date.parse(since) === 0) return state.bestiePosts;
+        return state.bestiePosts.filter((post) => people.includes(post.user_id) && post.created_at >= since);
+      },
+      setLiked: async (me, id, on) => { state.liked.push([id, on]); },
+    },
+    '@/lib/guess': { countUnguessed: async () => 0 },
+    '@/lib/invite': { inviteFriends() {} },
+    '@/lib/notifications': { onNotificationArrived: () => () => {} },
+    '@/lib/peeks': { noteDropSeen() {} },
+    '@/lib/media': { useMediaUrls: () => ({}) },
+    '@/lib/posts': { deletePost: async () => {} },
+    '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [{ author: { id: 'ann' } }] }) },
+    '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
+    '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock: (_person, done) => done() }) },
+    '@/theme': { colors: {}, font: {}, space: {}, pageBackground: {} },
+    './StoryRow': { StoryRow: host('StoryRow') },
+  });
+  // A list that draws its posts and remembers where it was scrolled to.
+  screen.modules['react-native'].FlatList = React.forwardRef(function FlatList(props, ref) {
+    React.useImperativeHandle(ref, () => ({ scrollToOffset: (where) => scrolls.push({ ...where }) }));
+    return React.createElement('FlatList', props,
+      props.ListHeaderComponent,
+      props.data?.length
+        ? props.data.map((item, index) => React.createElement(React.Fragment, { key: props.keyExtractor(item, index) }, props.renderItem({ item, index })))
+        : props.ListEmptyComponent,
+      props.ListFooterComponent);
+  });
+  return { screen, state, asked, menus, scrolls };
+}
+
+async function renderHome(setup, props = {}) {
+  const page = (more = {}) => React.createElement(setup.screen.exports.HomePage, { visible: true, onCamera() {}, ...props, ...more });
+  let tree;
+  await act(async () => { tree = renderer.create(page()); });
+  await flush();
+  await flush();
+  const redraw = async (more) => { await act(async () => { tree.update(page(more)); }); await flush(); await flush(); };
+  return { tree, redraw };
+}
+const cards = (tree) => tree.root.findAllByType('FeedCard').map((card) => card.props.post.id);
+const card = (tree, id) => tree.root.findAllByType('FeedCard').find((node) => node.props.post.id === id);
+const words = (tree) => tree.root.findAllByType('Text').map(textOf);
+const pills = (tree) => tree.root.findAllByType('FeedPills');
+const pickPill = async (tree, name) => { await act(async () => { pills(tree)[0].props.onChange(name); }); await flush(); await flush(); };
+// The newest posts of your besties, asked for the Besties pill (from the very start, not only the last 7 days).
+const bestieListAsks = (asked) => asked.newest.filter(([, , since]) => Date.parse(since) === 0);
+
+// ---------------------------------------------------------------------------
+// 1. The top: logo, Plans, Down now, the Inbox bell
+// ---------------------------------------------------------------------------
+test('Home\'s top: the logo, then Plans, Down now and the Inbox bell – the bell opens the Inbox', async () => {
+  const setup = loadHome();
+  const { tree } = await renderHome(setup);
+  try {
+    const header = tree.root.findByType('TabHeader');
+    assert.equal(header.props.logo, true);
+    // The round buttons, left to right.
+    const order = header.findAll((node) => ['PlansHomeButton', 'DownNowButton', 'CircleButton'].includes(node.type)).map((node) => node.type);
+    assert.deepEqual(order, ['PlansHomeButton', 'DownNowButton', 'CircleButton']);
+    assert.equal(header.findByType('PlansHomeButton').props.visible, true);
+    assert.equal(header.findByType('DownNowButton').props.visible, true);
+    const bell = header.findByType('CircleButton');
+    assert.equal(bell.props.icon, 'notifications-outline');
+    // Nothing new: a plain bell.
+    assert.equal(bell.props.label, 'Inbox');
+    assert.equal(bell.props.dot, false);
+    await act(async () => bell.props.onPress());
+    assert.deepEqual(setup.screen.calls.routes, [['push', '/inbox']]);
+  } finally { await unmount(tree); }
+});
+
+test('the bell gets a dot and says how many are new – in words, for a screen reader', async () => {
+  const setup = loadHome();
+  const { tree, redraw } = await renderHome(setup, { inboxCount: 3 });
+  try {
+    const bell = () => tree.root.findByType('CircleButton');
+    assert.equal(bell().props.label, 'Inbox, 3 new');
+    assert.equal(bell().props.dot, true);
+    assert.equal(bell().props.count, undefined, 'a dot, not a number (the mockup)');
+    await redraw({ inboxCount: 1 });
+    assert.equal(bell().props.label, 'Inbox, 1 new');
+    // Everything read: the dot goes.
+    await redraw({ inboxCount: 0 });
+    assert.equal(bell().props.label, 'Inbox');
+    assert.equal(bell().props.dot, false);
+  } finally { await unmount(tree); }
+});
+
+test('Plans and Down now are told when Home is not the page on screen', async () => {
+  const setup = loadHome();
+  const { tree } = await renderHome(setup, { visible: false });
+  try {
+    assert.equal(tree.root.findByType('PlansHomeButton').props.visible, false);
+    assert.equal(tree.root.findByType('DownNowButton').props.visible, false);
+  } finally { await unmount(tree); }
+});
+
+test('Home uses the new top (TabHeader), not the old three-part bar', () => {
+  const home = readSource('src/components/home/HomePage.tsx');
+  assert.doesNotMatch(home, /PageHeader/);
+  assert.match(home, /import \{ TabHeader \} from '@\/components\/ui\/TabHeader';/);
+});
+
+// ---------------------------------------------------------------------------
+// 2. The pills: Friends | Besties
+// ---------------------------------------------------------------------------
+test('no pills on a server without besties: Home is the usual feed', async () => {
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1), feedPost('b1', 'bob', 2)], available: false });
+  const { tree } = await renderHome(setup);
+  try {
+    assert.equal(pills(tree).length, 0);
+    assert.deepEqual(cards(tree), ['a1', 'b1']);
+    assert.deepEqual(setup.asked.newest, []);
+  } finally { await unmount(tree); }
+});
+
+test('Friends pill: today\'s feed – friends first, then "More from everyone", and "all caught up" at the end', async () => {
+  const setup = loadHome({
+    posts: [feedPost('a1', 'ann', 1), feedPost('b1', 'bob', 2), feedPost('z1', 'zed', 3, { fromEveryone: true }), feedPost('z2', 'zoe', 4, { fromEveryone: true })],
+    besties: ['bob'],
+  });
+  const { tree } = await renderHome(setup);
+  try {
+    assert.equal(pills(tree).length, 1);
+    assert.equal(pills(tree)[0].props.value, 'friends');
+    // Bob is a bestie: his newest post is first, with the label.
+    assert.deepEqual(cards(tree), ['b1', 'a1', 'z1', 'z2']);
+    assert.equal(card(tree, 'b1').props.bestie, true);
+    assert.equal(words(tree).filter((text) => text === '✨ More from everyone on Peekaboo').length, 1);
+    assert.ok(words(tree).includes("You're all caught up 🌱"));
+    // The Besties list is not downloaded until you ask for it.
+    assert.deepEqual(bestieListAsks(setup.asked), []);
+  } finally { await unmount(tree); }
+});
+
+test('Besties pill: only your besties\' posts – no "More from everyone", no label, and its own last line', async () => {
+  const setup = loadHome({
+    posts: [feedPost('a1', 'ann', 1), feedPost('b1', 'bob', 2), feedPost('z1', 'zed', 3, { fromEveryone: true })],
+    besties: ['bob', 'dan'],
+    // The server's answer – with one post by someone who is not a bestie slipped in, which must never show.
+    bestiePosts: [feedPost('b1', 'bob', 2), feedPost('d1', 'dan', 30), feedPost('x1', 'mallory', 31), feedPost('b0', 'bob', 400)],
+  });
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    assert.equal(pills(tree)[0].props.value, 'besties');
+    assert.deepEqual(cards(tree), ['b1', 'd1', 'b0']);
+    // Asked once, for both besties, from the very start (older posts count too).
+    assert.deepEqual(bestieListAsks(setup.asked).map(([me, people]) => [me, people]), [[ME, ['bob', 'dan']]]);
+    for (const id of cards(tree)) {
+      assert.equal(card(tree, id).props.bestie, false, 'no "Bestie" label here: every post is a bestie\'s');
+      assert.equal(card(tree, id).props.canVote, true, 'besties are friends: their dares can be rated');
+    }
+    assert.ok(!words(tree).includes('✨ More from everyone on Peekaboo'));
+    assert.ok(!words(tree).includes("You're all caught up 🌱"));
+    assert.ok(words(tree).includes("That's the latest from your besties 💗"));
+    // The top of Home (stories and the rest) stays.
+    assert.equal(tree.root.findAllByType('StoryRow').length, 1);
+
+    // Back to Friends: the feed is as it was (besties first: Bob's newest, then Dan's from yesterday), with the
+    // divider – and nothing from the Besties list has leaked into it (not Bob's old post, not the stranger's).
+    await pickPill(tree, 'friends');
+    assert.deepEqual(cards(tree), ['b1', 'd1', 'a1', 'z1']);
+    assert.ok(words(tree).includes('✨ More from everyone on Peekaboo'));
+  } finally { await unmount(tree); }
+});
+
+test('Besties pill: reaching the end of the list never loads the Friends feed\'s next page', async () => {
+  const setup = loadHome({
+    posts: [feedPost('a1', 'ann', 1)], next: { phase: 'friends', before: 'x', circle: [ME] },
+    besties: ['bob'], bestiePosts: [feedPost('b1', 'bob', 2)],
+  });
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    await act(async () => { await tree.root.findByType('FlatList').props.onEndReached(); });
+    assert.equal(setup.asked.discover.filter(Boolean).length, 0);
+    // On Friends it does (paging still works).
+    await pickPill(tree, 'friends');
+    await act(async () => { await tree.root.findByType('FlatList').props.onEndReached(); });
+    assert.equal(setup.asked.discover.filter(Boolean).length, 1);
+  } finally { await unmount(tree); }
+});
+
+test('changing pill starts the other list at its top; opening Home scrolls nothing', async () => {
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1)], besties: ['bob'], bestiePosts: [feedPost('b1', 'bob', 2)] });
+  const { tree } = await renderHome(setup);
+  try {
+    assert.deepEqual(setup.scrolls, []);
+    await pickPill(tree, 'besties');
+    assert.deepEqual(setup.scrolls, [{ offset: 0, animated: false }]);
+    // The pill you're already on: nothing happens.
+    await pickPill(tree, 'besties');
+    assert.equal(setup.scrolls.length, 1);
+  } finally { await unmount(tree); }
+});
+
+test('a like on the Besties list shows there straight away, and on the Friends list too', async () => {
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1), feedPost('b1', 'bob', 2)], besties: ['bob'], bestiePosts: [feedPost('b1', 'bob', 2), feedPost('b0', 'bob', 300)] });
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    await act(async () => { await card(tree, 'b1').props.onLike(true); });
+    assert.deepEqual(setup.state.liked, [['b1', true]]);
+    assert.equal(card(tree, 'b1').props.post.likedByMe, true);
+    assert.equal(card(tree, 'b1').props.post.likeCount, 1);
+    assert.equal(card(tree, 'b0').props.post.likedByMe, false);
+    await pickPill(tree, 'friends');
+    assert.equal(card(tree, 'b1').props.post.likedByMe, true, 'the same post under the Friends pill');
+    assert.equal(card(tree, 'b1').props.post.likeCount, 1);
+  } finally { await unmount(tree); }
+});
+
+test('the "…" menu works on the Besties list, and blocking someone takes their posts off both lists', async () => {
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1), feedPost('b1', 'bob', 2)], besties: ['bob'], bestiePosts: [feedPost('b1', 'bob', 2)] });
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    await act(async () => { card(tree, 'b1').props.onMenu(); });
+    const labels = setup.menus.at(-1).options.map((option) => option.label);
+    assert.deepEqual(plain(labels), ['Open full screen', 'Report post', 'Block @bob']);
+    await act(async () => { setup.menus.at(-1).options[2].onPress(); });
+    assert.deepEqual(cards(tree), []);
+    await pickPill(tree, 'friends');
+    assert.deepEqual(cards(tree), ['a1']);
+  } finally { await unmount(tree); }
+});
+
+test('pull down on the Besties pill loads your besties\' posts again (and the rest of Home)', async () => {
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1)], besties: ['bob'], bestiePosts: [feedPost('b1', 'bob', 2)] });
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    assert.deepEqual(cards(tree), ['b1']);
+    setup.state.bestiePosts = [feedPost('b2', 'bob', 0), feedPost('b1', 'bob', 2)];
+    const feedLoads = setup.asked.discover.length;
+    await act(async () => { await tree.root.findByType('FlatList').props.refreshControl.props.onRefresh(); });
+    assert.deepEqual(cards(tree), ['b2', 'b1']);
+    assert.equal(bestieListAsks(setup.asked).length, 2);
+    assert.equal(setup.asked.discover.length, feedLoads + 1);
+    // On the Friends pill a pull-down leaves the Besties list alone.
+    await pickPill(tree, 'friends');
+    await act(async () => { await tree.root.findByType('FlatList').props.refreshControl.props.onRefresh(); });
+    assert.equal(bestieListAsks(setup.asked).length, 2);
+  } finally { await unmount(tree); }
+});
+
+test('coming back to Home on the Besties pill loads the list again; pinning someone new does too', async () => {
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1)], besties: ['bob'], bestiePosts: [feedPost('b1', 'bob', 2)] });
+  const { tree, redraw } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    assert.equal(bestieListAsks(setup.asked).length, 1);
+    // Away (another tab), and back.
+    await redraw({ visible: false });
+    assert.equal(bestieListAsks(setup.asked).length, 1, 'nothing is loaded while Home is hidden');
+    await redraw({ visible: true });
+    assert.equal(bestieListAsks(setup.asked).length, 2);
+    // You pin Dan: the list is asked for again, for both.
+    setup.state.besties = ['bob', 'dan'];
+    setup.state.bestiePosts = [feedPost('d1', 'dan', 1), feedPost('b1', 'bob', 2)];
+    await redraw();
+    assert.deepEqual(bestieListAsks(setup.asked).at(-1)[1], ['bob', 'dan']);
+    assert.deepEqual(cards(tree), ['d1', 'b1']);
+    // You unpin Bob: his posts leave the list at once.
+    setup.state.besties = ['dan'];
+    await redraw();
+    assert.deepEqual(cards(tree), ['d1']);
+  } finally { await unmount(tree); }
+});
+
+test('Besties pill with no besties yet: a friendly message and a button to pick them – nothing is asked', async () => {
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1)], besties: [] });
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    assert.deepEqual(cards(tree), []);
+    const empty = tree.root.findByType('EmptyState');
+    assert.equal(empty.props.title, 'No besties yet');
+    // The real limit (3), from lib/besties.ts.
+    assert.equal(empty.props.message, 'Pin up to 3 friends as your besties and their posts show up here. Only you can see who they are.');
+    const pick = empty.findByType('Button');
+    assert.equal(pick.props.title, 'Pick my besties');
+    await act(async () => pick.props.onPress());
+    assert.deepEqual(setup.screen.calls.routes, [['push', '/besties']]);
+    assert.deepEqual(setup.asked.newest, []);
+    assert.ok(!words(tree).includes("That's the latest from your besties 💗"));
+  } finally { await unmount(tree); }
+});
+
+test('Besties pill when your besties have not posted: it says so, and a button goes back to Friends', async () => {
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1)], besties: ['bob'], bestiePosts: [] });
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    const empty = tree.root.findByType('EmptyState');
+    assert.equal(empty.props.title, 'Nothing from your besties yet');
+    await act(async () => empty.findByType('Button').props.onPress());
+    await flush();
+    assert.equal(pills(tree)[0].props.value, 'friends');
+    assert.deepEqual(cards(tree), ['a1']);
+  } finally { await unmount(tree); }
+});
+
+test('Besties pill when the posts could not be loaded: it says that (not "nothing yet"), and Try again asks once more', async () => {
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1)], besties: ['bob'], bestiePosts: [feedPost('b1', 'bob', 2)] });
+  setup.state.bestiesFail = true;
+  const warn = console.warn;
+  console.warn = () => {};
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    const empty = tree.root.findByType('EmptyState');
+    assert.equal(empty.props.title, "Couldn't load your besties' posts");
+    setup.state.bestiesFail = false;
+    await act(async () => empty.findByType('Button').props.onPress());
+    await flush();
+    assert.deepEqual(cards(tree), ['b1']);
+    assert.equal(tree.root.findAllByType('EmptyState').length, 0);
+  } finally { console.warn = warn; await unmount(tree); }
+});
+
+// The pills themselves (src/components/home/FeedPills.tsx).
+function loadPills() {
+  return loadScreen('src/components/home/FeedPills.tsx', {
+    '@/components/Bouncy': { Bouncy: host('Bouncy') },
+    '@/theme': namedTheme,
+  });
+}
+
+test('the pills are two tabs: the one you are on is marked for screen readers and filled in like the main button', async () => {
+  const screen = loadPills();
+  const picked = [];
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(screen.exports.FeedPills, { value: 'friends', onChange: (tab) => picked.push(tab) })); });
+  try {
+    assert.equal(tree.root.findByType('View').props.accessibilityRole, 'tablist');
+    const tabs = tree.root.findAllByType('Bouncy');
+    assert.deepEqual(tabs.map((tab) => textOf(tab)), ['Friends', 'Besties']);
+    assert.deepEqual(tabs.map((tab) => tab.props.accessibilityRole), ['tab', 'tab']);
+    assert.deepEqual(tabs.map((tab) => tab.props.accessibilityState.selected), [true, false]);
+    assert.deepEqual(tabs.map((tab) => tab.props['aria-selected']), [true, false]);
+    // What is said starts with the word you can see.
+    assert.deepEqual(tabs.map((tab) => tab.props.accessibilityLabel), ["Friends' posts", "Besties' posts"]);
+    // Colors from the theme: the main button's pair for the one you're on, the quiet card color for the other.
+    assert.equal(flat(tabs[0].props.style).backgroundColor, 'pill.bg');
+    assert.equal(flat(tabs[0].findByType('Text').props.style).color, 'pill.text');
+    assert.equal(flat(tabs[1].props.style).backgroundColor, 'card');
+    assert.equal(flat(tabs[1].findByType('Text').props.style).color, 'textMuted');
+    // A finger gets 44 points: 36 high plus the extra room above and below.
+    for (const tab of tabs) {
+      assert.ok(flat(tab.props.style).minHeight + tab.props.hitSlop.top + tab.props.hitSlop.bottom >= 44);
+      assert.equal(tab.findByType('Text').props.numberOfLines, 1);
+      assert.ok(tab.findByType('Text').props.maxFontSizeMultiplier <= 1.3);
+    }
+    // Tapping the other one picks it; tapping the one you're on does nothing.
+    await act(async () => tabs[1].props.onPress());
+    await act(async () => tabs[0].props.onPress());
+    assert.deepEqual(picked, ['besties']);
+  } finally { await unmount(tree); }
+});
+
+// ---------------------------------------------------------------------------
+// 3. The "Today's drop is live" card
+// ---------------------------------------------------------------------------
+// The real card with a made-up clock: `drop.status` is where today's drop is at, `drop.done` whether you posted.
+function loadDropCard(drop) {
+  const real = loadPure('src/lib/drop.ts', { react: React, './supabase': { supabase: {} } });
+  const asked = [];
+  const screen = loadScreen('src/components/home/DropLiveCard.tsx', {
+    '@/lib/drop': {
+      formatClock: real.formatClock,
+      useDropStatus: () => drop.status,
+      useDropDone: (me, enabled) => { asked.push([me, enabled]); return drop.done; },
+    },
+    '@/theme': namedTheme,
+  });
+  return { screen, asked };
+}
+const NOW = Date.parse('2026-12-07T17:13:18Z');
+const liveFor = (ms) => ({ kind: 'live', endsAt: new Date(NOW + ms), now: NOW });
+const LATE = { kind: 'late', at: new Date(NOW - 3 * 60 * 60 * 1000), now: NOW };
+const WAITING = { kind: 'waiting', at: new Date(NOW + 60 * 60 * 1000), now: NOW };
+
+async function renderDropCard(drop, props = {}) {
+  const setup = loadDropCard(drop);
+  const element = (more = {}) => React.createElement(setup.screen.exports.DropLiveCard, { me: ME, watch: true, ...props, ...more });
+  let tree;
+  await act(async () => { tree = renderer.create(element()); });
+  const redraw = (more) => act(async () => { tree.update(element(more)); });
+  return { tree, redraw, ...setup };
+}
+const DROP_CAMERA = [['push', { pathname: '/camera', params: { drop: '1' } }]];
+
+test('drop card, during the 2 minutes: "Today\'s drop is live", the time left to be on time, and Post opens the drop camera', async () => {
+  const drop = { status: liveFor(102_000), done: false };
+  const { tree, screen } = await renderDropCard(drop);
+  try {
+    assert.deepEqual(words(tree), ["Today's drop is live", '1:42 left to be on time']);
+    const post = tree.root.findByType('PillButton');
+    assert.equal(post.props.title, 'Post');
+    assert.equal(post.props.small, true);
+    await act(async () => post.props.onPress());
+    assert.deepEqual(plain(screen.calls.routes), DROP_CAMERA);
+    // The words can be tapped too: the same place.
+    await act(async () => tree.root.findByType('Pressable').props.onPress());
+    assert.deepEqual(plain(screen.calls.routes), [...DROP_CAMERA, ...DROP_CAMERA]);
+  } finally { await unmount(tree); }
+});
+
+test('drop card, after the 2 minutes: the same title, and "You haven\'t posted yours yet"', async () => {
+  const { tree, screen } = await renderDropCard({ status: LATE, done: false });
+  try {
+    assert.deepEqual(words(tree), ["Today's drop is live", "You haven't posted yours yet"]);
+    await act(async () => tree.root.findByType('PillButton').props.onPress());
+    assert.deepEqual(plain(screen.calls.routes), DROP_CAMERA);
+  } finally { await unmount(tree); }
+});
+
+test('drop card: nothing at all once you posted, before the drop goes off, or while it is not known yet', async () => {
+  for (const [why, drop] of [
+    ['posted, drop live', { status: liveFor(60_000), done: true }],
+    ['posted, late', { status: LATE, done: true }],
+    ['not known yet', { status: LATE, done: null }],
+    ['the drop has not gone off', { status: WAITING, done: false }],
+  ]) {
+    const { tree } = await renderDropCard(drop);
+    try {
+      assert.equal(tree.toJSON(), null, why);
+    } finally { await unmount(tree); }
+  }
+});
+
+test('drop card: it only asks and ticks while Home is on screen', async () => {
+  const drop = { status: LATE, done: false };
+  const { tree, redraw, asked } = await renderDropCard(drop, { watch: false });
+  try {
+    assert.equal(tree.toJSON(), null);
+    assert.deepEqual(asked.at(-1), [ME, false], 'the "did I post?" question waits');
+    await redraw({ watch: true });
+    assert.deepEqual(asked.at(-1), [ME, true]);
+    assert.ok(words(tree).includes("Today's drop is live"));
+  } finally { await unmount(tree); }
+});
+
+test('drop card for a screen reader: ONE thing to read, and the countdown is not read out every second', async () => {
+  const drop = { status: liveFor(102_000), done: false };
+  const { tree, redraw } = await renderDropCard(drop);
+  try {
+    const post = () => tree.root.findByType('PillButton');
+    const label = post().props.accessibilityLabel;
+    assert.equal(label, "Post today's drop. It is live: less than 2 minutes left to be on time.");
+    assert.equal(post().props.accessibilityHint, 'Opens the camera to post your drop');
+    assert.doesNotMatch(label, /\d:\d\d/, 'no ticking clock in what is read out');
+    // The words beside the button are hidden from screen readers (the button says it all).
+    const wordsArea = tree.root.findByType('Pressable');
+    assert.equal(wordsArea.props.accessible, false);
+    assert.equal(wordsArea.props.accessibilityElementsHidden, true);
+    assert.equal(wordsArea.props.importantForAccessibility, 'no-hide-descendants');
+    // A second later: the screen shows 1:41, the spoken words are exactly the same.
+    drop.status = liveFor(101_000);
+    await redraw();
+    assert.ok(words(tree).includes('1:41 left to be on time'));
+    assert.equal(post().props.accessibilityLabel, label);
+    // They change once, when the last minute starts…
+    drop.status = liveFor(59_000);
+    await redraw();
+    assert.equal(post().props.accessibilityLabel, "Post today's drop. It is live: less than a minute left to be on time.");
+    // …and once more when the 2 minutes are over.
+    drop.status = LATE;
+    await redraw();
+    assert.equal(post().props.accessibilityLabel, "Post today's drop. It is live, and you haven't posted yours yet.");
+  } finally { await unmount(tree); }
+});
+
+test('drop card: card color and rounded corners from the theme, and the words wrap instead of being cut off', async () => {
+  const { tree } = await renderDropCard({ status: liveFor(102_000), done: false });
+  try {
+    const box = tree.root.findAllByType('View')[0];
+    assert.equal(flat(box.props.style).backgroundColor, 'card');
+    for (const text of tree.root.findAllByType('Text')) assert.equal(text.props.numberOfLines, undefined);
+    assert.equal(flat(tree.root.findByType('Pressable').props.style({ pressed: false })).flex, 1);
+  } finally { await unmount(tree); }
+});
+
+test('Home shows the drop card under the stories, tells it when Home is on screen, and never ticks itself', async () => {
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1)] });
+  const { tree, redraw } = await renderHome(setup);
+  try {
+    const dropCard = () => tree.root.findByType('DropLiveCard');
+    assert.deepEqual(plain(dropCard().props), { me: ME, watch: true });
+    // In the list's top part, after the story circles and before the posts.
+    const order = tree.root.findAll((node) => ['StoryRow', 'DropLiveCard', 'FeedCard'].includes(node.type)).map((node) => node.type);
+    assert.deepEqual(order, ['StoryRow', 'DropLiveCard', 'FeedCard']);
+    await redraw({ visible: false });
+    assert.equal(dropCard().props.watch, false);
+  } finally { await unmount(tree); }
+  // The clock that ticks every second lives inside the card: Home (the whole feed) is not drawn again each second.
+  const home = readSource('src/components/home/HomePage.tsx');
+  assert.doesNotMatch(home, /useDropStatus|useDropDone/);
+  assert.equal(setup.screen.calls.intervals.size, 0);
+});
+
+test('the word "unblur" is nowhere on Home (drops are open to everyone)', () => {
+  for (const file of [
+    'src/components/home/DropLiveCard.tsx', 'src/components/home/HomePage.tsx', 'src/components/home/FeedPills.tsx',
+    'src/components/FeedCard.tsx', 'src/components/PostSong.tsx', 'tests/frontend/feed-card.test.cjs',
+  ]) {
+    assert.doesNotMatch(readSource(file), /unblur/i, file);
+  }
+});

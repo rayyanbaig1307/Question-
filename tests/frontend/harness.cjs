@@ -331,6 +331,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/ui/TabHeader': { TabHeader: (props) => React.createElement('TabHeader', props, props.right) },
     '@/components/ui/SectionLabel': { SectionLabel: host('SectionLabel') },
     '@/components/ui/SearchPill': { SearchPill: host('SearchPill') },
+    // 👯 The row of group tiles on the Chat page (components/home/GroupTiles.tsx): a stand-in that keeps what it
+    // was given. The tests of the tiles themselves (chat-list.test.cjs) bring the real one.
+    './GroupTiles': { GroupTiles: host('GroupTiles') },
     '@/components/Overlays': { useOverlays: () => ({ showToast: (...args) => calls.toasts.push(args) }) },
     '@/lib/auth': { useMe: () => ({ userId: 'alice', profile: { id: 'alice', username: 'alice', display_name: 'Alice' } }) },
     '@/lib/errors': { friendlyError: e => e.message || String(e) },
@@ -619,12 +622,19 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       fetchFriendSuggestions: async () => [], needsAddFriendsStep: async () => false, markAddFriendsStepShown() {},
       friendsCardHidden: async () => false, hideFriendsCard() {},
     },
+    // ✕ on a person you may know (the Friends tab): nobody is hidden and nothing is saved, unless a test brings the
+    // real file (its own tests are friends-page.test.cjs and tests/unit/hidden-suggestions.test.mjs).
+    '@/lib/hiddenSuggestions': { HIDDEN_SUGGESTIONS_MAX: 200, hiddenSuggestionIds: async () => new Set(), hideSuggestion: async () => {} },
     // The "Find your friends" card at the top of Home (its own test is friend-suggestions.test.cjs).
     './FriendSuggestionsCard': { FriendSuggestionsCard: () => null },
     // 😈 The "Dare Sam" card at the top of Home (its own test is first-dare.test.cjs).
     './FirstDareCard': { FirstDareCard: () => null },
     // 👀 The "friend requests waiting" banner at the top of Home (its own test is in add-friends.test.cjs).
     './FriendRequestsBanner': { FriendRequestsBanner: () => null },
+    // 👀 The "Today's drop is live" card and the Friends | Besties pills on Home: stand-ins that keep what they
+    // were given (find one by its type; the pills' onChange picks a pill). Their own test is home-page.test.cjs.
+    './DropLiveCard': { DropLiveCard: host('DropLiveCard') },
+    './FeedPills': { FeedPills: host('FeedPills') },
     // 🔔 Asking for notifications at a good moment: by default they're allowed, so nothing is asked and Settings
     // behaves as before. The "moments" are the real ones. Its own test is notification-ask.test.cjs.
     '@/lib/moments': loadPure('src/lib/moments.ts'),
