@@ -136,7 +136,8 @@ test('only the page you are on shows; the others are hidden, not removed (so lis
       assert.equal(home.pageProps(CHAT).visible, index === CHAT);
       assert.equal(home.pageProps(CAMERA).active, index === CAMERA);
     }
-    assert.equal(home.tree.root.findByType('ChatPage').instance ?? home.tree.root.findByType('ChatPage'), chatBefore);
+    // (Compared as yes/no: printing two drawn pages side by side when they differ uses up all the memory.)
+    assert.ok((home.tree.root.findByType('ChatPage').instance ?? home.tree.root.findByType('ChatPage')) === chatBefore, 'Chat is still the same page, not built again');
     assert.equal(home.tree.root.findAllByType('ChatPage').length, 1);
   } finally { await unmount(home.tree); }
 });

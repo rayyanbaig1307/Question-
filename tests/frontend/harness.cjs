@@ -625,6 +625,16 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // ✕ on a person you may know (the Friends tab): nobody is hidden and nothing is saved, unless a test brings the
     // real file (its own tests are friends-page.test.cjs and tests/unit/hidden-suggestions.test.mjs).
     '@/lib/hiddenSuggestions': { HIDDEN_SUGGESTIONS_MAX: 200, hiddenSuggestionIds: async () => new Set(), hideSuggestion: async () => {} },
+    // 💌 Your invite card, the code on it, the bubbles of "Find your friends" and the five share buttons: stand-ins
+    // that keep what they were given; every share button says it worked. Their own tests (invite-friends.test.cjs,
+    // onboarding-friends.test.cjs, tests/unit/invite-apps.test.mjs) bring the real files.
+    '@/components/InviteCard': { InviteCard: host('InviteCard') },
+    '@/components/QrCode': { QrCode: host('QrCode') },
+    '@/components/onboarding/BubbleWall': { BubbleWall: host('BubbleWall') },
+    '@/lib/inviteApps': {
+      copyInviteLink: async () => 'copied', inviteByInstagram: async () => 'opened', inviteByWhatsApp: async () => 'opened',
+      inviteBySnapchat: async () => 'opened', inviteByMessages: async () => 'opened',
+    },
     // The "Find your friends" card at the top of Home (its own test is friend-suggestions.test.cjs).
     './FriendSuggestionsCard': { FriendSuggestionsCard: () => null },
     // 😈 The "Dare Sam" card at the top of Home (its own test is first-dare.test.cjs).

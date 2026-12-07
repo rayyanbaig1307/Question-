@@ -1,5 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readSource } = require('./harness.cjs');
 
 // 🏠 Home's new look (the owner's mockup 3, 7 Dec 2026) – src/components/home/HomePage.tsx:
@@ -424,18 +427,29 @@ test('the pills are two tabs: the one you are on is marked for screen readers an
 // 3. The "Today's drop is live" card
 // ---------------------------------------------------------------------------
 // The real card with a made-up clock: `drop.status` is where today's drop is at, `drop.done` whether you posted.
+// `clock.tick()` is one tick of the card's own clock (only the part that reads the clock is drawn again);
+// `clock.reads` counts how often the clock was read.
 function loadDropCard(drop) {
   const real = loadPure('src/lib/drop.ts', { react: React, './supabase': { supabase: {} } });
   const asked = [];
+  const sendingAskedFor = [];
+  const clock = { reads: 0, tick: () => {} };
   const screen = loadScreen('src/components/home/DropLiveCard.tsx', {
     '@/lib/drop': {
       formatClock: real.formatClock,
-      useDropStatus: () => drop.status,
+      useDropStatus: () => {
+        const [, redraw] = React.useState(0);
+        clock.reads += 1;
+        clock.tick = () => redraw((n) => n + 1);
+        return drop.status;
+      },
       useDropDone: (me, enabled) => { asked.push([me, enabled]); return drop.done; },
     },
+    // `drop.sending`: a drop you just sent is still on its way (the name of that send), or nothing.
+    '@/lib/outbox': { useDropSending: (owner) => { sendingAskedFor.push(owner); return drop.sending ?? null; } },
     '@/theme': namedTheme,
   });
-  return { screen, asked };
+  return { screen, asked, clock, sendingAskedFor };
 }
 const NOW = Date.parse('2026-12-07T17:13:18Z');
 const liveFor = (ms) => ({ kind: 'live', endsAt: new Date(NOW + ms), now: NOW });
@@ -491,15 +505,153 @@ test('drop card: nothing at all once you posted, before the drop goes off, or wh
   }
 });
 
+test('drop card: nothing while the drop you just sent is still on its way – it comes back only if that send did not work', async () => {
+  // You sent your drop and landed on Home; it is still uploading. Asking "did I post?" now would still say no.
+  const drop = { status: LATE, done: false, sending: 'job-1' };
+  const { tree, redraw, asked, sendingAskedFor } = await renderDropCard(drop);
+  try {
+    assert.equal(tree.toJSON(), null, 'no "you haven\'t posted yours yet" right after you posted');
+    assert.deepEqual(asked, []);
+    assert.equal(sendingAskedFor.at(-1), ME, 'it looks at your own sends');
+    // Saved: still nothing.
+    drop.sending = null;
+    drop.done = true;
+    await redraw();
+    assert.equal(tree.toJSON(), null);
+    // A send that did not go through (nothing on its way any more, and nothing saved): the card is back.
+    drop.done = false;
+    await redraw();
+    assert.deepEqual(words(tree), ["Today's drop is live", "You haven't posted yours yet"]);
+  } finally { await unmount(tree); }
+});
+
 test('drop card: it only asks and ticks while Home is on screen', async () => {
   const drop = { status: LATE, done: false };
-  const { tree, redraw, asked } = await renderDropCard(drop, { watch: false });
+  const { tree, redraw, asked, clock } = await renderDropCard(drop, { watch: false });
   try {
     assert.equal(tree.toJSON(), null);
-    assert.deepEqual(asked.at(-1), [ME, false], 'the "did I post?" question waits');
+    assert.deepEqual(asked, [], 'the "did I post?" question waits');
+    assert.equal(clock.reads, 0, 'and no clock runs');
     await redraw({ watch: true });
     assert.deepEqual(asked.at(-1), [ME, true]);
+    assert.ok(clock.reads > 0);
     assert.ok(words(tree).includes("Today's drop is live"));
+    // Another tab: the card goes away, and nothing more is asked or read.
+    const before = { asked: asked.length, reads: clock.reads };
+    await redraw({ watch: false });
+    assert.equal(tree.toJSON(), null);
+    assert.deepEqual({ asked: asked.length, reads: clock.reads }, before);
+  } finally { await unmount(tree); }
+});
+
+test('drop card, the app left open overnight: its own clock brings the new day\'s answer – nothing else has to redraw', async () => {
+  // Last night: the drop was over and you had posted it. No card.
+  const drop = { status: LATE, done: true };
+  const { tree, clock } = await renderDropCard(drop);
+  try {
+    assert.equal(tree.toJSON(), null);
+    // A new day, before the drop: the answer for today is not known yet, then "not posted". Still no card.
+    drop.status = WAITING;
+    drop.done = null;
+    await act(async () => clock.tick());
+    drop.done = false;
+    await act(async () => clock.tick());
+    assert.equal(tree.toJSON(), null);
+    // Today's drop goes off. Home itself is not drawn again – only the card's clock ticks – and the card is there.
+    drop.status = liveFor(90_000);
+    await act(async () => clock.tick());
+    assert.deepEqual(words(tree), ["Today's drop is live", '1:30 left to be on time']);
+    // You post it: the card goes away.
+    drop.done = true;
+    await act(async () => clock.tick());
+    assert.equal(tree.toJSON(), null);
+  } finally { await unmount(tree); }
+});
+
+// The same card, built the way the app is: babel-preset-expo with the React Compiler, which remembers what a part
+// of the screen worked out for as long as its inputs look the same. (It has kept an old clock answer on screen
+// before – see tests/unit/compiler-hooks.test.mjs.) The card must still count down and still notice a new day.
+function loadBuiltDropCard(drop) {
+  const file = path.resolve(__dirname, '../../src/components/home/DropLiveCard.tsx');
+  const built = require('@babel/core').transformSync(fs.readFileSync(file, 'utf8'), {
+    presets: [['babel-preset-expo', { 'react-compiler': {} }]],
+    filename: file,
+    babelrc: false,
+    configFile: false,
+    caller: { name: 'metro', platform: 'ios', bundler: 'metro', supportsReactCompiler: true },
+  }).code;
+  assert.match(built, /_compilerRuntime/, 'the React Compiler really ran on the card');
+  const real = loadPure('src/lib/drop.ts', { react: React, './supabase': { supabase: {} } });
+  const routes = [];
+  const clock = { tick: () => {} };
+  const stand = {
+    react: React,
+    'react-native': { Pressable: 'Pressable', Text: 'Text', View: 'View', StyleSheet: { create: (styles) => styles } },
+    'expo-router': { router: { push: (...args) => routes.push(['push', ...args]) } },
+    '@/components/ui/PillButton': { PillButton: 'PillButton' },
+    '@/lib/drop': {
+      formatClock: real.formatClock,
+      useDropStatus: () => {
+        const [, redraw] = React.useState(0);
+        clock.tick = () => redraw((n) => n + 1);
+        return drop.status;
+      },
+      useDropDone: () => drop.done,
+    },
+    '@/lib/outbox': { useDropSending: () => drop.sending ?? null },
+    '@/theme': namedTheme,
+  };
+  const module = { exports: {} };
+  vm.runInContext(built, vm.createContext({
+    module, exports: module.exports, console, process,
+    require: (id) => {
+      if (id in stand) return stand[id];
+      // What the built file needs (React's own parts, the React Compiler's memory, Babel's small helpers).
+      if (/^react\/(jsx-runtime|jsx-dev-runtime|compiler-runtime)$/.test(id) || id.startsWith('@babel/runtime/')) return require(id);
+      throw new Error(`DropLiveCard.tsx must not import ${id}`);
+    },
+  }), { filename: 'src/components/home/DropLiveCard.tsx' });
+  return { DropLiveCard: module.exports.DropLiveCard, clock, routes };
+}
+
+test('drop card built with the React Compiler: it still counts down, notices a new day, and goes once you post', async () => {
+  // Last night: over, and posted.
+  const drop = { status: LATE, done: true };
+  const { DropLiveCard, clock, routes } = loadBuiltDropCard(drop);
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(DropLiveCard, { me: ME, watch: true })); });
+  try {
+    assert.equal(tree.toJSON(), null);
+    // The next day, with Home left open: only the card's own clock ticks. Today's drop goes off, not posted yet.
+    drop.status = liveFor(102_000);
+    drop.done = false;
+    await act(async () => clock.tick());
+    assert.deepEqual(words(tree), ["Today's drop is live", '1:42 left to be on time']);
+    assert.equal(tree.root.findByType('PillButton').props.accessibilityLabel, "Post today's drop. It is live: less than 2 minutes left to be on time.");
+    // It counts down…
+    drop.status = liveFor(101_000);
+    await act(async () => clock.tick());
+    assert.deepEqual(words(tree), ["Today's drop is live", '1:41 left to be on time']);
+    drop.status = liveFor(8_000);
+    await act(async () => clock.tick());
+    assert.deepEqual(words(tree), ["Today's drop is live", '0:08 left to be on time']);
+    assert.equal(tree.root.findByType('PillButton').props.accessibilityLabel, "Post today's drop. It is live: less than a minute left to be on time.");
+    // …and when the 2 minutes are over it says so.
+    drop.status = LATE;
+    await act(async () => clock.tick());
+    assert.deepEqual(words(tree), ["Today's drop is live", "You haven't posted yours yet"]);
+    await act(async () => tree.root.findByType('PillButton').props.onPress());
+    assert.deepEqual(plain(routes), DROP_CAMERA);
+    // Your drop is on its way, then saved: nothing.
+    drop.sending = 'job-1';
+    await act(async () => { tree.update(React.createElement(DropLiveCard, { me: ME, watch: true })); });
+    await act(async () => clock.tick());
+    assert.equal(tree.toJSON(), null);
+    drop.sending = null;
+    drop.done = true;
+    await act(async () => { tree.update(React.createElement(DropLiveCard, { me: ME, watch: true })); });
+    await act(async () => clock.tick());
+    assert.equal(tree.toJSON(), null);
   } finally { await unmount(tree); }
 });
 

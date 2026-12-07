@@ -397,6 +397,45 @@ test('the top of Chat: a big "Chat" title and a pencil that puts the cursor in t
   assert.doesNotMatch(source, /PageHeader|inbox=\{\{/);
 });
 
+test('tapping another tab while typing in the search box puts the keyboard away; another screen on top leaves it alone', async () => {
+  const noop = () => {};
+  // What the home screen tells the page: is Chat the tab that shows, and is the home screen the one on top.
+  const now = { onChatTab: true, onTop: true };
+  const screen = loadScreen('src/components/home/ChatPage.tsx', {
+    'expo-router': { router: { push: noop }, useIsFocused: () => now.onTop },
+    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
+    '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
+    '@/lib/friends': { fetchFriends: async () => [named('bob')] },
+    '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
+    '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
+    '@/lib/groupChat': { fetchGroupChats: async () => new Map(), subscribeToGroupChat: () => noop },
+    '@/lib/groups': { fetchGroups: async () => [] },
+    '@/lib/invite': { inviteFriends: noop }, '@/lib/time': { timeAgo: () => 'now' },
+    '@/lib/useSafetyActions': { useSafetyActions: () => ({ confirmBlock: noop }) },
+    './HomeTabBar': { useTabBarSpace: () => 60 },
+  });
+  screen.Component = function ChatPageOnScreen() {
+    return React.createElement(screen.exports.ChatPage, { visible: now.onChatTab && now.onTop, inboxCount: 0, onRefreshInbox: noop });
+  };
+  const tree = await renderScreen(screen);
+  const show = async changes => { Object.assign(now, changes); await act(() => tree.update(React.createElement(screen.Component))); };
+  try {
+    let putAway = 0;
+    tree.root.findByType('SearchPill').props.inputRef.current = { focus() {}, blur() { putAway++; } };
+    // A chat or a profile opens on top of the home screen: the phone looks after the keyboard itself.
+    await show({ onTop: false });
+    await show({ onTop: true });
+    assert.equal(putAway, 0);
+    // You tap Home (or Friends, the camera, Me): the search box lets go of the keyboard, once.
+    await show({ onChatTab: false });
+    assert.equal(putAway, 1);
+    // Coming back to Chat does nothing more: what you typed is still there, and the pencil brings the keyboard back.
+    await show({ onChatTab: true });
+    assert.equal(putAway, 1);
+  } finally { await unmount(tree); }
+});
+
 test('under the search box: GROUPS with "+ New", the row of tiles, then CHATS and the chat rows', async () => {
   const { screen } = newLook({ groups: [WEEKEND, REAL_G] });
   const tree = await renderScreen(screen);
@@ -594,8 +633,9 @@ test('a chat with something new gets a pink dot on the right (no arrow any more)
     assert.equal(colorOf(rows.Bob, 'New Peek · 3h'), 'PINK');
     assert.equal(colorOf(rows.Dave, 'New Chat · 3h'), 'BLUE');
 
-    // Screen readers: a row without extras reads its own words (name + status line); a row with extras (here:
-    // pinned) says them and still ends with the status line.
+    // Screen readers: every row is a button. A row without extras reads its own words (name + status line); a
+    // row with extras (here: pinned) says them and still ends with the status line.
+    for (const row of Object.values(rows)) assert.equal(row.props.accessibilityRole, 'button');
     for (const row of Object.values(rows)) assert.equal(row.props.accessibilityHint, 'Hold for options');
     assert.equal(rows.Bob.props.accessibilityLabel, undefined);
     assert.equal(rows.Dave.props.accessibilityLabel, 'Dave. Pinned. New Chat · 3h');

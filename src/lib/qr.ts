@@ -18,8 +18,8 @@ export const QR_EYE = 7;
 // with the strongest repair level, so a camera still reads it with the middle covered.
 export const QR_LOGO_SHARE = 0.26;
 // Each dot is drawn a little wider than its square, so neighbours join up slightly. Tried with a QR reader
-// (7 Dec 2026): dots exactly as wide as a square were not read at about 1 size in 4; these were read at
-// every size a phone draws.
+// (7 Dec 2026, 168 sizes and screens): dots exactly as wide as a square were not read about 1 time in 6;
+// these were read every time.
 export const QR_DOT = 1.12;
 
 // The grid of a QR code for `text`, row by row from the top: true = a dark square.

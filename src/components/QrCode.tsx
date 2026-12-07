@@ -13,8 +13,9 @@ import { gradients, radius } from '@/theme';
 //
 // It is drawn with plain boxes only (no drawing library), so it works in every app build.
 //
-// The colours here are fixed on purpose and do NOT follow the theme: a code must always be dark on
-// white, or cameras can't read it. So it looks the same in Dark, Light and the Peekaboo+ themes.
+// The dark and the white here are fixed on purpose and do NOT follow the theme: a code must always be
+// dark on white, or cameras can't read it. So the dots look the same in Dark, Light and the Peekaboo+
+// themes. Only the small logo tile in the middle uses the theme's own brand colours (pink → purple).
 // ---------------------------------------------------------------------------
 
 const DARK = '#111118';

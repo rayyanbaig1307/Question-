@@ -52,7 +52,6 @@ function loadHome({ posts, besties = [], older = [] }) {
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },
     '@/theme': { colors: {}, font: {}, space: {}, pageBackground: {} },
     './HomeTabBar': { useTabBarSpace: () => 0 },
-    './PageHeader': { PageHeader: host('PageHeader') },
     './StoryRow': { StoryRow: host('StoryRow') },
   });
   return { screen, asked };

@@ -13,7 +13,7 @@ import { useMe } from '@/lib/auth';
 import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
 import {
   fetchMyFriendLinks,
-  otherPerson,
+  friendsChanged,
   relationFrom,
   searchUsers,
   useIncomingRequestCount,
@@ -61,8 +61,13 @@ export default function FindYourFriends() {
 
   // Live: this number changes the moment someone adds you (or you answer them), and the list loads again.
   const waiting = useIncomingRequestCount(userId, focused);
+  const lastWaiting = useRef(waiting);
   useEffect(() => {
-    if (focused) loadLinks();
+    if (!focused) return;
+    // The number changed: a load that started before that may not have the change, so it is not reused.
+    if (lastWaiting.current !== waiting) friendsChanged();
+    lastWaiting.current = waiting;
+    loadLinks();
   }, [focused, waiting, loadLinks]);
 
   // People you may know are loaded when the screen opens (and again when you come back to it). The list is
@@ -108,7 +113,7 @@ export default function FindYourFriends() {
   const received = all.filter((link) => link.status === 'pending' && link.addressee_id === userId && link.requester);
   const relationWith = (personId: string) =>
     relationFrom(all.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, userId);
-  // People who already asked you are under "Added you", not also under "People you may know".
+  // Someone who added you is shown once, with "Added you" – not a second time as a person you may know.
   const askedMe = new Set(received.map((link) => link.requester_id));
   const mayKnow = (suggestions ?? []).filter((suggestion) => !askedMe.has(suggestion.person.id));
 
@@ -140,6 +145,7 @@ export default function FindYourFriends() {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.lg }]}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets>
         {/* While you search, the top part steps aside so the people you find are right under the box. */}
         {searching ? null : (
@@ -161,7 +167,8 @@ export default function FindYourFriends() {
             <ActivityIndicator color={colors.accent} style={styles.loading} />
           ) : searchResults.length === 0 ? (
             <Text style={styles.note} maxFontSizeMultiplier={1.5}>
-              Nobody called @{trimmed}. Check the spelling – or they&apos;re not on Peekaboo yet.
+              Nobody called @{trimmed}. Check the spelling – or they&apos;re not on Peekaboo yet. You can invite
+              them on the next step.
             </Text>
           ) : (
             <View style={styles.section}>
@@ -177,49 +184,40 @@ export default function FindYourFriends() {
           )
         ) : loading ? (
           <ActivityIndicator color={colors.accent} style={styles.loading} />
+        ) : received.length === 0 && mayKnow.length === 0 ? (
+          <Text style={styles.note} maxFontSizeMultiplier={1.5}>
+            Nobody to show yet. Search for a friend&apos;s username, or tap Next to invite your friends.
+          </Text>
         ) : (
-          <>
-            {received.length > 0 ? (
-              <View style={styles.section}>
-                <SectionLabel title="Added you" />
-                {received.map((link) => {
-                  const person = otherPerson(link, userId);
-                  return person ? (
-                    <PersonRow
-                      key={link.id}
-                      person={person}
-                      right={<FriendButton person={person} relation={relationFrom(link, userId)} onChanged={loadLinks} small />}
-                    />
-                  ) : null;
-                })}
-              </View>
-            ) : null}
-            {mayKnow.length > 0 ? (
-              <View style={styles.section}>
-                <SectionLabel title="People you may know" />
-                {mayKnow.map((suggestion) => (
-                  <PersonRow
-                    key={suggestion.person.id}
+          <View style={styles.section}>
+            <SectionLabel title="People you may know" />
+            {/* First the people who added you, then the people the server thinks you may know. */}
+            {received.map((link) =>
+              link.requester ? (
+                <PersonRow
+                  key={link.id}
+                  person={link.requester}
+                  note="Added you"
+                  right={<FriendButton person={link.requester} relation={relationFrom(link, userId)} onChanged={loadLinks} small />}
+                />
+              ) : null,
+            )}
+            {mayKnow.map((suggestion) => (
+              <PersonRow
+                key={suggestion.person.id}
+                person={suggestion.person}
+                note={suggestionWhy(suggestion)}
+                right={
+                  <FriendButton
                     person={suggestion.person}
-                    note={suggestionWhy(suggestion)}
-                    right={
-                      <FriendButton
-                        person={suggestion.person}
-                        relation={relationWith(suggestion.person.id)}
-                        onChanged={loadLinks}
-                        small
-                      />
-                    }
+                    relation={relationWith(suggestion.person.id)}
+                    onChanged={loadLinks}
+                    small
                   />
-                ))}
-              </View>
-            ) : null}
-            {received.length === 0 && mayKnow.length === 0 ? (
-              <Text style={styles.note} maxFontSizeMultiplier={1.5}>
-                Nobody to show yet. Search for a friend&apos;s username, or tap Next to invite your friends.
-              </Text>
-            ) : null}
-          </>
+                }
+              />
+            ))}
+          </View>
         )}
 
         {/* At the bottom of the screen when the list is short; after the list when it is long. */}

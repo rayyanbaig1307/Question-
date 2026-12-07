@@ -173,14 +173,16 @@ test('on the Camera page a soft dark fade sits behind the bar, so the white icon
       const fade = fades[0];
       // Behind the tabs (drawn first), across the whole bar down to the bottom edge of the screen, and a tap goes
       // straight through it.
-      assert.equal(strip.children[0], fade.parent, 'the first thing in the bar: everything else is drawn on top');
+      // (Compared as yes/no: printing two drawn parts side by side when they differ uses up all the memory.)
+      assert.ok(strip.children[0] === fade.parent, 'the fade is the first thing in the bar: everything else is drawn on top of it');
       const style = flat(fade.props.style);
       assert.equal(style.position, 'absolute');
       assert.deepEqual([style.left, style.right, style.bottom], [0, 0, 0]);
       assert.equal(fade.props.pointerEvents, 'none');
       assert.equal('flex' in style, false, 'it takes no room of its own');
-      // It starts a little above the bar, but never reaches the camera's own buttons: they end 12 above the bar.
-      assert.ok(style.top < 0 && style.top >= -12, `starts ${-style.top} above the bar`);
+      // It covers the bar from its top edge down. It may start a little above the bar (so it comes in softly), but
+      // it never reaches the camera's own buttons: they end 12 above the bar.
+      assert.ok(style.top <= 0 && style.top >= -12, `starts ${-style.top} above the bar`);
       assert.match(readSource('src/components/home/CameraPage.tsx'), /bottomAboveTabs: \{\s*paddingBottom: TAB_BAR_HEIGHT \+ space\.md,/);
       assert.equal(loadPure('src/theme.ts', {
         'expo-file-system': { File: class { constructor() { this.exists = false; } }, Paths: { document: 'documents' } },

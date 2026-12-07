@@ -122,6 +122,11 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   }, []);
   const trimmed = query.trim().replace(/^@/, '');
   const searching = trimmed.length > 0;
+  // You tapped another tab while typing in the search box: the keyboard goes away with the page, so it can't
+  // stay open over Home or Friends. (When another screen opens on top, the phone looks after the keyboard itself.)
+  useEffect(() => {
+    if (!visible && focused) searchBox.current?.blur();
+  }, [visible, focused]);
 
   const refresh = useCallback(() => {
     fetchRows(userId)
@@ -594,6 +599,7 @@ function ChatRowView({ row, me, pinned, muted, presence, birthday, streak, onMen
   return (
     <Pressable
       onPress={() => router.push(`/chat/${row.friend.id}`)}
+      accessibilityRole="button"
       accessibilityLabel={extras.length > 0 ? `${name}. ${extras.join('. ')}. ${statusLine}` : undefined}
       accessibilityActions={story ? [{ name: 'watchStory', label: 'Watch their story' }] : undefined}
       onAccessibilityAction={(event) => {
