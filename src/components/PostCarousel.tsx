@@ -108,7 +108,8 @@ export function PostCarousel({
               <Pressable
                 key={item.media_path}
                 style={{ width: size.width, height: size.height }}
-                onPress={onPress}
+                // A full-screen photo counts its own taps (a double tap likes the post), so they aren't counted twice.
+                onPress={fill && item.media_type === 'photo' ? undefined : onPress}
                 onLongPress={onLongPress}
                 accessible={false}>
                 {!near ? null : item.media_type === 'video' && video ? (

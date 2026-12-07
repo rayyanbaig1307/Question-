@@ -171,7 +171,7 @@ describe('where the star is, and what it looks like', () => {
     for (const path of lists) expect(read(path), path).toContain('usePlusFor(');
   });
 
-  it('the full "⭐ Plus" pill is on the profile page only; lists use the small star', () => {
+  it('the big "⭐ Plus" badge is on the profile page only; everywhere else shows the same gold pill, smaller (the owner, 6 Dec)', () => {
     const users = ['src/app/(app)/profile/[id].tsx'];
     const withPill = [];
     const walk = (dir) => {
@@ -184,9 +184,9 @@ describe('where the star is, and what it looks like', () => {
     walk('src');
     expect(withPill).toEqual(users);
     const star = read('src/components/PlusStar.tsx');
-    // Small by default (smaller than the name next to it), gold, and a tap opens the sheet that leads to Peekaboo+.
-    expect(star).toContain('size = 14');
-    expect(star).toContain("export const PLUS_GOLD = '#FFB300';");
+    // Never a bare star any more: always the gold "⭐ Plus" pill, and a tap opens the sheet that leads to Peekaboo+.
+    expect(star).toContain('<PlusPill');
+    expect(star).not.toContain('PLUS_GOLD');
     expect(star).toContain("onPress: () => router.push('/plus')");
     expect(star).toContain('Get Peekaboo+ ⭐');
     // On a map pin the star takes no tap (a tap there belongs to the pin).

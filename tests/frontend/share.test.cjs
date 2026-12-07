@@ -405,3 +405,70 @@ test('with no friends yet there is no search box, only the "No friends yet" note
     assert.ok(tree.root.findAllByType('Text').some(node => /No friends yet/.test(textOf(node))));
   } finally { await unmount(tree); }
 });
+
+// 📸📸 A post with several photos and videos (the owner, 6 Dec 2026): under "My Profile" a link picks more from
+// Photos; this photo becomes the cover and the "New post" screen takes over.
+const addMore = (tree) => tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityHint === 'This one becomes the first of a post with several')[0];
+
+test('"Add more photos or videos" shows only once My Profile is ticked, and never for a dare, a drop, Guess Who or a chat', async () => {
+  for (const [params, offered] of [[{}, true], [{ dare: '1' }, false], [{ drop: '1' }, false], [{ guess: '1' }, false], [{ forfeit: 'f1' }, false], [{ to: 'bob' }, false]]) {
+    const screen = loadScreen('src/app/(app)/share.tsx', {
+      'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', ...params }) },
+    });
+    const tree = await renderScreen(screen);
+    try {
+      assert.equal(addMore(tree), undefined, 'not before My Profile is ticked');
+      const profile = tree.root.findAll((node) => node.props.title === 'My Profile' && typeof node.props.onPress === 'function')[0];
+      if (profile) await act(() => { profile.props.onPress(); });
+      assert.equal(!!addMore(tree), offered, JSON.stringify(params));
+    } finally { await unmount(tree); }
+  }
+});
+
+test('"Add more": this photo becomes the cover, the picked ones follow, and New post opens (nothing is sent here)', async () => {
+  const routes = [];
+  const asked = [];
+  const screen = loadScreen('src/app/(app)/share.tsx', {
+    'expo-router': { router: router(routes), useLocalSearchParams: () => ({ uri: 'file:///qa-video.mp4', video: '1', overlay: 'file:///qa-words.png' }) },
+    '@/lib/pickForPost': {
+      pickMoreForPost: async (room, plus) => {
+        asked.push([room, plus]);
+        return { ready: [{ kind: 'photo', uri: 'file:///pick-1.jpg' }, { kind: 'photo', uri: 'file:///pick-2.jpg' }], leftOut: 0 };
+      },
+    },
+  });
+  const tree = await renderScreen(screen);
+  try {
+    const profile = tree.root.findAll((node) => node.props.title === 'My Profile' && typeof node.props.onPress === 'function')[0];
+    await act(() => { profile.props.onPress(); });
+    await act(async () => { await addMore(tree).props.onPress(); });
+    assert.deepEqual(plain(asked), [[9, false]], 'up to 9 more');
+    assert.deepEqual(plain(routes), [['push', '/post-new']]);
+    assert.deepEqual(plain(screen.modules['@/lib/newPost'].takeNewPost()), [
+      { kind: 'video', uri: 'file:///qa-video.mp4', overlayUri: 'file:///qa-words.png' },
+      { kind: 'photo', uri: 'file:///pick-1.jpg' },
+      { kind: 'photo', uri: 'file:///pick-2.jpg' },
+    ]);
+    assert.equal(screen.calls.outbox.queueShare.length, 0);
+  } finally { await unmount(tree); }
+});
+
+test('"Add more": nothing picked changes nothing; only too-long videos picked says why', async () => {
+  for (const [answer, alerts] of [[null, 0], [{ ready: [], leftOut: 2 }, 1]]) {
+    const routes = [];
+    const screen = loadScreen('src/app/(app)/share.tsx', {
+      'expo-router': { router: router(routes), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }) },
+      '@/lib/pickForPost': { pickMoreForPost: async () => answer },
+    });
+    const tree = await renderScreen(screen);
+    try {
+      const profile = tree.root.findAll((node) => node.props.title === 'My Profile' && typeof node.props.onPress === 'function')[0];
+      await act(() => { profile.props.onPress(); });
+      await act(async () => { await addMore(tree).props.onPress(); });
+      assert.deepEqual(routes, []);
+      assert.equal(screen.calls.alerts.length, alerts);
+      if (alerts) assert.equal(screen.calls.alerts[0][0], 'Could not use those');
+      assert.deepEqual(plain(screen.modules['@/lib/newPost'].takeNewPost()), []);
+    } finally { await unmount(tree); }
+  }
+});

@@ -2848,3 +2848,35 @@ Needs the database change `20270126000000_profile_view_hints.sql`. Two accounts:
 6. Open someone who is NOT your friend: still the big **Add friend** and **Hit up** buttons.
 7. Light and Dark mode, big text and a small phone: the four buttons stay side by side and the same size.
 
+## Step 106 – A post with several photos and videos (7 Dec)
+
+You need 2 phones with the TestFlight app (A and B are friends) – and, if you have it, a third phone that still has
+the App Store app.
+
+1. **A**: open the camera (the middle page). Tap the 🖼️ Photos button and pick **3 or more** – mix photos and a
+   short video. The numbers on the pictures are the order. Tap Add/Done.
+2. The **New post** screen opens: your picks in a row, the first one marked **Cover**, the others numbered, a ▶ on
+   the video. Nothing has been sent yet.
+3. Tap a picture: a menu lets you **Make it the cover**, **Move earlier / later** or **Remove** it. Tap **Add** (the
+   last tile) to pick more. The most is 10 – at 10 the Add tile is gone.
+4. Write a caption, choose who sees it, tap **Post 3 to my profile**. It says "Uploading 1 of 3…", then "Posted 🎉"
+   and the post opens.
+5. Swipe sideways through it. The corner says **2/3**, the dots at the bottom move, the video plays only while it is
+   the one on screen (tap the 🔈 for sound). Pinch a photo to zoom; double-tap to like.
+6. **A**: go to Home and your profile. On Home the post swipes sideways inside its card. On your profile grid the
+   tile has a small "stack" mark in the corner.
+7. **B**: sees the same post on Home, can swipe through all of them, like and comment as on any post.
+8. Other way in: take ONE photo with the camera → Next → on "Send to…" tick **My Profile** → tap
+   **📸 Add more photos or videos to this post** → pick more. Your photo (with its text/stickers) is the cover.
+9. Picking just ONE from Photos still opens the editor, as before. In a chat, picking several still sends them to
+   the chat, as before.
+10. Dare 🎯, drop 👀 and Guess Who cameras still pick one only.
+11. **A**: open the post → ••• → Delete. It is gone for B too (pull down to refresh).
+12. Turn on aeroplane mode, try to post 3 photos: it says "Could not post… Nothing is lost". Turn it off and tap Post
+    again: one post, not two.
+13. **App Store app (third phone)**: the post shows its FIRST photo/video only, like a normal post. Liking,
+    commenting and deleting work.
+14. Privacy: make A's account private and unfriend B (or post for "Close friends" without B): B can't see the post
+    or any of its photos.
+15. Light and Dark mode, big text, a small phone: the New post screen and the swipe view still fit.
+
