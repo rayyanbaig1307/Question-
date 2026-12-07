@@ -39,6 +39,12 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **LIVE ON THE APP STORE APP (`production`) since 7 Dec, the owner: "Push it live" – update group
+  `5eb01b54-4201-4bed-8508-3c9ac3faa923` (iOS `01a25029-2c13-7202-8104-7b2cdd5c8d51`, Android
+  `01a25029-2c13-7992-872c-69f3c36489e9`), from commit `da24422` (the same app code as `testing` update
+  `b3a82685`).** The song that plays by itself (entry below) is live; `production` and `testing` run the same code.
+  Whether Apple had anything in review was not checked from here. The "NOT on `production`" in the entry below is
+  older than this one.
 - **A POST'S SONG PLAYS BY ITSELF, LIKE INSTAGRAM (7 Dec, the owner: "I want the sound to play like how it does
   on Instagram" + "it needs to be fixed from here as well" about the opened post) – app on `testing` only (update
   group `b3a82685-6819-439a-8430-55a1b608dbd9`, iOS `01a2501d-f4cb-7685-8ff4-730e52e90d6b`, Android
