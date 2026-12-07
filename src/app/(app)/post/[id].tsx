@@ -9,7 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { Button } from '@/components/Button';
 import { PostCarousel } from '@/components/PostCarousel';
-import { PostSong } from '@/components/PostSong';
+import { SongLine, SongSound } from '@/components/FeedSong';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { Bouncy, usePop } from '@/components/Bouncy';
@@ -68,12 +68,11 @@ export default function PostViewer() {
   const lastTap = useRef(0);
   // Long captions show 3 lines; tap to see it all.
   const [captionOpen, setCaptionOpen] = useState(false);
-  // 🎵 The post's song plays while you're on this screen (it stops when you leave, or when you tap ⏸).
+  // 🎵 The post's song plays while you're on this screen (it stops when you leave, or when you tap the speaker).
   const focused = useIsFocused();
   const song = post && !locked ? songOf(post) : null;
-  const [songPaused, setSongPaused] = useState(false);
-  // While the song is on, the post's own video stays silent (two sounds at once is a mess).
-  const videoQuiet = !!song && !!Audio && !songPaused;
+  // The song has the sound: the post's own video stays silent (two sounds at once is a mess).
+  const videoQuiet = !!song && !!Audio;
 
   // Who Peeked: opening a friend's drop full screen counts as seeing it (if it's unlocked for you).
   const friendsDrop = !!post && post.drop_day !== null && post.user_id !== userId;
@@ -251,6 +250,8 @@ export default function PostViewer() {
                 </Text>
                 <PlusStar userId={author.id} name={authorName} />
               </View>
+              {/* 🎵 The post's song, right under the name (as on Home). */}
+              {song ? <SongLine song={song} onDark /> : null}
               <Text style={styles.authorMeta} numberOfLines={1}>
                 @{author.username} · {post ? timeAgo(post.created_at) : ''}
               </Text>
@@ -318,6 +319,10 @@ export default function PostViewer() {
         ) : (
           <ActivityIndicator style={styles.fill} color={colors.accent} size="large" />
         )}
+        {song && videoQuiet ? (
+          // 🔊 The song plays by itself; the speaker in the corner turns it off and on.
+          <SongSound url={song.previewUrl} active={focused} />
+        ) : null}
         <Animated.View style={[styles.bigHeart, heartStyle]} pointerEvents="none">
           <Ionicons name="heart" size={110} color={colors.pink} />
         </Animated.View>
@@ -375,9 +380,6 @@ export default function PostViewer() {
               <Text style={styles.captionName}>{authorName} </Text>
               {post.caption}
             </Text>
-          ) : null}
-          {song ? (
-            <PostSong song={song} autoPlay active={focused} onDark onToggle={(playing) => setSongPaused(!playing)} />
           ) : null}
           {post.peek_stats ? (
             <Pressable

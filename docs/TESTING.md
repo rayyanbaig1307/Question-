@@ -2891,18 +2891,19 @@ Control Centre → 🔔).
    **Add a song – Optional**. Tap it.
 2. The **Song for your post 🎵** screen opens. Search for a song, tap ▶ to hear it, tap **Pick**. You are back on
    "Send to…" and the row now shows the song with a ✕. (Tap the row to change it; ✕ takes it off.)
-3. Send the post. Open it on your profile: the song starts by itself. At the bottom: the cover, the song's name,
-   the artist and **Full song ↗**.
-4. **B**: find the post on Home. The song is one thin line above the photo (♫ song · artist and a small ▶). It
-   does NOT play by itself on Home. Tap ▶: it plays. Scroll the post away: it stops.
-5. **B**: tap the post to open it. The song plays by itself and goes round again when it ends. Tap ⏸: it stops.
-   Tap ▶: it plays again.
-6. **B**: go back (or open the comments). The song stops.
-7. **Silent mode**: put B's phone on silent, open the post again. The song should stay quiet. Tap ▶ yourself
-   (⏸ first, then ▶): now it plays out loud (you asked for it).
+3. Send the post. Open it on your profile: the song starts by itself. Under your name at the top there is one thin
+   line: ♫ the song's name · the artist. In the photo's bottom-right corner there is a round speaker 🔊.
+4. **B**: find the post on Home. The same thin line is under A's name, and the same speaker is on the photo. The
+   song plays by itself while the post is on screen. Scroll the post away: it stops. Scroll back: it plays again.
+5. **B**: tap the speaker: the song stops and the speaker shows as muted. Scroll to another post with a song: it
+   stays silent too. Tap the speaker again: the song plays.
+6. **B**: tap the post to open it. The song plays there (and goes round again when it ends). Go back, or open the
+   comments or a profile: the song stops.
+7. **Silent mode**: put B's phone on silent, close the app fully and open it again. Songs should stay quiet. Tap the
+   speaker off and on again: now it plays out loud (you asked for it).
 8. **B**: tap the song's name. Apple Music (or its web page) opens with the full song.
-9. **A**: post a **video** with a song. Open it: you hear the song, the video is silent. Tap ⏸ on the song: the
-   video's own sound comes back.
+9. **A**: post a **video** with a song. On Home and opened: you hear the song, the video is silent, and the speaker
+   turns the song off and on.
 10. **A**: pick 3 photos (Photos button on the camera) → on **New post** there is the same **Add a song** row. Post
     it with a song and swipe through: the song keeps playing.
 11. A post **without** a song looks exactly as before (no strip).

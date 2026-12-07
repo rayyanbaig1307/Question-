@@ -22,6 +22,7 @@ import { onOutboxDone, useDropSending } from '@/lib/outbox';
 import { noteDropSeen } from '@/lib/peeks';
 import { useMediaUrls } from '@/lib/media';
 import { postHasVideo } from '@/lib/postItems';
+import { songOf } from '@/lib/songs';
 import { usePlusFor } from '@/lib/plus';
 import { bestiePostsSince, bestiesFirst, useBesties } from '@/lib/besties';
 import { deletePost } from '@/lib/posts';
@@ -350,11 +351,16 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
   const [inView, setInView] = useState<string | null>(null);
   // Every post that's on screen right now (for Who Peeked).
   const [onScreen, setOnScreen] = useState<string[]>([]);
+  // 🎵 The post whose song plays right now.
+  const [songInView, setSongInView] = useState<string | null>(null);
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     // (A post with several photos and videos counts when any of them is a video.)
     const firstVideo = viewableItems.find((entry) => postHasVideo(entry.item as DiscoverPost | undefined));
     setInView((firstVideo?.item as DiscoverPost | undefined)?.id ?? null);
     setOnScreen(viewableItems.map((entry) => (entry.item as DiscoverPost).id));
+    // 🎵 The first post on screen that has a song plays it (one song at a time).
+    const firstSong = viewableItems.find((entry) => entry.item && songOf(entry.item as DiscoverPost));
+    setSongInView((firstSong?.item as DiscoverPost | undefined)?.id ?? null);
   }, []);
 
   // Who Peeked: tell the database when a friend's drop is on your screen – and whether you can actually see
@@ -439,7 +445,7 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
               videoUrl={urls[media(item).video ?? '']}
               overlayUrl={urls[media(item).overlay ?? '']}
               active={visible && inView === item.id}
-              onScreen={visible && onScreen.includes(item.id)}
+              songOn={visible && songInView === item.id}
               lock={media(item).lock}
               onLike={(liked) => like(item, liked)}
               onMenu={() => openMenu(item)}

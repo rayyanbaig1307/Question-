@@ -130,10 +130,10 @@ test('⏸ stops it and ▶ plays it again – a tap you make yourself plays out 
   } finally { await unmount(tree); }
 });
 
-test('Home: the song never starts by itself; ▶ plays it, and it stops when the post scrolls away', async () => {
+test('without autoPlay the song never starts by itself; ▶ plays it, and it stops when the post scrolls away', async () => {
   const { tree, sound, playButton, redraw } = await strip({ active: true });
   try {
-    assert.deepEqual(sound.log, [], 'nothing plays on Home until you tap');
+    assert.deepEqual(sound.log, [], 'nothing plays until you tap');
     await act(async () => { playButton().props.onPress(); });
     assert.deepEqual(sound.log, ['out loud', `load ${SONG.previewUrl}`, 'play']);
     await redraw({ active: false });
@@ -141,7 +141,7 @@ test('Home: the song never starts by itself; ▶ plays it, and it stops when the
   } finally { await unmount(tree); }
 });
 
-test('Home: a song tapped on a post that is mostly off the screen stops by itself after a moment', async () => {
+test('without autoPlay: a song tapped on a post that is mostly off the screen stops by itself after a moment', async () => {
   const { tree, sound, playButton, screen } = await strip({ active: false });
   try {
     await act(async () => { playButton().props.onPress(); });
@@ -279,25 +279,112 @@ test('picking several photos on the home camera starts a fresh post, without a s
 // ---------------------------------------------------------------------------
 // Where the song is shown
 // ---------------------------------------------------------------------------
-test('the feed card shows the song as a thin line above the photo, plays only on a tap, and never on a post you cannot see yet', () => {
-  const card = readSource('src/components/FeedCard.tsx');
-  assert.match(card, /const song = locked \? null : songOf\(post\);/);
-  assert.match(card, /<PostSong song=\{song\} slim active=\{onScreen\} onToggle=\{\(playing\) => playing && setMuted\(true\)\} \/>/);
-  // Above the photo, not under the caption.
-  assert.ok(card.indexOf('<PostSong song') < card.indexOf('style={styles.photoWrap}'));
-  assert.doesNotMatch(card, /<PostSong[^>]*autoPlay/);
-  const home = readSource('src/components/home/HomePage.tsx');
-  assert.match(home, /onScreen=\{visible && onScreen\.includes\(item\.id\)\}/);
+// 🎵 Home (the owner, 7 Dec: "I want the sound to play like how it does on Instagram"): the song sits under the
+// name, plays by itself while the post is on screen, and a speaker on the photo turns it off and on.
+async function feedSong({ active = true, focused = true } = {}) {
+  const sound = fakeSound();
+  const opened = [];
+  const others = [];
+  const focus = { now: focused };
+  const store = loadPure('src/lib/feedSound.ts', { react: React });
+  const screen = loadScreen('src/components/FeedSong.tsx', {
+    'expo-router': { useIsFocused: () => focus.now },
+    '@/components/Bouncy': { Bouncy: host('Bouncy') },
+    '@/components/PostSong': loadScreen('src/components/PostSong.tsx', {
+      'expo-image': { Image: host('Image') },
+      '@/components/Bouncy': { Bouncy: host('Bouncy') },
+      '@/components/SongCard': { onlyThisPlays: (player) => others.push(player) },
+      '@/lib/voice': { Audio: sound.Audio },
+      '@/theme': { colors: {}, font: { small: {} }, radius: {}, space: {} },
+    }).exports,
+    '@/lib/feedSound': store,
+    '@/lib/voice': { Audio: sound.Audio },
+    '@/theme': { colors: { white: '#fff', text: '#111' }, font: { small: { fontSize: 13 } }, space: { xs: 4, md: 12 } },
+  });
+  screen.modules['react-native'].Linking = { openURL: async (url) => { opened.push(url); } };
+  const { SongSound, SongLine } = screen.exports;
+  let tree;
+  const draw = (props) => React.createElement(React.Fragment, null,
+    React.createElement(SongLine, { song: SONG }),
+    React.createElement(SongSound, { url: SONG.previewUrl, active, ...props }));
+  await act(async () => { tree = renderer.create(draw({})); });
+  const redraw = (next) => act(async () => { tree.update(draw(next)); });
+  const speaker = () => tree.root.findAllByType('Bouncy')[0];
+  const link = () => tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityRole === 'link')[0];
+  return { tree, sound, opened, focus, store, redraw, speaker, link };
+}
+
+test('Home: the song line shows "Song · Artist" and opens the full song on Apple Music', async () => {
+  const { tree, link, opened } = await feedSong();
+  try {
+    assert.match(tree.root.findAllByType('Text').map(textOf).join(' | '), /Dancing Queen · ABBA/);
+    assert.equal(link().props.accessibilityLabel, 'Song: Dancing Queen by ABBA');
+    await act(async () => { link().props.onPress(); });
+    assert.deepEqual(opened, [SONG.linkUrl]);
+  } finally { await unmount(tree); }
 });
 
-test('the opened post plays the song while you are on the screen, and its own video stays silent meanwhile', () => {
+test('Home: the song plays by itself while the post is on screen (quiet on silent, round again) and stops when it scrolls away', async () => {
+  const { tree, sound, redraw } = await feedSong();
+  try {
+    assert.deepEqual(sound.log, ['quiet on silent', `load ${SONG.previewUrl}`, 'play']);
+    assert.equal(sound.player.loop, true);
+    await redraw({ active: false });
+    assert.equal(sound.player.playing, false);
+    await redraw({ active: true });
+    assert.equal(sound.player.playing, true);
+    assert.equal(sound.log.filter((entry) => entry.startsWith('load')).length, 1, 'not loaded twice');
+  } finally { await unmount(tree); }
+});
+
+test('Home: a post that is not the one on screen, or with another screen open on top, stays silent', async () => {
+  const away = await feedSong({ active: false });
+  try { assert.deepEqual(away.sound.log, []); } finally { await unmount(away.tree); }
+  const covered = await feedSong({ focused: false });
+  try { assert.deepEqual(covered.sound.log, []); } finally { await unmount(covered.tree); }
+});
+
+test('Home: the speaker turns the song off and on again – and a tap you make yourself plays out loud', async () => {
+  const { tree, sound, speaker, store } = await feedSong();
+  try {
+    assert.equal(speaker().props.accessibilityLabel, 'Turn the song off');
+    await act(async () => { speaker().props.onPress(); });
+    assert.equal(sound.player.playing, false);
+    assert.equal(store.getFeedSound(), false, 'off for every post on Home');
+    assert.equal(speaker().props.accessibilityLabel, 'Turn the song on');
+    await act(async () => { speaker().props.onPress(); });
+    assert.equal(sound.player.playing, true);
+    assert.equal(sound.log.at(-2), 'out loud');
+  } finally { await unmount(tree); }
+});
+
+test('the feed card shows the song under the name, plays it by itself, and never on a post you cannot see yet', () => {
+  const card = readSource('src/components/FeedCard.tsx');
+  assert.match(card, /const song = locked \? null : songOf\(post\);/);
+  assert.match(card, /\{song \? <SongLine song=\{song\} \/> : null\}/);
+  // In the header (before the photo), and the speaker inside the photo.
+  assert.ok(card.indexOf('<SongLine') < card.indexOf('style={styles.photoWrap}'));
+  assert.ok(card.indexOf('<SongSound url={song.previewUrl} active={songOn} />') > card.indexOf('style={styles.photoWrap}'));
+  // The song has the sound: the post's own video is silent and has no speaker of its own.
+  assert.match(card, /const songSound = !!song && !!Audio;/);
+  assert.match(card, /muted=\{muted \|\| songSound\}/);
+  assert.match(card, /quiet=\{songSound\}/);
+  const home = readSource('src/components/home/HomePage.tsx');
+  assert.match(home, /songOn=\{visible && songInView === item\.id\}/);
+});
+
+test('the opened post shows the song under the name too, plays it while you are on the screen, and its own video stays silent', () => {
   const viewer = readSource('src/app/(app)/post/[id].tsx');
   assert.match(viewer, /const song = post && !locked \? songOf\(post\) : null;/);
-  assert.match(viewer, /<PostSong song=\{song\} autoPlay active=\{focused\} onDark onToggle=\{\(playing\) => setSongPaused\(!playing\)\} \/>/);
-  assert.match(viewer, /const videoQuiet = !!song && !!Audio && !songPaused;/);
+  assert.match(viewer, /\{song \? <SongLine song=\{song\} onDark \/> : null\}/);
+  assert.match(viewer, /<SongSound url=\{song\.previewUrl\} active=\{focused\} \/>/);
+  // No big strip at the bottom any more.
+  assert.doesNotMatch(viewer, /<PostSong/);
+  assert.match(viewer, /const videoQuiet = !!song && !!Audio;/);
   assert.match(viewer, /muted=\{videoQuiet\}/);
   assert.match(viewer, /<PostCarousel post=\{post\} fill active quiet=\{videoQuiet\}/);
   const carousel = readSource('src/components/PostCarousel.tsx');
   assert.match(carousel, /muted=\{muted \|\| quiet\}/);
   assert.match(carousel, /\{onVideo && !quiet \? \(/);
 });
+

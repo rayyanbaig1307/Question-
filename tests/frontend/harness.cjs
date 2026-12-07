@@ -667,6 +667,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/postSong': loadPure('src/lib/postSong.ts', { react: React }),
     '@/components/AddSong': { AddSong: host('AddSong') },
     '@/components/PostSong': { PostSong: host('PostSong') },
+    '@/components/FeedSong': { SongLine: host('SongLine'), SongSound: host('SongSound') },
     '@/lib/voice': { Audio: null },
     // Sending pictures out of the app (share sheet, Save to Photos): not possible here unless a test says so.
     '@/lib/shareOut': { CAN_SHARE_FILES: false, saveOut: async () => 'not-possible', shareOut: async () => 'not-possible' },

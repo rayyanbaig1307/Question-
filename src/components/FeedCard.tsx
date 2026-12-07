@@ -22,7 +22,8 @@ import { DareTag, ForfeitTag } from '@/components/DareBanner';
 import { DropBadge } from '@/components/DropPill';
 import { HypeRating } from '@/components/HypeRating';
 import { PostCarousel } from '@/components/PostCarousel';
-import { PostSong } from '@/components/PostSong';
+import { SongLine, SongSound } from '@/components/FeedSong';
+import { Audio } from '@/lib/voice';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { PlusStar } from '@/components/PlusStar';
 import { StoryAvatar } from '@/components/StoryAvatar';
@@ -44,7 +45,7 @@ export function FeedCard({
   videoUrl,
   overlayUrl,
   active = false,
-  onScreen = false,
+  songOn = false,
   lock = null,
   onLike,
   onMenu,
@@ -60,8 +61,8 @@ export function FeedCard({
   overlayUrl?: string;
   // On screen right now (videos only play then).
   active?: boolean;
-  // 🎵 This card is on screen right now, video or not (its song stops when it scrolls away).
-  onScreen?: boolean;
+  // 🎵 This is the post whose song plays right now (the first post with a song on screen).
+  songOn?: boolean;
   // Peek to see: someone's drop you can't see yet – until you've posted your drop ('drop'; it opens every
   // drop until the next day's drop goes off), or until everyone in a Group Peek you share has posted ('group').
   lock?: DropLock;
@@ -85,6 +86,8 @@ export function FeedCard({
   const [muted, setMuted] = useState(true);
   // 🎵 The song picked for this post, if any (not shown on a post you can't see yet).
   const song = locked ? null : songOf(post);
+  // The song has the sound: the post's own video stays silent, and the speaker on the photo is the song's.
+  const songSound = !!song && !!Audio;
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   // A video with text/stickers is shown in the full-screen shape it was decorated in, so they line up.
   const cardShape = isVideo && post.overlay_path ? screenWidth / screenHeight : shape;
@@ -148,6 +151,8 @@ export function FeedCard({
               {/* The gold "⭐ Plus" badge, as on their profile (nothing for everyone else). */}
               <PlusStar userId={author?.id} name={name} />
             </View>
+            {/* 🎵 The post's song, right under the name. */}
+            {song ? <SongLine song={song} /> : null}
             <View style={styles.meta}>
               <Text style={styles.time}>{timeAgo(post.created_at)}</Text>
               {post.drop_day && post.drop_late_seconds !== null ? <DropBadge lateSeconds={post.drop_late_seconds} /> : null}
@@ -162,12 +167,6 @@ export function FeedCard({
           <Ionicons name="ellipsis-horizontal" size={22} color={colors.textMuted} />
         </Pressable>
       </View>
-
-      {song ? (
-        // 🎵 The post's song, one thin line above the photo: tap ▶ to hear it (it stops when the post scrolls away).
-        // A video goes quiet for it.
-        <PostSong song={song} slim active={onScreen} onToggle={(playing) => playing && setMuted(true)} />
-      ) : null}
 
       <Pressable
         onPress={tapPhoto}
@@ -214,6 +213,7 @@ export function FeedCard({
           <PostCarousel
             post={post}
             active={active}
+            quiet={songSound}
             // The frame has the first one's shape – never taller than a phone screen or flatter than a wide photo.
             shape={Math.min(Math.max(cardShape, 9 / 16), 1.91)}
             onFirstShape={(real) => {
@@ -230,19 +230,21 @@ export function FeedCard({
               posterUri={url}
               overlayUri={overlayUrl}
               playing={active}
-              muted={muted}
+              muted={muted || songSound}
               // Only fetched while it's the post on screen, and kept on the phone once watched.
               keepAs={post.media_path}
               fetchOnlyWhilePlaying
               style={[styles.photo, { aspectRatio: cardShape }]}
             />
-            <Bouncy
-              style={styles.sound}
-              pressScale={0.85}
-              onPress={() => setMuted(!muted)}
-              accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'}>
-              <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={18} color={colors.white} />
-            </Bouncy>
+            {songSound ? null : (
+              <Bouncy
+                style={styles.sound}
+                pressScale={0.85}
+                onPress={() => setMuted(!muted)}
+                accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'}>
+                <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={18} color={colors.white} />
+              </Bouncy>
+            )}
           </Animated.View>
         ) : url ? (
           <Animated.View entering={justUnlocked ? ZoomIn.springify().damping(12) : undefined}>
@@ -265,6 +267,10 @@ export function FeedCard({
         ) : (
           <View style={[styles.photo, styles.loading, { aspectRatio: shape }]} />
         )}
+        {song && songSound ? (
+          // 🔊 The song plays by itself while this is the post on screen; the speaker turns it off and on.
+          <SongSound url={song.previewUrl} active={songOn} />
+        ) : null}
         <Animated.View style={[styles.bigHeart, heartStyle]} pointerEvents="none">
           <Ionicons name="heart" size={110} color={colors.pink} />
         </Animated.View>
