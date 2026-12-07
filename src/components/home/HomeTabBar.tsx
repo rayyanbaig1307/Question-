@@ -1,68 +1,154 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bouncy } from '@/components/Bouncy';
-import { colors, isDark, themeScene } from '@/theme';
+import { CAMERA, CHAT, FRIENDS, HOME, ME } from '@/lib/homeTabs';
+import { colors, pill, themeScene } from '@/theme';
 
 // Height of the tab bar, not counting the phone's home-bar area below it.
-export const TAB_BAR_HEIGHT = 58;
+export const TAB_BAR_HEIGHT = 64;
 
 // How much room to leave at the bottom of a page so nothing hides behind the tab bar.
 export function useTabBarSpace(): number {
   return useSafeAreaInsets().bottom + TAB_BAR_HEIGHT;
 }
 
-const TABS: { label: string; on: keyof typeof Ionicons.glyphMap; off: keyof typeof Ionicons.glyphMap }[] = [
-  { label: 'Chat', on: 'chatbubble', off: 'chatbubble-outline' },
-  { label: 'Camera', on: 'camera', off: 'camera-outline' },
-  { label: 'Home', on: 'home', off: 'home-outline' },
-];
+type IconName = keyof typeof Ionicons.glyphMap;
+type Tab = { page: number; label: string; on: IconName; off: IconName };
 
-// The bar at the bottom of the home screen: Chat · Camera · Home.
-// Over the camera (and Home in dark mode) it's see-through; elsewhere it fades to solid.
-export function HomeTabBar({ page, onSelect, unread, solid }: {
+// The four tabs with a word under them. The round camera button sits between Friends and Chat.
+const HOME_TAB: Tab = { page: HOME, label: 'Home', on: 'home', off: 'home-outline' };
+const FRIENDS_TAB: Tab = { page: FRIENDS, label: 'Friends', on: 'people', off: 'people-outline' };
+const CHAT_TAB: Tab = { page: CHAT, label: 'Chat', on: 'chatbubble', off: 'chatbubble-outline' };
+const ME_TAB: Tab = { page: ME, label: 'Me', on: 'person', off: 'person-outline' };
+
+// The size of the round camera button: it fits inside the bar, it does not stick up.
+const CAMERA_BUTTON = 52;
+// How much the words in the bar may grow with the phone's big-text setting.
+const BIG_TEXT_LIMIT = 1.2;
+
+// The soft dark fade behind the bar on the Camera page. Without it the white icons and words cannot be seen on
+// something bright: a sky, a white wall, or the white "Allow camera" screen in Light mode – and the bar is the
+// only way off that page on an iPhone.
+// It starts a little above the bar (the camera's own buttons end 12 above it, so it never touches them) and is
+// at its full strength where the icons begin, 12 below the bar's top edge. From there down, white on pure white
+// is easy to read.
+const FADE_ABOVE_BAR = 12;
+const FADE_FULL_AT = 12;
+const FADE_COLORS = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.55)'] as const;
+
+// ---------------------------------------------------------------------------
+// The bar at the bottom of the home screen: Home · Friends · (camera) · Chat · Me.
+// Five slots of the same width, so nothing moves when you change page (it fits a 320-wide phone: 64 each).
+// On the Camera page the bar is see-through with white icons on a soft dark fade, and the round camera button
+// is not drawn: the shutter sits right above that gap. Everywhere else the bar is solid with a thin line on top.
+// Pink marks: Chat shows how many unread, Friends how many friend requests are waiting, and Home a small
+// dot when something else is new in your Inbox.
+// ---------------------------------------------------------------------------
+export function HomeTabBar({ page, onSelect, unread, requests, homeDot }: {
+  // The page that is showing (the numbers in lib/homeTabs.ts).
   page: number;
-  onSelect: (index: number) => void;
-  // Unread chats + unopened peeks + hit ups waiting.
+  onSelect: (page: number) => void;
+  // Unread chats and unopened peeks.
   unread: number;
-  // 0 = see-through, 1 = solid (follows your finger while swiping).
-  solid: Animated.AnimatedInterpolation<number>;
+  // Friend requests waiting for your answer.
+  requests: number;
+  // Something other than friend requests is new in your Inbox.
+  homeDot: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  // Over the camera the icons are white; elsewhere in light mode they use the dark text color.
-  const overCamera = page === 1;
-  const idleColor = overCamera || isDark ? colors.white : colors.text;
+  const overCamera = page === CAMERA;
+  // Where the fade reaches its full strength, as a part of its whole height (0 = its top, 1 = its bottom).
+  const fadeFullAt = (FADE_ABOVE_BAR + FADE_FULL_AT) / (FADE_ABOVE_BAR + TAB_BAR_HEIGHT + insets.bottom);
+
+  const tab = (item: Tab, count = 0, dot = false, spoken = item.label) => (
+    <TabButton
+      key={item.label}
+      tab={item}
+      active={page === item.page}
+      overCamera={overCamera}
+      count={count}
+      dot={dot}
+      spoken={spoken}
+      onPress={() => onSelect(item.page)}
+    />
+  );
 
   return (
-    <View style={[styles.bar, { paddingBottom: insets.bottom }]}>
-      <Animated.View style={[styles.background, { opacity: solid }]} pointerEvents="none" />
-      {TABS.map((tab, index) => {
-        const active = index === page;
-        return (
-          <Bouncy
-            key={tab.label}
-            style={styles.tab}
-            pressScale={0.85}
-            onPress={() => onSelect(index)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={tab.label}>
-            <View>
-              <Ionicons name={active ? tab.on : tab.off} size={25} color={active ? colors.accent : idleColor} />
-              {index === 0 && unread > 0 ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={[styles.label, !overCamera && styles.labelPlain, { color: active ? colors.accent : idleColor }, active && styles.labelActive]}>
-              {tab.label}
-            </Text>
-          </Bouncy>
-        );
-      })}
+    <View style={[styles.bar, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">
+      {overCamera ? (
+        <LinearGradient style={styles.cameraFade} colors={FADE_COLORS} locations={[0, fadeFullAt, 1]} pointerEvents="none" />
+      ) : (
+        <View style={styles.background} pointerEvents="none" />
+      )}
+      {tab(HOME_TAB, 0, homeDot, homeDot ? 'Home, new in your Inbox' : 'Home')}
+      {tab(FRIENDS_TAB, requests, false, requests > 0 ? `Friends, ${requests} friend ${requests === 1 ? 'request' : 'requests'}` : 'Friends')}
+      {overCamera ? (
+        // An empty slot keeps the other four where they are.
+        <View style={styles.slot} pointerEvents="none" />
+      ) : (
+        <Bouncy
+          style={styles.slot}
+          pressScale={0.9}
+          onPress={() => onSelect(CAMERA)}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: false }}
+          aria-selected={false}
+          accessibilityLabel="Camera">
+          <View style={styles.cameraButton}>
+            <Ionicons name="camera" size={26} color={pill.text} />
+          </View>
+        </Bouncy>
+      )}
+      {tab(CHAT_TAB, unread, false, unread > 0 ? `Chat, ${unread} unread` : 'Chat')}
+      {tab(ME_TAB)}
     </View>
+  );
+}
+
+// One tab: an icon with its word under it, and maybe a pink number or dot on the icon's corner.
+function TabButton({ tab, active, overCamera, count, dot, spoken, onPress }: {
+  tab: Tab;
+  active: boolean;
+  overCamera: boolean;
+  count: number;
+  dot: boolean;
+  // What a screen reader says: the name and what is waiting, in words ("Chat, 2 unread").
+  spoken: string;
+  onPress: () => void;
+}) {
+  // Over the camera everything is white. Elsewhere the page you're on is in the text color, the rest is grey.
+  const color = overCamera ? colors.white : active ? colors.text : colors.textMuted;
+
+  return (
+    <Bouncy
+      style={styles.slot}
+      pressScale={0.85}
+      onPress={onPress}
+      accessibilityRole="tab"
+      // "This is the page you're on", said twice: phones read the first, the web app only the second.
+      accessibilityState={{ selected: active }}
+      aria-selected={active}
+      accessibilityLabel={spoken}>
+      <View>
+        <Ionicons name={active ? tab.on : tab.off} size={24} color={color} style={overCamera ? styles.shadowOverCamera : undefined} />
+        {count > 0 ? (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+              {count > 9 ? '9+' : count}
+            </Text>
+          </View>
+        ) : dot ? (
+          <View style={styles.dot} />
+        ) : null}
+      </View>
+      {/* With big text the word grows a little (never past the bar), and stays on one line. */}
+      <Text style={[styles.label, overCamera && styles.shadowOverCamera, { color }]} numberOfLines={1} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+        {tab.label}
+      </Text>
+    </Bouncy>
   );
 }
 
@@ -74,42 +160,55 @@ const styles = StyleSheet.create({
     bottom: 0,
     flexDirection: 'row',
   },
-  // Over a Peekaboo+ theme's moving picture: a see-through bar so the picture runs underneath.
+  // Solid, with a thin line on top. Over a Peekaboo+ theme's moving picture it is a little see-through, so
+  // the picture runs underneath.
   background: {
     ...StyleSheet.absoluteFill,
     backgroundColor: themeScene ? colors.bg + 'CC' : colors.bg,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  tab: {
+  slot: {
     flex: 1,
     height: TAB_BAR_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
   },
+  cameraButton: {
+    width: CAMERA_BUTTON,
+    height: CAMERA_BUTTON,
+    borderRadius: CAMERA_BUTTON / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: pill.bg,
+  },
   label: {
-    color: colors.white,
     fontSize: 11,
     fontWeight: '700',
+  },
+  // On the Camera page: the soft dark fade behind the icons and words (see FADE_COLORS at the top).
+  cameraFade: {
+    position: 'absolute',
+    top: -FADE_ABOVE_BAR,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  // A soft shadow around the white icons and words, so their edges stay sharp on a bright camera picture.
+  shadowOverCamera: {
     textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowRadius: 4,
-  },
-  labelPlain: {
-    textShadowRadius: 0,
-  },
-  labelActive: {
-    fontWeight: '900',
   },
   badge: {
     position: 'absolute',
     top: -6,
     right: -12,
     minWidth: 18,
-    height: 18,
+    minHeight: 18,
     borderRadius: 9,
     paddingHorizontal: 4,
-    backgroundColor: colors.red,
+    backgroundColor: colors.pink,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -117,5 +216,14 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: 11,
     fontWeight: '900',
+  },
+  dot: {
+    position: 'absolute',
+    top: -2,
+    right: -5,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.pink,
   },
 });

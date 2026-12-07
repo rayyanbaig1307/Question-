@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, space } from '@/theme';
 
@@ -7,14 +7,16 @@ import { colors, space } from '@/theme';
 // The small grey label in CAPITALS above a part of a page ("PEOPLE YOU MAY KNOW", "GROUPS", "CHATS").
 // `action` adds a pink word on the right that can be tapped ("+ New").
 // A screen reader reads the label as a heading, in normal letters ("Groups", not "G R O U P S").
+// It is as wide as the place it is put in: the page adds the space at the sides (or passes `style`).
 // ---------------------------------------------------------------------------
 
-export function SectionLabel({ title, action }: {
+export function SectionLabel({ title, action, style }: {
   title: string;
   action?: { label: string; onPress: () => void; accessibilityLabel?: string };
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, style]}>
       <Text style={styles.title} accessibilityRole="header" accessibilityLabel={spoken(title)} maxFontSizeMultiplier={1.3}>
         {title}
       </Text>
@@ -49,7 +51,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
     minHeight: 32,
-    paddingHorizontal: space.lg,
   },
   // Long labels go onto a second line; they are never cut off.
   title: {

@@ -11,19 +11,13 @@ function loadHome() {
   const listeners = new Set();
   const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
   const seen = { drawn: 0, unread: [], hitUps: [], requests: [], activity: [], birthday: 0 };
-  class Value { constructor(value) { this.value = value; } interpolate() { return 0; } }
+  // (The pages, the bar and Android's back button are the harness's stand-ins: the home screen has no pager any more.)
   const screen = loadScreen('src/app/(app)/index.tsx', {
     'expo-router': { router: { push() {}, setParams() {} }, useIsFocused: () => true, useLocalSearchParams: () => ({}) },
     'expo-status-bar': { StatusBar: host('StatusBar') },
-    'react-native': {
-      Animated: { Value, add: () => ({ interpolate: () => 0 }), event: () => () => {}, View: host('AnimatedView') },
-      StyleSheet: { create: (value) => value, absoluteFill: {} },
-      View: host('View'),
-    },
     '@/components/home/CameraPage': { CameraPage: host('CameraPage') },
     '@/components/home/ChatPage': { ChatPage: host('ChatPage') },
     '@/components/home/HomePage': { HomePage: host('HomePage') },
-    '@/components/home/HomePager': { HomePager: host('HomePager') },
     '@/components/home/HomeTabBar': { HomeTabBar: host('HomeTabBar') },
     '@/components/ThemeScene': { ThemeScene: host('ThemeScene') },
     '@/lib/activity': { useActivity: (_me, active) => { seen.activity.push(active); return { unseen: 0, reload() {} }; } },

@@ -34,6 +34,13 @@ function loadPure(relative, imports = {}) {
   return module.exports;
 }
 
+// The real page numbers of the home screen (src/lib/homeTabs.ts): numbers and one small function, read once.
+let homeTabsCache;
+function realHomeTabs() {
+  if (homeTabsCache === undefined) homeTabsCache = loadPure('src/lib/homeTabs.ts');
+  return homeTabsCache;
+}
+
 // The real filterPeople from src/lib/friends.ts (the rest of that file talks to the server, so it is left out).
 let filterPeopleCache;
 function realFilterPeople() {
@@ -299,13 +306,31 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       // Swipes (the friend map's card): the handlers a screen gives are passed on as they are, so a test can call
       // onPanResponderRelease(event, { dy, vy }) itself.
       PanResponder: { create: (config) => ({ panHandlers: { ...config } }) },
+      // Android's back button: nobody presses it here (the home screen's own test brings one that can be pressed).
+      BackHandler: { addEventListener: () => ({ remove() {} }) },
     },
     'react-native-reanimated': reanimatedStandIn(),
     '@expo/vector-icons/Ionicons': host('Ionicons'),
     'expo-haptics': { notificationAsync: async () => {}, impactAsync: async () => {}, selectionAsync: async () => {}, NotificationFeedbackType: { Success: 'success' }, ImpactFeedbackStyle: { Light: 'light' } },
     'expo-router': { router: Object.fromEntries(['back', 'push', 'replace', 'dismissTo'].map(name => [name, (...args) => calls.routes.push([name, ...args])])), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }), useIsFocused: () => true },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) },
-    '@/theme': { colors: {}, font: {}, radius: {}, space: {} },
+    '@/theme': { colors: {}, font: {}, radius: {}, space: {}, pill: {}, avatarTint: () => '#7C3AED' },
+    // 🧭 The home screen's five tabs (Home · Friends · Camera · Chat · Me): the real page numbers (plain code), and
+    // stand-ins for the bar and the two new pages. The bar's own test is home-tab-bar.test.cjs, the home screen's is
+    // home-shell.test.cjs.
+    '@/lib/homeTabs': realHomeTabs(),
+    '@/components/home/HomeTabBar': { HomeTabBar: host('HomeTabBar'), TAB_BAR_HEIGHT: 64, useTabBarSpace: () => 0 },
+    './HomeTabBar': { HomeTabBar: host('HomeTabBar'), TAB_BAR_HEIGHT: 64, useTabBarSpace: () => 0 },
+    '@/components/home/FriendsPage': { FriendsPage: host('FriendsPage') },
+    '@/components/home/MePage': { MePage: host('MePage') },
+    // 🎨 The new look's shared parts (src/components/ui): stand-ins that keep what they were given, like Button
+    // above – find one by its type and call its onPress / onChangeText. TabHeader also draws its `right` buttons,
+    // so a test can find and press them. Their own test is ui-kit.test.cjs.
+    '@/components/ui/PillButton': { PillButton: host('PillButton') },
+    '@/components/ui/CircleButton': { CircleButton: host('CircleButton') },
+    '@/components/ui/TabHeader': { TabHeader: (props) => React.createElement('TabHeader', props, props.right) },
+    '@/components/ui/SectionLabel': { SectionLabel: host('SectionLabel') },
+    '@/components/ui/SearchPill': { SearchPill: host('SearchPill') },
     '@/components/Overlays': { useOverlays: () => ({ showToast: (...args) => calls.toasts.push(args) }) },
     '@/lib/auth': { useMe: () => ({ userId: 'alice', profile: { id: 'alice', username: 'alice', display_name: 'Alice' } }) },
     '@/lib/errors': { friendlyError: e => e.message || String(e) },

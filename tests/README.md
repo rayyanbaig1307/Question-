@@ -564,9 +564,26 @@ Frontend (rendered screens, part of `npm test`):
   friend's older drop and a public account's drop open (full photo, "🔓 All drops unlocked!"); when the next drop
   goes off, the new day's drops lock again on screen by themselves and older ones an hour later; Group Peek drops
   still wait.
-- `home-pager.test.cjs`: phones still use the real native pager with the same settings; the web pager starts
-  on the page asked for, reports swipes like the native one, and a swipe past Chat does not make the browser
-  go back.
+- 🧭 The new home screen (7 Dec 2026): five tabs, no sideways pager (`home-pager.test.cjs` went with it).
+  - `home-shell.test.cjs` (`src/app/(app)/index.tsx`): opens on Home; a page that is not showing is hidden, not
+    thrown away; Friends and Me are only built the first time you open them and then stay; the camera runs only on
+    its own tab (and never while another screen is on top); with another screen on top every page is told it is
+    not showing, and the one you were on again when you come back; `?page=` works for all five names, twice in a
+    row, and odd values do nothing; Android's back button goes to Home first; the badge maths (Chat = unread,
+    Friends = friend requests, Home's dot = the rest of the Inbox); one haptic per real page change; the Inbox
+    bell is never lost (Chat keeps it until Home has it, and Home must have it once it gets its new top).
+  - `home-tab-bar.test.cjs` (`HomeTabBar.tsx`): five slots of the same width (fits 320), the round camera button
+    inside the bar and gone on the Camera page, the soft dark fade and the icon shadows there (white on a pure
+    white screen stays easy to see), the picked tab marked for screen readers (phones and web), pink numbers and
+    what they say out loud ("Chat, 2 unread"), big text.
+  - `ui-kit.test.cjs` (`src/components/ui/`, `theme.ts`, `Avatar.tsx`): `pill` in every theme, `avatarTint`, and
+    `PillButton`, `CircleButton`, `TabHeader`, `SectionLabel`, `SearchPill` (roles, labels, touch sizes, big text,
+    the 320-wide header, the search box's magnifying glass hidden from screen readers).
+  - `add-friends.test.cjs` (first part): a new account's "Find your friends" step opens a screen that is really in
+    the app. It is today's `/add-friends?first=1` until `src/app/(app)/onboarding/friends.tsx` exists; from then
+    on the test asks for `/onboarding/friends` (change the one line in `src/app/(app)/index.tsx` when it says so).
+  - `tests/unit/home-tabs.test.mjs` (`src/lib/homeTabs.ts`): the page numbers, `tabFromName`, and that every
+    screen that sends you back to a page uses a name the home screen knows.
 - `web-capture.test.cjs`: in a browser, Send to and Save in the editor say they need the phone app; on phones
   they work as before.
 - `group-chat.test.cjs` (added to): group dare votes. Each proof's label follows the votes (waiting, legit,
@@ -1005,14 +1022,13 @@ The suite has 72 checks: 24 on each of three screen sizes (320px and 412px phone
 expected to pass and none is skipped. The website is checked in light and dark mode, including all legal
 pages, links, image loading, overflow and a real 404. Logged-out app forms cover empty/hostile inputs,
 taken/free names, bad login, timeout/retry, back, refresh and protected links. Signed-in checks (against the
-fake backend) cover the Settings privacy switch after a failed save, the home page and its Chat / Camera /
-Home tabs, the editor's "please use the phone app" message, and a link to `/settings` opening that page
-instead of home.
+fake backend) cover the Settings privacy switch after a failed save (opened from the Me tab), the home page
+and its five tabs (Home, Friends, Camera, Chat, Me), the editor's "please use the phone app" message, and a
+link to `/settings` opening that page instead of home.
 
-The signed-in web app no longer crashes in the pager (OPEN-02 is fixed). Phones use the native pager
-(`src/components/home/HomePager.tsx`); the browser uses a small web version (`HomePager.web.tsx`). On the web
-a tap at the very end of a page slide can be dropped, so the signed-in checks wait until the pages have
-stopped moving before they tap. This web-only quirk does not affect phones.
+The home screen has no pager any more (7 Dec 2026): a tap on a tab shows that page at once and hides the
+others, on phones and in the browser alike, so the signed-in checks no longer wait for pages to stop sliding.
+They find a tab by its first word, because its spoken name can go on with what is waiting ("Chat, 1 unread").
 
 ## Reproducing the original failures
 

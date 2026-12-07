@@ -1706,20 +1706,21 @@ test('the Inbox: with nothing there, the empty text mentions pull ups only when 
   await unmount(tree);
 });
 
-test('the Chat tab and the 🔔 count pull ups you haven\'t answered (after the app has finished opening); pulling down refreshes them', async () => {
+// (7 Dec 2026, the new look: the bar has five tabs. Pull ups you haven't answered are in the Inbox count the home
+// screen hands to Chat and to Home (for the 🔔), and they light the small dot on the Home tab; the Chat tab's number
+// is unread chats only. HomePage and ChatPage are stand-ins here: this checks the numbers they are given, not that
+// a bell is drawn – home-shell.test.cjs checks that a page really has the bell.)
+test('the Inbox count and the Home tab\'s dot count pull ups you haven\'t answered (after the app has finished opening); pulling down refreshes them', async () => {
   let done = false;
   const startListeners = new Set();
   const subscribe = (listener) => { startListeners.add(listener); return () => startListeners.delete(listener); };
-  class Value { constructor(value) { this.value = value; } interpolate() { return 0; } }
   const lib = pullUpLib({ waiting: 2 });
   const screen = loadScreen('src/app/(app)/index.tsx', {
     'expo-router': { router: { push() {}, setParams() {} }, useIsFocused: () => true, useLocalSearchParams: () => ({}) },
     'expo-status-bar': { StatusBar: host('StatusBar') },
-    'react-native': { Animated: { Value, add: () => ({ interpolate: () => 0 }), event: () => () => {}, View: host('AnimatedView') }, StyleSheet: { create: (value) => value, absoluteFill: {} }, View: host('View') },
     '@/components/home/CameraPage': { CameraPage: host('CameraPage') },
     '@/components/home/ChatPage': { ChatPage: host('ChatPage') },
     '@/components/home/HomePage': { HomePage: host('HomePage') },
-    '@/components/home/HomePager': { HomePager: host('HomePager') },
     '@/components/home/HomeTabBar': { HomeTabBar: host('HomeTabBar') },
     '@/components/ThemeScene': { ThemeScene: host('ThemeScene') },
     '@/lib/activity': { useActivity: () => ({ unseen: 1, reload() {} }) },
@@ -1738,6 +1739,11 @@ test('the Chat tab and the 🔔 count pull ups you haven\'t answered (after the 
     await act(async () => { done = true; startListeners.forEach((listener) => listener()); });
     assert.equal(lib.calls.use.at(-1)[1], true);
     assert.equal(tree.root.findByType('ChatPage').props.inboxCount, 3); // 1 activity + 2 pull ups
+    assert.equal(tree.root.findByType('HomePage').props.inboxCount, 3, 'Home is handed the same count, for its bell');
+    const bar = tree.root.findByType('HomeTabBar').props;
+    assert.equal(bar.homeDot, true, 'a dot on the Home tab');
+    assert.equal(bar.unread, 0, 'not on the Chat tab');
+    assert.equal(bar.requests, 0, 'not on the Friends tab');
     await act(() => tree.root.findByType('ChatPage').props.onRefreshInbox());
     assert.deepEqual(lib.calls.refresh, [[ALICE, true]]);
   } finally { await unmount(tree); }

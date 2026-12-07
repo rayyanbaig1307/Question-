@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, unmount, host } = require('./harness.cjs');
 
 // 👯 Add your friends (the owner, 2 Dec 2026): the step for new accounts right after the birthday step, the screen
@@ -29,19 +31,13 @@ function loadHome({ askedBirthday, birthday, needsStep }) {
   const listeners = new Set();
   const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
   const seen = { pushed: [], marked: [], askedFor: [] };
-  class Value { constructor(value) { this.value = value; } interpolate() { return 0; } }
+  // (The pages and the bar are stand-ins; the home screen has no pager any more – 7 Dec 2026.)
   const screen = loadScreen('src/app/(app)/index.tsx', {
     'expo-router': { router: { push: (to) => seen.pushed.push(to), setParams() {} }, useIsFocused: () => true, useLocalSearchParams: () => ({}) },
     'expo-status-bar': { StatusBar: host('StatusBar') },
-    'react-native': {
-      Animated: { Value, add: () => ({ interpolate: () => 0 }), event: () => () => {}, View: host('AnimatedView') },
-      StyleSheet: { create: (value) => value, absoluteFill: {} },
-      View: host('View'),
-    },
     '@/components/home/CameraPage': { CameraPage: host('CameraPage') },
     '@/components/home/ChatPage': { ChatPage: host('ChatPage') },
     '@/components/home/HomePage': { HomePage: host('HomePage') },
-    '@/components/home/HomePager': { HomePager: host('HomePager') },
     '@/components/home/HomeTabBar': { HomeTabBar: host('HomeTabBar') },
     '@/components/ThemeScene': { ThemeScene: host('ThemeScene') },
     '@/lib/auth': { useMe: () => ({ userId: ALICE, profile: { id: ALICE, username: ALICE, created_at: '2026-12-01T10:00:00Z' } }) },
@@ -51,7 +47,8 @@ function loadHome({ askedBirthday, birthday, needsStep }) {
     '@/lib/friends': { useIncomingRequestCount: () => 0 },
     '@/lib/friendSuggestions': {
       needsAddFriendsStep: async (me, createdAt) => { seen.askedFor.push([me, createdAt]); return needsStep; },
-      markAddFriendsStepShown: (me) => seen.marked.push(me),
+      // (What was already opened when the step is marked as shown: nothing – it is marked first, then opened.)
+      markAddFriendsStepShown: (me) => { seen.marked.push(me); seen.pushedWhenMarked = seen.pushed.length; },
     },
     '@/lib/hitups': { useHitUps: () => ({ hitUps: [], reload() {} }) },
     '@/lib/notifications': { useClearNotificationsWhenOpen() {} },
@@ -61,7 +58,27 @@ function loadHome({ askedBirthday, birthday, needsStep }) {
   return { screen, seen, start() { done = true; listeners.forEach((listener) => listener()); } };
 }
 
-test('a new account with too few friends gets the Add your friends step once – after the birthday step, never before it', async () => {
+// Is there really a screen at this address? (Its file under src/app/(app).) Sending someone to a screen that is
+// not there shows "not found".
+const APP_SCREENS = path.resolve(__dirname, '../../src/app/(app)');
+const screenIsThere = (address) => ['.tsx', '/index.tsx'].some((end) => fs.existsSync(path.join(APP_SCREENS, address + end)));
+const addressOf = (to) => (typeof to === 'string' ? to : to.pathname);
+
+// 🧭 Which screen is the step? The new look brings its own "Find your friends" screen, /onboarding/friends. The
+// home screen may only send people there once that screen is really in the app (the step is offered once, so a
+// "not found" there is a lost step). So this test follows the app:
+//   - the new screen is not in the app yet → today's Add your friends screen, /add-friends?first=1;
+//   - the new screen is in the app          → /onboarding/friends, and nothing else.
+// If it fails right after the new screen went in: change the one line in src/app/(app)/index.tsx to
+// router.push('/onboarding/friends').
+const NEW_STEP = '/onboarding/friends';
+const newStepIsThere = screenIsThere(NEW_STEP);
+const FIRST_STEP = newStepIsThere ? NEW_STEP : { pathname: '/add-friends', params: { first: '1' } };
+const WHY_THIS_STEP = newStepIsThere
+  ? 'the new Find your friends screen is in the app: the home screen (src/app/(app)/index.tsx) must open /onboarding/friends now'
+  : 'the new Find your friends screen is not in the app yet: the home screen must still open /add-friends?first=1';
+
+test('a new account with too few friends gets the Find your friends step once – after the birthday step, never before it', async () => {
   // The birthday hasn't been asked yet: only the birthday screen opens.
   const first = loadHome({ askedBirthday: false, birthday: null, needsStep: true });
   let tree = await renderScreen(first.screen);
@@ -71,18 +88,22 @@ test('a new account with too few friends gets the Add your friends step once –
     await act(() => first.start());
     await flush();
     assert.deepEqual(first.seen.pushed, ['/birthday']);
+    assert.ok(screenIsThere('/birthday'));
     assert.deepEqual(first.seen.marked, []);
   } finally { await unmount(tree); }
 
-  // The birthday step is behind you (saved, or "Not now"): now Add your friends opens, and is marked as shown.
+  // The birthday step is behind you (saved, or "Not now"): now Find your friends opens, and is marked as shown.
   for (const birthday of ['2008-05-01', null]) {
     const next = loadHome({ askedBirthday: true, birthday, needsStep: true });
     tree = await renderScreen(next.screen);
     try {
       await act(() => next.start());
       await flush();
-      assert.deepEqual(JSON.parse(JSON.stringify(next.seen.pushed)), [{ pathname: '/add-friends', params: { first: '1' } }]);
+      assert.deepEqual(JSON.parse(JSON.stringify(next.seen.pushed)), [FIRST_STEP], WHY_THIS_STEP);
+      // Wherever it sends you, that screen is really there (the step is used up the moment it opens).
+      for (const to of next.seen.pushed) assert.ok(screenIsThere(addressOf(to)), `${addressOf(to)} is a screen in the app`);
       assert.deepEqual(next.seen.marked, [ALICE]);
+      assert.equal(next.seen.pushedWhenMarked, 0, 'marked as shown before it opens');
       assert.deepEqual(next.seen.askedFor, [[ALICE, '2026-12-01T10:00:00Z']], 'it goes by when the account was made');
     } finally { await unmount(tree); }
   }

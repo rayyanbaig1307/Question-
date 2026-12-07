@@ -43,7 +43,8 @@ const DROP_WAIT_MS = 3000;
 // then everyone else's public posts.
 // `toTop`: a number that goes up each time the Home tab is tapped while Home is already showing – the feed then
 // scrolls back to the top.
-export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; onCamera: () => void; toTop?: number }) {
+// `inboxCount`: how many new things wait in the Inbox 🔔 (for the bell at the top of Home).
+export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; onCamera: () => void; toTop?: number; inboxCount?: number }) {
   const list = useRef<FlatList<DiscoverPost>>(null);
   const lastToTop = useRef(toTop);
   useEffect(() => {

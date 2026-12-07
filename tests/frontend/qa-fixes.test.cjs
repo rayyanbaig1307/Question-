@@ -14,7 +14,8 @@ test('a name that starts with an emoji shows the whole emoji as its letter (not 
     'expo-image': { Image: host('ExpoImage') },
     'expo-linear-gradient': { LinearGradient: host('LinearGradient') },
     '@/lib/media': { avatarUrl: () => null },
-    '@/theme': { colors: {}, font: {}, radius: {}, space: {}, gradients: { ocean: ['#000', '#111'], brand: ['#000', '#111'] } },
+    // (7 Dec 2026: the letter sits on a color picked from the name – avatarTint – not on one blend for everyone.)
+    '@/theme': { colors: {}, font: {}, radius: {}, space: {}, gradients: { brand: ['#000', '#111'] }, avatarTint: () => '#7C3AED' },
   });
   for (const [name, letter] of [['🦋Mia', '🦋'], ['  sam', 'S'], ['', '?'], [null, '?'], ['👩‍👧 Jo', '👩']]) {
     const tree = await render(screen.exports.Avatar, { name, size: 40 });

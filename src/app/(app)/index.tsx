@@ -2,13 +2,14 @@ import * as Haptics from 'expo-haptics';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 
 import { CameraPage } from '@/components/home/CameraPage';
 import { ChatPage } from '@/components/home/ChatPage';
+import { FriendsPage } from '@/components/home/FriendsPage';
 import { HomePage } from '@/components/home/HomePage';
-import { HomePager, type HomePagerRef } from '@/components/home/HomePager';
 import { HomeTabBar } from '@/components/home/HomeTabBar';
+import { MePage } from '@/components/home/MePage';
 import { useActivity } from '@/lib/activity';
 import { useMe } from '@/lib/auth';
 import { fetchMyBirthday, markAskedForBirthday, wasAskedForBirthday } from '@/lib/birthday';
@@ -16,27 +17,24 @@ import { markAddFriendsStepShown, needsAddFriendsStep } from '@/lib/friendSugges
 import { useUnreadCount } from '@/lib/chat';
 import { useIncomingRequestCount } from '@/lib/friends';
 import { useHitUps } from '@/lib/hitups';
+import { CAMERA, CHAT, FRIENDS, HOME, ME, START_PAGE, tabFromName } from '@/lib/homeTabs';
 import { useClearNotificationsWhenOpen } from '@/lib/notifications';
 import { refreshPullUps, usePullUps } from '@/lib/pullUp';
 import { noteHomeDrawn, useStartupDone } from '@/lib/startup';
 import { colors, isDark, themeScene } from '@/theme';
 import { ThemeScene } from '@/components/ThemeScene';
 
-const CHAT = 0;
-const CAMERA = 1;
-const HOME = 2;
-const PAGES = [CHAT, CAMERA, HOME];
-// The page the app opens on: Home (stories and posts), not the camera (the owner, 7 Nov). The camera only switches
-// on once you go to it. The page, the swipe animation and the pager must all start here together.
-const START_PAGE = HOME;
-
-// Swipe left/right between Chat ← Camera → Home, like Snapchat, or tap the tabs at the bottom.
+// The home screen: five pages – Home · Friends · Camera · Chat · Me – and the bar at the bottom to move between
+// them (no swiping). Only the page you're on is drawn; the others wait, hidden, exactly as you left them.
 export default function Home() {
   const { userId, profile } = useMe();
-  const pager = useRef<HomePagerRef>(null);
+  // The page that is showing. The app opens on Home (lib/homeTabs.ts), so the camera is off until you go to it.
   const [page, setPage] = useState(START_PAGE);
-  // True while your finger is swiping (or the page is still gliding into place).
-  const [swiping, setSwiping] = useState(false);
+  // Friends and Me are only built the first time you open them. After that they stay, like the other pages.
+  const [friendsOpened, setFriendsOpened] = useState(false);
+  const [meOpened, setMeOpened] = useState(false);
+  if (page === FRIENDS && !friendsOpened) setFriendsOpened(true);
+  if (page === ME && !meOpened) setMeOpened(true);
   const focused = useIsFocused();
   // ⚡ The badge numbers below start about 2 seconds after Home is drawn (lib/startup.ts), so Home's posts and
   // stories go first when the app opens on a weak signal.
@@ -45,17 +43,22 @@ export default function Home() {
   }, []);
   const later = useStartupDone();
   const badges = focused && later;
+  // Unread chats and unopened peeks: the number on the Chat tab.
   const unread = useUnreadCount(userId, badges);
-  // Hit ups waiting for you (shown at the top of Chat, and counted on the Chat tab).
+  // Hit ups waiting for you (they are in the Inbox).
   const { hitUps, reload: reloadHitUps } = useHitUps(userId, badges);
-  // Friend requests waiting for you (shown at the top of Chat too).
+  // Friend requests waiting for you: the number on the Friends tab (they are in the Inbox too).
   const requestCount = useIncomingRequestCount(userId, badges);
-  // Activity (likes, comments, new friends…) lives in the Inbox; new ones count on the bell and the Chat tab.
+  // Activity (likes, comments, new friends…) lives in the Inbox; new ones count on the bell.
   const activity = useActivity(userId, badges);
   // Pull ups 📍 friends invited you to that you haven't answered yet (nothing until the server has them).
   const pullUps = usePullUps(userId, badges);
-  // Everything waiting in the Inbox 🔔 (the bell at the top of Chat).
+  // Everything waiting in the Inbox 🔔. Home and Chat are both given this number: for the bell, and for Chat's
+  // "new in your Inbox" row.
   const inboxCount = hitUps.length + requestCount + activity.unseen + pullUps.waiting;
+  // The Home tab gets a small dot when something other than friend requests waits there (those are already the
+  // number on the Friends tab).
+  const homeDot = inboxCount - requestCount > 0;
   const { reload: reloadActivity } = activity;
   const refreshInbox = useCallback(() => {
     reloadHitUps();
@@ -64,8 +67,22 @@ export default function Home() {
   }, [reloadHitUps, reloadActivity, userId]);
   // Opening the app clears Peekaboo's old notifications off the lock screen and the app icon's number.
   useClearNotificationsWhenOpen(focused);
-  // Other screens can send you back here with ?page=camera (or chat / home) to land on that page.
-  const { page: wantedPage } = useLocalSearchParams<{ page?: string }>();
+  // Other screens can send you back here with ?page=camera (or home / friends / chat / me) to land on that page.
+  const { page: pageParam } = useLocalSearchParams<{ page?: string }>();
+  const wantedName = typeof pageParam === 'string' ? pageParam : undefined;
+  const wanted = tabFromName(wantedName);
+  // A new ?page= arrived: show that page straight away (each name is used once).
+  const [usedName, setUsedName] = useState<string | undefined>(undefined);
+  if (wantedName !== usedName) {
+    setUsedName(wantedName);
+    if (wanted !== null) setPage(wanted);
+  }
+  // …then take it off the address again, so the same name works the next time too.
+  useEffect(() => {
+    if (wanted === null) return;
+    router.setParams({ page: undefined });
+    if (wanted === CHAT) reloadHitUps();
+  }, [wanted, reloadHitUps]);
 
   // No birthday saved yet → ask once (you can also add it later in Settings). Not while the app is still opening.
   useEffect(() => {
@@ -84,6 +101,9 @@ export default function Home() {
         // 3 friends is asked to add some, once (lib/friendSuggestions.ts). It can be skipped.
         if (cancelled || !(await needsAddFriendsStep(userId, profile?.created_at)) || cancelled) return;
         markAddFriendsStepShown(userId);
+        // Today's "Add your friends" screen. The new "Find your friends" screen (/onboarding/friends) takes its
+        // place on the day that screen is in the app – not before: a screen that is not there shows "not found",
+        // and this step is only offered once. (tests/frontend/add-friends.test.cjs says when to change this line.)
         router.push({ pathname: '/add-friends', params: { first: '1' } });
       })
       .catch(() => {});
@@ -92,28 +112,16 @@ export default function Home() {
     };
   }, [badges, userId, profile?.created_at]);
 
-  // How far you've swiped: 0 = Chat, 1 = Camera, 2 = Home (1.5 = halfway to Home).
-  // Tracked on the phone's animation thread, so the pages move smoothly with your finger.
-  const [swipe] = useState(() => {
-    const position = new Animated.Value(START_PAGE);
-    const offset = new Animated.Value(0);
-    const progress = Animated.add(position, offset);
-    // The page you're leaving shrinks back a little and darkens, the new one grows into place.
-    const around = (index: number, outputRange: number[]) =>
-      progress.interpolate({ inputRange: [index - 1, index, index + 1], outputRange, extrapolate: 'clamp' });
-    const pageStyles = PAGES.map((index) => ({
-      page: [styles.page, { transform: [{ scale: around(index, [0.92, 1, 0.92]) }] }],
-      dim: [styles.dim, { opacity: around(index, [0.6, 0, 0.6]) }],
-    }));
-    return {
-      pageStyles,
-      // The tab bar is see-through over the camera (and over Home in dark mode), solid elsewhere.
-      tabBarSolid: progress.interpolate({ inputRange: PAGES, outputRange: [1, 0, isDark ? 0 : 1], extrapolate: 'clamp' }),
-      onPageScroll: Animated.event([{ nativeEvent: { position, offset } }], { useNativeDriver: true }),
-    };
-  });
+  // A little tap you can feel each time the page really changes – from a tab, the back button, or another
+  // screen sending you here. Nothing when you're already there.
+  const feltPage = useRef(START_PAGE);
+  useEffect(() => {
+    if (page === feltPage.current) return;
+    feltPage.current = page;
+    Haptics.selectionAsync();
+  }, [page]);
+  const toCamera = useCallback(() => setPage(CAMERA), []);
 
-  const goTo = (index: number) => pager.current?.setPage(index);
   // 🏠 Tapping the Home tab while you're already on Home takes the feed back to the top (the owner, 4 Dec 2026).
   // Each tap raises this number; the Home page scrolls up when it changes.
   const [homeToTop, setHomeToTop] = useState(0);
@@ -123,60 +131,47 @@ export default function Home() {
       setHomeToTop((taps) => taps + 1);
       return;
     }
-    goTo(index);
+    setPage(index);
   };
 
+  // Android's back button: on another page it goes to Home first (and the app stays open). On Home it does what
+  // it always does. Only while the home screen is the one showing. (iPhones and the web have no such button.)
   useEffect(() => {
-    const wanted = wantedPage === 'camera' ? CAMERA : wantedPage === 'home' ? HOME : wantedPage === 'chat' ? CHAT : null;
-    if (wanted === null) return;
-    pager.current?.setPage(wanted);
-    router.setParams({ page: undefined });
-    if (wanted === CHAT) reloadHitUps();
-  }, [wantedPage, reloadHitUps]);
-
-  // The pager needs real pages only (an empty slot makes it crash).
-  const pages = [
-    <Animated.View key="chat" style={swipe.pageStyles[CHAT].page}>
-      <ChatPage
-        visible={focused && page === CHAT}
-        inboxCount={inboxCount}
-        onRefreshInbox={refreshInbox}
-      />
-      <Animated.View style={swipe.pageStyles[CHAT].dim} pointerEvents="none" />
-    </Animated.View>,
-    <Animated.View key="camera" style={swipe.pageStyles[CAMERA].page}>
-      <CameraPage active={focused && page === CAMERA} warm={focused && swiping} />
-      <Animated.View style={swipe.pageStyles[CAMERA].dim} pointerEvents="none" />
-    </Animated.View>,
-    <Animated.View key="home" style={swipe.pageStyles[HOME].page}>
-      <HomePage visible={focused && page === HOME} onCamera={() => goTo(CAMERA)} toTop={homeToTop} />
-      <Animated.View style={swipe.pageStyles[HOME].dim} pointerEvents="none" />
-    </Animated.View>,
-  ];
+    if (Platform.OS !== 'android' || !focused || page === HOME) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPage(HOME);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [focused, page]);
 
   return (
     <View style={styles.fill}>
-      {/* ⭐ Peekaboo+ themes: the moving picture behind the Home and Chat pages. */}
-      <ThemeScene paused={page === CAMERA && !swiping} />
-      <HomePager
-        ref={pager}
-        style={styles.fill}
-        initialPage={START_PAGE}
-        onPageScroll={swipe.onPageScroll}
-        onPageScrollStateChanged={(event) => setSwiping(event.nativeEvent.pageScrollState !== 'idle')}
-        onPageSelected={(event) => {
-          if (event.nativeEvent.position !== page) Haptics.selectionAsync();
-          setPage(event.nativeEvent.position);
-        }}>
-        {pages}
-      </HomePager>
+      {/* ⭐ Peekaboo+ themes: the moving picture behind the pages. Still while the camera covers it. */}
+      <ThemeScene paused={page === CAMERA} />
+      {/* Every page fills the screen. The ones you're not on are hidden, not removed, so lists keep their place. */}
+      <View style={[styles.page, page !== HOME && styles.hidden]}>
+        <HomePage visible={focused && page === HOME} onCamera={toCamera} toTop={homeToTop} inboxCount={inboxCount} />
+      </View>
+      {friendsOpened ? (
+        <View style={[styles.page, page !== FRIENDS && styles.hidden]}>
+          <FriendsPage visible={focused && page === FRIENDS} />
+        </View>
+      ) : null}
+      {/* The camera only runs while its page is showing: it switches off the moment you leave. */}
+      <View style={[styles.cameraPage, page !== CAMERA && styles.hidden]}>
+        <CameraPage active={focused && page === CAMERA} />
+      </View>
+      <View style={[styles.page, page !== CHAT && styles.hidden]}>
+        <ChatPage visible={focused && page === CHAT} inboxCount={inboxCount} onRefreshInbox={refreshInbox} />
+      </View>
+      {meOpened ? (
+        <View style={[styles.page, page !== ME && styles.hidden]}>
+          <MePage visible={focused && page === ME} onCamera={toCamera} />
+        </View>
+      ) : null}
 
-      <HomeTabBar
-        page={page}
-        onSelect={selectTab}
-        unread={unread + inboxCount}
-        solid={swipe.tabBarSolid}
-      />
+      <HomeTabBar page={page} onSelect={selectTab} unread={unread} requests={requestCount} homeDot={homeDot} />
       {/* Light status bar over the camera; elsewhere it follows the app's colors. */}
       {focused ? <StatusBar style={page === CAMERA || isDark ? 'light' : 'dark'} /> : null}
     </View>
@@ -184,17 +179,22 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
+  // Behind everything: black under a Peekaboo+ theme's moving picture, the app's background otherwise.
   fill: {
     flex: 1,
-    backgroundColor: colors.black,
+    backgroundColor: themeScene ? colors.black : colors.bg,
   },
-  // Each page. See-through on a Peekaboo+ theme, so its moving picture (ThemeScene) shows behind Home and Chat.
+  // Each page. See-through on a Peekaboo+ theme, so its moving picture (ThemeScene) shows behind it.
   page: {
     flex: 1,
-    backgroundColor: themeScene ? 'transparent' : colors.black,
+    backgroundColor: themeScene ? 'transparent' : colors.bg,
   },
-  dim: {
-    ...StyleSheet.absoluteFill,
+  // The camera's page is always black behind the picture.
+  cameraPage: {
+    flex: 1,
     backgroundColor: colors.black,
+  },
+  hidden: {
+    display: 'none',
   },
 });
