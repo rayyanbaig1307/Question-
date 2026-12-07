@@ -39,6 +39,14 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **THE SONG ON HOME IS ONE THIN LINE ABOVE THE PHOTO (7 Dec, the owner: "move the song bar above the image …
+  not super big") – app on `testing` only (update group `07412759-189c-477f-b12f-922b8520fc9c`, iOS
+  `01a24ffe-603a-7664-bfa0-a32a1367530c`, Android `01a24ffe-603a-7282-a7fc-41df42670a3d`; NOT on `production`).**
+  `PostSong` got `slim` (a small ♫, "Song · Artist", a small ▶; no cover, no "Full song ↗"); `FeedCard` shows it
+  between the header and the photo. The opened post (`post/[id].tsx`) keeps the strip with the cover. No database
+  change. Work is on branch `claude/festive-dirac-6bcgh2` (built on `claude/dare-vote-group-chats-7tc910`).
+  Publishing from a cloud session without `.env`: `eas env:pull --environment preview` gives the values (keep only
+  the `EXPO_PUBLIC_` lines – the `GRADLE_OPTS` line breaks `. ./.env`).
 - **A SONG ON A POST 🎵 (7 Dec, the owner: "add option to add music to posts"; the details are item 4 of their
   earlier 4-feature brief) – app on `testing` only (update group `07b27033-9a41-4181-9fc6-7c4139d1b821`, iOS
   `01a24f8f-ca7a-7f4d-8f14-279923a5a080`, Android `01a24f8f-ca7a-7b5f-8a6d-16ff0d9781c7`, commit `ed442c7`; NOT on
