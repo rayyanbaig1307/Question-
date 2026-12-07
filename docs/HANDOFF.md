@@ -39,8 +39,33 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **A SONG ON A POST 🎵 (7 Dec, the owner: "add option to add music to posts"; the details are item 4 of their
+  earlier 4-feature brief) – app on `testing` only (update group `07b27033-9a41-4181-9fc6-7c4139d1b821`, iOS
+  `01a24f8f-ca7a-7f4d-8f14-279923a5a080`, Android `01a24f8f-ca7a-7b5f-8a6d-16ff0d9781c7`, commit `ed442c7`; NOT on
+  `production`). The database part IS LIVE (7 Dec, `20270128000000_post_songs.sql`, recorded live as `post_songs`;
+  no `\u` in it; 87 posts, none changed).** Reuses the profile song: Apple's free iTunes Search, a 30-second
+  preview and the Apple Music link – no key, no cost, no music stored. `posts` got the same five nullable
+  `song_*` columns as `profiles` plus one check `posts_song_check` (all five or none; Apple's hosts only; the 4
+  real profile songs all pass it). No new table, function or policy: the song is part of the post row, so the
+  post's own RLS covers it. App: `components/AddSong.tsx` ("Add a song – Optional") under the caption on
+  `share.tsx` (profile, dare, drop and forfeit posts – not stories, peeks or Guess Who) and on `post-new.tsx` →
+  `song.tsx?for=post` → `lib/postSong.ts` (in memory; cleared when "Send to…" opens, when several are picked on the
+  camera, and after sending) → `SharePlan.song` → the outbox's post job → `NewPost.song` → `songFields`.
+  Showing: `components/PostSong.tsx` – on Home (`FeedCard`, new prop `onScreen`) only on a tap of ▶, stops when the
+  card scrolls away; on `post/[id].tsx` it plays by itself while the screen is focused (`playsInSilentMode: false`
+  → quiet on silent; a tap on ▶ plays out loud), loops, stops on leaving; the post's own video is muted while the
+  song is on (`PostCarousel` got `quiet`). An older build without `expo-audio` shows the strip without the button.
+  Legal: Terms 3.7 and the Privacy Policy now say "profiles and posts" (dates bumped to 7 Dec, `TERMS_VERSION`
+  unchanged; `legalDocs.ts` and `website/` regenerated – the website folder still has to be put online the usual
+  way). Tests: `tests/database/post-songs.test.mjs`, `tests/unit/post-song.test.mjs`,
+  `tests/frontend/post-song.test.cjs`, `share.test.cjs`, `post-new.test.cjs`, `tests/unit/legal-docs.test.mjs`.
+  Phone steps: `docs/TESTING.md` step 107. **Not checked on a phone (nothing was):** that the silent switch really
+  keeps the auto-played song quiet on iPhone, that a muted video doesn't cut the song off, and Android (it has no
+  silent switch for media – the media volume decides). Not built: changing or removing the song after posting;
+  no song preview in the "post preview" sheet. The 5 `drop-reminders-no-gap` tests that failed at ~04:40 UTC passed
+  at ~08:15 UTC the same day (709/709) – they depend on the time of day.
 - **POSTS WITH SEVERAL PHOTOS AND VIDEOS 📸📸 (7 Dec, the owner: "add the ability to add multi video posts,
-  (pictures, and videos)") – app on `testing` only (update group `54f851c8-8d0a-4161-b95e-b944114bebcd`, iOS
+  (pictures, and videos)") – app on `testing` only (now inside the update above; first published as group `54f851c8-8d0a-4161-b95e-b944114bebcd`, iOS
   `01a24edd-6068-74ed-9307-9537de70e679`, Android `01a24edd-6068-7a69-a0c3-db44fcf4792e`, commit `08bc3e7`; NOT on
   `production`). The database part IS LIVE (7 Dec, migration `20270127000000_multi_posts.sql`, recorded live as
   `multi_posts`; no `\u` in it; 87 posts, none changed).** Up to 10 per post. How it's stored: the FIRST one in
