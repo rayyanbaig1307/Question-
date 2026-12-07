@@ -163,6 +163,12 @@ export function FeedCard({
         </Pressable>
       </View>
 
+      {song ? (
+        // 🎵 The post's song, one thin line above the photo: tap ▶ to hear it (it stops when the post scrolls away).
+        // A video goes quiet for it.
+        <PostSong song={song} slim active={onScreen} onToggle={(playing) => playing && setMuted(true)} />
+      ) : null}
+
       <Pressable
         onPress={tapPhoto}
         onLongPress={locked ? undefined : () => router.push(`/post/${post.id}`)}
@@ -340,10 +346,6 @@ export function FeedCard({
           <Text style={styles.captionName}>{name} </Text>
           {post.caption}
         </Text>
-      ) : null}
-      {song ? (
-        // 🎵 The post's song: tap ▶ to hear it (it stops when the post scrolls away). A video goes quiet for it.
-        <PostSong song={song} active={onScreen} onToggle={(playing) => playing && setMuted(true)} />
       ) : null}
     </View>
   );

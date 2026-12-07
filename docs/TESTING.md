@@ -2893,8 +2893,8 @@ Control Centre → 🔔).
    "Send to…" and the row now shows the song with a ✕. (Tap the row to change it; ✕ takes it off.)
 3. Send the post. Open it on your profile: the song starts by itself. At the bottom: the cover, the song's name,
    the artist and **Full song ↗**.
-4. **B**: find the post on Home. The song strip is under the caption. It does NOT play by itself on Home. Tap ▶:
-   it plays. Scroll the post away: it stops.
+4. **B**: find the post on Home. The song is one thin line above the photo (♫ song · artist and a small ▶). It
+   does NOT play by itself on Home. Tap ▶: it plays. Scroll the post away: it stops.
 5. **B**: tap the post to open it. The song plays by itself and goes round again when it ends. Tap ⏸: it stops.
    Tap ▶: it plays again.
 6. **B**: go back (or open the comments). The song stops.

@@ -9,9 +9,10 @@ import type { Song } from '@/lib/songs';
 import { Audio } from '@/lib/voice';
 import { colors, font, radius, space } from '@/theme';
 
-// 🎵 The song on a post: a small strip at the bottom with the cover, the song's name and artist (tap them for the
-// full song on Apple Music) and a ▶ / ⏸ button for Apple's 30-second preview.
+// 🎵 The song on a post: a small strip with the cover, the song's name and artist (tap them for the full song on
+// Apple Music) and a ▶ / ⏸ button for Apple's 30-second preview.
 //
+// - `slim` (Home): one thin line above the photo – a little ♫, "Song · Artist" and a small ▶. No cover, no box.
 // - `autoPlay` (the opened post): the preview starts by itself, goes round again when it ends, and stops when you
 //   leave (`active` turns false, or the screen closes). Started this way it stays quiet when the phone is on
 //   silent. Tapping ▶ yourself always plays it out loud, like a profile song.
@@ -22,6 +23,7 @@ export function PostSong({
   autoPlay = false,
   active = true,
   onDark = false,
+  slim = false,
   onToggle,
 }: {
   song: Song;
@@ -30,9 +32,30 @@ export function PostSong({
   active?: boolean;
   // On the dark panel under an opened post (white words).
   onDark?: boolean;
+  // One thin line (above the photo on Home) instead of the strip with the cover.
+  slim?: boolean;
   // Told when the song is switched on or off: by itself (autoPlay), or by a tap on ▶ / ⏸.
   onToggle?: (playing: boolean) => void;
 }) {
+  if (slim) {
+    return (
+      <View style={styles.slimRow}>
+        <Pressable
+          style={styles.slimWords}
+          onPress={() => Linking.openURL(song.linkUrl).catch(() => {})}
+          hitSlop={8}
+          accessibilityRole="link"
+          accessibilityLabel={`Song: ${song.title} by ${song.artist}`}
+          accessibilityHint="Opens the full song on Apple Music">
+          <Ionicons name="musical-notes" size={12} color={colors.text} />
+          <Text style={styles.slimText} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            <Text style={styles.slimTitle}>{song.title}</Text> · {song.artist}
+          </Text>
+        </Pressable>
+        {Audio ? <PlayButton url={song.previewUrl} autoPlay={autoPlay} active={active} onToggle={onToggle} slim /> : null}
+      </View>
+    );
+  }
   return (
     <View style={[styles.row, onDark && styles.rowDark]}>
       <Image source={{ uri: song.artworkUrl }} style={styles.art} contentFit="cover" accessible={false} />
@@ -70,11 +93,13 @@ function PlayButton({
   autoPlay,
   active,
   onToggle,
+  slim = false,
 }: {
   url: string;
   autoPlay: boolean;
   active: boolean;
   onToggle?: (playing: boolean) => void;
+  slim?: boolean;
 }) {
   const player = Audio!.useAudioPlayer(null);
   const status = Audio!.useAudioPlayerStatus(player);
@@ -128,11 +153,12 @@ function PlayButton({
 
   return (
     <Bouncy
-      style={styles.play}
+      style={slim ? styles.slimPlay : styles.play}
       pressScale={0.85}
+      hitSlop={slim ? 10 : undefined}
       onPress={toggle}
       accessibilityLabel={status.playing ? 'Pause the song' : 'Play the song (a 30-second preview)'}>
-      <Ionicons name={status.playing ? 'pause' : 'play'} size={16} color={colors.white} style={status.playing ? undefined : styles.playIcon} />
+      <Ionicons name={status.playing ? 'pause' : 'play'} size={slim ? 11 : 16} color={colors.white} style={status.playing ? undefined : styles.playIcon} />
     </Bouncy>
   );
 }
@@ -209,5 +235,33 @@ const styles = StyleSheet.create({
   },
   playIcon: {
     marginLeft: 2,
+  },
+  slimRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  slimWords: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  slimText: {
+    ...font.small,
+    fontSize: 12,
+    flexShrink: 1,
+  },
+  slimTitle: {
+    color: colors.text,
+    fontWeight: '700',
+  },
+  slimPlay: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.pink,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

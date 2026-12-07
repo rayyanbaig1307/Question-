@@ -279,10 +279,12 @@ test('picking several photos on the home camera starts a fresh post, without a s
 // ---------------------------------------------------------------------------
 // Where the song is shown
 // ---------------------------------------------------------------------------
-test('the feed card shows the song under the caption, plays only on a tap, and never on a post you cannot see yet', () => {
+test('the feed card shows the song as a thin line above the photo, plays only on a tap, and never on a post you cannot see yet', () => {
   const card = readSource('src/components/FeedCard.tsx');
   assert.match(card, /const song = locked \? null : songOf\(post\);/);
-  assert.match(card, /<PostSong song=\{song\} active=\{onScreen\} onToggle=\{\(playing\) => playing && setMuted\(true\)\} \/>/);
+  assert.match(card, /<PostSong song=\{song\} slim active=\{onScreen\} onToggle=\{\(playing\) => playing && setMuted\(true\)\} \/>/);
+  // Above the photo, not under the caption.
+  assert.ok(card.indexOf('<PostSong song') < card.indexOf('style={styles.photoWrap}'));
   assert.doesNotMatch(card, /<PostSong[^>]*autoPlay/);
   const home = readSource('src/components/home/HomePage.tsx');
   assert.match(home, /onScreen=\{visible && onScreen\.includes\(item\.id\)\}/);
