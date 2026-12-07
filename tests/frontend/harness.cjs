@@ -653,6 +653,13 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/map/CheckInSpotBar': { CheckInSpotBar: host('CheckInSpotBar') },
     // 📷📷 Picking several photos at once in a chat: the real rules (which ones can go, and the words).
     '@/lib/pickedMedia': loadPure('src/lib/pickedMedia.ts', { './videoLimits': loadPure('src/lib/videoLimits.ts') }),
+    // 📸📸 Posts with several photos and videos: the real helpers (they are plain code), a picker that gives
+    // nothing unless a test brings its own, and a stand-in for the swipe-through view.
+    '@/lib/postItems': loadPure('src/lib/postItems.ts'),
+    './postItems': loadPure('src/lib/postItems.ts'),
+    '@/lib/newPost': loadPure('src/lib/newPost.ts', { './postItems': loadPure('src/lib/postItems.ts') }),
+    '@/lib/pickForPost': { pickMoreForPost: async () => null },
+    '@/components/PostCarousel': { PostCarousel: host('PostCarousel') },
     // Sending pictures out of the app (share sheet, Save to Photos): not possible here unless a test says so.
     '@/lib/shareOut': { CAN_SHARE_FILES: false, saveOut: async () => 'not-possible', shareOut: async () => 'not-possible' },
     // The camera's own pixels for the 4 stretchy face filters: not on this download by default (like App Store

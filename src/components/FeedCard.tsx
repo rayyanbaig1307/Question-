@@ -21,11 +21,13 @@ import { DareBackButton } from '@/components/DareBackButton';
 import { DareTag, ForfeitTag } from '@/components/DareBanner';
 import { DropBadge } from '@/components/DropPill';
 import { HypeRating } from '@/components/HypeRating';
+import { PostCarousel } from '@/components/PostCarousel';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { PlusStar } from '@/components/PlusStar';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { dropNotYetAt, dropStatus, type DropLock } from '@/lib/drop';
 import type { FeedPost } from '@/lib/feed';
+import { isMultiPost } from '@/lib/postItems';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
 
@@ -79,6 +81,8 @@ export function FeedCard({
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   // A video with text/stickers is shown in the full-screen shape it was decorated in, so they line up.
   const cardShape = isVideo && post.overlay_path ? screenWidth / screenHeight : shape;
+  // 📸📸 Several photos and videos in one post: swipe sideways through them (components/PostCarousel.tsx).
+  const multi = !locked && isMultiPost(post);
   if (locked !== wasLocked) {
     setWasLocked(locked);
     if (wasLocked && !locked) setJustUnlocked(true);
@@ -193,6 +197,19 @@ export function FeedCard({
               </View>
             )}
           </Animated.View>
+        ) : multi ? (
+          <PostCarousel
+            post={post}
+            active={active}
+            // The frame has the first one's shape – never taller than a phone screen or flatter than a wide photo.
+            shape={Math.min(Math.max(cardShape, 9 / 16), 1.91)}
+            onFirstShape={(real) => {
+              shapes.set(post.media_path, real);
+              setShape(real);
+            }}
+            onPress={tapPhoto}
+            onLongPress={() => router.push(`/post/${post.id}`)}
+          />
         ) : isVideo && videoUrl ? (
           <Animated.View entering={justUnlocked ? ZoomIn.springify().damping(12) : undefined}>
             <VideoClip

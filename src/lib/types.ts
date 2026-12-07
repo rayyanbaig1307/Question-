@@ -52,6 +52,9 @@ export type Post = MediaFields & {
   forfeit_id?: string | null;
   forfeit_text?: string | null;
   audience?: Audience;
+  // 📸📸 A post with several photos and videos: the ones AFTER the first (read them with lib/postItems.ts).
+  // Missing or empty for a normal post.
+  more?: MediaFields[] | null;
   created_at: string;
   // Asked for along with a drop post: true while a Group Peek you share with them is still waiting on someone.
   group_hold?: boolean | null;

@@ -34,6 +34,7 @@ import { markCameraReleased, useCameraHeldByLive } from '@/lib/liveAccess';
 import { useLiveBubble } from '@/lib/lives';
 import { videoTooBig } from '@/lib/media';
 import { sendLater, useDropSending } from '@/lib/outbox';
+import { startNewPost } from '@/lib/newPost';
 import { leftOutWords, pickedWords, PICK_AT_ONCE, sortPicked, type Picked } from '@/lib/pickedMedia';
 import { colors, font, radius, space } from '@/theme';
 import { TAB_BAR_HEIGHT } from './HomeTabBar';
@@ -519,6 +520,29 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
     !dare && !drop && !guess && !forfeit && !groupGuessOn &&
     ((!!sendTo && !sendToGroup && !chatDare) || (!!sendToGroup && !sendTo && !groupDare));
 
+  // 📸📸 On the home camera you can pick several too: they become ONE post you swipe through (post-new.tsx).
+  // Not while the camera is taking a dare, a drop or a Guess Who – those are always one picture.
+  const pickForPost = isHome && !dareOn && !dropOn && !guessOn;
+
+  // Several picked on the home camera: on to the "New post" screen (caption, who sees it, Post).
+  function postSeveral(assets: Picked[]) {
+    const { ready, leftOut } = sortPicked(assets, plus, videoTooBig);
+    const left = leftOutWords(leftOut, plus);
+    if (ready.length === 0) {
+      Alert.alert('Could not use those', left);
+      return;
+    }
+    const go = () => {
+      startNewPost(ready);
+      router.push('/post-new');
+    };
+    if (left && Platform.OS !== 'web') {
+      Alert.alert('Some were left out', left, [{ text: 'OK', onPress: go }]);
+      return;
+    }
+    go();
+  }
+
   // In a 1-on-1 chat the camera roll button is next to the message box (components/chat/RollButton.tsx), so this
   // camera has none (the owner, 30 Nov). A dare's proof camera keeps it.
   const rollIsInChat = !!sendTo && !sendToGroup && !chatDare;
@@ -568,7 +592,8 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
         videoExportPreset: ImagePicker.VideoExportPreset?.H264_960x540,
         allowsEditing: false,
         // The numbers on the pictures show the order they'll be sent in.
-        ...(pickSeveral ? { allowsMultipleSelection: true, selectionLimit: PICK_AT_ONCE, orderedSelection: true } : {}),
+        // (On the home camera: the order they'll be in the post.)
+        ...(pickSeveral || pickForPost ? { allowsMultipleSelection: true, selectionLimit: PICK_AT_ONCE, orderedSelection: true } : {}),
       });
     } catch {
       Alert.alert("Couldn't get that ready", 'Please try again, or pick another one.');
@@ -577,6 +602,10 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
     if (result.canceled) return;
     if (pickSeveral && result.assets.length > 1) {
       sendSeveral(result.assets);
+      return;
+    }
+    if (pickForPost && result.assets.length > 1) {
+      postSeveral(result.assets);
       return;
     }
     const asset = result.assets[0];

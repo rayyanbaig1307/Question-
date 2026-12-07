@@ -8,6 +8,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, wi
 import { StatusBar } from 'expo-status-bar';
 
 import { Button } from '@/components/Button';
+import { PostCarousel } from '@/components/PostCarousel';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { Bouncy, usePop } from '@/components/Bouncy';
@@ -29,6 +30,7 @@ import { fetchRelation } from '@/lib/friends';
 import { fetchPostScreenshots, useContentScreenshots } from '@/lib/insights';
 import { postMedia, useMyDrops } from '@/lib/drop';
 import { useMediaUrls } from '@/lib/media';
+import { isMultiPost } from '@/lib/postItems';
 import { onOutboxDone } from '@/lib/outbox';
 import { noteDropSeen } from '@/lib/peeks';
 import { deletePost, fetchPost } from '@/lib/posts';
@@ -284,6 +286,9 @@ export default function PostViewer() {
               </>
             )}
           </View>
+        ) : isMultiPost(post) ? (
+          // 📸📸 Several photos and videos: swipe sideways. Photos zoom with a pinch; a double tap likes the post.
+          <PostCarousel post={post} fill active onPress={tapVideo} onDoubleTap={doubleTapLike} />
         ) : videoUri ? (
           <Pressable style={StyleSheet.absoluteFill} onPress={tapVideo} accessible={false}>
             <VideoClip

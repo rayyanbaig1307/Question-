@@ -7,6 +7,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useWindowD
 import { useMe } from '@/lib/auth';
 import { isDropLocked, useMyDrops, visiblePath } from '@/lib/drop';
 import { useMediaUrls } from '@/lib/media';
+import { isMultiPost } from '@/lib/postItems';
 import type { Post } from '@/lib/types';
 import { colors } from '@/theme';
 
@@ -46,7 +47,7 @@ export function PostGrid({ posts, header, empty, refreshing, onRefresh, hideDare
         const uri = urls[visiblePath(item, userId, myDrops) ?? ''];
         return (
           <Pressable
-            accessibilityLabel="Open photo"
+            accessibilityLabel={isMultiPost(item) ? 'Open post with several photos' : 'Open photo'}
             onPress={() => router.push(`/post/${item.id}`)}
             style={({ pressed }) => [{ width: size, height: size }, pressed && styles.pressed]}>
             {uri ? (
@@ -69,6 +70,12 @@ export function PostGrid({ posts, header, empty, refreshing, onRefresh, hideDare
             {item.media_type === 'video' && !locked ? (
               <View style={styles.playBadge} pointerEvents="none">
                 <Ionicons name="play" size={14} color={colors.white} />
+              </View>
+            ) : null}
+            {/* 📸📸 More than one photo/video inside. */}
+            {isMultiPost(item) && !locked ? (
+              <View style={styles.multiBadge} pointerEvents="none">
+                <Ionicons name="copy" size={14} color={colors.white} />
               </View>
             ) : null}
             {item.drop_day ? (
@@ -129,6 +136,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 6,
     left: 6,
+  },
+  multiBadge: {
+    position: 'absolute',
+    bottom: 6,
+    right: 6,
   },
   dropBadge: {
     position: 'absolute',

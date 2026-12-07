@@ -203,9 +203,10 @@ const sends = screen => plain(screen.calls.outbox.sendLater);
 const lastAlert = screen => screen.calls.alerts.at(-1);
 const tapAlert = (screen, text) => lastAlert(screen)[2].find(choice => choice.text === text).onPress?.();
 
-test('the group chat cameras let you pick up to 10; every other camera picks one', async () => {
-  const many = [{ sendToGroup: 'squad' }, { sendToGroup: 'squad', groupGuessOk: true }];
-  const one = [{}, { dare: true }, { drop: true }, { guess: true }, { forfeit: 'f1' }, { sendTo: 'bob', chatDare: 'dare1' }, { sendToGroup: 'squad', groupDare: 'dare1' }];
+// (📸📸 The home camera picks up to 10 too – for one post with several; see the tests at the bottom.)
+test('the group chat cameras and the home camera let you pick up to 10; every other camera picks one', async () => {
+  const many = [{ sendToGroup: 'squad' }, { sendToGroup: 'squad', groupGuessOk: true }, {}];
+  const one = [{ dare: true }, { drop: true }, { guess: true }, { forfeit: 'f1' }, { sendTo: 'bob', chatDare: 'dare1' }, { sendToGroup: 'squad', groupDare: 'dare1' }];
   for (const [list, several] of [[many, true], [one, false]]) {
     for (const props of list) {
       const { tree, calls } = await renderCamera(props);
@@ -322,6 +323,49 @@ test('every other camera has no spot bar and no check-in words', async () => {
       assert.equal(tree.root.findAllByType('CheckInSpotBar').length, 0, JSON.stringify(props));
       await act(() => shutter().props.onPress());
       assert.equal(calls.pushed[0]?.params?.checkIn, undefined);
+    } finally { await unmount(tree); }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 📸📸 A post with several photos and videos (the owner, 6 Dec 2026). On the home camera the Photos picker lets you
+// pick up to 10. One picked: the editor, as before. Two or more: on to the "New post" screen (post-new.tsx).
+// ---------------------------------------------------------------------------
+const draft = screen => plain(screen.modules['@/lib/newPost'].takeNewPost());
+
+test('three picked on the home camera: no question, straight to New post with all three, in order', async () => {
+  const { tree, calls, screen } = await renderCamera({}, { picked: [photo(1), { uri: 'file:///qa-roll-2.mp4', type: 'video', duration: 3000, fileSize: 1000 }, photo(3)] });
+  try {
+    await act(() => gallery(tree).props.onPress());
+    assert.deepEqual(calls.pushed, ['/post-new']);
+    assert.equal(screen.calls.alerts.length, 0);
+    assert.deepEqual(sends(screen), [], 'nothing is sent or uploaded yet');
+    assert.deepEqual(draft(screen), [
+      { kind: 'photo', uri: 'file:///qa-roll-1.jpg' },
+      { kind: 'video', uri: 'file:///qa-roll-2.mp4', overlayUri: null },
+      { kind: 'photo', uri: 'file:///qa-roll-3.jpg' },
+    ]);
+  } finally { await unmount(tree); }
+});
+
+test('one picked on the home camera still opens the editor, as before', async () => {
+  const { tree, calls, screen } = await renderCamera({}, { picked: [photo(1)] });
+  try {
+    await act(() => gallery(tree).props.onPress());
+    assert.equal(calls.pushed.length, 1);
+    assert.equal(calls.pushed[0].pathname, '/editor');
+    assert.deepEqual(plain(calls.pushed[0].params), { uri: 'file:///qa-roll-1.jpg', fit: 'contain', roll: '1' });
+    assert.deepEqual(draft(screen), []);
+  } finally { await unmount(tree); }
+});
+
+test('the home camera in dare or Guess Who mode picks one only (those are always one picture)', async () => {
+  for (const mode of ['dare', 'guess']) {
+    const { tree, calls, dial } = await renderCamera({});
+    try {
+      await act(() => dial().props.onChange(mode));
+      await act(() => gallery(tree).props.onPress());
+      assert.equal(calls.pickers[0].allowsMultipleSelection, undefined, mode);
     } finally { await unmount(tree); }
   }
 });

@@ -34,7 +34,12 @@ import type { Capture } from '@/lib/media';
 import { todayDareDay, useDare } from '@/lib/dares';
 import { dropStatus } from '@/lib/drop';
 import { useDareRulesAccepted } from '@/lib/legal';
+import { startNewPost } from '@/lib/newPost';
 import { dropSendingKey, queueShare, useDropSending, type SharePlan } from '@/lib/outbox';
+import { leftOutWords } from '@/lib/pickedMedia';
+import { pickMoreForPost } from '@/lib/pickForPost';
+import { usePlus } from '@/lib/plus';
+import { MAX_POST_ITEMS } from '@/lib/postItems';
 import { fetchPlusAllowances, type PlusAllowances } from '@/lib/plusExtras';
 import { discardUpload, markUsed, prepareUpload, type Prepared, type UploadFolder } from '@/lib/preupload';
 import type { Profile } from '@/lib/types';
@@ -71,6 +76,7 @@ export default function Share() {
   // `forfeit` is the forfeit you're paying with this photo.
   const fromForfeit = !!forfeit;
   const { userId, profile } = useMe();
+  const plus = usePlus();
   // No restart for a new app version while you're choosing where it goes.
   useNoRestartWhileOpen();
   // "Post to my profile" first shows how the post will look, with the caption still editable.
@@ -212,6 +218,22 @@ export default function Share() {
       "Wait for the 👀 notification to post today's drop. You can still send this photo somewhere else.",
     );
     return true;
+  }
+
+  // 📸📸 "Add more photos or videos": pick up to 9 more from Photos. This photo/video becomes the cover, and the
+  // "New post" screen takes over (caption, who sees it, Post).
+  async function addMoreForPost() {
+    if (sent.current) return;
+    const more = await pickMoreForPost(MAX_POST_ITEMS - 1, plus);
+    if (!more) return;
+    const left = leftOutWords(more.leftOut, plus);
+    if (more.ready.length === 0) {
+      Alert.alert('Could not use those', left);
+      return;
+    }
+    if (left) Alert.alert('Some were left out', left);
+    startNewPost([capture, ...more.ready]);
+    router.push('/post-new');
   }
 
   async function send(storyOk = storyChecked) {
@@ -421,6 +443,16 @@ export default function Share() {
               onPress={() => toggle(setToProfile, !toProfile)}
             />
           )}
+          {/* 📸📸 A post with several photos and videos: this one becomes the cover (post-new.tsx). */}
+          {postToProfile && !fromGuess && !to ? (
+            <Pressable
+              onPress={addMoreForPost}
+              accessibilityRole="button"
+              accessibilityHint="This one becomes the first of a post with several"
+              style={({ pressed }) => [styles.addMore, pressed && styles.optionPressed]}>
+              <Text style={styles.addMoreText}>📸 Add more photos or videos to this post</Text>
+            </Pressable>
+          ) : null}
           {toStory || postToProfile || toDare || toDrop || toForfeit ? (
             <AudiencePicker
               me={userId}
@@ -743,6 +775,17 @@ const styles = StyleSheet.create({
   },
   noFriendsText: {
     ...font.small,
+  },
+  addMore: {
+    alignSelf: 'flex-start',
+    paddingVertical: space.xs,
+    paddingHorizontal: space.sm,
+    marginTop: -space.xs,
+  },
+  addMoreText: {
+    ...font.small,
+    color: colors.accent,
+    fontWeight: '700',
   },
   footer: {
     padding: space.lg,

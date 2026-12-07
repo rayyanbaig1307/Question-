@@ -21,6 +21,7 @@ import { onNotificationArrived } from '@/lib/notifications';
 import { onOutboxDone, useDropSending } from '@/lib/outbox';
 import { noteDropSeen } from '@/lib/peeks';
 import { useMediaUrls } from '@/lib/media';
+import { postHasVideo } from '@/lib/postItems';
 import { usePlusFor } from '@/lib/plus';
 import { bestiePostsSince, bestiesFirst, useBesties } from '@/lib/besties';
 import { deletePost } from '@/lib/posts';
@@ -350,7 +351,8 @@ export function HomePage({ visible, onCamera, toTop = 0 }: { visible: boolean; o
   // Every post that's on screen right now (for Who Peeked).
   const [onScreen, setOnScreen] = useState<string[]>([]);
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-    const firstVideo = viewableItems.find((entry) => (entry.item as DiscoverPost | undefined)?.media_type === 'video');
+    // (A post with several photos and videos counts when any of them is a video.)
+    const firstVideo = viewableItems.find((entry) => postHasVideo(entry.item as DiscoverPost | undefined));
     setInView((firstVideo?.item as DiscoverPost | undefined)?.id ?? null);
     setOnScreen(viewableItems.map((entry) => (entry.item as DiscoverPost).id));
   }, []);

@@ -4,7 +4,8 @@ import { prepareAudience } from './audienceList';
 import { todayDareDay } from './dares';
 import { forgetMyDrop, timeZoneOffsetMinutes } from './drop';
 import { serverFailure } from './errors';
-import { deleteMedia, makeBlurPreview, mediaFiles, uploadCapture, uploadMedia, type Capture } from './media';
+import { deleteMedia, makeBlurPreview, mediaFiles, planCapturePaths, uploadCapture, uploadMedia, type Capture, type CapturePaths } from './media';
+import { MAX_POST_ITEMS, moreFiles } from './postItems';
 import { supabase } from './supabase';
 import type { Audience, MediaFields, Post, PostWithAuthor, Story } from './types';
 
@@ -12,6 +13,8 @@ import type { Audience, MediaFields, Post, PostWithAuthor, Story } from './types
 // (lib/outbox.ts), which gives the post its id on the phone before the first try.
 export type NewPost = {
   fields: MediaFields;
+  // 📸📸 The photos and videos after the first one (lib/postItems.ts). Left out for a normal post.
+  more?: MediaFields[];
   blurPath?: string | null;
   caption: string;
   audience?: Audience;
@@ -25,6 +28,7 @@ function postRow(userId: string, post: NewPost) {
   return {
     user_id: userId,
     ...post.fields,
+    ...(post.more && post.more.length > 0 ? { more: post.more } : {}),
     caption: post.caption.trim(),
     audience: post.audience ?? 'everyone',
     ...(post.dare ? { dare_day: todayDareDay() } : {}),
@@ -81,6 +85,60 @@ export async function createPost(
   }
 }
 
+// ---------------------------------------------------------------------------
+// 📸📸 A post with several photos and videos (up to 10).
+// ---------------------------------------------------------------------------
+
+// Made once, when you tap Post: the post's id and every file's name. A second try (after a lost connection) uses
+// the same plan, so nothing is uploaded or saved twice.
+export type MultiPostPlan = { id: string; paths: CapturePaths[] };
+
+export function planMultiPost(userId: string, captures: Capture[]): MultiPostPlan {
+  return { id: randomUUID(), paths: captures.map((capture) => planCapturePaths(userId, 'posts', capture)) };
+}
+
+// Uploads them one after another (in order), then saves the post in one go: the first one in the usual place, the
+// others in its `more` list.
+// `onProgress(done, total)`: how many are uploaded so far.
+// `people`: the friends ticked when the post is for specific people.
+export async function createMultiPost(
+  userId: string,
+  captures: Capture[],
+  caption: string,
+  plan: MultiPostPlan,
+  options: { audience?: Audience; people?: string[]; onProgress?: (done: number, total: number) => void } = {},
+): Promise<Post> {
+  const items = captures.slice(0, MAX_POST_ITEMS);
+  if (items.length === 0 || plan.paths.length < items.length) throw new Error('Pick a photo or video first.');
+  const saved: MediaFields[] = [];
+  for (let index = 0; index < items.length; index++) {
+    options.onProgress?.(index, items.length);
+    const { fields } = await uploadCapture(userId, 'posts', items[index], { paths: plan.paths[index] });
+    saved.push(fields);
+  }
+  options.onProgress?.(items.length, items.length);
+  const audience = options.audience ?? 'everyone';
+  await prepareAudience(userId, audience, options.people);
+  const [first, ...more] = saved;
+  try {
+    return await insertPost(userId, { id: plan.id, fields: first, more, caption, audience });
+  } catch (error) {
+    // "Already there": an earlier try did save it, only its answer got lost.
+    if ((error as { code?: string } | null)?.code === '23505') {
+      const already = await findPost(plan.id).catch(() => null);
+      if (already) return already;
+    }
+    throw error;
+  }
+}
+
+// You left the "New post" screen after a try that didn't finish: remove what was uploaded for it.
+// (If the post was saved after all, the server refuses to delete its files – nothing is lost.)
+export async function discardMultiPost(plan: MultiPostPlan): Promise<void> {
+  const paths = plan.paths.flatMap((item) => [item.media, item.poster, item.overlay]).filter((path): path is string => !!path);
+  await deleteMedia(paths).catch(() => {});
+}
+
 export async function fetchUserPosts(userId: string): Promise<Post[]> {
   const { data, error } = await supabase
     .from('posts')
@@ -106,7 +164,8 @@ export async function deletePost(post: Post): Promise<void> {
   if (error) throw error;
   // It was your drop: every screen forgets it at once (your friends' drops lock again until you post a new one).
   if (post.drop_day) forgetMyDrop(post.user_id, post.drop_day);
-  await deleteMedia(mediaFiles(post)).catch((cleanupError) => console.warn('Post removed; its files could not be cleaned up yet', cleanupError));
+  // Every file: the first photo/video and, for a post with several, the others too.
+  await deleteMedia([...mediaFiles(post), ...moreFiles(post)]).catch((cleanupError) => console.warn('Post removed; its files could not be cleaned up yet', cleanupError));
 }
 
 // Change the caption of one of your own posts (after it's posted).
