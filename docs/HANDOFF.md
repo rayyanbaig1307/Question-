@@ -39,9 +39,34 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **POSTS WITH SEVERAL PHOTOS AND VIDEOS 📸📸 (7 Dec, the owner: "add the ability to add multi video posts,
+  (pictures, and videos)") – app on `testing` only (update group `54f851c8-8d0a-4161-b95e-b944114bebcd`, iOS
+  `01a24edd-6068-74ed-9307-9537de70e679`, Android `01a24edd-6068-7a69-a0c3-db44fcf4792e`, commit `08bc3e7`; NOT on
+  `production`). The database part IS LIVE (7 Dec, migration `20270127000000_multi_posts.sql`, recorded live as
+  `multi_posts`; no `\u` in it; 87 posts, none changed).** Up to 10 per post. How it's stored: the FIRST one in
+  the usual columns (so the App Store app, which doesn't know the rest, shows the first – checked by design, not on
+  a phone); the others in `posts.more` (jsonb list of the same 4 fields); `posts.more_paths` is filled by the
+  server (trigger `posts_check_more`: ≤ 9 extra, own `<user>/posts/` folder only, no file twice, never on a drop).
+  Privacy: `private.can_read_media`, `media_path_in_use`, `report_evidence_paths`, `report_media_paths` were patched
+  in place (the migration reads the live function, changes one known spot, stops if the spot isn't there); the three
+  shared guards (`guard_cleanup_media_reference`, `guard_deferred_media_reference`, `lock_deleted_content_media`)
+  were replaced whole. Trigger `posts_release_more_files` hands a deleted post's extra files to the daily cleanup
+  (so an older app deleting the post leaves nothing behind). App: pick several on the home camera's gallery button
+  (plain camera only – not dare / drop / Guess Who / chat cameras) or "📸 Add more photos or videos to this post"
+  under My Profile on `share.tsx` → `lib/newPost.ts` (draft in memory) → `(app)/post-new.tsx` (order, cover,
+  remove, caption, who sees it) → `createMultiPost` in `lib/posts.ts` (uploads one by one with a plan so a retry
+  reuses the same post id and file names; NOT the outbox – you stay on the screen while it uploads). Showing:
+  `components/PostCarousel.tsx` in `FeedCard` and `post/[id].tsx`; `PostGrid` shows a small "several" badge. Read
+  items only through `lib/postItems.ts`. Tests: `tests/database/multi-posts.test.mjs`,
+  `tests/unit/multi-post.test.mjs`, `tests/frontend/post-new.test.cjs`, `post-carousel.test.cjs`, `share.test.cjs`,
+  `group-guess-camera.test.cjs`. Phone steps: `docs/TESTING.md` step 106. **Not checked on a phone:** the sideways
+  swipe inside Home's own sideways pager, pinch-zoom inside the swipe view, real uploads of big videos. Picked
+  photos go in as they are (no editor per photo). Known unrelated: 5 tests in
+  `tests/database/drop-reminders-no-gap.test.mjs` failed on 7 Dec ~04:40 UTC with and without this migration
+  ("there is always a time zone where it is drop time right now") – looks time-of-day dependent, not looked into.
 - **SMALL BUTTONS ON A FRIEND'S PROFILE (6 Dec, the owner: "Add the send a message button here as well as pin as a
-  bestie button here make them small and not super big… super simple and symmetrical") – on `testing` only
-  (update group `e1e84409-c067-4fc3-aeb0-a070a4e7d222`, iOS `01a24a67-d02e-7103-894c-8d3c41bdadbf`, commit `2519da2`; NOT on `production`).** `components/FriendActions.tsx`: one row of equal small tiles – 💬 Message (opens the
+  bestie button here make them small and not super big… super simple and symmetrical") – on `testing` (now inside
+  the update above; first published as group `e1e84409-c067-4fc3-aeb0-a070a4e7d222`, commit `2519da2`; NOT on `production`).** `components/FriendActions.tsx`: one row of equal small tiles – 💬 Message (opens the
   chat), 💗 Bestie (pin / unpin; filled heart + pink edge when pinned), 📍 Pull up, ✓ Friends (asks before
   unfriending). It replaces the two big buttons ("Friends ✓" and "📍 Pull up") for friends; a tile whose feature the
   server lacks is left out. Not a friend: still the big Add friend + Hit up. `PullUpButton` lost its `person` look
