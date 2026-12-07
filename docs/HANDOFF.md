@@ -39,6 +39,18 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **A POST'S SONG PLAYS BY ITSELF, LIKE INSTAGRAM (7 Dec, the owner: "I want the sound to play like how it does
+  on Instagram" + "it needs to be fixed from here as well" about the opened post) – app on `testing` only (update
+  group `b3a82685-6819-439a-8430-55a1b608dbd9`, iOS `01a2501d-f4cb-7685-8ff4-730e52e90d6b`, Android
+  `01a2501d-f4cb-7b72-b676-09a8976c853c`, commit `afb08ae`; NOT on `production`, which still has the thin line
+  with the small pink ▶ on Home and the big strip on the opened post).** `components/FeedSong.tsx`: `SongLine`
+  (♫ Song · Artist under the poster's name) and `SongSound` (the player + a round speaker in the photo's corner),
+  on Home (`FeedCard`, new prop `songOn` = the first post with a song on screen, from `HomePage`) and on
+  `post/[id].tsx`. Plays by itself, quiet on silent, loops, stops when the post scrolls away or another screen
+  opens. The speaker is one in-memory switch for all posts (`lib/feedSound.ts`, starts ON each app start; a tap on
+  makes it play out loud). With a song, the post's own video is always silent (no more "pause the song to hear
+  the video"). `PostSong.tsx` (the strip) is not shown anywhere any more. No database change. Not seen on a phone
+  from here. TESTING: the song steps 3–9 were rewritten.
 - **LIVE ON THE APP STORE APP (`production`) since 7 Dec, the owner: "Send all 4 to live app" – update group
   `f334cc04-3f90-4cbc-b76a-cf3d0b60235b` (iOS `01a25005-8bf7-73dc-8815-99e6c038d7e1`, Android
   `01a25005-8bf7-7c6e-a2c8-e17bc93d8f96`), from commit `2ea1c8e` (the same app code as `testing` update
