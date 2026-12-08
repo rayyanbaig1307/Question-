@@ -55,7 +55,7 @@ function later() {
 // The Me page with a pretend server. `memory` is the phone's memory (give two pages the same one to see what is
 // remembered). `state` can be changed by a test while the page is open (what the server has, what fails, what waits).
 function loadPage({ who = ALICE, profile = me(), stats = { posts: 21, friends: 134 }, profileViews = views(), posts = [], keeps = [], story = null, socials = NO_SOCIALS, memory = new Map(), tabSpace = 80 } = {}) {
-  const calls = { routes: [], stats: [], views: 0, posts: [], keeps: [], story: [], socials: [], refreshProfile: 0, zoom: 0, warnings: [], paths: [] };
+  const calls = { routes: [], stats: [], views: 0, posts: [], keeps: [], story: [], socials: [], refreshProfile: 0, zoom: 0, warnings: [], paths: [], songCards: [] };
   const state = { profile, stats, views: profileViews, posts, keeps, story, socials, fail: new Set(), wait: {} };
   // Each server call: waits when the test asks it to, fails when the test says so, else gives what `state` has.
   const answer = async (name, value) => {
@@ -103,7 +103,16 @@ function loadPage({ who = ALICE, profile = me(), stats = { posts: 21, friends: 1
     '@/components/ProfilePhotoZoom': { ProfilePhotoZoom: host('ProfilePhotoZoom'), zoomBuzz: () => { calls.zoom += 1; } },
     '@/components/SocialPills': { SocialPills: host('SocialPills') },
     // The song card draws what it is given on its right (the Change button), so a test can press it.
-    '@/components/SongCard': { SongCard: (props) => React.createElement('SongCard', props, props.right) },
+    // It notes when a card appears ('on') and goes ('off'): a card that goes lets go of its player, so its sound stops.
+    '@/components/SongCard': {
+      SongCard: function SongCard(props) {
+        React.useEffect(() => {
+          calls.songCards.push('on');
+          return () => { calls.songCards.push('off'); };
+        }, []);
+        return React.createElement('SongCard', props, props.right);
+      },
+    },
     '@/components/StoryAvatar': { StoryAvatar: host('StoryAvatar') },
     '@/components/EmptyState': { EmptyState: host('EmptyState') },
   };
@@ -268,13 +277,20 @@ test('Me numbers: "–" while loading (never a made-up 0), then the real ones; V
   } finally { await unmount(tree); }
 });
 
-test('Me numbers: one of each is said as one ("1 post", "1 friend", "1 profile view"); zero is a real zero', async () => {
-  const page = loadPage({ stats: { posts: 1, friends: 0 }, profileViews: views({ visits: 1, people: 1 }) });
-  const tree = await page.render();
+test('Me numbers: one of each is shown and said as one ("1 Post", "1 Friend", "1 View"); zero is a real zero', async () => {
+  let page = loadPage({ stats: { posts: 1, friends: 1 }, profileViews: views({ visits: 1, people: 1 }) });
+  let tree = await page.render();
   try {
-    assert.deepEqual(statShown(tree, '1 post'), ['1', 'Posts']);
+    assert.deepEqual(statShown(tree, '1 post'), ['1', 'Post']);
+    assert.deepEqual(statShown(tree, '1 friend'), ['1', 'Friend']);
+    assert.deepEqual(statShown(tree, '1 profile view in the last 30 days'), ['1', 'View']);
+  } finally { await unmount(tree); }
+  page = loadPage({ stats: { posts: 0, friends: 0 }, profileViews: views({ visits: 0, people: 0 }) });
+  tree = await page.render();
+  try {
+    assert.deepEqual(statShown(tree, '0 posts'), ['0', 'Posts']);
     assert.deepEqual(statShown(tree, '0 friends'), ['0', 'Friends']);
-    assert.deepEqual(statShown(tree, '1 profile view in the last 30 days'), ['1', 'Views']);
+    assert.deepEqual(statShown(tree, '0 profile views in the last 30 days'), ['0', 'Views']);
   } finally { await unmount(tree); }
 });
 

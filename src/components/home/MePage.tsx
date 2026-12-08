@@ -73,8 +73,8 @@ export function MePage({ visible, onCamera }: { visible: boolean; onCamera: () =
   const [refreshing, setRefreshing] = useState(false);
   // 🔍 Your profile picture shown big (tap or press and hold it).
   const [photoOpen, setPhotoOpen] = useState(false);
-  // The song card's height, so its place stays the same size while the card is taken away (see below).
-  const [songHeight, setSongHeight] = useState(0);
+  // 🎵 Goes up each time the page is hidden, so the song card starts afresh and a preview that was playing stops.
+  const [songTake, setSongTake] = useState(0);
 
   // Each load gets a number: an answer that comes in after a newer load started is left out.
   const asked = useRef(0);
@@ -137,6 +137,12 @@ export function MePage({ visible, onCamera }: { visible: boolean; onCamera: () =
     if (!visible || tab !== 'keeps') return;
     void loadKeeps();
   }, [visible, tab, loadKeeps]);
+
+  // No sound from a hidden page: when you leave (another tab, or a screen opens on top), the song card is swapped
+  // for a fresh copy of itself. The old one's player is let go, so its preview stops. The card stays in its place.
+  useEffect(() => {
+    if (!visible) setSongTake((take) => take + 1);
+  }, [visible]);
 
   // Pull down: everything again, your name and bio too.
   const pullToRefresh = async () => {
@@ -209,11 +215,16 @@ export function MePage({ visible, onCamera }: { visible: boolean; onCamera: () =
             onLongPress={openPhoto}
             label="See your profile picture"
           />
+          {/* The word under each number fits it: "1 Post", "21 Posts" (and "Posts" while it loads). */}
           <View style={styles.stats}>
-            <MeStat value={stats?.posts ?? null} word="Posts" spoken={countWords(stats?.posts ?? null, 'post', 'posts')} />
+            <MeStat
+              value={stats?.posts ?? null}
+              word={stats?.posts === 1 ? 'Post' : 'Posts'}
+              spoken={countWords(stats?.posts ?? null, 'post', 'posts')}
+            />
             <MeStat
               value={stats?.friends ?? null}
-              word="Friends"
+              word={stats?.friends === 1 ? 'Friend' : 'Friends'}
               spoken={countWords(stats?.friends ?? null, 'friend', 'friends')}
               hint="Opens your friends"
               onPress={() => router.push('/friends')}
@@ -221,7 +232,7 @@ export function MePage({ visible, onCamera }: { visible: boolean; onCamera: () =
             {showViews ? (
               <MeStat
                 value={views.visits}
-                word="Views"
+                word={views.visits === 1 ? 'View' : 'Views'}
                 spoken={`${countWords(views.visits, 'profile view', 'profile views')} in the last 30 days`}
                 hint="Opens your profile views"
                 onPress={() => router.push('/profile-views')}
@@ -270,28 +281,22 @@ export function MePage({ visible, onCamera }: { visible: boolean; onCamera: () =
           <SocialsCard onAdd={() => router.push('/edit-profile')} onHide={closeTip} />
         ) : null}
 
-        {/* 🎵 Your profile song. Its preview only plays while you're on this page: the card is taken away while
-            the page is hidden (that stops the sound), and its place keeps the same size. */}
+        {/* 🎵 Your profile song. Its preview only plays while you're on this page (see `songTake` above). */}
         {song ? (
-          visible ? (
-            <View onLayout={(event) => setSongHeight(event.nativeEvent.layout.height)}>
-              <SongCard
-                song={song}
-                right={
-                  <PillButton
-                    title="Change"
-                    tone="soft"
-                    small
-                    onPress={() => router.push('/song')}
-                    accessibilityLabel="Change your profile song"
-                    style={styles.change}
-                  />
-                }
+          <SongCard
+            key={songTake}
+            song={song}
+            right={
+              <PillButton
+                title="Change"
+                tone="soft"
+                small
+                onPress={() => router.push('/song')}
+                accessibilityLabel="Change your profile song"
+                style={styles.change}
               />
-            </View>
-          ) : (
-            <View style={{ height: songHeight }} />
-          )
+            }
+          />
         ) : (
           <PillButton title="Add a profile song 🎵" tone="soft" onPress={() => router.push('/song')} />
         )}
