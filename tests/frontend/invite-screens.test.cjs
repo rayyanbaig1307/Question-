@@ -414,7 +414,7 @@ function friendsScreen(links) {
   const calls = { routes: [] };
   const screen = loadScreen('src/app/(app)/friends.tsx', {
     'expo-router': { router: routerMock(calls), useFocusEffect: callback => React.useEffect(callback, [callback]) },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/lib/friends': {
       fetchMyFriendLinks: async () => links,

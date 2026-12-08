@@ -112,7 +112,7 @@ function profileScreen({ besties = [], available = true, relation = 'friends', p
   const screen = loadProfileScreen({
     'expo-router': { router: { push: (to) => calls.pushed.push(to) }, useFocusEffect: (callback) => React.useEffect(callback, [callback]), useLocalSearchParams: () => ({ id: 'bob' }) },
     '@/components/FriendActions': { FriendActions: host('FriendActions') },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/HitUpButton': { HitUpButton: host('HitUpButton') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: (sheet) => calls.sheets.push(sheet), showToast: (text) => calls.toasts.push(text) }) },
     '@/components/PlusBadge': { PlusBadge: host('PlusBadge') },
@@ -205,7 +205,7 @@ test('a friend\'s profile: the row of small buttons gets the bestie state, and i
     const row = tree.root.findByType('FriendActions');
     assert.equal(row.props.bestie, false);
     assert.equal(row.props.person.id, 'bob');
-    assert.equal(tree.root.findAllByType('FriendButton').length, 0, 'no big buttons for a friend');
+    assert.equal(tree.root.findAllByType('FollowButton').length, 0, 'no big buttons for a friend');
     assert.equal(tree.root.findAllByType('HitUpButton').length, 0);
     await act(() => row.props.onBestie());
     assert.deepEqual(setup.calls.pinned, [[ME, 'bob']]);
@@ -238,7 +238,7 @@ test('someone who isn\'t your friend keeps Add friend and Hit up, and gets no ro
     try {
       await flush();
       assert.equal(tree.root.findAllByType('FriendActions').length, 0, relation);
-      assert.equal(tree.root.findAllByType('FriendButton').length, 1, relation);
+      assert.equal(tree.root.findAllByType('FollowButton').length, 1, relation);
       assert.equal(tree.root.findAllByType('HitUpButton').length, 1, relation);
     } finally { await unmount(tree); }
   }

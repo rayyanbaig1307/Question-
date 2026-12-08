@@ -163,7 +163,7 @@ function chatPage(birthdays, { focused = true } = {}) {
   const noop = () => {};
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
     'expo-router': { router: { push() {} }, useIsFocused: () => focused },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
     // You have written to all three (the Chat tab lists only friends you have sent something to).
     '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['bob', 'cara', 'dan']), subscribeToMyMessages: () => noop, clearChat: async () => {} },
@@ -276,7 +276,7 @@ const link = (id, requester, addressee, status) => ({ id, requester_id: requeste
 function friendsScreen(birthdays) {
   return loadScreen('src/app/(app)/friends.tsx', {
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/lib/friends': {
       fetchMyFriendLinks: async () => [
@@ -302,7 +302,7 @@ test('My friends: a 🎂 only on accepted friends with a birthday today – neve
   await act(async () => {});
   try {
     const rows = tree.root.findAllByType('PersonRow').map((row) => [row.props.person.id, row.props.birthday]);
-    assert.deepEqual(rows, [['eve', false], ['cara', false], ['bob', true], ['fay', false]]);
+    assert.deepEqual(rows.map(([id, cake]) => [id, cake === true]), [['eve', false], ['cara', false], ['bob', true], ['fay', false]]);
     // Asked while the screen is open (set by its focus effect).
     assert.deepEqual(birthdays.calls.hook.at(-1), [ALICE, true]);
   } finally { await unmount(tree); }

@@ -34,7 +34,7 @@ function chatPage(streaks, { focused = true, recent = [] } = {}) {
   const toasts = [];
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
     'expo-router': { router: { push() {} }, useIsFocused: () => focused },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: message => toasts.push(message) }) },
     // You have written to all three (the Chat tab lists only friends you have sent something to).
     '@/lib/chat': { fetchRecentMessages: async () => recent, fetchChatPartners: async () => new Set(['bob', 'cara', 'dan']), subscribeToMyMessages: () => noop, clearChat: async () => {}, isChatPhoto: () => false, canReplay: () => false },

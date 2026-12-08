@@ -46,7 +46,7 @@ const FROM_THE_START = new Date(0).toISOString();
 
 // Home: the logo with the 📋 Plans, 🙋 Down now and 🔔 Inbox buttons, the Friends | Besties pills, then one
 // list – the getting-started cards, the story circles, the "Today's drop is live" card and the posts.
-// Friends = your friends' posts (and yours) first, then everyone else's public posts.
+// Friends = the posts of your friends, the people you follow (and yours) first, then everyone else's public posts.
 // Besties = only posts by the friends you pinned as besties.
 // `toTop`: a number that goes up each time the Home tab is tapped while Home is already showing – the feed then
 // scrolls back to the top.
@@ -490,7 +490,7 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
       <Button title="Invite friends" icon="paper-plane" variant="secondary" onPress={invite} />
     </EmptyState>
   ) : (
-    <EmptyState emoji="🔭" title="No posts yet" message="Posts from your friends and everyone on Peekaboo land here.">
+    <EmptyState emoji="🔭" title="No posts yet" message="Posts from your friends, people you follow and everyone on Peekaboo land here.">
       <Button title="Take a photo" icon="camera" onPress={onCamera} />
     </EmptyState>
   );
@@ -553,7 +553,8 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
         }
         renderItem={({ item, index }) => (
           <>
-            {/* A little divider where your friends' posts end and everyone else's begin. */}
+            {/* A little divider where the posts of your friends and the people you follow end, and everyone else's
+                begin. */}
             {item.fromEveryone && (index === 0 || !showing[index - 1]?.fromEveryone) ? (
               <Text style={styles.divider}>✨ More from everyone on Peekaboo</Text>
             ) : null}
@@ -567,9 +568,9 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
               lock={media(item).lock}
               onLike={(liked) => like(item, liked)}
               onMenu={() => openMenu(item)}
-              // Only friends rate dares (🔥 😬 💀) – not your own.
-              canVote={item.user_id !== userId && !item.fromEveryone}
-              canDareBack={item.user_id !== userId && !item.fromEveryone}
+              // Only friends rate dares (🔥 😬 💀) – not your own, and not someone you only follow.
+              canVote={item.user_id !== userId && !item.fromEveryone && !item.followOnly}
+              canDareBack={item.user_id !== userId && !item.fromEveryone && !item.followOnly}
               // (No "💗 Bestie" label under the Besties pill: every post there is a bestie's.)
               bestie={!onBesties && ordered.top.has(item.id)}
             />

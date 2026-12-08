@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { AUDIENCE_PEOPLE_MAX, choiceLabel, type AudienceChoice } from '@/lib/audience';
+import { AUDIENCE_PEOPLE_MAX, EVERYONE_PRIVATE, choiceLabel, type AudienceChoice } from '@/lib/audience';
 import { fetchCloseFriendIds } from '@/lib/closeFriends';
 import { filterPeople } from '@/lib/friends';
 import type { Profile } from '@/lib/types';
@@ -14,8 +14,8 @@ import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
 // 👀 "Who sees this?" – the row on "Send to…" (and when a story becomes a post) and the sheet it opens.
 //
-// Three answers: All friends, Close friends (your list in Settings), or Specific people (tick friends, for this one
-// post). The row always says what is chosen, and turns pink when the post is limited, so it's never a surprise.
+// Three answers: Friends and followers (a public account: Everyone), Close friends (your list in Settings), or
+// Specific people (tick friends, for this one post). The row always says what is chosen, and turns pink when the post is limited, so it's never a surprise.
 //
 // `friends`: your friends (null while they load). `peopleAvailable`: this server can do "Specific people" (when it
 // can't yet, that answer isn't shown). `publicAccount`: your account is public, so the first answer is "Everyone".
@@ -89,8 +89,12 @@ export function AudiencePicker({ me, value, onChange, friends, peopleAvailable, 
     <View style={styles.choices} accessibilityRole="radiogroup">
       <Choice
         emoji={publicAccount ? '🌍' : '👥'}
-        title={publicAccount ? 'Everyone' : 'All friends'}
-        subtitle={publicAccount ? 'Your account is public, so anyone can see it' : 'Everyone you are friends with'}
+        title={publicAccount ? 'Everyone' : EVERYONE_PRIVATE}
+        subtitle={
+          publicAccount
+            ? 'Your account is public: anyone can see your posts. Stories go to your friends and followers.'
+            : 'Your friends and the people who follow you'
+        }
         selected={kind === 'everyone'}
         onPress={() => setKind('everyone')}
       />

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, loadScreen, renderScreen, act, textOf, button, option, unmount, host, audienceMock } = require('./harness.cjs');
 
-// 👀 Choose who sees a post (the owner, 6 Dec 2026): "Who sees this?" on Send to… – All friends, Close friends or
+// 👀 Choose who sees a post (the owner, 6 Dec 2026): "Who sees this?" on Send to… – Friends and followers, Close friends or
 // Specific people – remembers your last choice, and a post that isn't for all friends says so on the post.
 // The server's side (who can really load it) is tested in tests/database/post-audience-people.test.mjs.
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -40,7 +40,7 @@ const friendBox = (tree, name) => tree.root.findAllByType('Pressable').find((nod
 
 test('the row always says who will see it, for screen readers too', async () => {
   for (const [value, label, extra] of [
-    [{ kind: 'everyone' }, 'All friends', {}],
+    [{ kind: 'everyone' }, 'Friends and followers', {}],
     [{ kind: 'everyone' }, 'Everyone', { publicAccount: true }],
     [{ kind: 'close_friends' }, '⭐ Close friends', {}],
     [{ kind: 'people', people: ['sam'] }, '🔒 Sam', {}],
@@ -59,11 +59,13 @@ test('the row always says who will see it, for screen readers too', async () => 
 test('the sheet has the three answers; picking one and Done hands it over', async () => {
   const { tree, changes } = await renderPicker({});
   try {
-    assert.equal(choice(tree, 'All friends'), undefined, 'the sheet is closed until the row is tapped');
+    assert.equal(choice(tree, 'Friends and followers'), undefined, 'the sheet is closed until the row is tapped');
     await act(async () => { row(tree).props.onPress(); });
     await flush();
-    for (const title of ['All friends', 'Close friends', 'Specific people']) assert.ok(choice(tree, title), title);
-    assert.equal(choice(tree, 'All friends').props.accessibilityState.selected, true);
+    for (const title of ['Friends and followers', 'Close friends', 'Specific people']) assert.ok(choice(tree, title), title);
+    assert.equal(choice(tree, 'Friends and followers').props.accessibilityState.selected, true);
+    // Since followers (8 Dec 2026): a private account's "everyone" is its friends and the people it lets follow it.
+    assert.match(choice(tree, 'Friends and followers').props.accessibilityLabel, /Your friends and the people who follow you/);
     // Close friends says how many are on your list.
     assert.match(choice(tree, 'Close friends').props.accessibilityLabel, /2 people on your list/);
     await act(async () => { choice(tree, 'Close friends').props.onPress(); });
@@ -71,7 +73,7 @@ test('the sheet has the three answers; picking one and Done hands it over', asyn
     assert.deepEqual(changes, [], 'nothing changes until Done');
     await act(async () => { button(tree, 'Done').props.onPress(); });
     assert.deepEqual(changes, [{ kind: 'close_friends' }]);
-    assert.equal(choice(tree, 'All friends'), undefined, 'the sheet closed');
+    assert.equal(choice(tree, 'Friends and followers'), undefined, 'the sheet closed');
   } finally { await unmount(tree); }
 });
 
@@ -111,7 +113,7 @@ test('a server that can\'t share with specific people yet: that answer isn\'t th
   const { tree } = await renderPicker({ peopleAvailable: false });
   try {
     await act(async () => { row(tree).props.onPress(); });
-    assert.ok(choice(tree, 'All friends'));
+    assert.ok(choice(tree, 'Friends and followers'));
     assert.ok(choice(tree, 'Close friends'));
     assert.equal(choice(tree, 'Specific people'), undefined);
   } finally { await unmount(tree); }
@@ -121,8 +123,8 @@ test('a public account is told the truth: the first answer is Everyone', async (
   const { tree } = await renderPicker({ publicAccount: true });
   try {
     await act(async () => { row(tree).props.onPress(); });
-    assert.match(choice(tree, 'Everyone').props.accessibilityLabel, /Your account is public, so anyone can see it/);
-    assert.equal(choice(tree, 'All friends'), undefined);
+    assert.match(choice(tree, 'Everyone').props.accessibilityLabel, /Your account is public: anyone can see your posts\. Stories go to your friends and followers\./);
+    assert.equal(choice(tree, 'Friends and followers'), undefined);
   } finally { await unmount(tree); }
 });
 
@@ -160,7 +162,7 @@ test('Send to…: the picker starts on what you picked last time', async () => {
     [{ kind: 'everyone' }, { kind: 'everyone' }],
     [{ kind: 'close_friends' }, { kind: 'close_friends' }],
     [{ kind: 'people', people: ['sam', 'kim'] }, { kind: 'people', people: ['sam', 'kim'] }],
-    // Someone ticked last time who isn't a friend any more comes off; nobody left → All friends.
+    // Someone ticked last time who isn't a friend any more comes off; nobody left → Friends and followers.
     [{ kind: 'people', people: ['sam', 'gone'] }, { kind: 'people', people: ['sam'] }],
     [{ kind: 'people', people: ['gone'] }, { kind: 'everyone' }],
   ]) {
@@ -175,7 +177,7 @@ test('Send to…: the picker starts on what you picked last time', async () => {
   }
 });
 
-test('Send to…: before the database has it, a remembered "Specific people" is All friends and that answer isn\'t offered', async () => {
+test('Send to…: before the database has it, a remembered "Specific people" is Friends and followers and that answer isn\'t offered', async () => {
   const { screen } = loadShare({ last: { kind: 'people', people: ['sam'] }, available: false });
   const tree = await renderScreen(screen);
   try {
@@ -206,7 +208,7 @@ test('Send to…: a story + post for specific people goes out with its list and 
   } finally { await unmount(tree); }
 });
 
-test('Send to…: All friends and Close friends go out the old way, with no list', async () => {
+test('Send to…: Friends and followers and Close friends go out the old way, with no list', async () => {
   for (const [picked, audience] of [[{ kind: 'everyone' }, 'everyone'], [{ kind: 'close_friends' }, 'close_friends']]) {
     const { screen, remembered } = loadShare({ last: { kind: 'people', people: ['sam'] } });
     const tree = await renderScreen(screen);

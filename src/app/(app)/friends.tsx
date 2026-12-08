@@ -4,7 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
-import { FriendButton } from '@/components/FriendButton';
+import { FollowButton } from '@/components/FollowButton';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
@@ -12,7 +12,8 @@ import { useMe } from '@/lib/auth';
 import { useFriendsBirthdays } from '@/lib/birthdays';
 import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
 import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
-import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
+import { fetchFollowState, relationIn, type FollowState } from '@/lib/follows';
+import { friendsChanged, otherPerson, searchUsers, type FriendLink } from '@/lib/friends';
 import { withoutHidden } from '@/lib/hiddenSuggestions';
 import { inviteFriends } from '@/lib/invite';
 import { useFriendsOnline, watchFriendsOnline } from '@/lib/online';
@@ -29,10 +30,12 @@ const MAY_KNOW_SPARE = 20;
 // Each visit gets its own channel name – two listeners on the same name break the realtime library (docs/HANDOFF.md).
 let friendsListener = 0;
 
-// Find people by username, answer friend requests, and see your friends.
+// Find people by username, answer follow requests, and see your friends (people you follow who follow you back).
 export default function Friends() {
   const { userId, profile } = useMe();
-  const [links, setLinks] = useState<FriendLink[] | null>(null);
+  // Your follows, friends and requests both ways (lib/follows.ts). null until the server has answered once.
+  const [follow, setFollow] = useState<FollowState | null>(null);
+  const links = follow?.links ?? null;
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ query: string; people: Profile[] } | null>(null);
   // ➕ Quick Add: friends of your friends, then people your age you haven't added yet (nothing at all until the
@@ -53,15 +56,15 @@ export default function Friends() {
   const shown = useRef(0);
   const loadLinks = useCallback(() => {
     const ticket = ++asked.current;
-    fetchMyFriendLinks(userId)
-      .then((list) => {
+    fetchFollowState(userId)
+      .then((state) => {
         if (ticket < shown.current) return;
         shown.current = ticket;
-        setLinks(list);
+        setFollow(state);
       })
       .catch((error) => {
         console.warn('Could not load friends', error);
-        setLinks((current) => current ?? []);
+        setFollow((current) => current ?? { follows: false, links: [], rows: [], requests: [], waiting: [] });
       });
   }, [userId]);
 
@@ -85,12 +88,19 @@ export default function Friends() {
       const stopDown = listenForDownNow(userId);
       // Who's online: asked now and every minute while this screen is open.
       const stopOnline = watchFriendsOnline(userId);
+      const reload = () => {
+        friendsChanged();
+        loadLinks();
+      };
+      // Follows have a channel of their own, so a server without them yet can't stop the friend updates.
+      const number = ++friendsListener;
       const channel = supabase
-        .channel(`friends-screen-${userId}-${++friendsListener}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => {
-          friendsChanged();
-          loadLinks();
-        })
+        .channel(`friends-screen-${userId}-${number}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, reload)
+        .subscribe();
+      const followsChannel = supabase
+        .channel(`friends-screen-follows-${userId}-${number}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'follows' }, reload)
         .subscribe();
       return () => {
         wanted = false;
@@ -98,6 +108,7 @@ export default function Friends() {
         stopDown();
         stopOnline();
         supabase.removeChannel(channel);
+        supabase.removeChannel(followsChannel);
       };
     }, [loadLinks, userId]),
   );
@@ -124,19 +135,16 @@ export default function Friends() {
   }, [trimmed, userId]);
 
   const all = links ?? [];
-  const received = all.filter((link) => link.status === 'pending' && link.addressee_id === userId);
-  const sent = all.filter((link) => link.status === 'pending' && link.requester_id === userId);
+  // People asking to follow you, and the people you asked who haven't answered yet.
+  const received = follow?.requests ?? [];
+  const sent = follow?.waiting ?? [];
   const friends = all.filter((link) => link.status === 'accepted');
   // Friends who are down now go first (each keeps its place otherwise).
   const isDown = (link: FriendLink) => down.friends.has(otherPerson(link, userId)?.id ?? '');
   const downFriends = friends.filter(isDown);
   const otherFriends = friends.filter((link) => !isDown(link));
 
-  const relationWith = (personId: string) =>
-    relationFrom(
-      all.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null,
-      userId,
-    );
+  const relationWith = (personId: string) => relationIn(follow, userId, personId);
 
   // `withStatus`: show "🟢 Down now · 45m left" under a friend who is down (only in My friends). Friends who have
   // Peekaboo open get the green dot on their picture (only accepted friends – the server never says it for others).
@@ -151,21 +159,31 @@ export default function Friends() {
         status={until ? downLabel(until) : undefined}
         online={link.status === 'accepted' && online.get(person.id)?.online === true}
         birthday={link.status === 'accepted' && birthdays.has(person.id)}
-        right={<FriendButton person={person} relation={relationFrom(link, userId)} onChanged={loadLinks} small />}
+        right={<FollowButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />}
       />
     );
   };
 
-  // Someone you're already linked with (you just added them, or they asked you) is in one of the lists below, not
-  // also under Quick Add.
-  const mayKnow = suggestions.filter(
-    (suggestion) => !all.some((link) => link.requester_id === suggestion.person.id || link.addressee_id === suggestion.person.id),
+  // Someone who asked to follow you, or whom you asked. No green dot: only friends get one.
+  const renderPerson = (person: Profile) => (
+    <PersonRow
+      key={person.id}
+      person={person}
+      online={false}
+      right={<FollowButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />}
+    />
   );
+
+  // Someone you're already linked with (you follow them or asked to, or they asked you) is in one of the lists
+  // below, not also under Quick Add.
+  const mayKnow = suggestions.filter((suggestion) => relationWith(suggestion.person.id).kind === 'none');
   const searchResults = results && results.query === trimmed ? results.people : null;
   // ⭐ Who has Peekaboo+ among everyone on this screen (friends, requests, search results, Quick Add):
   // one question for all of them (lib/plus.ts).
   usePlusFor([
     ...all.map((link) => otherPerson(link, userId)?.id),
+    ...received.map((request) => request.person.id),
+    ...sent.map((request) => request.person.id),
     ...(searchResults ?? []).map((person) => person.id),
     ...suggestions.map((suggestion) => suggestion.person.id),
   ]);
@@ -203,7 +221,7 @@ export default function Friends() {
                   key={person.id}
                   person={person}
                   right={
-                    <FriendButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />
+                    <FollowButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />
                   }
                 />
               ))}
@@ -211,11 +229,11 @@ export default function Friends() {
           )
         ) : links === null ? (
           <ActivityIndicator color={colors.accent} style={styles.loading} />
-        ) : all.length === 0 && mayKnow.length === 0 ? (
+        ) : all.length === 0 && received.length === 0 && sent.length === 0 && mayKnow.length === 0 ? (
           <EmptyState
             emoji="🫥"
             title="No friends yet?! Let's fix that."
-            message="Search for a username above, or invite your friends to join you.">
+            message="Search for a username above and follow people. When they follow you back, you're friends!">
             <Button title="Invite friends" icon="paper-plane" onPress={invite} />
           </EmptyState>
         ) : (
@@ -225,7 +243,7 @@ export default function Friends() {
             {/* Invite friends: opens the share sheet straight away (your username + the App Store link). */}
             <Button title="Invite friends" icon="paper-plane" onPress={invite} />
             {received.length > 0 ? (
-              <Section title={`Friend requests (${received.length})`}>{received.map((link) => renderLink(link))}</Section>
+              <Section title={`Follow requests (${received.length})`}>{received.map((request) => renderPerson(request.person))}</Section>
             ) : null}
             {mayKnow.length > 0 ? (
               <Section title="Quick Add">
@@ -235,7 +253,7 @@ export default function Friends() {
                     person={suggestion.person}
                     note={suggestionWhy(suggestion)}
                     right={
-                      <FriendButton
+                      <FollowButton
                         person={suggestion.person}
                         relation={relationWith(suggestion.person.id)}
                         onChanged={loadLinks}
@@ -252,7 +270,7 @@ export default function Friends() {
                 {otherFriends.map((link) => renderLink(link))}
               </Section>
             ) : null}
-            {sent.length > 0 ? <Section title="Waiting for them">{sent.map((link) => renderLink(link))}</Section> : null}
+            {sent.length > 0 ? <Section title="Waiting for them">{sent.map((request) => renderPerson(request.person))}</Section> : null}
           </>
         )}
       </ScrollView>

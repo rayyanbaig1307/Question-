@@ -92,9 +92,9 @@ export function friendCount(links: Pick<FriendLink, 'status'>[]): number {
   return links.filter((link) => link.status === 'accepted').length;
 }
 
-// "2 of 3 added" – and once you're there, "3 added 🎉".
+// "2 of 3 followed" – and once you're there, "3 followed 🎉".
 export function progressWords(added: number): string {
-  return added >= ADD_FRIENDS_GOAL ? `${added} added 🎉` : `${added} of ${ADD_FRIENDS_GOAL} added`;
+  return added >= ADD_FRIENDS_GOAL ? `${added} followed 🎉` : `${added} of ${ADD_FRIENDS_GOAL} followed`;
 }
 
 // True when the account was made in the last 7 days (an unknown date counts as not new: nobody is held up).

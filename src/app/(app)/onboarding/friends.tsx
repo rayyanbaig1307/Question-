@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FriendButton } from '@/components/FriendButton';
-import { FriendPill } from '@/components/home/friends/FriendPill';
+import { FollowButton } from '@/components/FollowButton';
+import { FollowPill } from '@/components/home/friends/FollowPill';
 import { PersonLine } from '@/components/home/friends/PersonLine';
 import { BubbleWall, type WallPerson } from '@/components/onboarding/BubbleWall';
 import { useFriendChanges } from '@/components/onboarding/useFriendChanges';
@@ -14,7 +14,8 @@ import { SearchPill } from '@/components/ui/SearchPill';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { useMe } from '@/lib/auth';
 import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
-import { fetchMyFriendLinks, friendsChanged, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
+import { fetchFollowState, relationIn, type FollowState } from '@/lib/follows';
+import { friendsChanged, searchUsers } from '@/lib/friends';
 import { hiddenSuggestionIds } from '@/lib/hiddenSuggestions';
 import { usePlusFor } from '@/lib/plus';
 import type { Profile } from '@/lib/types';
@@ -25,16 +26,17 @@ const SHORT_PHONE = 700;
 
 // Find your friends 👯 – the first step for a new account, right after the birthday question (the home
 // screen opens it once; it can always be skipped).
-// On it: a wall of bubbles, the people who already added you, Quick Add (people your age to add with one tap –
+// On it: a wall of bubbles, the people asking to follow you, Quick Add (people your age to follow with one tap –
 // the server picks them: lib/friendSuggestions.ts), and a search box for a friend's username. Peekaboo never
-// reads your contacts.
+// reads your contacts. Following each other makes you friends (lib/follows.ts).
 // "Skip" and "Next" both go on to your invite card (/invite-friends).
 export default function FindYourFriends() {
   const { userId } = useMe();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const focused = useIsFocused();
-  const [links, setLinks] = useState<FriendLink[] | null>(null);
+  // Your follows, friends and requests both ways (lib/follows.ts). null until the server has answered once.
+  const [follow, setFollow] = useState<FollowState | null>(null);
   // Quick Add: null while loading, [] when there are none (or this server has no suggestions yet).
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [query, setQuery] = useState('');
@@ -43,24 +45,19 @@ export default function FindYourFriends() {
   // Each load gets a number, so an answer that comes in after a newer one is already on screen is left out.
   const asked = useRef(0);
   const shown = useRef(0);
-  // The number of the list on screen. The Add / Accept buttons use it to know when the list is newer than the
-  // server's answer to a tap (components/home/friends/FriendPill.tsx).
-  const [linksNumber, setLinksNumber] = useState(0);
-  // Loads your friends again and gives back the number that list will have.
+  // Loads your follows again.
   const loadLinks = useCallback(() => {
     const ticket = ++asked.current;
-    fetchMyFriendLinks(userId)
-      .then((list) => {
+    fetchFollowState(userId)
+      .then((state) => {
         if (ticket < shown.current) return;
         shown.current = ticket;
-        setLinks(list);
-        setLinksNumber(ticket);
+        setFollow(state);
       })
       .catch((error) => {
         console.warn('Could not load friends', error);
-        setLinks((current) => current ?? []);
+        setFollow((current) => current ?? { follows: false, links: [], rows: [], requests: [], waiting: [] });
       });
-    return ticket;
   }, [userId]);
 
   // Your friends load when the screen shows (and again when you come back to it).
@@ -68,8 +65,9 @@ export default function FindYourFriends() {
     if (focused) loadLinks();
   }, [focused, loadLinks]);
 
-  // Live: someone adds you, accepts your request, says no or unfriends you while the screen is open. Your friends
-  // load again, so every button shows the truth (never "Requested" for someone who is already your friend).
+  // Live: someone follows you or asks to, accepts your request, says no or unfollows you while the screen is open.
+  // Your follows load again, so every button shows the truth (never "Requested" for someone who is already your
+  // friend).
   // A load that started before the change may not have it, so it is not reused.
   const changed = useCallback(() => {
     friendsChanged();
@@ -78,7 +76,7 @@ export default function FindYourFriends() {
   useFriendChanges(userId, focused, changed);
 
   // Quick Add is loaded when the screen opens (and again when you come back to it). The list is kept while you
-  // tap Add, so a person you just added stays where they were and shows "Requested".
+  // tap Follow, so a person you just followed stays where they were and shows "Following" or "Requested".
   // Someone you hid with ✕ on the Friends tab stays hidden here too (lib/hiddenSuggestions.ts, this phone only).
   useEffect(() => {
     if (!focused) return;
@@ -117,37 +115,36 @@ export default function FindYourFriends() {
     };
   }, [trimmed, userId]);
 
-  const all = links ?? [];
-  const received = all.filter((link) => link.status === 'pending' && link.addressee_id === userId && link.requester);
-  const relationWith = (personId: string) =>
-    relationFrom(all.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, userId);
-  // Someone who added you is shown once, with "Added you" – not a second time under Quick Add.
-  const askedMe = new Set(received.map((link) => link.requester_id));
+  // People asking to follow you.
+  const received = follow?.requests ?? [];
+  const relationWith = (personId: string) => relationIn(follow, userId, personId);
+  // Someone who asked you is shown once, with "Wants to follow you" – not a second time under Quick Add.
+  const askedMe = new Set(received.map((request) => request.person.id));
   const mayKnow = (suggestions ?? []).filter((suggestion) => !askedMe.has(suggestion.person.id));
 
   const searchResults = results && results.query === trimmed ? results.people : null;
   // ⭐ Who has Peekaboo+ among everyone on this screen: one question for all of them (lib/plus.ts).
   usePlusFor([
-    ...received.map((link) => link.requester_id),
+    ...askedMe,
     ...(searchResults ?? []).map((person) => person.id),
     ...mayKnow.map((suggestion) => suggestion.person.id),
   ]);
 
-  // The bubbles show the same real people as the list under them (the ones who added you first).
+  // The bubbles show the same real people as the list under them (the ones who asked you first).
   const wallPeople: WallPerson[] = [
-    ...received.map((link) => link.requester).filter((person): person is Profile => person !== null),
+    ...received.map((request) => request.person),
     ...mayKnow.map((suggestion) => suggestion.person),
   ];
 
   // Skip and Next both go on to your invite card. It takes this screen's place, so "back" from there is Home.
   const next = () => router.replace({ pathname: '/invite-friends', params: { first: '1' } });
-  const loading = links === null || suggestions === null;
+  const loading = follow === null || suggestions === null;
   const searching = trimmed !== '';
 
   return (
     <View style={styles.fill}>
       <View style={[styles.top, { paddingTop: insets.top + space.sm }]}>
-        <PillButton title="Skip" tone="soft" small onPress={next} accessibilityHint="Goes on without adding anyone" />
+        <PillButton title="Skip" tone="soft" small onPress={next} accessibilityHint="Goes on without following anyone" />
       </View>
 
       <ScrollView
@@ -163,7 +160,7 @@ export default function FindYourFriends() {
               Find your friends on Peekaboo
             </Text>
             <Text style={styles.subtitle} maxFontSizeMultiplier={1.5}>
-              Add the people you know. Your peeks, dares and stories are for them.
+              Follow the people you know. When they follow you back, you&apos;re friends!
             </Text>
           </View>
         )}
@@ -185,7 +182,7 @@ export default function FindYourFriends() {
                 <PersonRow
                   key={person.id}
                   person={person}
-                  right={<FriendButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />}
+                  right={<FollowButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />}
                 />
               ))}
             </View>
@@ -199,38 +196,24 @@ export default function FindYourFriends() {
         ) : (
           <View style={styles.section}>
             <SectionLabel title="Quick Add" />
-            {/* First the people who added you, then the people the server picked (friends of your friends, then
-                everyone your age). The same rows as the Friends tab: the name gets shorter first, so it still
+            {/* First the people asking to follow you, then the people the server picked (friends of your friends,
+                then everyone your age). The same rows as the Friends tab: the name gets shorter first, so it still
                 shows on a small phone. */}
-            {received.map((link) =>
-              link.requester ? (
-                <PersonLine
-                  key={link.id}
-                  person={link.requester}
-                  note="Added you"
-                  right={
-                    <FriendPill
-                      person={link.requester}
-                      relation={relationFrom(link, userId)}
-                      onChanged={loadLinks}
-                      listNumber={linksNumber}
-                    />
-                  }
-                />
-              ) : null,
-            )}
+            {received.map(({ person }) => (
+              <PersonLine
+                key={person.id}
+                person={person}
+                note="Wants to follow you"
+                right={<FollowPill person={person} relation={relationWith(person.id)} onChanged={loadLinks} />}
+              />
+            ))}
             {mayKnow.map((suggestion) => (
               <PersonLine
                 key={suggestion.person.id}
                 person={suggestion.person}
                 note={suggestionWhy(suggestion)}
                 right={
-                  <FriendPill
-                    person={suggestion.person}
-                    relation={relationWith(suggestion.person.id)}
-                    onChanged={loadLinks}
-                    listNumber={linksNumber}
-                  />
+                  <FollowPill person={suggestion.person} relation={relationWith(suggestion.person.id)} onChanged={loadLinks} />
                 }
               />
             ))}

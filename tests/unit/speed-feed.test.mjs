@@ -80,9 +80,9 @@ it('first page: a light friend-id request, then your friends\' posts and everyon
   ]);
   expect(result.posts[0]).not.toHaveProperty('my_like');
   expect(result.next).toBe(null);
-  // No separate likes request, and the friend list was asked for once.
+  // No separate likes request, and the friend list (and who you follow) was asked for once.
   expect(server.requests.filter((r) => r.table === 'likes')).toHaveLength(0);
-  expect(server.requests.map((r) => r.table)).toEqual(['friendships', 'posts', 'posts']);
+  expect(server.requests.map((r) => r.table)).toEqual(['friendships', 'follows', 'posts', 'posts']);
 });
 
 it('a full page of friends\' posts: "load more" reuses the friend ids, and everyone\'s posts are only asked for when needed', async () => {
@@ -94,11 +94,11 @@ it('a full page of friends\' posts: "load more" reuses the friend ids, and every
   // Last time your friends had a full page: the next first page doesn't ask for everyone's at the same time.
   server.requests.length = 0;
   await feed.fetchDiscover('me');
-  expect(server.requests.map((r) => r.table)).toEqual(['friendships', 'posts']);
+  expect(server.requests.map((r) => r.table)).toEqual(['friendships', 'follows', 'posts']);
   // Load more: no friend-id request.
   server.requests.length = 0;
   await feed.fetchDiscover('me', first.next);
-  expect(server.requests.filter((r) => r.table === 'friendships')).toHaveLength(0);
+  expect(server.requests.filter((r) => r.table === 'friendships' || r.table === 'follows')).toHaveLength(0);
   expect(server.requests[0].calls).toContainEqual(['lt', 'created_at', first.posts[14].created_at]);
 });
 
@@ -152,4 +152,41 @@ it('the Guess Who number only asks the Guess Who list (no profiles download)', a
   const guess = loadLibrary('guess', { supabase: server.supabase, mocks: { './media': {} } });
   expect(await guess.countUnguessed()).toBe(1);
   expect(server.requests.map((r) => r.table)).toEqual(['rpc:mystery_feed']);
+});
+
+it('people you follow are in your circle too: their posts come with your friends\', marked as follow-only', async () => {
+  const answer = (table, request) => {
+    if (table === 'follows') {
+      // Only people you follow (accepted) – never requests.
+      expect(request.calls).toContainEqual(['eq', 'follower_id', 'me']);
+      expect(request.calls).toContainEqual(['eq', 'status', 'accepted']);
+      return { data: [{ followee_id: 'gus' }, { followee_id: 'ray' }], error: null };
+    }
+    return friendsAndEveryone({ friendsPosts: [post('f1', 'ray'), post('f2', 'gus'), post('f3', 'me')], everyonePosts: [] })(table, request);
+  };
+  const server = fakeServer(answer);
+  const feed = loadLibrary('feed', { supabase: server.supabase });
+  const result = await feed.fetchDiscover('me');
+  const posts = server.requests.filter((r) => r.table === 'posts');
+  // Ray is a friend you also follow: he is asked for once.
+  expect(posts.find((r) => !isEveryone(r)).calls).toContainEqual(['in', 'user_id', ['me', 'ray', 'sam', 'gus']]);
+  // Everyone else's posts leave out the people you follow too.
+  expect(posts.find(isEveryone).calls).toContainEqual(['not', 'user_id', 'in', '(me,ray,sam,gus)']);
+  expect(result.posts.map((p) => [p.id, p.fromEveryone, p.followOnly === true])).toEqual([
+    ['f1', false, false],
+    ['f2', false, true],
+    ['f3', false, false],
+  ]);
+});
+
+it('a server without follows yet: the circle is you and your friends, as before', async () => {
+  const answer = (table, request) => {
+    if (table === 'follows') return { data: null, error: { code: 'PGRST205', message: 'not there yet' }, status: 404 };
+    return friendsAndEveryone({ friendsPosts: [post('f1', 'ray')], everyonePosts: [] })(table, request);
+  };
+  const server = fakeServer(answer);
+  const feed = loadLibrary('feed', { supabase: server.supabase });
+  const result = await feed.fetchDiscover('me');
+  expect(server.requests.find((r) => r.table === 'posts' && !isEveryone(r)).calls).toContainEqual(['in', 'user_id', ['me', 'ray', 'sam']]);
+  expect(result.posts.map((p) => [p.id, p.followOnly === true])).toEqual([['f1', false]]);
 });

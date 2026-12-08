@@ -170,7 +170,25 @@ export async function removeFriendLink(linkId: string): Promise<void> {
   if (error) throw error;
 }
 
-async function countIncomingRequests(me: string): Promise<number> {
+// An app update can arrive before the database change for followers (supabase/migrations/20270201000000_follows.sql):
+// then the follow functions and the follows table aren't there yet (HTTP 404, PGRST202 / PGRST205 / 42883 / 42P01),
+// or the owner switched them off (42501). lib/follows.ts then does the old friend thing instead.
+const NO_FOLLOWS_YET = new Set(['PGRST202', 'PGRST205', '42883', '42P01', '42501']);
+
+export function noFollowsHere(error: { code?: string } | null | undefined, status?: number): boolean {
+  if (!error) return false;
+  return status === 404 || NO_FOLLOWS_YET.has(error.code ?? '');
+}
+
+// The people asking to follow you. A server without follows yet: the friend requests waiting for you.
+export async function countIncomingRequests(me: string): Promise<number> {
+  const follows = await supabase
+    .from('follows')
+    .select('follower_id', { count: 'exact', head: true })
+    .eq('followee_id', me)
+    .eq('status', 'pending');
+  if (!follows.error) return follows.count ?? 0;
+  if (!noFollowsHere(follows.error, follows.status)) throw follows.error;
   const { count, error } = await supabase
     .from('friendships')
     .select('id', { count: 'exact', head: true })
@@ -185,7 +203,9 @@ async function countIncomingRequests(me: string): Promise<number> {
 // app on launch once, when the Camera and the Chat tab both listened as `friend-requests-<me>`).
 let listenerNumber = 0;
 
-// Live number of friend requests waiting for you (updates instantly when someone adds you).
+// Live number of follow requests waiting for you (updates instantly when someone asks to follow you).
+// Two channels: one for friendships and one for follows, so a server without the follows table yet can't stop the
+// friend updates.
 export function useIncomingRequestCount(me: string, active: boolean): number {
   const [count, setCount] = useState(0);
   const [channelName] = useState(() => `friend-requests-${me}-${++listenerNumber}`);
@@ -201,8 +221,13 @@ export function useIncomingRequestCount(me: string, active: boolean): number {
       .channel(channelName)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, refresh)
       .subscribe();
+    const followsChannel = supabase
+      .channel(`${channelName}-follows`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'follows' }, refresh)
+      .subscribe();
     return () => {
       supabase.removeChannel(channel);
+      supabase.removeChannel(followsChannel);
     };
   }, [me, active, channelName]);
 

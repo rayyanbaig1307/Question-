@@ -55,10 +55,10 @@ describe('the words and the counting', () => {
     expect(lib.addedCount(links, 'me')).toBe(3);
     expect(lib.friendCount(links)).toBe(2);
     expect(lib.ADD_FRIENDS_GOAL).toBe(3);
-    expect(lib.progressWords(0)).toBe('0 of 3 added');
-    expect(lib.progressWords(2)).toBe('2 of 3 added');
-    expect(lib.progressWords(3)).toBe('3 added 🎉');
-    expect(lib.progressWords(7)).toBe('7 added 🎉');
+    expect(lib.progressWords(0)).toBe('0 of 3 followed');
+    expect(lib.progressWords(2)).toBe('2 of 3 followed');
+    expect(lib.progressWords(3)).toBe('3 followed 🎉');
+    expect(lib.progressWords(7)).toBe('7 followed 🎉');
   });
   it('a new account is one made in the last 7 days; an unknown date is not new', () => {
     expect(lib.accountIsNew(new Date(NOW - 2 * DAY).toISOString(), NOW)).toBe(true);

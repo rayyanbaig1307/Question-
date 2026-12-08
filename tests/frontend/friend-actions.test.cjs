@@ -92,19 +92,20 @@ test('a button whose feature the server doesn\'t have is left out, and the rest 
   } finally { await unmount(neither.tree); }
 });
 
-test('Friends asks before unfriending, then says so and loads the profile again; a failure says why', async () => {
+test('Friends asks before unfollowing (which ends the friendship, said plainly), then says so and loads the profile again; a failure says why', async () => {
   const { tree, tiles, calls } = await row();
   try {
     await act(() => tiles()[3].props.onPress());
     const [sheet] = calls.sheets;
     assert.equal(sheet.title, '@bob');
     assert.equal(sheet.options.length, 1);
-    assert.equal(sheet.options[0].label, 'Unfriend');
+    assert.match(sheet.message, /stop being friends/);
+    assert.equal(sheet.options[0].label, 'Unfollow');
     assert.equal(sheet.options[0].destructive, true);
     assert.deepEqual(calls.removed, [], 'nothing happens until you choose');
     await act(() => sheet.options[0].onPress());
     assert.deepEqual(calls.removed, ['link-1']);
-    assert.equal(calls.toasts.at(-1), 'Unfriended @bob');
+    assert.equal(calls.toasts.at(-1), "Unfollowed @bob. You're not friends any more.");
     assert.equal(calls.changed, 1);
   } finally { await unmount(tree); }
 

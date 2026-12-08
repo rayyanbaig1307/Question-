@@ -9,7 +9,7 @@ function fixture({ respond } = {}) {
   const activity = { items: [{ kind: 'like', actor_id: 'bob', actor_name: 'Bob', post_id: 'post1', at: '2026-11-04T12:00:00Z' }], seenAt: '1970-01-01', markSeen: () => { calls.seen++; }, clear: () => { calls.clear++; }, reload };
   const screen = loadScreen('src/app/(app)/inbox.tsx', {
     'expo-router': { router: { push: route => calls.routes.push(route) }, useFocusEffect: callback => React.useEffect(callback, [callback]) },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showToast: noop, showOptions: noop }) },
     '@/lib/activity': { useActivity: () => activity, describeActivity: () => 'liked your post ❤️' },
     '@/lib/friends': { fetchIncomingRequests: async () => [], relationFrom: () => ({ kind: 'received' }) },
@@ -31,7 +31,7 @@ test('Inbox opens activity posts, clears activity, and marks it seen on leaving'
   assert.equal(calls.clear, 1);
   await unmount(tree);
   assert.equal(calls.seen, 1);
-  assert.equal(calls.removed, 1);
+  assert.equal(calls.removed, 2, 'both channels close: the main one and the follows one');
 });
 
 test('two Inbox listeners use different realtime channel names', async () => {
@@ -39,8 +39,10 @@ test('two Inbox listeners use different realtime channel names', async () => {
   const first = await renderScreen(screen);
   const second = await renderScreen(screen);
   try {
-    assert.equal(calls.channels.length, 2);
-    assert.notEqual(calls.channels[0].name, calls.channels[1].name);
+    // Each Inbox opens two channels (everything else, and follows on their own).
+    assert.equal(calls.channels.length, 4);
+    assert.equal(new Set(calls.channels.map(channel => channel.name)).size, 4);
+    assert.ok(calls.channels.some(channel => /^inbox-follows-/.test(channel.name)));
   } finally { await unmount(first); await unmount(second); }
 });
 

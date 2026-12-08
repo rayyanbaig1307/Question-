@@ -10,7 +10,7 @@ import type { Audience } from './types';
 // Choose who sees a post 👀 (the owner, 6 Dec 2026).
 //
 // "Who sees this?" has three answers when you post:
-//   * All friends     – everyone who can normally see your posts;
+//   * Friends and followers – everyone who can normally see your posts (a public account: "Everyone");
 //   * Close friends   – your list in Settings → Close friends;
 //   * Specific people – only the friends you tick, for this one post.
 //
@@ -82,7 +82,7 @@ function readChoice(value: unknown): AudienceChoice {
   return ALL_FRIENDS;
 }
 
-// What you picked last time (All friends when there is nothing saved, or it can't be read).
+// What you picked last time (Friends and followers when there is nothing saved, or it can't be read).
 export async function loadLastAudience(me: string): Promise<AudienceChoice> {
   try {
     const saved = await AsyncStorage.getItem(lastKey(me));
@@ -97,7 +97,7 @@ export function rememberAudience(me: string, choice: AudienceChoice): void {
 }
 
 // A remembered choice, made safe to use now: ticked people who aren't your friends any more are dropped, and
-// "Specific people" falls back to All friends when nobody is left or this server can't do it.
+// "Specific people" falls back to Friends and followers when nobody is left or this server can't do it.
 export function usableChoice(choice: AudienceChoice, friendIds: readonly string[] | null, peopleAvailable: boolean): AudienceChoice {
   if (choice.kind !== 'people') return choice;
   if (!peopleAvailable) return ALL_FRIENDS;
@@ -111,13 +111,17 @@ export function usableChoice(choice: AudienceChoice, friendIds: readonly string[
 // Words
 // ---------------------------------------------------------------------------
 
-// The picker's row, e.g. "All friends", "⭐ Close friends", "🔒 Sam and Alex", "🔒 3 people".
+// The picker's row, e.g. "Friends and followers", "⭐ Close friends", "🔒 Sam and Alex", "🔒 3 people".
 // `names`: id → name for your friends. `publicAccount`: your account is public, so "everyone" really is everyone.
+// (Since followers, 8 Dec 2026: a post for "everyone" also reaches the people who follow you – not only friends.)
 export function choiceLabel(choice: AudienceChoice, names: (id: string) => string | null, publicAccount = false): string {
   if (choice.kind === 'close_friends') return '⭐ Close friends';
   if (choice.kind === 'people') return `🔒 ${peopleWords(choice.people, names)}`;
-  return publicAccount ? 'Everyone' : 'All friends';
+  return publicAccount ? 'Everyone' : EVERYONE_PRIVATE;
 }
+
+// The first answer on a private account: your friends and the people you let follow you.
+export const EVERYONE_PRIVATE = 'Friends and followers';
 
 // "Sam", "Sam and Alex", "3 people".
 export function peopleWords(people: readonly string[], names: (id: string) => string | null): string {

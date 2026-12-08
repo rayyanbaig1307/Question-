@@ -127,7 +127,7 @@ describe('how it is wired up', () => {
   });
   it('the profile shows the pills under the bio, Edit profile has the boxes, Settings has the switch', () => {
     // (A profile and the Me tab are one page: components/profile/ProfilePage.tsx.) The bio, then the pills.
-    expect(read('src/components/profile/ProfilePage.tsx')).toMatch(/\{profile\.bio\}\n\s*<\/Text>\n\s*\) : null\}\n[^\n]*\n\s*<SocialPills socials=\{socials\} \/>/);
+    expect(read('src/components/profile/ProfilePage.tsx')).toMatch(/\{bio\}\n\s*<\/Text>\n\s*\) : null\}\n[^\n]*\n\s*<SocialPills socials=\{socials\} \/>/);
     expect(read('src/app/(app)/edit-profile.tsx')).toContain('await saveMySocials(userId, socials);');
     expect(read('src/app/(app)/settings.tsx')).toContain('title="Show my socials to friends"');
   });

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { FriendButton } from '@/components/FriendButton';
+import { FollowButton } from '@/components/FollowButton';
 import { PersonRow } from '@/components/PersonRow';
 import {
   ADD_FRIENDS_GOAL,
@@ -14,7 +14,7 @@ import {
   suggestionWhy,
   type Suggestion,
 } from '@/lib/friendSuggestions';
-import { fetchMyFriendLinks, relationFrom, type FriendLink } from '@/lib/friends';
+import { fetchFollowState, relationIn, type FollowState } from '@/lib/follows';
 import { withoutHidden } from '@/lib/hiddenSuggestions';
 import { usePlusFor } from '@/lib/plus';
 import { useStartupDone } from '@/lib/startup';
@@ -28,12 +28,13 @@ const SPARE = 20;
 const FRESH_FOR_MS = 60_000;
 
 // "Find your friends" 👯 at the top of Home, for anyone with fewer than 3 friends (the owner, 2 Dec 2026): up to 3
-// people to add (the first 3 of Quick Add) with an Add button each, and a button to the Add your friends screen.
+// people to follow (the first 3 of Quick Add) with a Follow button each, and a button to the Add your friends screen.
+// (Friends = people who follow each other.)
 // "Not now" hides it for 3 days. With 3 friends or more it is never shown. `watch`: Home is on screen.
 export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolean }) {
   // Nothing here is urgent: it waits until Home's own posts and stories have had their turn (lib/startup.ts).
   const later = useStartupDone();
-  const [state, setState] = useState<{ me: string; links: FriendLink[]; suggestions: Suggestion[] } | null>(null);
+  const [state, setState] = useState<{ me: string; follow: FollowState; suggestions: Suggestion[] } | null>(null);
   const loadedAt = useRef(0);
   const asked = useRef(0);
 
@@ -44,12 +45,12 @@ export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolea
       const ticket = ++asked.current;
       (async () => {
         if (await friendsCardHidden(me)) return null;
-        const links = await fetchMyFriendLinks(me);
+        const follow = await fetchFollowState(me);
         // 3 friends or more: no card, and no need to ask for suggestions.
-        if (friendCount(links) >= ADD_FRIENDS_GOAL) return null;
+        if (friendCount(follow.links) >= ADD_FRIENDS_GOAL) return null;
         // People you hid with ✕ on the Friends tab stay hidden here too.
         const suggestions = (await withoutHidden(me, await fetchFriendSuggestions(me, SHOWN + SPARE).catch(() => null))) ?? [];
-        return { me, links, suggestions };
+        return { me, follow, suggestions };
       })()
         .then((next) => {
           if (ticket !== asked.current) return;
@@ -70,9 +71,8 @@ export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolea
 
   if (!state || state.me !== me) return null;
 
-  const friends = friendCount(state.links);
-  const relationWith = (personId: string) =>
-    relationFrom(state.links.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, me);
+  const friends = friendCount(state.follow.links);
+  const relationWith = (personId: string) => relationIn(state.follow, me, personId);
   const hide = () => {
     hideFriendsCard(me);
     asked.current++;
@@ -84,8 +84,8 @@ export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolea
       <Text style={styles.title}>👯 Find your friends</Text>
       <Text style={styles.message}>
         {friends === 0
-          ? "You haven't added anyone yet. Peekaboo is better with friends!"
-          : `You have ${friends} ${friends === 1 ? 'friend' : 'friends'} here. Add a few more – it's better together!`}
+          ? "No friends here yet. Follow people you know – when they follow you back, you're friends!"
+          : `You have ${friends} ${friends === 1 ? 'friend' : 'friends'} here. Follow a few more – it's better together!`}
       </Text>
       {state.suggestions.slice(0, SHOWN).map((suggestion) => (
         <PersonRow
@@ -94,7 +94,7 @@ export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolea
           note={suggestionWhy(suggestion)}
           plain
           right={
-            <FriendButton
+            <FollowButton
               person={suggestion.person}
               relation={relationWith(suggestion.person.id)}
               onChanged={() => load(true)}
@@ -104,7 +104,7 @@ export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolea
         />
       ))}
       <View style={styles.buttons}>
-        <Button title="Add friends" icon="person-add" small onPress={() => router.push('/add-friends')} style={styles.grow} />
+        <Button title="Find friends" icon="person-add" small onPress={() => router.push('/add-friends')} style={styles.grow} />
         <Button title="Not now" variant="plain" small onPress={hide} accessibilityLabel="Not now. Hide this for 3 days" />
       </View>
     </View>

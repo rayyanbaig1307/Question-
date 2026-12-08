@@ -5,7 +5,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
-import { FriendButton } from '@/components/FriendButton';
+import { FollowButton } from '@/components/FollowButton';
 import { OnlineDot } from '@/components/OnlineDot';
 import { PlusStar } from '@/components/PlusStar';
 import { usePlusFor } from '@/lib/plus';
@@ -25,7 +25,8 @@ import { MAX_PINS, pinKeyForFriend, pinKeyForGroup, sortByPins, useChatPins } fr
 import { clearChat, fetchChatPartners, fetchRecentMessages, isChatPhoto, subscribeToMyMessages, type Message } from '@/lib/chat';
 import { fetchCloseFriendIds, setCloseFriend } from '@/lib/closeFriends';
 import { friendlyError } from '@/lib/errors';
-import { fetchFriends, fetchMyFriendLinks, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
+import { fetchFollowState, relationIn, type FollowState } from '@/lib/follows';
+import { fetchFriends, searchUsers } from '@/lib/friends';
 import { fetchFriendSettings, saveFriendSettings, type FriendSettings } from '@/lib/friendSettings';
 import { fetchGroupChats, subscribeToGroupChat, type GroupChatSummary } from '@/lib/groupChat';
 import { subscribeToGroupGuesses } from '@/lib/groupGuess';
@@ -84,12 +85,12 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   // Your per-friend options (pin, mute, hidden stories) and your close friends.
   const [settings, setSettings] = useState<Map<string, FriendSettings>>(new Map());
   const [closeFriends, setCloseFriends] = useState<Set<string>>(new Set());
-  // The search bar: filters your chats and finds new people to add.
+  // The search bar: filters your chats and finds new people to follow.
   const [query, setQuery] = useState('');
   // The text box inside the search bar, so the pencil at the top can put the cursor in it.
   const searchBox = useRef<TextInputInstance>(null);
   const [found, setFound] = useState<{ query: string; people: Profile[] } | null>(null);
-  const [links, setLinks] = useState<FriendLink[]>([]);
+  const [follow, setFollow] = useState<FollowState | null>(null);
   // Pull up 📍: the friend menu can start one (only once the server has it; loaded elsewhere).
   const pullUps = usePullUps(userId, false);
   // See who's online 🟢: a green dot on friends who have Peekaboo open, and a small grey "● 5m", "● 3h" or "● 1d"
@@ -221,11 +222,11 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
     // that failed stops the spinner instead of spinning forever.
     let current = true;
     const timer = setTimeout(() => {
-      Promise.all([searchUsers(trimmed, userId), fetchMyFriendLinks(userId)])
-        .then(([people, myLinks]) => {
+      Promise.all([searchUsers(trimmed, userId), fetchFollowState(userId)])
+        .then(([people, mine]) => {
           if (!current) return;
           setFound({ query: trimmed, people });
-          setLinks(myLinks);
+          setFollow(mine);
         })
         .catch((error) => {
           console.warn('Search failed', error);
@@ -238,8 +239,8 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
     };
   }, [trimmed, userId]);
   const reloadLinks = () => {
-    fetchMyFriendLinks(userId)
-      .then(setLinks)
+    fetchFollowState(userId)
+      .then(setFollow)
       .catch(() => {});
     refresh();
   };
@@ -285,8 +286,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   );
   const friendIds = new Set((rows ?? []).map((row) => row.friend.id));
   const newPeople = found && found.query === trimmed ? found.people.filter((person) => !friendIds.has(person.id)) : null;
-  const relationWith = (personId: string) =>
-    relationFrom(links.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, userId);
+  const relationWith = (personId: string) => relationIn(follow, userId, personId);
 
   // A pinned chat whose friend or group is gone (unfriended, left) doesn't use up one of the 3 places.
   const stillThere = (key: string) =>
@@ -518,7 +518,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
           ListFooterComponent={
             searching ? (
               <View>
-                <SectionLabel title="ADD FRIENDS" style={styles.section} />
+                <SectionLabel title="FIND PEOPLE" style={styles.section} />
                 {newPeople === null ? (
                   <ActivityIndicator color={colors.accent} style={styles.searchLoading} />
                 ) : newPeople.length === 0 ? (
@@ -529,7 +529,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
                       <PersonRow
                         key={person.id}
                         person={person}
-                        right={<FriendButton person={person} relation={relationWith(person.id)} onChanged={reloadLinks} small />}
+                        right={<FollowButton person={person} relation={relationWith(person.id)} onChanged={reloadLinks} small />}
                       />
                     ))}
                   </View>
