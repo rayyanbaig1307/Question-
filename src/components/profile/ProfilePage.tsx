@@ -139,8 +139,8 @@ export function ProfilePage({ id, active, tab }: {
     if (active) void load();
   }, [active, load]);
 
-  // 🔗 Their social links (Snapchat, Instagram, TikTok). The server only sends them to their friends – and to
-  // themselves – so for everyone else this stays empty. Loaded on its own, so it never holds the profile up.
+  // 🔗 Their social links (Snapchat, Instagram, TikTok) and their one link. The server only sends the usernames to
+  // their friends (and to themselves); the link is public, like the bio (not to anyone blocked). Loaded on its own, so it never holds the profile up.
   const [socialsFor, setSocialsFor] = useState<{ id: string; socials: ProfileSocials | null } | null>(null);
   useEffect(() => {
     if (!active || !id) return;
@@ -315,11 +315,11 @@ export function ProfilePage({ id, active, tab }: {
             {profile.bio}
           </Text>
         ) : null}
-        {/* 🔗 Their other apps – only sent to their friends (and to themselves). */}
+        {/* 🔗 Their other apps (friends only) and their one link (public, like the bio). */}
         <SocialPills socials={socials} />
         {isMe && socials && !socials.shown && socialPills(socials).length > 0 ? (
           <Text style={styles.socialsHidden} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
-            🙈 Hidden from your friends (Settings → Privacy &amp; safety)
+            🙈 Your usernames are hidden from your friends (Settings → Privacy &amp; safety). Your link still shows.
           </Text>
         ) : null}
         {/* 💌 Your own profile: your QR invite card and ways to send it – right under your Snapchat / Instagram /

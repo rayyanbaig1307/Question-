@@ -34,6 +34,16 @@ function loadPure(relative, imports = {}) {
   return module.exports;
 }
 
+// 🔗 The real link tidying, checking and short form from src/lib/profileLink.ts (the profile link, 8 Dec 2026).
+// `checkClean`: the word check to use (by default nothing is refused). Saving and opening are left to each test.
+function realProfileLink(checkClean = () => null) {
+  return loadPure('src/lib/profileLink.ts', {
+    'react-native': { Linking: { openURL: async () => {} } },
+    './cleanWords': { checkClean },
+    './supabase': { supabase: {} },
+  });
+}
+
 // The real page numbers of the home screen (src/lib/homeTabs.ts): numbers and one small function, read once.
 let homeTabsCache;
 function realHomeTabs() {
@@ -695,11 +705,14 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       ...loadPure('src/lib/socials.ts', {
         'react-native': { Linking: { openURL: async () => {} } },
         './cleanWords': { checkClean: () => null },
+        './profileLink': realProfileLink(),
         './supabase': { supabase: {} },
       }),
       fetchSocials: async () => null, socialsAvailable: async () => null, saveMySocials: async () => ({}), setSocialsShown: async () => {},
       openSocial: async () => {},
     },
+    // 🔗 The one link on a profile: the real tidying and checking; nothing is saved or opened.
+    '@/lib/profileLink': { ...realProfileLink(), saveMyLink: async () => null, openProfileLink: async () => {} },
     '@/components/SocialPills': { SocialPills: host('SocialPills') },
     // 🖼️ The camera roll button next to the message box in a 1-on-1 chat (its own test is roll-button.test.cjs).
     '@/components/chat/RollButton': { RollButton: host('RollButton') },
@@ -808,5 +821,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, loadScreen, loadPure, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

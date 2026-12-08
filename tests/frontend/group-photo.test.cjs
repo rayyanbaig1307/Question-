@@ -255,6 +255,12 @@ test('group info: with a picture, a tap offers "📷 Change group photo" and "Re
     assert.deepEqual(labels(world.menus.at(-1).options), ['📷 Change group photo', 'Remove group photo']);
     world.photoPath = null;
     await act(() => world.menus.at(-1).options[1].onPress());
+    // Asked first ("Remove group photo?"): Cancel changes nothing, Remove takes it off.
+    assert.deepEqual(photo.saved ?? photo.world.saved, []);
+    const buttons = photo.calls.alerts.at(-1)[2];
+    await act(() => buttons[0].onPress?.());
+    assert.deepEqual(photo.world.saved, []);
+    await act(() => buttons[1].onPress());
     await flushAll();
     assert.deepEqual(photo.world.saved, [['alice', 'g1', null]]);
     assert.deepEqual(world.toasts, ['Group photo removed']);

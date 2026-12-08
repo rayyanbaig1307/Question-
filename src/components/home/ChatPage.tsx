@@ -162,10 +162,16 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
     [userId],
   );
   // `askServer`: ask again who you've messaged (see above). A message coming in doesn't need to.
+  // Each load gets a number: one that finishes after a newer one started is left out (it may be from before a
+  // change, like "Clear chat", or from before the server said who you messaged).
+  const loads = useRef(0);
   const refresh = useCallback(
     (askServer = false) => {
+      const ticket = ++loads.current;
       loadRows(askServer)
-        .then(setRows)
+        .then((rows) => {
+          if (ticket === loads.current) setRows(rows);
+        })
         .catch((error) => {
           console.warn('Could not load chats', error);
           setRows((current) => current ?? []);
@@ -252,7 +258,9 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
       .then(setGroupChats)
       .catch(() => {});
     try {
-      setRows(await loadRows(true));
+      const ticket = ++loads.current;
+      const rows = await loadRows(true);
+      if (ticket === loads.current) setRows(rows);
     } catch {
       // Keep what's on screen.
     }

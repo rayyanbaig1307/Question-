@@ -22,6 +22,8 @@ export const GROUP_PHOTO_WORDS = {
   remove: 'Remove group photo',
   changed: 'New group photo 📷',
   removed: 'Group photo removed',
+  removeAsk: 'Remove group photo?',
+  removeAskWhy: 'Everyone in the group will stop seeing it.',
   failed: 'Could not change the photo',
   // Making a group worked, but its picture didn't save.
   notSaved: "Your group is made, but its photo didn't save. Hold the group on Chat to try again.",
@@ -79,11 +81,20 @@ export function groupPhotoOptions(
   me: string,
   group: { id: string; photo_path?: string | null },
   handlers: Handlers,
-): { label: string; onPress: () => void }[] {
+): { label: string; onPress: () => void; destructive?: boolean }[] {
   return [
     { label: GROUP_PHOTO_WORDS.change, onPress: () => void changeGroupPhoto(me, group.id, handlers) },
     ...(group.photo_path
-      ? [{ label: GROUP_PHOTO_WORDS.remove, onPress: () => void changeGroupPhoto(me, group.id, { ...handlers, remove: true }) }]
+      ? [{
+          label: GROUP_PHOTO_WORDS.remove,
+          destructive: true,
+          // It goes for everyone in the group, so ask first.
+          onPress: () =>
+            Alert.alert(GROUP_PHOTO_WORDS.removeAsk, GROUP_PHOTO_WORDS.removeAskWhy, [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Remove', style: 'destructive', onPress: () => void changeGroupPhoto(me, group.id, { ...handlers, remove: true }) },
+            ]),
+        }]
       : []),
   ];
 }

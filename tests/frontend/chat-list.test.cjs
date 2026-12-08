@@ -961,7 +961,13 @@ test('group tiles: hold a group for "📷 Change group photo" (and "Remove group
 
     // Remove.
     await act(() => realG.props.onLongPress());
-    await act(() => menus.at(-1).options.find(option => option.label === 'Remove group photo').onPress());
+    const remove = menus.at(-1).options.find(option => option.label === 'Remove group photo');
+    assert.equal(remove.destructive, true);
+    await act(() => remove.onPress());
+    // It goes for everyone, so it asks first; Remove says yes.
+    const [askTitle, askWhy, askButtons] = photo.calls.alerts.at(-1);
+    assert.deepEqual(JSON.parse(JSON.stringify([askTitle, askWhy, askButtons.map(b => b.text)])), ['Remove group photo?', 'Everyone in the group will stop seeing it.', ['Cancel', 'Remove']]);
+    await act(() => askButtons[1].onPress());
     await flushAll();
     assert.deepEqual(photo.world.saved.at(-1), ['alice', 'g2', null]);
     assert.equal(world.toasts.at(-1), 'Group photo removed');

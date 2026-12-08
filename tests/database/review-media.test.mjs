@@ -676,6 +676,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.respond_to_friend_request(request_id uuid, accept boolean)',
   'public.save_audience_list(list uuid, people uuid[], expected_user_id uuid)',
   'public.save_heard_about(answer text, other_text text)',
+  'public.save_my_link(link text, expected_user_id uuid)',
   'public.save_my_socials(snapchat text, instagram text, tiktok text, expected_user_id uuid)',
   'public.send_friend_request(target uuid)',
   'public.send_live_comment(live uuid, comment text)',

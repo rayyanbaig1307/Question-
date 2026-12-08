@@ -1,6 +1,7 @@
 import { Linking } from 'react-native';
 
 import { checkClean } from './cleanWords';
+import { safeLink } from './profileLink';
 import { supabase } from './supabase';
 
 // ---------------------------------------------------------------------------
@@ -18,7 +19,9 @@ import { supabase } from './supabase';
 export type SocialKey = 'snapchat' | 'instagram' | 'tiktok';
 export type Socials = Record<SocialKey, string | null>;
 // `shown`: for your own – is "Show my socials to friends" on? (Always true on someone else's that you can see.)
-export type ProfileSocials = Socials & { shown: boolean };
+// `link`: the one web link on the profile (lib/profileLink.ts), or null. Not there at all (undefined) when this
+// server doesn't have profile links yet – then Edit profile doesn't show the Link box.
+export type ProfileSocials = Socials & { shown: boolean; link?: string | null };
 
 export const NO_SOCIALS: Socials = { snapchat: null, instagram: null, tiktok: null };
 
@@ -73,7 +76,10 @@ function fromServer(data: unknown): ProfileSocials | null {
   if (!data || typeof data !== 'object') return null;
   const row = data as Record<string, unknown>;
   const one = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null);
-  return { snapchat: one(row.snapchat), instagram: one(row.instagram), tiktok: one(row.tiktok), shown: row.shown !== false };
+  const socials: ProfileSocials = { snapchat: one(row.snapchat), instagram: one(row.instagram), tiktok: one(row.tiktok), shown: row.shown !== false };
+  // 🔗 Only a link the app may open (https and a real web address) is kept.
+  if ('link' in row) socials.link = safeLink(row.link);
+  return socials;
 }
 
 // Someone's social links, if you may see them – your own always. null = none for you to see (they have none, you

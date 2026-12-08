@@ -498,7 +498,7 @@ export default function Settings() {
               icon="link"
               color={colors.purple}
               title="Show my socials to friends"
-              subtitle="Your Snapchat, Instagram and TikTok names (Edit profile) show on your profile for your friends only. Off hides them from everyone."
+              subtitle="Your Snapchat, Instagram and TikTok names (Edit profile) show on your profile for your friends only. Off hides them from everyone. (Your link is public, like your bio.)"
               right={
                 <Switch
                   value={showSocials}

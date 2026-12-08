@@ -2975,3 +2975,50 @@ open it again so the update loads.
     and the ✕ buttons say "Hide @name" or "Decline @name".
 21. **App Store app (a third phone, if you have one)**: still works exactly as before – nothing changed on the
     server.
+
+## Step 109 – Me page, Quick Add, Chat only shows people you messaged, group photos, profile link (8 Dec)
+
+You need 2 phones with TestFlight: **A** (your account) and **B** (a second account, also 13+; for Quick Add both must
+be on the same side of 18). Open the app, close it fully and open it again so the update loads.
+
+**Bottom bar and Home**
+1. The round camera button is pink → purple; the tab you are on is pink. There is no "I'm free now" / Down now button
+   anywhere (Home, Friends, the map, a friend's profile).
+
+**Me page (the old layout)**
+2. **A**: tap **Me**. You see your picture, Posts and Friends numbers, name, bio, then your Snapchat / Instagram /
+   TikTok buttons and your link, and **under them** Share profile with your QR card. Your posts are below.
+3. Tap the gear (top right): Settings opens. Tap your Friends number: your friends list opens.
+
+**Profile link 🔗 (public)**
+4. **A**: Me → **Edit profile** → type `mysite.com` in **Link** → Save. It shows on Me as a "mysite.com" button.
+5. **B** (NOT friends with A): search A's username, open the profile: the link is there. Tap it: "Open this link?"
+   with the website's name → **Open** opens it.
+6. **A**: Settings → turn **"Show my socials to friends"** off. **B** still sees the link (only the Snapchat /
+   Instagram / TikTok names hide). Turn it back on.
+7. **A**: type `javascript:alert(1)` or `hello` in Link → Save: "That link doesn't look right". Empty the box →
+   Save: the link is gone for everyone.
+8. **A** blocks **B**: B no longer sees A's profile or link. Unblock afterwards.
+
+**Quick Add (Friends tab)**
+9. **A**: tap **Friends**. Under Quick Add you see people your own age you haven't added, with "On Peekaboo" under
+   their name (friends of friends first, "2 friends in common"). There is no My friends or Besties row on this page.
+10. Tap **Add** on B: B gets a friend request as usual. Tap ✕ on someone: they go and the next person moves up.
+
+**Chat: only people you messaged**
+11. **A**: tap **Chat**. Under CHATS you only see friends you have sent something to. A friend you never wrote to
+    is not there – search their name in **Search friends** and tap them to start a chat.
+12. **B** (a friend A never wrote to) sends A a text or a sticker: on A it shows under **NEW**, bold. A opens it and
+    goes back: B leaves NEW (until A replies – then B is under CHATS for good). The number on the Chat tab goes away
+    too.
+
+**Group photos**
+13. **A**: Chat → a group → the group page: tap **Add a group photo** at the top → pick a photo → it shows on the
+    group tile in Chat. Tap it again: **Change** or **Remove**. Making a new group also has the photo button.
+
+**Every page**
+14. Try Me, Friends, Chat and a group in **Light and Dark mode**, with **big text**, and on the smallest phone you
+    have. With VoiceOver, the link button says "Link: mysite.com".
+15. **App Store app (if you have a third phone)**: still works. It still lists every friend in Chat and doesn't show
+    links (that comes with the update).
+

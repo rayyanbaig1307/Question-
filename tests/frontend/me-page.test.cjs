@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readSource } = require('./harness.cjs');
+const { React, renderer, loadScreen, loadPure, realProfileLink, act, textOf, unmount, host, readSource } = require('./harness.cjs');
 const { loadProfileScreen } = require('./profile-helpers.cjs');
 
 // 🙋 The Me tab goes back to the old app's profile layout (the owner, 8 Dec 2026: "go back to how the layout for the
@@ -39,6 +39,7 @@ const realSocials = (fetchSocials) => ({
   ...loadPure('src/lib/socials.ts', {
     'react-native': { Linking: { openURL: async () => {} } },
     './cleanWords': { checkClean: () => null },
+    './profileLink': realProfileLink(),
     './supabase': { supabase: {} },
   }),
   fetchSocials,
@@ -312,7 +313,7 @@ test('Me tab: links hidden from your friends get the note – between the links 
   const tree = await setup.me();
   try {
     const order = outline(tree);
-    const note = 'text:🙈 Hidden from your friends (Settings → Privacy & safety)';
+    const note = 'text:🙈 Your usernames are hidden from your friends (Settings → Privacy & safety). Your link still shows.';
     assert.deepEqual(order.slice(order.indexOf('socials'), order.indexOf('button:Share profile') + 1), ['socials', note, 'button:Share profile']);
   } finally { await unmount(tree); }
 });

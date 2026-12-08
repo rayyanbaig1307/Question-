@@ -26,6 +26,7 @@ Peekaboo is for sharing real moments with friends and having fun with dares. The
 - **No nudity or sexual content.** This includes "almost" nudity, sexual acts, and sexual solicitation. Hit ups are for making friends, not for sexual messages. Any sexual content involving a minor is reported to the authorities immediately and permanently banned.
 - **No gore or graphic violence.**
 - **No spam, scams or fake accounts.** No bots, no impersonation, no mass friend-requesting, no selling, no phishing.
+- **Keep your profile link clean.** The link on your profile must not go to anything harmful, adult (sexual), hateful, illegal or a scam, or ask people for their passwords. Everyone who can see your profile can see it. Sharing your own shop, music or channel is fine.
 - **Be honest in Guess Who and hit ups.** Don't pretend to be someone else or use someone else's photos.
 
 ## Going live 🔴 (being tested – not in the App Store app yet)
