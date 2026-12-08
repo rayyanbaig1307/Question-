@@ -46,8 +46,9 @@ and the owner's standing preferences.
   look, which replaced the 8 Dec batch on `testing` for a while. The song on Home is the owner-approved Instagram
   way (line under the name + speaker), NOT the mockup's pill: the pill/strip in `PostSong.tsx` is kept but not
   shown. Keep working from `claude/festive-dirac-6bcgh2` (or merge it into the other branch) – publishing from a
-  branch that lacks either side takes it off the phones again. See the update ids in the entry for the merge
-  publish just below once it is added.
+  branch that lacks either side takes it off the phones again. Published to `testing` (8 Dec): update group
+  `8f7a2889-8604-4f76-b54a-5a972f00fea5`, iOS `01a254d8-a235-7939-bdb1-4f35a0cf33cf`, Android
+  `01a254d8-a235-75ab-a797-bdf02250afac`, commit `dd9e5a8`. NOT on `production`.
 - **8 DEC BATCH – on `testing` only (latest: update group `d572fc1d-6e7a-453b-8d72-f555f9e6e576`, iOS
   `01a2548b-8687-76d3-89ba-49bd88764223`, Android `01a2548b-8687-73e4-b293-d46ce99c932f`, commit `52f7faa` – adds the
   blue → purple no-photo pictures; before it `075c8402-…`, commit `8ed1391`; NOT on
