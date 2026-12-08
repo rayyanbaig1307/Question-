@@ -3,7 +3,7 @@ import { File, Paths } from 'expo-file-system';
 
 import { deleteMedia, mediaFiles, uploadCapture, type Capture } from './media';
 import { supabase } from './supabase';
-import type { MediaFields } from './types';
+import type { MediaFields, Post } from './types';
 
 // ---------------------------------------------------------------------------
 // Keeps 📦: photos and videos you save from the editor. They go to your phone's Photos and to your own
@@ -62,4 +62,51 @@ export async function downloadKeepFile(url: string, name: string): Promise<strin
   if (target.exists) target.delete();
   const file = await File.downloadFileAsync(url, target);
   return file.uri;
+}
+
+// ---------------------------------------------------------------------------
+// 📦 Saved posts: any post you can see, saved to your Keeps from its ⋯ menu (only you see what you saved, nobody
+// is told). It is a bookmark, not a copy – the photo stays the poster's. If they delete it, or you can't see it
+// any more (unfriended, blocked, they changed who sees it), it is gone from your Keeps too.
+// supabase/migrations/20270201000000_kept_posts.sql
+// ---------------------------------------------------------------------------
+
+export type KeptPost = { post_id: string; created_at: string; post: Post };
+
+export async function keepPost(userId: string, postId: string): Promise<void> {
+  const { error } = await supabase
+    .from('kept_posts')
+    .upsert({ user_id: userId, post_id: postId }, { onConflict: 'user_id,post_id', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+export async function unkeepPost(userId: string, postId: string): Promise<void> {
+  const { error } = await supabase.from('kept_posts').delete().eq('user_id', userId).eq('post_id', postId);
+  if (error) throw error;
+}
+
+// Is this post in your Keeps? (false if the server can't say – then the menu just offers to save it.)
+export async function isPostKept(userId: string, postId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('kept_posts')
+    .select('post_id')
+    .eq('user_id', userId)
+    .eq('post_id', postId)
+    .maybeSingle();
+  if (error) return false;
+  return data !== null;
+}
+
+// Your saved posts, newest save first. Ones you can't see any more are left out (the server sends no post for them).
+export async function fetchKeptPosts(userId: string): Promise<KeptPost[]> {
+  const { data, error } = await supabase
+    .from('kept_posts')
+    .select('post_id, created_at, post:posts!kept_posts_post_id_fkey(*)')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(300);
+  if (error) throw error;
+  return ((data ?? []) as unknown as (Omit<KeptPost, 'post'> & { post: Post | null })[]).filter(
+    (row): row is KeptPost => row.post !== null,
+  );
 }

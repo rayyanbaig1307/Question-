@@ -3022,3 +3022,27 @@ be on the same side of 18). Open the app, close it fully and open it again so th
 15. **App Store app (if you have a third phone)**: still works. It still lists every friend in Chat and doesn't show
     links (that comes with the update).
 
+
+## Step 110 – Who liked a post ❤️, Save to Keeps 📦, and no "unlocks drops" words left (8 Dec)
+
+Needs two phones, **A** and **B**, friends with each other, and the database file `20270201000000_kept_posts.sql` live.
+
+**Who liked**
+1. **B** likes one of **A**'s posts on Home. **A** (and anyone else who can see the post): tap the **number next to
+   the ♡** → "Liked by" opens with B's name, @username and how long ago. Tap B → B's profile.
+2. Tapping the **heart** itself still likes / unlikes; tapping the **number** never does.
+3. Open the post full screen: the number next to the heart opens the same list.
+4. A post with no likes: the list says "No likes yet".
+
+**Save to Keeps**
+5. **A**: on Home tap **•••** on B's post → **📦 Save to Keeps** → "Saved to your Keeps 📦".
+6. **A**: Me → **Keeps** → tap **Saved posts**: B's post is there. Tap it → it opens full screen. **•••** there now
+   says **📦 Remove from Keeps** – tap it, go back, pull down: it's gone.
+7. Save it again. **B** deletes that post → on **A**, Keeps → Saved posts no longer shows it (pull down).
+8. Save another B post, then **B** unfriends A (or blocks A): it disappears from A's Saved posts. B is never told
+   anything when A saves.
+9. **Kept** (the first pill) still shows what you kept from the editor, as before.
+
+**No "unlocks" words**
+10. Wait for the drop, take it, and on **Send to…** the "Today's drop" line now says "Your Peekaboo drop for today"
+    (not "Unlocks everyone's drops"). Your drop → Who peeked: the top list says "Saw your drop".

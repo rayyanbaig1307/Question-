@@ -172,6 +172,23 @@ export async function setLiked(me: string, postId: string, liked: boolean): Prom
   if (error) throw error;
 }
 
+// ❤️ Who liked a post, newest first. Anyone who can see the post can see this (the database only sends the likes
+// of posts you can see). Someone whose profile you can't see (they blocked you) is left out.
+export type Liker = { user_id: string; created_at: string; user: Profile };
+
+export async function fetchLikers(postId: string): Promise<Liker[]> {
+  const { data, error } = await supabase
+    .from('likes')
+    .select('user_id, created_at, user:profiles!likes_user_id_fkey(*)')
+    .eq('post_id', postId)
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  return ((data ?? []) as unknown as (Omit<Liker, 'user'> & { user: Profile | null })[]).filter(
+    (row): row is Liker => row.user !== null,
+  );
+}
+
 // All comments on a post (oldest first), with their likes.
 export async function fetchComments(me: string, postId: string): Promise<Comment[]> {
   const { data, error } = await supabase

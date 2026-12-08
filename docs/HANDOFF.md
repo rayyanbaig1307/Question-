@@ -39,6 +39,29 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **WHO LIKED ❤️ + SAVE TO KEEPS 📦 + LAST "UNLOCKS" WORDS GONE (8 Dec, the owner: "Remove the feature give a peek
+  to get a peek … From the live app" and "Also add the option to see who liked posts and options to save posts to
+  keeps") – branch `claude/keen-gates-qq7dhq` (on top of `claude/dare-vote-group-chats-7tc910`).**
+  - Give a peek to get a peek: the lock itself was already OFF in the App Store app since 3 Dec (app switch
+    `DROPS_NEED_A_POST = false` + live database file `20270120000000_drops_open_without_posting.sql`). What was
+    still showing: "Unlocks everyone's drops" under "Today's drop" on `share.tsx` (now "Your Peekaboo drop for
+    today") and "Held to reveal your drop" on Who peeked (now "Saw your drop"). The old rule still sits behind the
+    switch (not deleted, so the drop tests keep working).
+  - Who liked: tap the number next to the ♡ (Home `FeedCard` and `post/[id].tsx`; the number is now its own
+    button, the heart still likes) → `app/(app)/likes/[postId].tsx` ("Liked by", newest first, Plus pill, tap →
+    profile). `fetchLikers` in `lib/feed.ts`. No database change: likes were already readable by anyone who can see
+    the post (`private.can_see_post`); people who blocked you are left out (their profile row isn't sent).
+  - Save to Keeps: `20270201000000_kept_posts.sql` (one table `public.kept_posts`, own rows only, insert only if
+    `private.can_see_post`; no function; no `\u`). A bookmark, not a copy – the post leaves your Keeps when it's
+    deleted or you can't see it any more. Nobody is told. App: "📦 Save to Keeps" / "📦 Remove from Keeps" in the
+    ••• menu on Home and on the full-screen post (`lib/useKeepPost.ts`, `keepPost`/`unkeepPost`/`isPostKept`/
+    `fetchKeptPosts` in `lib/keeps.ts`); Keeps screen has two pills, **Kept** (as before) and **Saved posts**
+    (`PostGrid`). Privacy Policy: two lines (who sees likes, saved posts) + the Keeps row; `legalDocs.ts` and
+    `website/` regenerated (the website still has to be put online the usual way); `TERMS_VERSION` unchanged.
+  - Tests: `tests/database/kept-posts.test.mjs`, `tests/frontend/likes-and-keeps.test.cjs`, new checks in
+    `comment-count.test.cjs` and `home-page.test.cjs`; harness gives `@/lib/useKeepPost` and `@/lib/keeps` stand-ins.
+    Phone steps: `docs/TESTING.md` Step 110.
+
 - **8 DEC BATCH – on `testing` only (latest: update group `d572fc1d-6e7a-453b-8d72-f555f9e6e576`, iOS
   `01a2548b-8687-76d3-89ba-49bd88764223`, Android `01a2548b-8687-73e4-b293-d46ce99c932f`, commit `52f7faa` – adds the
   blue → purple no-photo pictures; before it `075c8402-…`, commit `8ed1391`; NOT on

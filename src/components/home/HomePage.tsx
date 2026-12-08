@@ -29,6 +29,7 @@ import { BESTIE_MAX, bestiePostsSince, bestiesFirst, useBesties } from '@/lib/be
 import { deletePost } from '@/lib/posts';
 import { fetchStoryRings } from '@/lib/stories';
 import { setStoryRings, storyRingsTicket } from '@/lib/storyRings';
+import { useKeepPost } from '@/lib/useKeepPost';
 import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, space, pageBackground } from '@/theme';
 import { DropLiveCard } from './DropLiveCard';
@@ -61,6 +62,7 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
   }, [toTop]);
   const { userId, profile } = useMe();
   const { showOptions, showToast } = useOverlays();
+  const keepOption = useKeepPost();
   const { report, confirmBlock } = useSafetyActions();
   const tabSpace = useTabBarSpace();
   const [rings, setRings] = useState<Rings | null>(null);
@@ -355,6 +357,7 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
       showOptions({
         options: [
           { label: 'Open full screen', onPress: () => router.push(`/post/${post.id}`) },
+          keepOption(post.id),
           {
             label: 'Delete post',
             destructive: true,
@@ -382,6 +385,7 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
       showOptions({
         options: [
           { label: 'Open full screen', onPress: () => router.push(`/post/${post.id}`) },
+          keepOption(post.id),
           { label: 'Report post', onPress: () => report({ user: author, contentType: 'post', contentId: post.id }) },
           {
             label: `Block @${author.username}`,

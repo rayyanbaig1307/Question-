@@ -283,8 +283,11 @@ test('the "…" menu works on the Besties list, and blocking someone takes their
     await pickPill(tree, 'besties');
     await act(async () => { card(tree, 'b1').props.onMenu(); });
     const labels = setup.menus.at(-1).options.map((option) => option.label);
-    assert.deepEqual(plain(labels), ['Open full screen', 'Report post', 'Block @bob']);
-    await act(async () => { setup.menus.at(-1).options[2].onPress(); });
+    assert.deepEqual(plain(labels), ['Open full screen', '📦 Save to Keeps', 'Report post', 'Block @bob']);
+    // 📦 Saving it to your Keeps asks for exactly this post.
+    await act(async () => { setup.menus.at(-1).options[1].onPress(); });
+    assert.deepEqual(setup.screen.calls.keeps, [['save', 'b1']]);
+    await act(async () => { setup.menus.at(-1).options[3].onPress(); });
     assert.deepEqual(cards(tree), []);
     await pickPill(tree, 'friends');
     assert.deepEqual(cards(tree), ['a1']);

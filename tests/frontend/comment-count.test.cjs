@@ -57,6 +57,7 @@ async function renderCard(screen, shown, onLike = () => {}) {
 
 const buttons = (tree) => tree.root.findAllByType('Bouncy');
 const likeButton = (tree) => buttons(tree).find((node) => /like/i.test(node.props.accessibilityLabel ?? ''));
+const likersButton = (tree) => tree.root.findAllByType('Pressable').find((node) => node.props.accessibilityHint === 'Shows who liked it');
 const commentButton = (tree) => buttons(tree).find((node) => /comment/i.test(node.props.accessibilityLabel ?? ''));
 
 test('every post shows how many comments it has, next to the comment button – 0 too', async () => {
@@ -85,11 +86,19 @@ test('the number of likes sits next to the heart (0 too), and a tap still likes 
     const tree = await renderCard(screen, post('p1', 3, count), (on) => liked.push(on));
     try {
       const button = likeButton(tree);
-      assert.equal(textOf(button), String(count));
       assert.equal(button.props.accessibilityLabel, 'Like');
       assert.equal(button.props.accessibilityValue.text, value);
       assert.equal(button.props.accessibilityRole, 'button');
       await act(async () => button.props.onPress());
+      assert.deepEqual(liked, [true]);
+      // ❤️ The number is its own button right next to the heart: a tap shows who liked it (and doesn't like it).
+      const number = likersButton(tree);
+      assert.equal(textOf(number), String(count));
+      assert.equal(number.props.accessibilityLabel, value);
+      assert.equal(number.props.accessibilityRole, 'button');
+      assert.equal(number.props.accessibilityHint, 'Shows who liked it');
+      await act(async () => number.props.onPress());
+      assert.deepEqual(screen.calls.routes.at(-1), ['push', '/likes/p1']);
       assert.deepEqual(liked, [true]);
     } finally { await unmount(tree); }
   }
@@ -283,7 +292,8 @@ test('Home: a feed load that started before the fresh number keeps the fresh num
 // ---------------------------------------------------------------------------------------------------------------
 // The full-screen photo
 
-function loadViewer(stats, { video = false } = {}) {
+function loadViewer(stats, { video = false, kept = false } = {}) {
+  const menus = [];
   const { store, finish, listeners } = outbox();
   const asked = [];
   const liking = { answer: async () => {}, calls: [] };
@@ -311,9 +321,16 @@ function loadViewer(stats, { video = false } = {}) {
     '@/components/DareBanner': { DareTag: host('DareTag'), ForfeitTag: host('ForfeitTag') },
     '@/components/HypeRating': { HypeRating: host('HypeRating') },
     '@/components/DropPill': { DropBadge: host('DropBadge') },
-    '@/components/FeedCard': { DropLockAction: host('DropLockAction'), commentsLabel: (n) => `${n} comments` },
+    '@/components/FeedCard': {
+      DropLockAction: host('DropLockAction'),
+      commentsLabel: (n) => `${n} comments`,
+      likesLabel: (n) => `${n} likes`,
+      HEART_HIT_SLOP: {},
+      LIKES_HIT_SLOP: {},
+    },
     '@/components/IconButton': { IconButton: host('IconButton') },
-    '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions() {} }) },
+    '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions: (sheet) => menus.push(sheet) }) },
+    '@/lib/keeps': { isPostKept: async (me, id) => kept && me === 'alice' && id === 'p1' },
     '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
     '@/lib/feed': { fetchPostStats: (me, id) => { asked.push([me, id]); return stats(asked.length); }, setLiked: (...args) => { liking.calls.push(args); return liking.answer(); } },
     '@/lib/friends': { fetchRelation: async () => ({ kind: 'none' }) },
@@ -327,7 +344,7 @@ function loadViewer(stats, { video = false } = {}) {
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },
     '@/theme': { colors: {}, font: {}, space: {}, radius: {} },
   });
-  return { screen, finish, listeners, asked, liking };
+  return { screen, finish, listeners, asked, liking, menus };
 }
 
 async function renderViewer(screen) {
@@ -426,4 +443,28 @@ test('full-screen photo: a like that fails is undone without undoing a newer com
     assert.equal(viewerComments(tree), '2 comments', 'the comment number stays');
     assert.ok(tree.root.findAll((node) => node.props?.accessibilityLabel === 'Like').length > 0, 'the like was undone');
   } finally { await unmount(tree); }
+});
+
+test('full-screen photo: the number next to the heart opens who liked it; ••• offers Save to Keeps (or Remove, once saved)', async () => {
+  for (const kept of [false, true]) {
+    const { screen, menus, liking } = loadViewer(async () => ({ likeCount: 5, commentCount: 1, likedByMe: false }), { kept });
+    const pushed = [];
+    screen.modules['expo-router'].router.push = (to) => pushed.push(to);
+    const tree = await renderViewer(screen);
+    try {
+      const number = tree.root.findAll((node) => node.props?.accessibilityHint === 'Shows who liked it' && typeof node.type === 'string')[0];
+      assert.equal(number.props.accessibilityLabel, '5 likes');
+      await act(async () => number.props.onPress());
+      assert.deepEqual(pushed, ['/likes/p1']);
+      assert.deepEqual(liking.calls, [], 'a tap on the number never likes it');
+      const more = tree.root.findAllByType('IconButton').find((node) => node.props.label === 'More');
+      await act(async () => more.props.onPress());
+      assert.equal(menus.at(-1).options[0].label, kept ? '📦 Remove from Keeps' : '📦 Save to Keeps');
+      await act(async () => menus.at(-1).options[0].onPress());
+      assert.deepEqual(screen.calls.keeps, [[kept ? 'remove' : 'save', 'p1']]);
+      // The menu knows the new answer straight away.
+      await act(async () => more.props.onPress());
+      assert.equal(menus.at(-1).options[0].label, kept ? '📦 Save to Keeps' : '📦 Remove from Keeps');
+    } finally { await unmount(tree); }
+  }
 });

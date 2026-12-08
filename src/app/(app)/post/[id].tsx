@@ -17,7 +17,7 @@ import { DareBackButton } from '@/components/DareBackButton';
 import { DareTag, ForfeitTag } from '@/components/DareBanner';
 import { HypeRating } from '@/components/HypeRating';
 import { DropBadge } from '@/components/DropPill';
-import { commentsLabel, DropLockAction } from '@/components/FeedCard';
+import { commentsLabel, DropLockAction, HEART_HIT_SLOP, LIKES_HIT_SLOP, likesLabel } from '@/components/FeedCard';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { useOverlays } from '@/components/Overlays';
@@ -30,6 +30,7 @@ import { fetchPostStats, setLiked, type PostStats } from '@/lib/feed';
 import { fetchRelation } from '@/lib/friends';
 import { fetchPostScreenshots, useContentScreenshots } from '@/lib/insights';
 import { postMedia, useMyDrops } from '@/lib/drop';
+import { isPostKept } from '@/lib/keeps';
 import { useMediaUrls } from '@/lib/media';
 import { isMultiPost } from '@/lib/postItems';
 import { onOutboxDone } from '@/lib/outbox';
@@ -39,6 +40,7 @@ import { songOf } from '@/lib/songs';
 import { Audio } from '@/lib/voice';
 import { timeAgo } from '@/lib/time';
 import type { PostWithAuthor } from '@/lib/types';
+import { useKeepPost } from '@/lib/useKeepPost';
 import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, space } from '@/theme';
 
@@ -47,6 +49,16 @@ export default function PostViewer() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useMe();
   const { showOptions, showToast } = useOverlays();
+  // 📦 Is this post in your Keeps? (asked once the post is open; the ⋯ menu offers to save or remove it)
+  const keepOption = useKeepPost();
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    let current = true;
+    if (userId && id) isPostKept(userId, id).then((answer) => current && setKept(answer));
+    return () => {
+      current = false;
+    };
+  }, [userId, id]);
   const { report } = useSafetyActions();
   const [post, setPost] = useState<PostWithAuthor | null | undefined>(undefined);
   const [stats, setStats] = useState<PostStats | null>(null);
@@ -193,6 +205,7 @@ export default function PostViewer() {
     if (isMine) {
       showOptions({
         options: [
+          keepOption(post.id, kept, setKept),
           {
             label: 'Edit caption',
             onPress: () => router.push({ pathname: '/post-compose', params: { post: post.id } }),
@@ -223,6 +236,7 @@ export default function PostViewer() {
     } else {
       showOptions({
         options: [
+          keepOption(post.id, kept, setKept),
           {
             label: 'Report post',
             onPress: () => report({ user: author, contentType: 'post', contentId: post.id }),
@@ -328,20 +342,30 @@ export default function PostViewer() {
         <SafeEdge edge="bottom" style={styles.panel}>
           {stats ? (
             <View style={styles.actions}>
-              <Bouncy
-                style={styles.action}
-                pressScale={0.85}
-                onPress={toggleLike}
-                accessibilityLabel={stats.likedByMe ? 'Unlike' : 'Like'}>
-                <Animated.View style={likeButton.style}>
-                  <Ionicons
-                    name={stats.likedByMe ? 'heart' : 'heart-outline'}
-                    size={28}
-                    color={stats.likedByMe ? colors.pink : colors.white}
-                  />
-                </Animated.View>
-                <Text style={styles.count}>{stats.likeCount}</Text>
-              </Bouncy>
+              <View style={styles.action}>
+                <Bouncy
+                  pressScale={0.85}
+                  onPress={toggleLike}
+                  hitSlop={HEART_HIT_SLOP}
+                  accessibilityLabel={stats.likedByMe ? 'Unlike' : 'Like'}>
+                  <Animated.View style={likeButton.style}>
+                    <Ionicons
+                      name={stats.likedByMe ? 'heart' : 'heart-outline'}
+                      size={28}
+                      color={stats.likedByMe ? colors.pink : colors.white}
+                    />
+                  </Animated.View>
+                </Bouncy>
+                {/* A tap on the number shows who liked it. */}
+                <Pressable
+                  onPress={() => router.push(`/likes/${post.id}`)}
+                  hitSlop={LIKES_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={likesLabel(stats.likeCount)}
+                  accessibilityHint="Shows who liked it">
+                  <Text style={styles.count}>{stats.likeCount}</Text>
+                </Pressable>
+              </View>
               <Pressable
                 style={styles.action}
                 onPress={() => router.push(`/comments/${post.id}`)}
