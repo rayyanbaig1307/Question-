@@ -1,38 +1,122 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { Bouncy } from '@/components/Bouncy';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { PostGrid } from '@/components/PostGrid';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
-import { fetchKeeps, type Keep } from '@/lib/keeps';
+import { fetchKeeps, fetchKeptPosts, type Keep, type KeptPost } from '@/lib/keeps';
 import { useMediaUrls } from '@/lib/media';
-import { colors, font, space } from '@/theme';
+import { colors, font, pill, radius, space } from '@/theme';
 
-// Keeps 📦: everything you saved from the editor – only you can see it.
+type KeepsTab = 'kept' | 'saved';
+
+const TABS: { key: KeepsTab; label: string; spoken: string }[] = [
+  { key: 'kept', label: 'Kept', spoken: 'Photos and videos you kept from the editor' },
+  { key: 'saved', label: 'Saved posts', spoken: 'Posts you saved' },
+];
+
+// A pill is 36 high: this much extra touch room above and below makes it 44 for your finger.
+const HIT_SLOP = { top: 4, bottom: 4 };
+
+// Keeps 📦 – only you can see it. Two pills on top:
+//   Kept – everything you saved from the editor (a copy of your own photo or video).
+//   Saved posts – posts you saved with "📦 Save to Keeps" in a post's ⋯ menu (lib/keeps.ts: a bookmark, not a copy).
 export default function Keeps() {
   const { userId } = useMe();
   const { width } = useWindowDimensions();
+  const [tab, setTab] = useState<KeepsTab>('kept');
   const [keeps, setKeeps] = useState<Keep[] | null>(null);
+  const [saved, setSaved] = useState<KeptPost[] | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const urls = useMediaUrls((keeps ?? []).map((keep) => keep.poster_path ?? keep.media_path));
+
+  const loadSaved = useCallback(
+    () =>
+      fetchKeptPosts(userId)
+        .then(setSaved)
+        // An older server without saved posts: an empty list, not an error.
+        .catch(() => setSaved((current) => current ?? [])),
+    [userId],
+  );
 
   useFocusEffect(
     useCallback(() => {
       fetchKeeps(userId)
         .then(setKeeps)
         .catch(() => setKeeps((current) => current ?? []));
-    }, [userId]),
+      loadSaved();
+    }, [userId, loadSaved]),
   );
 
   const size = (width - space.lg * 2 - 4) / 3;
 
+  const pills = (
+    <View style={styles.pills} accessibilityRole="tablist">
+      {TABS.map((item) => {
+        const selected = item.key === tab;
+        return (
+          <Bouncy
+            key={item.key}
+            style={[styles.pill, selected && styles.pillOn]}
+            pressScale={0.94}
+            hitSlop={HIT_SLOP}
+            onPress={() => {
+              if (selected) return;
+              Haptics.selectionAsync();
+              setTab(item.key);
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            aria-selected={selected}
+            accessibilityLabel={item.spoken}>
+            <Text style={[styles.pillText, selected && styles.pillTextOn]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+              {item.label}
+            </Text>
+          </Bouncy>
+        );
+      })}
+    </View>
+  );
+
   return (
     <View style={styles.fill}>
       <ScreenHeader title="Keeps 📦" />
-      {keeps === null ? (
+      {pills}
+      {tab === 'saved' ? (
+        saved === null ? (
+          <ActivityIndicator color={colors.accent} style={styles.loading} />
+        ) : (
+          <PostGrid
+            posts={saved.map((row) => row.post)}
+            header={
+              saved.length > 0 ? (
+                <Text style={[styles.hint, styles.savedHint]}>Only you can see what you saved. Nobody is told.</Text>
+              ) : (
+                <View />
+              )
+            }
+            empty={
+              <EmptyState
+                emoji="📦"
+                title="No saved posts yet"
+                message="On any post, tap ••• and then “Save to Keeps”. If the post is deleted, it’s gone from here too."
+              />
+            }
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadSaved().finally(() => setRefreshing(false));
+            }}
+          />
+        )
+      ) : keeps === null ? (
         <ActivityIndicator color={colors.accent} style={styles.loading} />
       ) : (
         <FlatList
@@ -72,6 +156,33 @@ const styles = StyleSheet.create({
   loading: {
     marginTop: space.xxl,
   },
+  // With very big text the pills go onto a second line instead of being cut off.
+  pills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingBottom: space.md,
+  },
+  pill: {
+    minHeight: 36,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.card,
+  },
+  pillOn: {
+    backgroundColor: pill.bg,
+  },
+  pillText: {
+    color: colors.textMuted,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  pillTextOn: {
+    color: pill.text,
+  },
   grid: {
     paddingHorizontal: space.lg,
     paddingBottom: space.xxl,
@@ -83,6 +194,9 @@ const styles = StyleSheet.create({
   hint: {
     ...font.small,
     paddingBottom: space.sm,
+  },
+  savedHint: {
+    paddingHorizontal: space.lg,
   },
   videoMark: {
     position: 'absolute',

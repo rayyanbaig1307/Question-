@@ -335,7 +335,7 @@ export default function Share() {
     markUsed(upload);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const leave = () => {
-      // After your drop: to Home, where your friends' drops unlock as soon as it's saved.
+      // After your drop: to Home, where it shows up as soon as it's saved.
       // Otherwise back to the Dare screen, the chat you came from, or the camera.
       if (toGuess) router.dismissTo('/guess');
       else if (fromForfeit) router.dismissTo('/dare');
@@ -399,7 +399,7 @@ export default function Share() {
             <Option
               emoji="👀"
               title="Today's drop"
-              subtitle={dropSending ? 'Your drop is still on its way…' : "Unlocks everyone's drops"}
+              subtitle={dropSending ? 'Your drop is still on its way…' : 'Your Peekaboo drop for today'}
               selected={toDrop}
               onPress={() => toggle(setToDrop, !toDrop)}
             />

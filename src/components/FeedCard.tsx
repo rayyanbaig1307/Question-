@@ -295,35 +295,44 @@ export function FeedCard({
       </Pressable>
 
       <View style={styles.actions}>
-        <Bouncy
-          style={styles.action}
-          pressScale={0.85}
-          hitSlop={8}
-          onPress={() => {
-            if (post.likedByMe) {
-              Haptics.selectionAsync();
-            } else {
-              // A little buzz and a heart pop when you like something.
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              likeButton.pop();
-            }
-            onLike(!post.likedByMe);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={post.likedByMe ? 'Unlike' : 'Like'}
-          accessibilityValue={{ text: likesLabel(post.likeCount) }}>
-          <Animated.View style={likeButton.style}>
-            <Ionicons
-              name={post.likedByMe ? 'heart' : 'heart-outline'}
-              size={28}
-              color={post.likedByMe ? colors.pink : colors.text}
-            />
-          </Animated.View>
-          {/* The numbers sit next to their buttons, the same as on the full-screen photo. */}
-          <Text style={styles.actionCount} maxFontSizeMultiplier={1.3}>
-            {post.likeCount}
-          </Text>
-        </Bouncy>
+        <View style={styles.action}>
+          <Bouncy
+            pressScale={0.85}
+            hitSlop={HEART_HIT_SLOP}
+            onPress={() => {
+              if (post.likedByMe) {
+                Haptics.selectionAsync();
+              } else {
+                // A little buzz and a heart pop when you like something.
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                likeButton.pop();
+              }
+              onLike(!post.likedByMe);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={post.likedByMe ? 'Unlike' : 'Like'}
+            accessibilityValue={{ text: likesLabel(post.likeCount) }}>
+            <Animated.View style={likeButton.style}>
+              <Ionicons
+                name={post.likedByMe ? 'heart' : 'heart-outline'}
+                size={28}
+                color={post.likedByMe ? colors.pink : colors.text}
+              />
+            </Animated.View>
+          </Bouncy>
+          {/* The numbers sit next to their buttons, the same as on the full-screen photo. A tap on the likes number
+              shows who liked it. */}
+          <Pressable
+            onPress={() => router.push(`/likes/${post.id}`)}
+            hitSlop={LIKES_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={likesLabel(post.likeCount)}
+            accessibilityHint="Shows who liked it">
+            <Text style={styles.actionCount} maxFontSizeMultiplier={1.3}>
+              {post.likeCount}
+            </Text>
+          </Pressable>
+        </View>
         <Bouncy
           style={styles.action}
           pressScale={0.85}
@@ -379,6 +388,11 @@ export function FeedCard({
     </View>
   );
 }
+
+// ♡ and its number are two buttons side by side (the heart likes, the number shows who liked): extra touch room
+// around each, but not over the other one.
+export const HEART_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 2 };
+export const LIKES_HIT_SLOP = { top: 12, bottom: 12, left: 2, right: 12 };
 
 // The "peeked" pill is 36 high: this much extra touch room above and below makes it 44 for your finger.
 const PEEKED_HIT_SLOP = { top: 4, bottom: 4 };

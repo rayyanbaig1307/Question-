@@ -349,6 +349,12 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/Overlays': { useOverlays: () => ({ showToast: (...args) => calls.toasts.push(args) }) },
     '@/lib/auth': { useMe: () => ({ userId: 'alice', profile: { id: 'alice', username: 'alice', display_name: 'Alice' } }) },
     '@/lib/errors': { friendlyError: e => e.message || String(e) },
+    // 📦 Save to Keeps (lib/useKeepPost.ts): the menu line, and what it was asked to do in calls.keeps.
+    '@/lib/useKeepPost': { useKeepPost: () => (postId, kept = false, onChange) => ({
+      label: kept ? '📦 Remove from Keeps' : '📦 Save to Keeps',
+      onPress: () => { (calls.keeps ??= []).push([kept ? 'remove' : 'save', postId]); onChange?.(!kept); },
+    }) },
+    '@/lib/keeps': { isPostKept: async () => false },
     '@/lib/cleanWords': { checkClean: () => null },
     '@/lib/friends': { fetchFriends: async () => [], cachedFriends: () => null, warmFriends() {} },
     '@/lib/media': { resizePhoto: async uri => uri, videoTooBig: () => false },

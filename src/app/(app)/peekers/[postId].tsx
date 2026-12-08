@@ -29,7 +29,7 @@ export default function Peekers() {
   const revealed = (peekers ?? []).filter((peeker) => peeker.revealed);
   const passed = (peekers ?? []).filter((peeker) => !peeker.revealed);
   const sections = [
-    { key: 'revealed', title: `👀 Peeked (${revealed.length})`, hint: 'Held to reveal your drop', data: revealed },
+    { key: 'revealed', title: `👀 Peeked (${revealed.length})`, hint: 'Saw your drop', data: revealed },
     { key: 'passed', title: `💨 Scrolled past (${passed.length})`, hint: 'Saw it covered and kept going', data: passed },
   ].filter((section) => section.data.length > 0);
 
