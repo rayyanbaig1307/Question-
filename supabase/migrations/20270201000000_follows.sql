@@ -29,12 +29,15 @@
 --   - A new friend request (the App Store app) -> a follow request from the person asking. An accepted follow is
 --     never turned back into a request.
 --   - The App Store app's Add on an adult's public account no longer makes friends at once (that would make the
---     other person follow back without asking them, against rule 1). Now: you follow them (it counts at once, rule
---     5) and they get a friend request; you're friends once they follow you back or accept it. If they already
---     follow you, Add is a follow back: friends at once, as before.
+--     other person follow back without asking them, against rule 1). Now it is a friend request, like for a
+--     private account (with a follow request that goes with it); you're friends once they accept it or follow you
+--     back. It does not make a follow that counts at once: the App Store app can't show or undo a follow, so its
+--     "Requested" (cancel) and Decline would leave it behind. If they already follow you, Add is a follow back:
+--     friends at once, as before.
 --   - A friendship removed the OLD ways (the App Store app's Remove friend, a block, an account deleted) -> both
---     follows go: in the App Store app "remove friend" means "stop everything". A friend request taken back or
---     declined the old way -> that waiting follow request goes too (an accepted follow stays).
+--     follows go: in the App Store app "remove friend" means "stop everything". A friend request taken back the
+--     old way (that app has no Unfollow) -> the follow of the person who asked goes too, even an accepted one. A
+--     friend request declined the old way -> that waiting follow request goes (an accepted follow stays).
 --   - The new unfollow / remove_follower do their own thing: the friendship ends, the other person's follow stays.
 --     But a friendship was a yes to a FRIENDSHIP, not to a one-way follow: when the account the kept follow points
 --     at needs requests (private, under 18 or no birthday), that follow becomes a request again, for them to
@@ -48,9 +51,10 @@
 --   accepted it themselves, or it came from a friendship that already passed the under-18 check. And the other
 --   person's follow of you means they asked. So both people always said yes. The under-18 rule is NOT changed.
 -- * Following back a person who sent you an OLD friend request (from the App Store app) says yes to it: you are
---   friends at once, like "Add" did before. So does saying yes to their follow request (it is what Accept means
---   in the App Store app). Following back someone's follow REQUEST does not accept it: you accept it with
---   answer_follow_request (so a private account is never opened by accident).
+--   friends at once, like "Add" did before. Saying yes to their follow request does NOT: it only lets them follow
+--   you (the new app calls it a follow request; under 18 that must never open chat or the map). Their friend
+--   request then waits for a follow back or a Decline. Following back someone's follow REQUEST does not accept
+--   it: you accept it with answer_follow_request (so a private account is never opened by accident).
 -- * One change at a time for the same two people, always locked in the same order, so two people tapping at the
 --   same moment (one in the App Store app) can't block each other: first the pair lock (private.lock_follow_pair,
 --   taken by every follow function, by the App Store app's Add and by every new friendship row), then the two
@@ -82,7 +86,7 @@
 --   - When a follow makes you friends, ONE push: "<name> followed you back - you're friends now" (or "accepted
 --     your follow request - you're friends now"), to every phone (the App Store app opens it). The friendship's
 --     own push is kept quiet for that change.
---   - Following back (or saying yes to) someone with an OLD friend request (App Store app): only the friendship's
+--   - Following back someone with an OLD friend request (App Store app): only the friendship's
 --     own push ("accepted your friend request"), which the App Store app already understands.
 --   - Pushes about a follow carry { "type": "follows", "from": <who> }; the "friends now" ones { "type": "friends" }.
 --   - No flood: at most one push a day for the same two people (follow, unfollow, follow again sends nothing new).
@@ -113,7 +117,9 @@
 --   revoke execute on function public.follow(uuid, uuid) from authenticated;
 --   create or replace function private.follows(a uuid, b uuid) returns boolean language sql stable
 --     security definer set search_path = '' as 'select false';
--- Then nobody can follow, and followers who aren't friends stop seeing anything (friends keep everything).
+-- Then nobody can follow, and followers who aren't friends stop seeing anything (friends keep everything). The new
+-- app's Follow button then sends an old friend request instead (send_friend_request): only a request, which adds
+-- no follow that counts and makes nobody friends until it is accepted.
 -- (Running this file again brings it back.)
 -- =====================================================================
 begin;
@@ -458,7 +464,8 @@ create trigger friendships_to_follows after insert or update of status on public
   for each row execute function private.friendship_to_follows();
 
 -- A friendship removed the old ways (App Store app's Remove friend, Decline, taking a request back, a block,
--- a deleted account): friends -> both follows go; a request -> that waiting follow request goes.
+-- a deleted account): friends -> both follows go; a request taken back by the one who asked -> their follow goes
+-- (waiting or accepted); any other removed request -> that waiting follow request goes.
 create or replace function private.friendship_gone_to_follows()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -469,6 +476,11 @@ begin
     delete from public.follows f
      where (f.follower_id = old.requester_id and f.followee_id = old.addressee_id)
         or (f.follower_id = old.addressee_id and f.followee_id = old.requester_id);
+  elsif auth.uid() = old.requester_id then
+    -- Taken back by the person who asked (the App Store app's "Requested" -> cancel): that app has no Unfollow, so
+    -- taking back an Add also stops their follow, also one the other person had already said yes to.
+    delete from public.follows f
+     where f.follower_id = old.requester_id and f.followee_id = old.addressee_id;
   else
     delete from public.follows f
      where f.follower_id = old.requester_id and f.followee_id = old.addressee_id and f.status = 'pending';
@@ -528,10 +540,12 @@ create trigger age_checks_follows_need_ok after update of birthday on public.age
 
 -- The App Store app's Add. Same as 20261220000000_launch_safety.sql, plus:
 -- * it takes the pair lock first (the same order as the follow functions);
--- * someone who said no to you in the last 7 days gets no new request (like follow());
--- * an adult's public account that doesn't follow you yet: you follow them (it counts at once) and they get a
---   friend request ('pending'). Friends only once they follow back or accept (rule 1). If they already follow you,
---   it is a follow back: friends at once ('accepted'), as before.
+-- * someone who said no to you in the last 7 days gets no new request (like follow()), whatever their account;
+-- * an adult's public account that doesn't follow you yet: only a friend request ('pending'), like a private
+--   account. Friends once they accept it or follow back (rule 1). It is NOT also a follow that counts at once: the
+--   App Store app can't show or undo a follow (its "Requested" and Decline only remove the friend request), so a
+--   follow made here would stay behind, unseen, after a cancel or a no. If they already follow you, it is a follow
+--   back: friends at once ('accepted'), as before.
 create or replace function public.send_friend_request(target uuid)
 returns text language plpgsql security definer set search_path = '' as $$
 declare
@@ -573,28 +587,19 @@ begin
     return 'pending';
   end if;
 
-  -- A private account, or someone under 18 (no birthday saved counts as under 18): a request they must
-  -- accept. The app just shows "Requested" – it never says why, so nobody learns someone's age from it.
-  if they_are_private or private.age_group(target) is distinct from 'adult' then
-    -- They said no to you (a declined request, or removed you as a follower) in the last 7 days: nothing is saved
-    -- and they get nothing (the same as follow()).
-    if exists (select 1 from private.follow_marks m
-                where m.follower_id = me and m.followee_id = target and m.said_no_at > now() - interval '7 days') then
-      return 'pending';
-    end if;
-    insert into public.friendships (requester_id, addressee_id) values (me, target);
-    return 'pending';
-  end if;
   -- An adult with a public account who already follows you: friends right away (a follow back).
-  if private.follows(target, me) then
+  if not they_are_private and private.age_group(target) = 'adult' and private.follows(target, me) then
     insert into public.friendships (requester_id, addressee_id, status, accepted_at) values (me, target, 'accepted', now());
     return 'accepted';
   end if;
-  -- An adult with a public account: you follow them now, and they get a friend request.
-  insert into public.follows as f (follower_id, followee_id, status, accepted_at)
-  values (me, target, 'accepted', now())
-  on conflict (follower_id, followee_id) do update set status = 'accepted', accepted_at = now()
-    where f.status <> 'accepted';
+  -- They said no to you (a declined request, or removed you as a follower) in the last 7 days: nothing is saved
+  -- and they get nothing (the same as follow()).
+  if exists (select 1 from private.follow_marks m
+              where m.follower_id = me and m.followee_id = target and m.said_no_at > now() - interval '7 days') then
+    return 'pending';
+  end if;
+  -- Everyone else: a friend request they must accept (and, through friendship_to_follows, a follow request). The app
+  -- just shows "Requested" – it never says why, so nobody learns someone's age from it.
   insert into public.friendships (requester_id, addressee_id) values (me, target);
   return 'pending';
 end;
@@ -710,9 +715,12 @@ revoke execute on function public.follow(uuid, uuid) from public, anon;
 grant execute on function public.follow(uuid, uuid) to authenticated;
 
 -- Say yes (accept = true) or no to someone's request to follow you. Only you can answer your own requests.
--- Gives back 'accepted' (they follow you now), 'friends' (you already follow them, or they also sent you a friend
--- request in the App Store app, so you're friends now) or 'declined'. Saying yes to a request that is already
--- accepted gives back how things are. After a no, they can't ask again for 7 days.
+-- Gives back 'accepted' (they follow you now), 'friends' (you already follow them, so you're friends now) or
+-- 'declined'. Saying yes to a request that is already accepted gives back how things are. After a no, they can't
+-- ask again for 7 days.
+-- A yes is ONLY a yes to the follow, also when they sent a friend request from the App Store app as well: the app
+-- shows it as "wants to follow you", so it must not make you friends (chat, map, peeks). That friend request stays,
+-- and the app then shows "Follows you · wants to be friends": Follow back makes you friends, Decline says no to it.
 create or replace function public.answer_follow_request(follower uuid, accept boolean, expected_user_id uuid)
 returns text language plpgsql security definer set search_path = '' as $$
 declare
@@ -757,13 +765,6 @@ begin
 
   update public.follows f set status = 'accepted', accepted_at = now()
    where f.follower_id = follower and f.followee_id = me;
-
-  if old_request is not null then
-    -- They also asked to be friends in the App Store app: saying yes is what Accept means there. You're friends
-    -- (you follow them too), and they get that app's own "accepted your friend request" push.
-    update public.friendships set status = 'accepted', accepted_at = now() where id = old_request;
-    return 'friends';
-  end if;
 
   name := private.push_name(me);
   if private.follows(me, follower) then

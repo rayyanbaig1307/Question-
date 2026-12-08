@@ -144,10 +144,11 @@ describe('legal documents', () => {
   });
 
   it('the Privacy Policy says who can add you as a friend the way the database does it', () => {
-    // The database: friends at once only with an adult's public account; otherwise a request
-    // (supabase/migrations/20261220000000_launch_safety.sql).
+    // The database: friends at once only with an adult's public account that already follows you; otherwise a
+    // request (supabase/migrations/20261220000000_launch_safety.sql, then 20270201000000_follows.sql).
     const addFriend = newestFunction('public.send_friend_request');
-    expect(addFriend).toMatch(/they_are_private or private\.age_group\(target\) is distinct from 'adult'/);
+    expect(addFriend).toMatch(/if not they_are_private and private\.age_group\(target\) = 'adult' and private\.follows\(target, me\) then/);
+    expect(addFriend).toMatch(/insert into public\.friendships \(requester_id, addressee_id\) values \(me, target\);\s+return 'pending';\s+end;\s*$/);
     // Following (supabase/migrations/20270201000000_follows.sql): the same rule – a request for a private account,
     // anyone under 18 and anyone with no birthday.
     expect(newestFunction('public.follow')).toMatch(/private|age_group/);

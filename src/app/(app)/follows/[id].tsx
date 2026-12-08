@@ -47,7 +47,7 @@ const HIT_SLOP = { top: 4, bottom: 4 };
 // Your own lists, and a friend's, can be seen. The server sends nothing for anyone else's: the screen says so.
 export default function FollowLists() {
   const { id, list } = useLocalSearchParams<{ id: string; list?: string }>();
-  const { userId } = useMe();
+  const { userId, profile } = useMe();
   const { showOptions, showToast } = useOverlays();
   const [which, setWhich] = useState<Which>(list === 'following' ? 'following' : 'followers');
   const [person, setPerson] = useState<Profile | null>(null);
@@ -154,11 +154,11 @@ export default function FollowLists() {
     if (!relation) return;
     const follower = row.person;
     const friends = relation.kind === 'friends';
+    // Your own account, as loaded for this screen (fresher), else as the app knows it.
+    const mePrivate = (isMine && person ? person.is_private : profile?.is_private) === true;
     showOptions({
       title: `Remove @${follower.username}?`,
-      message: friends
-        ? "They won't be told. You follow each other, so you stop being friends too: no more chats or peeks."
-        : "They won't be told. They won't see your posts and stories for followers any more.",
+      message: removeFollowerWords(friends, mePrivate),
       options: [
         {
           label: 'Remove follower',
@@ -253,6 +253,16 @@ export default function FollowLists() {
   );
 }
 
+// What "Remove follower" says. A public account's "Everyone" posts can be seen by anyone logged in, so removing a
+// follower only stops your stories there – say so, so nobody thinks their posts are hidden from that person now.
+export function removeFollowerWords(friends: boolean, mePrivate: boolean): string {
+  const start = friends
+    ? "They won't be told. You follow each other, so you stop being friends too: no more chats or peeks."
+    : "They won't be told.";
+  if (mePrivate) return friends ? start : `${start} They won't see your posts and stories for followers any more.`;
+  return `${start} They won't see your stories for followers any more. Your account is public, so anyone can still see your posts for Everyone – make your account private or block them to stop that.`;
+}
+
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
@@ -295,10 +305,14 @@ const styles = StyleSheet.create({
   more: {
     marginVertical: space.lg,
   },
+  // At most a bit over half the row, so the name always keeps room (a small phone, or big text): the Follow
+  // button then gets narrower instead (its title ends in "…").
   right: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
+    flexShrink: 1,
+    maxWidth: '55%',
   },
   // 32 wide plus 6 all around: 44 points for your finger.
   dots: {

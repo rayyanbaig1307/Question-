@@ -19,6 +19,9 @@ type Props = {
   style?: StyleProp<ViewStyle>;
   // What a screen reader says, when the title alone isn't enough (e.g. two "Say hi" buttons: "…to Bob", "…to Cara").
   accessibilityLabel?: string;
+  // For a button squeezed into a row next to a name: the title stays on one line, grows at most 1.3 times with big
+  // text, and the button may get narrower (the title then ends in "…") instead of pushing the name off the row.
+  fit?: boolean;
 };
 
 const backgrounds: Record<Variant, string> = {
@@ -38,7 +41,7 @@ const textColors: Record<Variant, string> = {
 };
 
 // A big, friendly, rounded button that bounces when you tap it.
-export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, small, style, accessibilityLabel }: Props) {
+export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, small, style, accessibilityLabel, fit }: Props) {
   const inactive = disabled || loading;
   const textColor = textColors[variant];
 
@@ -55,6 +58,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       style={[
         styles.base,
         small && styles.small,
+        fit && styles.fit,
         { backgroundColor: backgrounds[variant] },
         inactive && styles.inactive,
         style,
@@ -72,7 +76,12 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       ) : (
         <>
           {icon ? <Ionicons name={icon} size={small ? 16 : 20} color={textColor} /> : null}
-          <Text style={[styles.text, small && styles.smallText, { color: textColor }]}>{title}</Text>
+          <Text
+            style={[styles.text, small && styles.smallText, fit && styles.fitText, { color: textColor }]}
+            numberOfLines={fit ? 1 : undefined}
+            maxFontSizeMultiplier={fit ? 1.3 : undefined}>
+            {title}
+          </Text>
         </>
       )}
     </Bouncy>
@@ -96,6 +105,12 @@ const styles = StyleSheet.create({
   },
   inactive: {
     opacity: 0.5,
+  },
+  fit: {
+    flexShrink: 1,
+  },
+  fitText: {
+    flexShrink: 1,
   },
   text: {
     fontSize: 17,

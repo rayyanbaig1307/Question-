@@ -80,6 +80,7 @@ export function FollowButton({ person, relation, onChanged, small }: {
         title={back ? 'Follow back' : 'Follow'}
         icon="person-add"
         small={small}
+        fit={small}
         loading={busy}
         style={wantsFriends(relation) && !answer && !small ? styles.grow : undefined}
         accessibilityLabel={back ? `Follow ${at} back` : `Follow ${at}`}
@@ -96,6 +97,7 @@ export function FollowButton({ person, relation, onChanged, small }: {
           accessibilityLabel={`Decline ${at}'s friend request`}
           variant="secondary"
           small={small}
+          fit={small}
           disabled={busy}
           style={small ? undefined : styles.grow}
           onPress={() =>
@@ -117,6 +119,7 @@ export function FollowButton({ person, relation, onChanged, small }: {
         icon="time-outline"
         variant="secondary"
         small={small}
+        fit={small}
         loading={busy}
         accessibilityLabel={`Requested to follow ${at}. Tap to cancel`}
         onPress={() =>
@@ -137,6 +140,7 @@ export function FollowButton({ person, relation, onChanged, small }: {
           title="Accept"
           icon="checkmark"
           small={small}
+          fit={small}
           loading={busy}
           style={small ? undefined : styles.grow}
           accessibilityLabel={`Accept ${at}'s follow request`}
@@ -154,6 +158,7 @@ export function FollowButton({ person, relation, onChanged, small }: {
           accessibilityLabel={`Decline ${at}'s follow request`}
           variant="secondary"
           small={small}
+          fit={small}
           disabled={busy}
           style={small ? undefined : styles.grow}
           onPress={() =>
@@ -175,6 +180,7 @@ export function FollowButton({ person, relation, onChanged, small }: {
         icon="checkmark"
         variant="secondary"
         small={small}
+        fit={small}
         loading={busy}
         accessibilityLabel={`Following ${at}. Tap for options`}
         onPress={() =>
@@ -194,6 +200,7 @@ export function FollowButton({ person, relation, onChanged, small }: {
       icon="checkmark-circle"
       variant="secondary"
       small={small}
+      fit={small}
       loading={busy}
       accessibilityLabel={`Friends with ${at}. Tap for options`}
       onPress={() =>

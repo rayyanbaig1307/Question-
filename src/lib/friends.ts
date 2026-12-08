@@ -184,17 +184,26 @@ export function noFollowsHere(error: { code?: string } | null | undefined, statu
 // "Follow back" makes you friends): each person once, up to 100. A server without follows yet: the friend requests
 // waiting for you.
 export async function countIncomingRequests(me: string): Promise<number> {
+  return (await loadIncomingRequests(me)).count;
+}
+
+// The same number, and the ids of the follow requests it counted (so a live "removed" can be matched to them).
+async function loadIncomingRequests(me: string): Promise<{ count: number; followIds: string[] }> {
   const [follows, asks] = await Promise.all([
-    supabase.from('follows').select('follower_id').eq('followee_id', me).eq('status', 'pending').limit(100),
+    supabase.from('follows').select('id, follower_id').eq('followee_id', me).eq('status', 'pending').limit(100),
     supabase.from('friendships').select('requester_id').eq('addressee_id', me).eq('status', 'pending').limit(100),
   ]);
   if (!follows.error) {
     if (asks.error) throw asks.error;
+    const rows = (follows.data ?? []) as { id?: string; follower_id: string }[];
     const people = new Set([
-      ...((follows.data ?? []) as { follower_id: string }[]).map((row) => row.follower_id),
+      ...rows.map((row) => row.follower_id),
       ...((asks.data ?? []) as { requester_id: string }[]).map((row) => row.requester_id),
     ]);
-    return Math.min(people.size, 100);
+    return {
+      count: Math.min(people.size, 100),
+      followIds: rows.map((row) => row.id).filter((id): id is string => typeof id === 'string'),
+    };
   }
   if (!noFollowsHere(follows.error, follows.status)) throw follows.error;
   const { count, error } = await supabase
@@ -203,7 +212,19 @@ export async function countIncomingRequests(me: string): Promise<number> {
     .eq('addressee_id', me)
     .eq('status', 'pending');
   if (error) throw error;
-  return count ?? 0;
+  return { count: count ?? 0, followIds: [] };
+}
+
+// Does a live change to the follows matter for you? A new or changed follow only reaches you when you are in it (the
+// server checks). A REMOVED follow reaches every phone listening, with only its random id (the server can't check
+// who may see a row that is gone), so it matters only when it is one of the follows you loaded (`known`).
+export function followsChangeConcernsYou(
+  payload: { eventType?: string; old?: { id?: unknown } | null } | null | undefined,
+  known: ReadonlySet<string>,
+): boolean {
+  if (payload?.eventType !== 'DELETE') return true;
+  const id = payload.old?.id;
+  return typeof id !== 'string' || known.has(id);
 }
 
 // Each place that listens gets its own channel name. Two listeners on the same name share one channel, and
@@ -220,9 +241,15 @@ export function useIncomingRequestCount(me: string, active: boolean): number {
 
   useEffect(() => {
     if (!active) return;
+    // The follow requests counted last time: a removed follow anywhere else in the app is not a reason to ask again
+    // (Home is open on every phone, so that would be every phone asking at once).
+    let known: ReadonlySet<string> = new Set();
     const refresh = () =>
-      countIncomingRequests(me)
-        .then(setCount)
+      loadIncomingRequests(me)
+        .then((found) => {
+          known = new Set(found.followIds);
+          setCount(found.count);
+        })
         .catch(() => {});
     refresh();
     const channel = supabase
@@ -231,7 +258,9 @@ export function useIncomingRequestCount(me: string, active: boolean): number {
       .subscribe();
     const followsChannel = supabase
       .channel(`${channelName}-follows`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'follows' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'follows' }, (payload: { eventType?: string; old?: { id?: unknown } | null }) => {
+        if (followsChangeConcernsYou(payload, known)) refresh();
+      })
       .subscribe();
     return () => {
       supabase.removeChannel(channel);

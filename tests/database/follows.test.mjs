@@ -538,11 +538,11 @@ test('Quick Add leaves out people you follow or asked to follow (and nothing els
 // 3. The App Store app (friendships) keeps the follows in step
 // ---------------------------------------------------------------------------
 
-test('Old app: Add on a public adult is a follow plus a friend request; Accept, Remove friend, Decline and taking back keep them in step', async () => {
-  // Add on a public adult who doesn't follow you: you follow them at once, and they get a friend request.
-  // Nobody is made to follow back (follow back = friends).
+test('Old app: Add on a public adult is a friend request; Accept, Remove friend, Decline and taking back keep them in step', async () => {
+  // Add on a public adult who doesn't follow you: only a friend request (with its follow request). Nobody is made to
+  // follow back (follow back = friends), and nothing counts before they say yes.
   assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'pending');
-  assert.equal(await state(0, 1), 'accepted');
+  assert.equal(await state(0, 1), 'pending');
   assert.equal(await state(1, 0), null);
   assert.equal((await friendship(0, 1)).status, 'pending');
   assert.equal(await areFriends(0, 1), false);
@@ -605,11 +605,11 @@ test('Old app: a friend request never turns an accepted follow back into a reque
   await as(3, 'select respond_to_friend_request($1, true)', [teenRequest]);
   assert.equal(await state(0, 3), 'accepted');
   assert.equal(await state(3, 0), 'accepted');
-  // A teen adding an adult's public account in the old app: the teen follows them, and they get a friend request.
+  // A teen adding an adult's public account in the old app: a friend request (and a follow request).
   // The adult saying yes (Accept in the old app) makes both follows accepted.
   await birthday(4, 15);
   assert.equal((await as(4, 'select send_friend_request($1) as r', [users[5]])).rows[0].r, 'pending');
-  assert.equal(await state(4, 5), 'accepted');
+  assert.equal(await state(4, 5), 'pending');
   assert.equal(await state(5, 4), null);
   const teenAsks = (await db.query('select id from friendships where requester_id = $1 and addressee_id = $2', [users[4], users[5]])).rows[0].id;
   await as(5, 'select respond_to_friend_request($1, true)', [teenAsks]);
@@ -891,16 +891,95 @@ test('A birthday changed to under 18: followers who aren\'t friends become reque
   assert.equal(await state(0, 4), 'accepted');
 });
 
-test('Saying yes to a follow request from someone who also sent an old friend request: friends, nothing left waiting', async () => {
+test('Old app: taking back or declining an Add on a public adult leaves no follow behind, and nothing is seen before a yes', async () => {
+  const story = await share(1, 'everyone', { story: true });
+  // Add: a request only. The asker doesn't see the "Everyone" story (stories are for friends and followers).
+  assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'pending');
+  assert.equal(await state(0, 1), 'pending');
+  assert.equal((await as(0, 'select id from stories')).rows.length, 0, 'the old app lists no story of theirs');
+  // The old app's "Requested" (cancel) deletes the friend request: nothing is left.
+  await as(0, 'delete from friendships where requester_id = $1 and addressee_id = $2', [users[0], users[1]]);
+  assert.equal(await state(0, 1), null);
+  assert.deepEqual(await counts(1, 1), { followers: 0, following: 0 });
+  assert.equal(await sees(0, story.id, 'stories'), false);
+  // An under-18 doing the same: nothing is left either (no hidden follow they can't undo).
+  await birthday(2, 14);
+  assert.equal((await as(2, 'select send_friend_request($1) as r', [users[3]])).rows[0].r, 'pending');
+  await as(2, 'delete from friendships where requester_id = $1 and addressee_id = $2', [users[2], users[3]]);
+  assert.equal(await state(2, 3), null);
+  assert.deepEqual(await counts(3, 3), { followers: 0, following: 0 });
+  // The old app's Decline: nothing is left; going private afterwards keeps everything from the asker.
+  await as(4, 'select send_friend_request($1)', [users[5]]);
+  const asked = (await db.query('select id from friendships where requester_id = $1 and addressee_id = $2', [users[4], users[5]])).rows[0].id;
+  await as(5, 'select respond_to_friend_request($1, false)', [asked]);
+  assert.equal(await state(4, 5), null);
+  await makePrivate(5);
+  const post = await share(5, 'everyone');
+  const privateStory = await share(5, 'everyone', { story: true });
+  assert.equal(await sees(4, post.id), false);
+  assert.equal(await sees(4, privateStory.id, 'stories'), false);
+  // A no holds for 7 days on a public account too: Add again saves nothing and sends nothing.
+  await db.query('update profiles set is_private = false where id = $1', [users[5]]);
+  await clearPushes();
+  for (let n = 0; n < 3; n += 1) {
+    assert.equal((await as(4, 'select send_friend_request($1) as r', [users[5]])).rows[0].r, 'pending');
+  }
+  assert.equal(await friendship(4, 5), null);
+  assert.equal(await state(4, 5), null);
+  assert.equal((await pushes()).length, 0);
+  // A private account (new app) said yes to the follow only; the asker (App Store app, no Unfollow there) then takes
+  // back their Add: their follow goes too, so "Add" in their app means what it shows.
+  await makePrivate(8);
+  await as(9, 'select send_friend_request($1)', [users[8]]);
+  assert.equal(await answer(8, 9, true), 'accepted');
+  assert.equal(await state(9, 8), 'accepted');
+  await as(9, 'delete from friendships where requester_id = $1 and addressee_id = $2', [users[9], users[8]]);
+  assert.equal(await state(9, 8), null);
+  // Accept in the old app: friends, both follows accepted (as before).
+  await as(6, 'select send_friend_request($1)', [users[7]]);
+  const yes = (await db.query('select id from friendships where requester_id = $1 and addressee_id = $2', [users[6], users[7]])).rows[0].id;
+  await as(7, 'select respond_to_friend_request($1, true)', [yes]);
+  assert.equal(await state(6, 7), 'accepted');
+  assert.equal(await state(7, 6), 'accepted');
+  assert.equal(await areFriends(6, 7), true);
+});
+
+test('A teen saying yes to a follow request that came with an old friend request is NOT made friends (no chat, no map)', async () => {
+  await birthday(1, 15);
+  // An adult's Add in the App Store app (or an old request copied by the backfill): a friend request + follow request.
+  assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'pending');
+  // The teen taps Accept on "Wants to follow you".
+  assert.equal(await answer(1, 0, true), 'accepted');
+  assert.equal(await state(0, 1), 'accepted');
+  assert.equal(await state(1, 0), null, 'the teen does not follow back by accepting');
+  assert.equal(await areFriends(0, 1), false);
+  assert.equal((await db.query('select private.live_friends($1, $2) as r', [users[1], users[0]])).rows[0].r, false, 'no friend map');
+  assert.match(await outcome(as(0, "insert into messages(sender_id, recipient_id, kind, body) values ($1, $2, 'text', 'hi')", [users[0], users[1]])), /row-level security/);
+  assert.equal((await friendship(0, 1)).status, 'pending', 'their friend request waits for a follow back or a Decline');
+  // The teen decides to follow back: now they are friends, saved with the teen as the one saying yes.
+  assert.equal(await follow(1, 0), 'friends');
+  assert.equal(await areFriends(0, 1), true);
+  assert.equal((await friendship(0, 1)).addressee_id, users[1]);
+});
+
+test('Saying yes to a follow request from someone who also sent an old friend request: only the follow; Follow back makes friends', async () => {
   await makePrivate(0);
   assert.equal((await as(1, 'select send_friend_request($1) as r', [users[0]])).rows[0].r, 'pending');
   await clearPushes();
-  assert.equal(await answer(0, 1, true), 'friends');
-  assert.equal((await friendship(0, 1)).status, 'accepted');
+  // The app shows it as "wants to follow you": a yes lets them follow, it doesn't make friends.
+  assert.equal(await answer(0, 1, true), 'accepted');
   assert.equal(await state(1, 0), 'accepted');
+  assert.equal(await state(0, 1), null);
+  assert.equal(await areFriends(0, 1), false);
+  assert.equal((await friendship(0, 1)).status, 'pending', 'their friend request still waits');
+  assert.deepEqual((await pushes()).map((p) => [p.to, p.title, p.data.type]), [[users[1], 'Follow request accepted 🎉', 'follows']]);
+  // Follow back ("Follows you · wants to be friends"): friends, nothing left waiting.
+  await clearPushes();
+  assert.equal(await follow(0, 1), 'friends');
+  assert.equal((await friendship(0, 1)).status, 'accepted');
   assert.equal(await state(0, 1), 'accepted');
   assert.equal((await db.query("select count(*)::int as n from friendships where status = 'pending'")).rows[0].n, 0);
-  assert.deepEqual((await pushes()).map((p) => [p.to, p.title, p.data.type]), [[users[1], 'You have a new friend 🎉', 'friends']]);
+  assert.deepEqual((await pushes()).map((p) => [p.to, p.title]), [[users[1], 'You have a new friend 🎉']]);
   // Declining instead takes the old friend request away too.
   await as(2, 'select send_friend_request($1)', [users[0]]);
   assert.equal(await answer(0, 2, false), 'declined');

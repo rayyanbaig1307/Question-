@@ -99,7 +99,8 @@ export function followRelationFrom(
   if (youFollow === 'requested') return { kind: 'requested' };
   if (youFollow === 'following') return { kind: 'following' };
   if (theirs?.status === 'accepted') {
-    // An older app's "Add": they follow you and also sent you a friend request. Following back makes you friends.
+    // They follow you and also sent you a friend request from the older app (you said yes to their follow request,
+    // which is only a yes to the follow). Following back makes you friends.
     const wantsFriends = link?.status === 'pending' && link.requester_id === other;
     return wantsFriends && link ? { kind: 'follows_you', wantsFriends: true, linkId: link.id } : { kind: 'follows_you' };
   }
@@ -397,7 +398,8 @@ export async function unfollowPerson(me: string, target: string, relation?: Foll
 }
 
 // Yes or no to someone's request to follow you. The server answers 'accepted' (they follow you now), 'friends'
-// (you follow each other now) or 'declined'.
+// (you already followed them, so you follow each other now) or 'declined'. A yes never says yes to an old friend
+// request from the same person: that waits for "Follow back" (see friendAsksIn).
 export async function answerFollowRequest(
   me: string,
   follower: string,

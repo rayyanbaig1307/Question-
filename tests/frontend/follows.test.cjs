@@ -255,6 +255,33 @@ async function draw(setup) {
 }
 const titles = (tree) => tree.root.findAllByType('Button').map((node) => node.props.title);
 
+test('A small Follow button (in a row next to a name) fits: one line, text grows at most 1.3 times, it may get narrower', async () => {
+  const kinds = [{ kind: 'none' }, { kind: 'follows_you', wantsFriends: true, linkId: 'r1' }, { kind: 'requested' }, { kind: 'following' }, { kind: 'friends' }, { kind: 'asked_you', youFollow: null }];
+  for (const relation of kinds) {
+    for (const small of [true, false]) {
+      const tree = await draw(followButton(relation, { small }));
+      try {
+        const fits = tree.root.findAllByType('Button').map((node) => node.props.fit === true);
+        assert.ok(fits.length > 0);
+        assert.deepEqual(fits, fits.map(() => small), `${relation.kind} small=${small}`);
+      } finally { await unmount(tree); }
+    }
+  }
+  // The real Button: `fit` puts the title on one line with a cap on big text, and lets the button shrink.
+  const real = loadScreen('src/components/Button.tsx', { '@/components/Bouncy': { Bouncy: (props) => React.createElement('Bouncy', props, props.children) } });
+  for (const fit of [true, false]) {
+    let tree;
+    await act(async () => { tree = renderer.create(React.createElement(real.exports.Button, { title: 'Follow back', onPress() {}, small: true, fit })); });
+    try {
+      const text = tree.root.findAllByType('Text')[0];
+      assert.equal(text.props.numberOfLines, fit ? 1 : undefined);
+      assert.equal(text.props.maxFontSizeMultiplier, fit ? 1.3 : undefined);
+      const shrinks = [tree.root.findByType('Bouncy').props.style].flat(Infinity).some((part) => part && part.flexShrink === 1);
+      assert.equal(shrinks, fit);
+    } finally { await unmount(tree); }
+  }
+});
+
 test('Follow button: what it says for each relation, and to a screen reader', async () => {
   const cases = [
     [{ kind: 'none' }, ['Follow'], ['Follow @bob']],
@@ -345,7 +372,7 @@ test('Follow button: Accept says who follows you now (or that you are friends); 
 // 5. Followers | Following (follows/[id].tsx)
 // ---------------------------------------------------------------------------
 
-function listScreen({ id = ALICE, list, pages = {}, state = { follows: true, links: [], rows: [], requests: [], waiting: [] } } = {}) {
+function listScreen({ id = ALICE, list, pages = {}, state = { follows: true, links: [], rows: [], requests: [], waiting: [] }, profiles = {} } = {}) {
   const calls = { lists: [], removed: [], sheets: [], toasts: [], loads: 0 };
   const screen = loadScreen('src/app/(app)/follows/[id].tsx', {
     'expo-router': {
@@ -367,7 +394,7 @@ function listScreen({ id = ALICE, list, pages = {}, state = { follows: true, lin
       fetchFollowState: async () => { calls.loads += 1; return state; },
       removeFollower: async (me, follower) => { calls.removed.push([me, follower]); },
     },
-    '@/lib/profiles': { fetchProfile: async (who) => person(who) },
+    '@/lib/profiles': { fetchProfile: async (who) => person(who, profiles[who]) },
     '@/lib/plus': { usePlusFor() {} },
   });
   return { screen, calls };
@@ -392,6 +419,10 @@ test('Followers | Following: two tabs, each person with a Follow button; on your
     assert.deepEqual(listed(tree), ['bob', 'cara']);
     // Each row's button knows the relation from your own follows.
     assert.deepEqual(tree.root.findAllByType('FollowButton').map((node) => node.props.relation.kind), ['friends', 'follows_you']);
+    // The button side takes at most a bit over half the row, so the name keeps room on a small phone or with big text.
+    const rightSide = tree.root.findAllByType('PersonRow')[0].props.right;
+    assert.deepEqual([rightSide.props.style].flat().reduce((all, part) => ({ ...all, ...part }), {}).maxWidth, '55%');
+    assert.ok(tree.root.findAllByType('FollowButton').every((node) => node.props.small === true));
     const more = tree.root.findAll((node) => node.type === 'Pressable' && /remove follower$/.test(node.props.accessibilityLabel ?? ''));
     assert.deepEqual(more.map((node) => node.props.accessibilityLabel), ['More for @bob: remove follower', 'More for @cara: remove follower']);
 
@@ -404,7 +435,8 @@ test('Followers | Following: two tabs, each person with a Follow button; on your
     // Remove someone who only follows you.
     await act(() => more[1].props.onPress());
     sheet = setup.calls.sheets.at(-1);
-    assert.equal(sheet.message, "They won't be told. They won't see your posts and stories for followers any more.");
+    // Your account is public: anyone can still see your "Everyone" posts, so it doesn't promise they are hidden.
+    assert.equal(sheet.message, "They won't be told. They won't see your stories for followers any more. Your account is public, so anyone can still see your posts for Everyone – make your account private or block them to stop that.");
     assert.deepEqual(JSON.parse(JSON.stringify(sheet.options.map((choice) => [choice.label, choice.destructive]))), [['Remove follower', true]]);
     await act(() => sheet.options[0].onPress());
     await flush();
@@ -417,6 +449,18 @@ test('Followers | Following: two tabs, each person with a Follow button; on your
     assert.deepEqual(tabs(tree), [['Followers', false], ['Following', true]]);
     assert.deepEqual(listed(tree), ['bob']);
     assert.equal(tree.root.findAll((node) => node.type === 'Pressable' && /remove follower$/.test(node.props.accessibilityLabel ?? '')).length, 0);
+  } finally { await unmount(tree); }
+});
+
+test('Remove follower on a PRIVATE account: they won\'t see your posts and stories any more', async () => {
+  const entry = (who) => ({ person: person(who), since: '2026-12-08T10:00:00.000Z', youFollow: null });
+  const state = { follows: true, links: [], rows: [row('cara', ALICE)], requests: [], waiting: [] };
+  const setup = listScreen({ list: 'followers', state, profiles: { [ALICE]: { is_private: true } }, pages: { followers: { people: [entry('cara')], next: null } } });
+  const tree = await openList(setup);
+  try {
+    const more = tree.root.findAll((node) => node.type === 'Pressable' && /remove follower$/.test(node.props.accessibilityLabel ?? ''));
+    await act(() => more[0].props.onPress());
+    assert.equal(setup.calls.sheets.at(-1).message, "They won't be told. They won't see your posts and stories for followers any more.");
   } finally { await unmount(tree); }
 });
 
@@ -695,6 +739,47 @@ test('Settings: the Private account words match followers (new followers need yo
   assert.match(source, /subtitle="New followers need your OK\. Only your friends and followers see your posts and stories\. People who already follow you stay – you can remove them under Followers on your profile\."/);
   assert.doesNotMatch(source, /Only friends see your posts/);
   assert.match(source, /title="Follow requests and new followers" right=\{notifySwitch\('friend_requests'\)\}/);
+});
+
+test('the live request number asks again for new or changed follows, but a removed follow only when it was one of yours', async () => {
+  let asked = 0;
+  const handlers = {};
+  const server = followsServer({
+    tables: {
+      follows: () => { asked += 1; return [{ id: 'f-eve', follower_id: 'eve' }]; },
+      friendships: [],
+    },
+  });
+  server.channel = (name) => {
+    const channel = { on: (_kind, filter, handler) => { handlers[`${name}:${filter.table}`] = handler; return channel; }, subscribe: () => channel };
+    return channel;
+  };
+  const friends = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: server }, './moments': loadPure('src/lib/moments.ts') });
+  // The pure check.
+  assert.equal(friends.followsChangeConcernsYou({ eventType: 'INSERT', new: {} }, new Set()), true);
+  assert.equal(friends.followsChangeConcernsYou({ eventType: 'UPDATE', new: {} }, new Set()), true);
+  assert.equal(friends.followsChangeConcernsYou({ eventType: 'DELETE', old: { id: 'someone-else' } }, new Set(['f-eve'])), false);
+  assert.equal(friends.followsChangeConcernsYou({ eventType: 'DELETE', old: { id: 'f-eve' } }, new Set(['f-eve'])), true);
+  assert.equal(friends.followsChangeConcernsYou({ eventType: 'DELETE', old: {} }, new Set()), true, 'no id: ask again to be safe');
+  // The hook on Home.
+  let shown = null;
+  const Probe = () => { shown = friends.useIncomingRequestCount(ALICE, true); return null; };
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(Probe)); });
+  try {
+    assert.equal(shown, 1);
+    assert.equal(asked, 1);
+    const onFollows = Object.entries(handlers).find(([key]) => key.endsWith(':follows'))[1];
+    // Someone else's unfollow anywhere in the app: nothing asked.
+    await act(async () => { onFollows({ eventType: 'DELETE', old: { id: 'not-yours' } }); });
+    assert.equal(asked, 1);
+    // A request to you taken back (or answered): asked again.
+    await act(async () => { onFollows({ eventType: 'DELETE', old: { id: 'f-eve' } }); });
+    assert.equal(asked, 2);
+    // A new request (only yours reach you): asked again.
+    await act(async () => { onFollows({ eventType: 'INSERT', new: { id: 'f-sam' } }); });
+    assert.equal(asked, 3);
+  } finally { await unmount(tree); }
 });
 
 test('the request number counts people asking to follow you and people who follow you with an old friend request – each once', async () => {
