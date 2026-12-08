@@ -8,7 +8,7 @@ test('an old native Clear chat confirmation cannot clear the next account’s ch
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: noop }) },
-    '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => { cleared++; } },
+    '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['bob']), subscribeToMyMessages: () => noop, clearChat: async () => { cleared++; } },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'bob', username: 'bob', display_name: 'Bob' }] },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
@@ -73,7 +73,7 @@ function pinsSetup({ plus, file = null }) {
   const screen = loadChatPage({
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: (...args) => screen.calls.toasts.push(args) }) },
-    '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
+    '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['bob', 'carol', 'dave', 'erin']), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => ['bob', 'carol', 'dave', 'erin'].map(id => ({ id, username: id, display_name: id.toUpperCase() })) },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
@@ -153,7 +153,7 @@ test('a vote on a group dare proof (a message UPDATE) does not reload the Chat l
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
-    '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
+    '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [] },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
@@ -179,7 +179,7 @@ test('each friend\'s picture in the Chat list is a story picture: tap = their st
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: noop }) },
-    '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
+    '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['bob']), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'bob', username: 'bob', display_name: 'Bob', avatar_path: 'bob/a.jpg' }] },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
@@ -216,7 +216,7 @@ test('a group Guess Who posted or deleted in any of your groups reloads the grou
   const screen = loadChatPage({
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
-    '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
+    '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['carol']), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'carol', username: 'carol', display_name: 'Carol' }] },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
@@ -254,7 +254,8 @@ async function rowLabels(messages) {
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
-    '@/lib/chat': { fetchRecentMessages: async () => messages, subscribeToMyMessages: () => noop, clearChat: async () => {}, isChatPhoto },
+    // You never wrote to Bob: his new peek or photo shows under NEW (its words are the same as under CHATS).
+    '@/lib/chat': { fetchRecentMessages: async () => messages, fetchChatPartners: async () => new Set(), subscribeToMyMessages: () => noop, clearChat: async () => {}, isChatPhoto },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'bob', username: 'bob', display_name: 'Bob' }] },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
@@ -283,7 +284,7 @@ test('a new photo from Photos says "New Photo"; a new peek still says "New Peek"
 });
 
 // ---------------------------------------------------------------------------
-// 🎨 The new look (7 Dec 2026): a big "Chat" title with a pencil, a "Search chats" box, your groups as one row of
+// 🎨 The new look (7 Dec 2026): a big "Chat" title with a pencil, a "Search friends" box, your groups as one row of
 // square tiles, then your chats – with a pink dot on the right of a chat that has something new.
 // The Inbox bell moved to the top of Home; the "new in your Inbox" row stays here.
 // ---------------------------------------------------------------------------
@@ -315,15 +316,32 @@ function savedPins(pins) {
 const named = id => ({ id, username: id, display_name: id[0].toUpperCase() + id.slice(1) });
 // The Chat page with the real tiles. `friends`: your friends' ids. `groups`: your groups. `unread`: unread messages
 // per group id. `messages`: your latest messages. `pins`: your pinned chats. `found`: who a search finds.
-// A test can change `world.unread` (and `world.found`) later: the next time the page asks, it gets the new answer.
-function newLook({ friends = ['bob', 'carol'], groups = [], unread = {}, messages = [], pins = [], inboxCount = 0, found = [] } = {}) {
+// `partners`: who the server says you have ever sent something to (my_chat_partners) – everyone in `friends` unless a
+// test says otherwise; null = the server doesn't have it yet; 'fails' = the question fails.
+// A test can change `world.unread`, `world.found`, `world.messages` and `world.partners` later: the next time the
+// page asks, it gets the new answer. `world.messageListeners` are the page's "a message changed" listeners.
+function newLook({ friends = ['bob', 'carol'], groups = [], unread = {}, messages = [], pins = [], inboxCount = 0, found = [], partners, groupPhoto } = {}) {
   const menus = [], noop = () => {};
-  const world = { invited: [], refreshedInbox: 0, searched: [], groupLoads: 0, groupChatLoads: 0, unread, found };
+  const world = {
+    invited: [], refreshedInbox: 0, searched: [], groupLoads: 0, groupChatLoads: 0, unread, found, messages,
+    partners: partners === undefined ? [...friends] : partners, partnerAsks: [], messageListeners: [], toasts: [],
+  };
   const screen = loadChatPage({
     '@/theme': LOOK,
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
-    '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: noop }) },
-    '@/lib/chat': { fetchRecentMessages: async () => messages, subscribeToMyMessages: () => noop, clearChat: async () => {}, isChatPhoto: () => false },
+    '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: message => world.toasts.push(message) }) },
+    '@/lib/chat': {
+      fetchRecentMessages: async () => world.messages,
+      fetchChatPartners: async (me) => {
+        world.partnerAsks.push(me);
+        if (world.partners === 'fails') throw new Error('No signal');
+        return world.partners === null ? null : new Set(world.partners);
+      },
+      subscribeToMyMessages: (_name, listener) => { world.messageListeners.push(listener); return noop; },
+      clearChat: async () => {},
+      isChatPhoto: () => false,
+    },
+    ...(groupPhoto ? { '@/lib/groupPhoto': groupPhoto } : {}),
     '@/lib/friends': {
       fetchFriends: async () => friends.map(named),
       searchUsers: async (query, me) => { world.searched.push([query, me]); return world.found.map(named); },
@@ -381,10 +399,10 @@ test('the top of Chat: a big "Chat" title and a pencil that puts the cursor in t
     assert.deepEqual(buttons.map(button => [button.props.icon, button.props.label]), [['create-outline', 'New chat']]);
     assert.equal(tree.root.findAll(node => node.type === 'PageHeader').length, 0);
     const search = tree.root.findByType('SearchPill');
-    assert.equal(search.props.placeholder, 'Search chats');
-    assert.equal(search.props.label, 'Search chats');
+    assert.equal(search.props.placeholder, 'Search friends');
+    assert.equal(search.props.label, 'Search friends');
     assert.equal(search.props.value, '');
-    // The pencil: every friend already has a row, so a "new chat" is finding that friend – the cursor goes into
+    // The pencil: the search finds every friend, so a "new chat" is finding that friend – the cursor goes into
     // the search box, and no other screen opens.
     let focused = 0;
     search.props.inputRef.current = { focus() { focused++; } };
@@ -409,7 +427,7 @@ test('tapping another tab while typing in the search box puts the keyboard away;
     'expo-router': { router: { push: noop }, useIsFocused: () => now.onTop },
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
-    '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
+    '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['bob']), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [named('bob')] },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
@@ -732,4 +750,237 @@ test('the letters on a group tile and what a screen reader says for it', () => {
   assert.equal(groupTileLabel('Gang', 1, false), 'Gang, 1 unread');
   assert.equal(groupTileLabel('Gang', 12, true), 'Gang, 12 unread, pinned');
   assert.equal(groupTileLabel('Gang', 0, true), 'Gang, pinned');
+});
+
+// ---------------------------------------------------------------------------
+// 💬 Only people you have messaged (the owner, 8 Dec 2026: "I should only have people in my DMs who I have
+// messaged"). CHATS lists friends YOU have sent something to (the server's my_chat_partners, plus your newest
+// messages); a pinned chat always stays; a friend you never wrote to shows under NEW only while something from them
+// is unopened; the search still finds every friend.
+// ---------------------------------------------------------------------------
+const msg = (id, from, to, kind = 'text', { opened = false, minute = '10' } = {}) => ({
+  id, sender_id: from, recipient_id: to, kind, body: kind === 'snap' ? null : 'hi',
+  opened_at: opened ? '2026-12-08T10:30:00Z' : null, saved_at: null, saved_by: null, created_at: `2026-12-08T10:${minute}:00Z`,
+});
+const flushAll = () => act(() => new Promise(resolve => setImmediate(resolve)));
+
+test('CHATS: only friends you have sent something to; a friend you never wrote to is not listed', async () => {
+  const { screen, world } = newLook({
+    friends: ['bob', 'carol', 'dave', 'erin'],
+    // The server knows you wrote to Carol (long ago).
+    partners: ['carol'],
+    messages: [
+      msg('m1', 'alice', 'bob', 'text', { minute: '20' }),     // you just wrote to Bob
+      msg('m2', 'erin', 'alice', 'text', { opened: true, minute: '15' }), // Erin wrote to you; you read it, never replied
+      msg('m3', 'alice', 'dave', 'screenshot', { minute: '05' }), // a screenshot notice is not you writing to Dave
+    ],
+  });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Bob', 'row Carol']);
+    // The server is asked for this account.
+    assert.deepEqual(world.partnerAsks, ['alice']);
+  } finally { await unmount(tree); }
+});
+
+test('CHATS: someone you wrote to long ago (beyond your newest 500 messages) still shows, from my_chat_partners', async () => {
+  const { screen } = newLook({ friends: ['bob', 'dave'], partners: ['dave'], messages: [] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Dave']);
+  } finally { await unmount(tree); }
+});
+
+test('NEW: an unopened message from a friend you never wrote to shows above CHATS, and goes once you have opened it', async () => {
+  const { screen, world } = newLook({ friends: ['bob', 'carol'], partners: ['carol'], messages: [msg('m1', 'bob', 'alice', 'text')] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label NEW', 'row Bob', 'label CHATS', 'row Carol']);
+    // It is a normal chat row: it says what is new, opens the chat, and can be held for the menu.
+    const [bob] = chatRows(tree);
+    assert.ok(bob.findAllByType('Text').map(textOf).includes('New Chat · 3h'));
+    await act(() => bob.props.onPress());
+    assert.deepEqual(screen.calls.routes.at(-1), ['push', '/chat/bob']);
+    // You opened it (and didn't reply): the page hears the message changed, asks again, and Bob is gone.
+    world.messages = [msg('m1', 'bob', 'alice', 'text', { opened: true })];
+    await act(() => world.messageListeners[0]());
+    await flushAll();
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Carol']);
+    // You reply: Bob is in your chats for good.
+    world.messages = [msg('m2', 'alice', 'bob', 'text', { minute: '40' }), msg('m1', 'bob', 'alice', 'text', { opened: true })];
+    await act(() => world.messageListeners[0]());
+    await flushAll();
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Bob', 'row Carol']);
+  } finally { await unmount(tree); }
+});
+
+test('NEW: any unopened thing counts (a peek, a sticker…), so the number on the Chat tab always has a row to find', async () => {
+  const { screen } = newLook({
+    friends: ['bob', 'carol'],
+    partners: [],
+    messages: [msg('m1', 'bob', 'alice', 'sticker', { minute: '20' }), msg('m2', 'carol', 'alice', 'snap', { minute: '10' })],
+  });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label NEW', 'row Bob', 'row Carol', 'label CHATS']);
+    // CHATS is empty: the friendly line says how to start one.
+    assert.ok(tree.root.findAllByType('Text').some(text => textOf(text) === screen.exports.NO_CHATS_YET));
+  } finally { await unmount(tree); }
+});
+
+test('a pinned chat (Peekaboo+) always stays, even with nobody you wrote to', async () => {
+  const { screen } = newLook({ friends: ['bob', 'carol'], partners: [], pins: ['friend:carol'] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Carol']);
+  } finally { await unmount(tree); }
+});
+
+test('the search finds ANY friend (also one not in your chats), so you can start a chat; ADD FRIENDS is unchanged', async () => {
+  const { screen, world } = newLook({ friends: ['bob', 'carol'], partners: ['carol'], found: ['bob', 'bonnie'] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Carol']);
+    // The pencil puts the cursor in the search box.
+    let focused = 0;
+    tree.root.findByType('SearchPill').props.inputRef.current = { focus() { focused++; } };
+    await act(() => tree.root.findByType('CircleButton').props.onPress());
+    assert.equal(focused, 1);
+    await typeIn(tree, 'bo');
+    await act(async () => { screen.calls.timers.at(-1)(); });
+    assert.deepEqual(world.searched, [['bo', 'alice']]);
+    // Bob is your friend but not in your chats: the search still finds him (tap = start a chat). Bonnie is not a
+    // friend yet: an Add button, as before.
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label CHATS', 'row Bob', 'label ADD FRIENDS', 'person bonnie']);
+    const [bob] = chatRows(tree);
+    assert.ok(bob.findAllByType('Text').map(textOf).includes('Tap to chat'));
+    await act(() => bob.props.onPress());
+    assert.deepEqual(screen.calls.routes.at(-1), ['push', '/chat/bob']);
+    // Emptying the box: back to only your chats.
+    await typeIn(tree, '');
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Carol']);
+  } finally { await unmount(tree); }
+});
+
+test('no chats yet (but you have friends): a friendly line under CHATS, not the "no friends" page', async () => {
+  const { screen } = newLook({ friends: ['bob'], partners: [] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS']);
+    assert.equal(screen.exports.NO_CHATS_YET, "No chats yet. Tap the pencil at the top, or search a friend's name, to start one.");
+    const line = tree.root.findAllByType('Text').find(text => textOf(text) === screen.exports.NO_CHATS_YET);
+    assert.ok(line, 'the line is on the page');
+    assert.equal(line.props.style, screen.getBinding('styles').noChats);
+  } finally { await unmount(tree); }
+});
+
+test('before the server has my_chat_partners (or when asking it fails), your newest messages decide', async () => {
+  for (const partners of [null, 'fails']) {
+    const { screen } = newLook({
+      friends: ['bob', 'carol', 'dave'],
+      partners,
+      messages: [msg('m1', 'alice', 'carol', 'snap', { minute: '20' }), msg('m2', 'dave', 'alice', 'text', { opened: true })],
+    });
+    const tree = await renderScreen(screen);
+    try {
+      assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Carol'], String(partners));
+    } finally { await unmount(tree); }
+  }
+});
+
+test('who you messaged is asked when the page opens and on pull-down – not on every message; a failed ask keeps the last answer', async () => {
+  const { screen, world } = newLook({ friends: ['bob', 'carol', 'dave'], partners: ['dave'], messages: [] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(world.partnerAsks, ['alice']);
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Dave']);
+    // A message comes in (and you just wrote to Carol): the list updates without asking the server again, and Dave
+    // (known from the last answer) stays.
+    world.messages = [msg('m1', 'alice', 'carol', 'text', { minute: '30' })];
+    await act(() => world.messageListeners[0]());
+    await flushAll();
+    assert.deepEqual(world.partnerAsks, ['alice']);
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Carol', 'row Dave']);
+    // Pull down with no signal for that one question: Dave doesn't vanish (the last good answer is kept).
+    world.partners = 'fails';
+    await act(() => tree.root.findByType('FlatList').props.refreshControl.props.onRefresh());
+    await flushAll();
+    assert.deepEqual(world.partnerAsks, ['alice', 'alice']);
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Carol', 'row Dave']);
+    // Pull down again with signal: the new answer counts.
+    world.partners = ['bob'];
+    world.messages = [];
+    await act(() => tree.root.findByType('FlatList').props.refreshControl.props.onRefresh());
+    await flushAll();
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS', 'row Bob']);
+  } finally { await unmount(tree); }
+});
+
+test('NEW: a sticker from a friend you never wrote to goes once it is opened (the server now marks stickers read)', async () => {
+  const { screen, world } = newLook({ friends: ['bob'], partners: [], messages: [msg('m1', 'bob', 'alice', 'sticker')] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label NEW', 'row Bob', 'label CHATS']);
+    world.messages = [msg('m1', 'bob', 'alice', 'sticker', { opened: true })];
+    await act(() => world.messageListeners[0]());
+    await flushAll();
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label GROUPS', 'tiles', 'label CHATS']);
+  } finally { await unmount(tree); }
+});
+
+// The real picture options (src/lib/groupPhoto.ts), with a pretend photo picker and server.
+function realGroupPhoto({ picked = 'file:///squad.jpg', fail = null } = {}) {
+  const world = { saved: [], picks: [], picked, fail };
+  const lib = loadScreen('src/lib/groupPhoto.ts', {
+    'expo-image-picker': { launchImageLibraryAsync: async options => { world.picks.push(options); return world.picked ? { canceled: false, assets: [{ uri: world.picked }] } : { canceled: true, assets: null }; } },
+    './errors': { friendlyError: error => error.message },
+    './groupChat': { setGroupPhoto: async (...args) => { if (world.fail) throw new Error(world.fail); world.saved.push(args); } },
+  });
+  return { exports: lib.exports, calls: lib.calls, world };
+}
+
+test('group tiles: hold a group for "📷 Change group photo" (and "Remove group photo" when it has one); the tiles load again', async () => {
+  const photo = realGroupPhoto();
+  const { screen, menus, world } = newLook({ groups: [WEEKEND, REAL_G], groupPhoto: photo.exports });
+  const tree = await renderScreen(screen);
+  try {
+    const [weekend, realG] = groupTiles(tree);
+    await act(() => weekend.props.onLongPress());
+    assert.deepEqual(Array.from(menus.at(-1).options, option => option.label), ['📌 Pin to top', '💬 Open group chat', '📷 Change group photo']);
+    await act(() => realG.props.onLongPress());
+    assert.deepEqual(Array.from(menus.at(-1).options, option => option.label), ['📌 Pin to top', '💬 Open group chat', '📷 Change group photo', 'Remove group photo']);
+
+    // Change: the square picker, saved for this group, a toast, and the tiles are asked for again.
+    const loadsBefore = world.groupLoads;
+    await act(() => menus.at(-1).options.find(option => option.label === '📷 Change group photo').onPress());
+    await flushAll();
+    assert.deepEqual(JSON.parse(JSON.stringify(photo.world.picks)), [{ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 }]);
+    assert.deepEqual(photo.world.saved, [['alice', 'g2', 'file:///squad.jpg']]);
+    assert.deepEqual(world.toasts, ['New group photo 📷']);
+    assert.equal(world.groupLoads, loadsBefore + 1);
+
+    // Remove.
+    await act(() => realG.props.onLongPress());
+    await act(() => menus.at(-1).options.find(option => option.label === 'Remove group photo').onPress());
+    await flushAll();
+    assert.deepEqual(photo.world.saved.at(-1), ['alice', 'g2', null]);
+    assert.equal(world.toasts.at(-1), 'Group photo removed');
+
+    // You changed your mind in the picker: nothing saved, nothing said.
+    photo.world.picked = null;
+    await act(() => weekend.props.onLongPress());
+    await act(() => menus.at(-1).options.find(option => option.label === '📷 Change group photo').onPress());
+    await flushAll();
+    assert.equal(photo.world.saved.length, 2);
+    assert.equal(world.toasts.length, 2);
+
+    // It didn't save: the group chat's words.
+    photo.world.picked = 'file:///again.jpg';
+    photo.world.fail = 'No signal';
+    await act(() => weekend.props.onLongPress());
+    await act(() => menus.at(-1).options.find(option => option.label === '📷 Change group photo').onPress());
+    await flushAll();
+    assert.deepEqual(photo.calls.alerts.at(-1), ['Could not change the photo', 'No signal']);
+    assert.equal(world.toasts.length, 2);
+  } finally { await unmount(tree); }
 });

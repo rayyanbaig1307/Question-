@@ -224,6 +224,28 @@ export async function fetchRecentMessages(me: string): Promise<Message[]> {
   return ((data ?? []) as Message[]).filter((m) => !hidden.has(m.id));
 }
 
+// 💬 Everyone you have ever sent something to (a message, a peek, a voice note…), from the server
+// (supabase/migrations/20270130000000_chat_partners.sql) – not only your newest 500 messages. The Chat tab lists
+// only these friends (the owner, 8 Dec 2026: "I should only have people in my DMs who I have messaged").
+// null = this server can't answer yet: the function isn't there (an app update that arrives before the database
+// change – PGRST202 / 42883 / HTTP 404), or the owner switched it off (42501, the emergency off switch). The Chat tab
+// then works it out from your newest messages.
+const CHAT_PARTNERS_NOT_THERE = new Set(['PGRST202', '42883', '42501']);
+
+export async function fetchChatPartners(me: string): Promise<Set<string> | null> {
+  const { data, error, status } = await supabase.rpc('my_chat_partners', { expected_user_id: me });
+  if (error) {
+    if (status === 404 || CHAT_PARTNERS_NOT_THERE.has(error.code ?? '')) return null;
+    throw error;
+  }
+  const ids = new Set<string>();
+  for (const row of Array.isArray(data) ? (data as unknown[]) : []) {
+    const id = typeof row === 'string' ? row : (row as { partner_id?: unknown } | null)?.partner_id;
+    if (typeof id === 'string' && id) ids.add(id);
+  }
+  return ids;
+}
+
 export async function fetchMessage(id: string): Promise<Message | null> {
   const { data, error } = await supabase.from('messages').select('*').eq('id', id).maybeSingle();
   if (error) throw error;

@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -21,10 +21,12 @@ import { EmptyState } from '@/components/EmptyState';
 import { useOverlays } from '@/components/Overlays';
 import { RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { StoryAvatar } from '@/components/StoryAvatar';
+import { GroupPhotoButton } from '@/components/groups/GroupPhotoButton';
 import { leaveOrDeleteOptions } from '@/components/groups/leaveOrDelete';
 import { useMe } from '@/lib/auth';
 import { DROPS_NEED_A_POST, postMedia, useDropStatus, useMyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
+import { changeGroupPhoto, groupPhotoOptions } from '@/lib/groupPhoto';
 import {
   counting,
   fetchGroup,
@@ -57,6 +59,14 @@ export default function GroupScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [nudged, setNudged] = useState<Set<string>>(new Set());
   const myDrops = useMyDrops(userId, group);
+  // false once this screen is closed (a new group photo that finishes later then says nothing).
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     const loaded = await fetchGroup(id);
@@ -86,12 +96,13 @@ export default function GroupScreen() {
     setRefreshing(true);
     try {
       const { loaded, posts } = await load();
+      if (!open.current) return;
       setGroup(loaded);
       setDrops(posts);
     } catch {
       // keep what we have
     }
-    setRefreshing(false);
+    if (open.current) setRefreshing(false);
   }
 
   const members = group ? counting(group) : [];
@@ -145,6 +156,24 @@ export default function GroupScreen() {
         ...leaveOrDeleteOptions(group, userId, showToast),
       ],
     });
+  }
+
+  // 📷 Tap the group's picture: choose one – or, when it has one, choose another or remove it. Any member may (the
+  // server's rule, set_group_photo – lib/groupPhoto.ts), and only members can open this screen.
+  function photoMenu() {
+    if (!group) return;
+    const handlers = {
+      showToast,
+      stillHere: () => open.current,
+      onChanged: () => {
+        void refresh();
+      },
+    };
+    if (!group.photo_path) {
+      void changeGroupPhoto(userId, group.id, handlers);
+      return;
+    }
+    showOptions({ title: group.name, options: groupPhotoOptions(userId, group, handlers) });
   }
 
   // The person who made the group can take people out of it (hold down on them).
@@ -203,6 +232,16 @@ export default function GroupScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}>
+        {/* The group's photo: tap to add or change it (any member can). It scrolls away with the page, so small
+            phones keep room for the rest. */}
+        <GroupPhotoButton
+          name={group.name}
+          photoPath={group.photo_path}
+          caption={group.photo_path ? 'Change photo' : 'Add a group photo'}
+          label={group.photo_path ? 'Change the group photo' : 'Add a group photo'}
+          onPress={photoMenu}
+          size={72}
+        />
         {/* Today's status: who we're waiting on, and how far along the group is. */}
         <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.status}>
           <Text style={styles.statusTitle}>{waitingText(group, userId)}</Text>

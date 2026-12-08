@@ -11,18 +11,21 @@ import { colors, font, gradients, space } from '@/theme';
 
 // The bar at the top of a screen: a round back button, a title, and an optional button on the right.
 // It is drawn by the app itself (not the phone), so it always matches the app's colors.
-export function ScreenHeader({ title, titleContent, right, onBack, showBack = true }: {
+// `background`: the bar's colour, when it isn't the usual one (the Me tab passes theme.ts pageBackground, so a
+// Peekaboo+ theme's moving picture shows through like on the other tabs).
+export function ScreenHeader({ title, titleContent, right, onBack, showBack = true, background }: {
   title?: string;
   // Something richer than plain text in the middle (e.g. a picture + name).
   titleContent?: ReactNode;
   right?: ReactNode;
   onBack?: () => void;
   showBack?: boolean;
+  background?: string;
 }) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.bar, { paddingTop: insets.top + space.sm }]}>
+    <View style={[styles.bar, { paddingTop: insets.top + space.sm }, background ? { backgroundColor: background } : null]}>
       <View style={styles.side}>
         {showBack ? <BackButton onPress={onBack ?? (() => router.back())} /> : null}
       </View>

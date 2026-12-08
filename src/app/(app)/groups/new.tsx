@@ -11,10 +11,12 @@ import { EmptyState } from '@/components/EmptyState';
 import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
+import { GroupPhotoButton } from '@/components/groups/GroupPhotoButton';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { friendlyError } from '@/lib/errors';
 import { fetchFriends } from '@/lib/friends';
+import { GROUP_PHOTO_WORDS, pickGroupPhoto, saveGroupPhoto } from '@/lib/groupPhoto';
 import { addToGroup, createGroup, fetchGroup, renameGroup } from '@/lib/groups';
 import { inviteFriends } from '@/lib/invite';
 import type { Profile } from '@/lib/types';
@@ -24,11 +26,14 @@ const MAX_PEOPLE = 12;
 
 // Make a new group (name + pick friends), then open its chat – or, with `group`, rename a group and add more
 // friends to it (then go back to where you were).
+// 📷 At the top: an optional round "Add a group photo" button. The photo is saved right after the group is made (or,
+// when editing, with the other changes). Any member may change it (lib/groupPhoto.ts). If the photo doesn't save,
+// the group is still made and a message says so.
 export default function NewGroup() {
   const { group: groupId } = useLocalSearchParams<{ group?: string }>();
   const editing = !!groupId;
   const { userId, profile } = useMe();
-  const { showToast } = useOverlays();
+  const { showOptions, showToast } = useOverlays();
   const insets = useSafeAreaInsets();
 
   const [friends, setFriends] = useState<Profile[] | null>(null);
@@ -37,6 +42,10 @@ export default function NewGroup() {
   const [oldName, setOldName] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
+  // The group's saved picture (when editing), and the change you made here: a new picture on this phone (its
+  // address), 'remove', or nothing yet.
+  const [savedPhoto, setSavedPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | 'remove' | null>(null);
 
   useEffect(() => {
     Promise.all([fetchFriends(userId), groupId ? fetchGroup(groupId) : Promise.resolve(null)])
@@ -45,6 +54,7 @@ export default function NewGroup() {
           setName(group.name);
           setOldName(group.name);
           setInGroup(new Set(group.members.map((member) => member.userId)));
+          setSavedPhoto(group.photo_path ?? null);
         }
         setFriends(loaded);
       })
@@ -71,7 +81,37 @@ export default function NewGroup() {
   }
 
   const nameOk = name.trim().length > 0;
-  const canSave = nameOk && (editing ? picked.size > 0 || name.trim() !== oldName : picked.size > 0);
+  const photoChanged = photo !== null;
+  const canSave = nameOk && (editing ? picked.size > 0 || name.trim() !== oldName || photoChanged : picked.size > 0);
+  // The picture shown at the top: the one you just chose, else the saved one (unless you removed it).
+  const shownPhoto = photo === 'remove' ? null : photo;
+  const hasPhoto = !!shownPhoto || (photo !== 'remove' && !!savedPhoto);
+
+  async function choosePhoto() {
+    try {
+      const uri = await pickGroupPhoto();
+      if (uri) setPhoto(uri);
+    } catch (error) {
+      Alert.alert(GROUP_PHOTO_WORDS.failed, friendlyError(error));
+    }
+  }
+
+  // Tap the round picture: choose one – or, when there is one, choose another or take it away.
+  function photoMenu() {
+    if (saving) return;
+    if (!hasPhoto) {
+      void choosePhoto();
+      return;
+    }
+    showOptions({
+      options: [
+        { label: GROUP_PHOTO_WORDS.change, onPress: () => void choosePhoto() },
+        // Remove always means no picture: a saved one is taken off when you tap Save (a picture only chosen here is
+        // just dropped).
+        { label: GROUP_PHOTO_WORDS.remove, onPress: () => setPhoto(savedPhoto ? 'remove' : null) },
+      ],
+    });
+  }
 
   async function save() {
     if (!canSave || saving) return;
@@ -83,13 +123,44 @@ export default function NewGroup() {
     setSaving(true);
     try {
       if (groupId) {
-        if (name.trim() !== oldName) await renameGroup(groupId, name);
+        const renamed = name.trim() !== oldName;
+        if (renamed) await renameGroup(groupId, name);
         await addToGroup(groupId, [...picked]);
-        showToast(picked.size > 0 ? 'Added to the group 👯' : 'Group renamed ✏️');
+        if (photoChanged) {
+          try {
+            await saveGroupPhoto(userId, groupId, photo === 'remove' ? null : photo);
+          } catch (error) {
+            // The name and the new people are saved: only the picture is left to try again, on this form.
+            setOldName(name.trim());
+            setInGroup((current) => new Set([...current, ...picked]));
+            setPicked(new Set());
+            Alert.alert(GROUP_PHOTO_WORDS.failed, friendlyError(error));
+            setSaving(false);
+            return;
+          }
+        }
+        showToast(
+          picked.size > 0
+            ? 'Added to the group 👯'
+            : renamed
+              ? 'Group renamed ✏️'
+              : photo === 'remove'
+                ? GROUP_PHOTO_WORDS.removed
+                : GROUP_PHOTO_WORDS.changed,
+        );
         router.back();
       } else {
         const id = await createGroup(name, [...picked]);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        // 📷 The picture, now that the group exists. If it doesn't save, the group is still made: a message says so.
+        if (photo && photo !== 'remove') {
+          try {
+            await saveGroupPhoto(userId, id, photo);
+          } catch (error) {
+            console.warn('Could not save the group photo', error);
+            showToast(GROUP_PHOTO_WORDS.notSaved);
+          }
+        }
         // Straight into the new group's chat. `replace` takes this form away, so Back goes to where you started
         // (the Chat list, or Settings → Group Peek), never back to the form. Drops and members are one tap away
         // (tap the group's name at the top of the chat).
@@ -116,6 +187,15 @@ export default function NewGroup() {
             keyboardDismissMode="on-drag"
             ListHeaderComponent={
               <View style={styles.header}>
+                <GroupPhotoButton
+                  name={name}
+                  photoPath={photo === 'remove' ? null : savedPhoto}
+                  localUri={shownPhoto}
+                  caption={hasPhoto ? 'Change photo' : 'Add a group photo'}
+                  label={hasPhoto ? 'Change the group photo' : 'Add a group photo'}
+                  onPress={photoMenu}
+                  disabled={saving}
+                />
                 <TextField
                   label="Group name"
                   value={name}

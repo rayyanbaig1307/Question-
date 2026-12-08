@@ -28,7 +28,7 @@ import { fetchStoryRing } from '@/lib/stories';
 import type { StoryBadge } from '@/lib/storyRings';
 import type { Post, Profile } from '@/lib/types';
 import { useSafetyActions } from '@/lib/useSafetyActions';
-import { colors, font, radius, space } from '@/theme';
+import { colors, font, pageBackground, radius, space } from '@/theme';
 
 // How much the words may grow with the phone's big-text setting (the numbers and your name a little less).
 const BIG_TEXT_LIMIT = 1.4;
@@ -223,6 +223,7 @@ export function ProfilePage({ id, active, tab }: {
     <ScreenHeader
       title={username ? `@${username}` : ''}
       showBack={!tab}
+      background={tab ? pageBackground : undefined}
       right={
         isMe ? (
           <BrandIconButton icon="settings-sharp" label="Settings" onPress={() => router.push('/settings')} />
@@ -235,7 +236,7 @@ export function ProfilePage({ id, active, tab }: {
 
   if (!data) {
     return (
-      <View style={styles.fill}>
+      <View style={[styles.fill, tab ? styles.tabFill : null]}>
         {header}
         <ActivityIndicator color={colors.accent} size="large" style={styles.loading} accessibilityLabel="Loading profile" />
       </View>
@@ -244,7 +245,7 @@ export function ProfilePage({ id, active, tab }: {
 
   if (!profile) {
     return (
-      <View style={styles.fill}>
+      <View style={[styles.fill, tab ? styles.tabFill : null]}>
         {header}
         {data.failed ? (
           <EmptyState emoji="📶" title="Couldn't load this profile" message="Check your connection and try again.">
@@ -419,7 +420,7 @@ export function ProfilePage({ id, active, tab }: {
   );
 
   return (
-    <View style={styles.fill}>
+    <View style={[styles.fill, tab ? styles.tabFill : null]}>
       {header}
       <PostGrid
         posts={locked ? [] : data.posts}
@@ -452,6 +453,10 @@ const styles = StyleSheet.create({
   fill: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  // The Me tab: see-through on a Peekaboo+ theme with a moving picture behind, like the other tabs.
+  tabFill: {
+    backgroundColor: pageBackground,
   },
   loading: {
     marginTop: space.xxl,

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, TextInput, View, type StyleProp, type TextInputI
 import { colors, keyboardAppearance, radius, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// The rounded search box ("Search chats", "Add or search friends").
+// The rounded search box ("Search friends" on Chat, "Add or search friends").
 // A magnifying glass on the left, and a ✕ on the right that empties the box once something is typed.
 // `label` is what a screen reader calls the box. `inputRef` (or `ref`) reaches the text box inside, so
 // another button can put the cursor in it: inputRef.current?.focus().
