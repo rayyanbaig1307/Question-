@@ -277,7 +277,7 @@ test('the round picture button: the photo, else the letters on the group\'s colo
     'expo-image': { Image: host('Image') },
     '@/lib/media': { avatarUrl: path => (path ? `https://pictures.test/${path}` : null) },
     '@/components/home/GroupTiles': { groupLetters: name => name.split(' ').map(word => word[0].toUpperCase()).join('').slice(0, 2) },
-    '@/theme': { colors: COLORS, font: { small: {} }, space: { xs: 4, sm: 8 }, avatarTint: name => `tint of ${name}` },
+    '@/theme': { colors: COLORS, font: { small: {} }, space: { xs: 4, sm: 8 }, gradients: { ocean: ['OCEAN-1', 'OCEAN-2'] } },
   }).exports;
   const draw = async props => {
     const screen = { Component: () => React.createElement(GroupPhotoButton, { caption: 'Add a group photo', label: 'Add a group photo', onPress() {}, ...props }) };
@@ -296,7 +296,8 @@ test('the round picture button: the photo, else the letters on the group\'s colo
   tree = await draw({ name: 'Weekend crew' });
   try {
     assert.ok(tree.root.findAllByType('Text').some(text => textOf(text) === 'WC'));
-    assert.ok(tree.root.findAll(node => node.type === 'View' && [node.props.style].flat(Infinity).some(style => style?.backgroundColor === 'tint of Weekend crew')).length > 0);
+    // The letters on the blue → purple blend, like people without a photo.
+    assert.deepEqual(tree.root.findAllByType('LinearGradient').map(node => node.props.colors), [['OCEAN-1', 'OCEAN-2']]);
   } finally { await unmount(tree); }
   tree = await draw({ name: 'Weekend crew', photoPath: 'bob/g1.jpg' });
   try {

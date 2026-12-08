@@ -297,6 +297,8 @@ const LOOK = {
   space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 },
   pageBackground: 'PAGE',
   avatarTint: name => `tint of ${name}`,
+  // The blue → purple blend behind a group's letters when it has no photo (the same as people – Avatar.tsx).
+  gradients: { brand: ['BRAND-1', 'BRAND-2'], ocean: ['OCEAN-1', 'OCEAN-2'] },
 };
 const flat = style => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 // The real pin rules (src/lib/chatPins.ts), with these pins saved on the phone for alice, who has Peekaboo+.
@@ -504,15 +506,16 @@ test('group tiles: pinned first, a photo or the first letters on the group\'s ow
     assert.deepEqual(tiles.map(tile => tile.props.accessibilityRole), ['button', 'button', 'button', 'button']);
     assert.deepEqual(tiles.map(tile => tile.props.accessibilityHint), ['Hold for options', 'Hold for options', 'Hold for options', undefined]);
     const [adventure, weekend, realG, add] = tiles;
-    const square = tile => tile.findAll(node => (node.type === 'View' || node.type === 'Image') && [node.props.style].flat(Infinity).includes(styles.square))[0];
+    const square = tile => tile.findAll(node => (node.type === 'View' || node.type === 'Image' || node.type === 'LinearGradient') && [node.props.style].flat(Infinity).includes(styles.square))[0];
     const dot = tile => tile.findAll(node => node.type === 'View' && node.props.style === styles.dot);
     const letters = tile => tile.findAllByType('Text').filter(text => text.props.style === styles.letters).map(textOf);
 
-    // No photo: the first letter of the first two words, in white, on the color picked from the group's name.
+    // No photo: the first letter of the first two words, in white, on the blue → purple blend (like people).
     assert.deepEqual(letters(weekend), ['WC']);
-    assert.equal(flat(square(weekend).props.style).backgroundColor, 'tint of Weekend crew');
+    assert.equal(square(weekend).type, 'LinearGradient');
+    assert.deepEqual(square(weekend).props.colors, ['OCEAN-1', 'OCEAN-2']);
     assert.deepEqual(letters(adventure), ['A']);
-    assert.equal(flat(square(adventure).props.style).backgroundColor, 'tint of Adventure');
+    assert.deepEqual(square(adventure).props.colors, ['OCEAN-1', 'OCEAN-2']);
     assert.equal(styles.letters.color, 'WHITE');
     // A photo: the picture, and no letters.
     assert.equal(square(realG).type, 'Image');

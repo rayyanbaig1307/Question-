@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -8,7 +9,7 @@ import { pinKeyForGroup, sortByPins } from '@/lib/chatPins';
 import type { GroupChatSummary } from '@/lib/groupChat';
 import type { PeekGroup } from '@/lib/groups';
 import { avatarUrl } from '@/lib/media';
-import { avatarTint, colors, radius, space } from '@/theme';
+import { colors, gradients, radius, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
 // Your groups on the Chat page: one row of square tiles that you slide sideways.
@@ -102,11 +103,11 @@ function GroupTile({ group, unread, pinned, onMenu }: {
         {photo ? (
           <Image source={{ uri: photo }} style={styles.square} contentFit="cover" transition={150} />
         ) : (
-          <View style={[styles.square, { backgroundColor: avatarTint(group.name) }]}>
+          <LinearGradient colors={gradients.ocean} style={styles.square}>
             <Text style={styles.letters} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
               {groupLetters(group.name)}
             </Text>
-          </View>
+          </LinearGradient>
         )}
         {pinned ? (
           <Text style={styles.pin} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
@@ -156,7 +157,7 @@ const styles = StyleSheet.create({
   newSquare: {
     backgroundColor: colors.card,
   },
-  // White letters are easy to read on all six tile colors (theme.ts avatarTint).
+  // White letters on the blue → purple blend, the same as people without a photo (components/Avatar.tsx).
   letters: {
     color: colors.white,
     fontSize: 20,

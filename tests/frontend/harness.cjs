@@ -324,7 +324,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     'expo-haptics': { notificationAsync: async () => {}, impactAsync: async () => {}, selectionAsync: async () => {}, NotificationFeedbackType: { Success: 'success' }, ImpactFeedbackStyle: { Light: 'light' } },
     'expo-router': { router: Object.fromEntries(['back', 'push', 'replace', 'dismissTo'].map(name => [name, (...args) => calls.routes.push([name, ...args])])), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }), useIsFocused: () => true },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) },
-    '@/theme': { colors: {}, font: {}, radius: {}, space: {}, pill: {}, avatarTint: () => '#7C3AED' },
+    // gradients.ocean: the blue → purple blend behind a letter when there is no photo (people and groups).
+    '@/theme': { colors: {}, font: {}, radius: {}, space: {}, pill: {}, avatarTint: () => '#7C3AED', gradients: { brand: ['BRAND-1', 'BRAND-2'], ocean: ['OCEAN-1', 'OCEAN-2'] } },
+    'expo-linear-gradient': { LinearGradient: host('LinearGradient') },
     // 🧭 The home screen's five tabs (Home · Friends · Camera · Chat · Me): the real page numbers (plain code), and
     // stand-ins for the bar and the two new pages. The bar's own test is home-tab-bar.test.cjs, the home screen's is
     // home-shell.test.cjs.

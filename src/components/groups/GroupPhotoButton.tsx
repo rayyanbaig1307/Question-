@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { groupLetters } from '@/components/home/GroupTiles';
 import { avatarUrl } from '@/lib/media';
-import { avatarTint, colors, font, space } from '@/theme';
+import { colors, font, gradients, space } from '@/theme';
 
 // How much the words under the picture may grow with the phone's big-text setting.
 const BIG_TEXT_LIMIT = 1.4;
@@ -41,11 +42,11 @@ export function GroupPhotoButton({ name, photoPath, localUri, caption, label, on
         {uri ? (
           <Image source={{ uri }} style={[styles.picture, round]} contentFit="cover" transition={150} />
         ) : letters ? (
-          <View style={[styles.picture, round, { backgroundColor: avatarTint(name) }]}>
+          <LinearGradient colors={gradients.ocean} style={[styles.picture, round]}>
             <Text style={styles.letters} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
               {letters}
             </Text>
-          </View>
+          </LinearGradient>
         ) : (
           <View style={[styles.picture, styles.empty, round]}>
             <Ionicons name="camera" size={size * 0.36} color={colors.textMuted} />
@@ -84,7 +85,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderColor: colors.border,
   },
-  // White letters are easy to read on all six picture colors (theme.ts avatarTint).
+  // White letters on the blue → purple blend, the same as people without a photo (components/Avatar.tsx).
   letters: {
     color: colors.white,
     fontSize: 28,

@@ -92,35 +92,32 @@ test('avatarTint: no name (empty, spaces, nothing) falls back to one color inste
   for (const nothing of [undefined, null, '', '   ', '\n']) assert.equal(avatarTint(nothing), fallback, JSON.stringify(nothing));
 });
 
-test('Avatar: a person without a photo gets their letter on their own color; a photo is not tinted', async () => {
-  const tints = [];
+test('Avatar: a person without a photo gets their letter in white on the blue → purple blend (like the app before the new look)', async () => {
   const screen = loadScreen('src/components/Avatar.tsx', {
     'expo-image': { Image: host('ExpoImage') },
     'expo-linear-gradient': { LinearGradient: host('LinearGradient') },
     '@/lib/media': { avatarUrl: (path) => (path ? `https://qa.invalid/${path}` : null) },
-    '@/theme': { colors: { white: 'WHITE', bg: 'BG' }, gradients: { brand: ['#000', '#111'] }, avatarTint: (name) => { tints.push(name); return `tint-of-${name}`; } },
+    '@/theme': { colors: { white: 'WHITE', bg: 'BG' }, gradients: { brand: ['BRAND-1', 'BRAND-2'], ocean: ['OCEAN-1', 'OCEAN-2'] } },
   });
   let tree = await render(React.createElement(screen.exports.Avatar, { name: 'lily', size: 48 }));
-  const circle = flat(tree.root.findByType('View').props.style);
-  assert.equal(circle.backgroundColor, 'tint-of-lily');
+  const [blend] = tree.root.findAllByType('LinearGradient');
+  assert.deepEqual(blend.props.colors, ['OCEAN-1', 'OCEAN-2']);
+  const circle = flat(blend.props.style);
   assert.deepEqual([circle.width, circle.height, circle.borderRadius], [48, 48, 24]);
   assert.equal(textOf(tree.root.findByType('Text')), 'L');
   assert.equal(flat(tree.root.findByType('Text').props.style).color, 'WHITE');
-  // One solid color – not the same blue-to-purple blend for everyone any more.
-  assert.equal(tree.root.findAllByType('LinearGradient').length, 0);
   await unmount(tree);
 
-  // With the story ring around it, the letter circle inside is still tinted.
+  // With the story ring around it: the ring (brand colours) and, inside, the letter on the blend.
   tree = await render(React.createElement(screen.exports.Avatar, { name: 'lily', size: 48, ring: true }));
-  assert.equal(tree.root.findAllByType('LinearGradient').length, 1, 'the ring');
-  assert.ok(tree.root.findAllByType('View').some((node) => flat(node.props.style).backgroundColor === 'tint-of-lily'));
+  assert.deepEqual(tree.root.findAllByType('LinearGradient').map((node) => node.props.colors), [['BRAND-1', 'BRAND-2'], ['OCEAN-1', 'OCEAN-2']]);
   await unmount(tree);
 
-  tints.length = 0;
+  // A photo: just the photo, no letter and no blend.
   tree = await render(React.createElement(screen.exports.Avatar, { name: 'lily', path: 'lily/me.jpg' }));
   assert.equal(tree.root.findAllByType('ExpoImage').length, 1);
   assert.equal(tree.root.findAllByType('Text').length, 0);
-  assert.deepEqual(tints, []);
+  assert.equal(tree.root.findAllByType('LinearGradient').length, 0);
   await unmount(tree);
 });
 
