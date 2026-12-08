@@ -76,7 +76,9 @@ and the owner's standing preferences.
   to `production` (group "Who liked a post, Save to Keeps, the 8 Dec batch") from a branch WITHOUT the
   owner-approved song that plays by itself and without type-to-delete – so the App Store app went back to the
   mockup's song pill. Everything is together on this branch now; publish only from here (or from a branch that has
-  merged it).
+  merged it). On `testing` (8 Dec): update group `27daec54-f205-4a9d-b6cc-c7ff26006696`, iOS
+  `01a2550e-aa0b-7612-b78a-74b87d8afb57`, Android `01a2550e-aa0b-79b1-b250-f0f84b22dbbb`, commit `e4cab2b`. NOT on
+  `production` yet (waiting for the owner).
 - **IMPORT CONTACTS 📇 (8 Dec, the owner: "Import contacts, add the button above the current invite friends to
   peekaboo button" + chose "Invite contacts" over matching by phone number) – code done; NEEDS A NEW NATIVE BUILD
   (new native module `expo-contacts` ~58.0.12 + its permission text in `app.json`).** On today's builds the card is
