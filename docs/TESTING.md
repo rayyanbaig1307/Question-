@@ -2911,3 +2911,67 @@ Control Centre → 🔔).
 14. **App Store app (third phone)**: the post shows without the song strip, and everything else works.
 15. Light and Dark mode, big text, a small phone: the song row and the strip still fit; long song names are cut
     with "…".
+
+## Step 108 – The new look: 5 tabs, new sign-up steps and your QR invite card (8 Dec)
+
+You need 2 phones with the TestFlight app: **A** (your account) and **B** (a second account). For steps 9–12 B
+must be a **brand-new** account (Continue with Apple with another Apple ID). Open the app once, close it fully and
+open it again so the update loads.
+
+**The bar at the bottom**
+1. **A**: the app opens on **Home** (as before). At the bottom: **Home · Friends · a round camera button · Chat ·
+   Me**. Tap each one. Every page shows straight away; there is no swiping between pages any more.
+2. Scroll down a little on Home, go to Chat, come back: Home is still where you left it. Tap **Home** again while on
+   Home: it goes back to the top.
+3. **Android only**: on Friends, Chat, Me or the camera, press the phone's back button: you land on Home, and the
+   app stays open.
+
+**Home**
+4. At the top: the Peekaboo logo, 📋 Plans, 🙋 Down now and the 🔔 bell (the Inbox moved here). Under it the
+   **Friends | Besties** pills: Besties shows only the friends you pinned 💗.
+5. When the drop is on: a **Today's drop is live** card with **Post** and the time left. Tap Post: the drop camera
+   opens. (Nobody has to post to see drops – that's unchanged.)
+6. Posts look like before, in rounded cards (likes, comments, song ▶ if it has one).
+
+**Friends**
+7. Search, the **Invite friends to Peekaboo** card (tap it: the phone's share sheet opens with your username and
+   the App Store link), **People you may know** with **Add** and **✕**, then your friends.
+8. Tap ✕ on someone: they go away. Close the app, open it: still gone (only on this phone – the other person is
+   never told). With a request from B waiting, A sees B with a pink **Accept** and a ✕ (✕ says no). The number on
+   the Friends tab is the requests waiting.
+
+**New sign-up steps (B, brand-new account)**
+9. After the birthday question: **Find your friends on Peekaboo** – round photos at the top, then the people who
+   added you and people you may know, a search box, and at the bottom **🔒 Peekaboo never reads your contacts**.
+   Search A's username and tap **Add**: it says **Requested**.
+10. Tap **Next** (or **Skip**): **your invite card** – a tilted card with your photo, name and a QR code, then
+    **Scan a code** and Copy link / Instagram / WhatsApp / Snapchat / Messages. **Done** (or Skip) goes to Home.
+11. **A**: the Friends tab shows a **1**; accept B.
+12. These two steps only come once. Close and open the app: they don't come back.
+
+**Your QR code**
+13. **A**: Me → **Share profile**: the same invite card. Tap **Copy link**, paste it in Notes: just your username
+    and the App Store link. Try **WhatsApp** and **Messages**: they open with the words typed in. **Instagram**
+    and **Snapchat**: the words are copied, the screen says so, then the app opens. An app that isn't on the phone
+    → the share sheet opens instead.
+14. **B**: **Scan a code** (on B's invite card) → allow the camera → point it at A's QR code on A's phone: A's
+    profile opens. Point it at any other QR code (a shop's): nothing opens, it says **That's not a Peekaboo code**.
+15. A phone's normal camera app pointed at A's code opens Peekaboo's App Store page.
+
+**Chat and Me**
+16. **Chat**: a row of your groups as round tiles (and **+ New**), then your chats. The pencil at the top puts you
+    in the search box. The number on the Chat tab = unread chats and peeks.
+17. **Me**: your photo, **Posts / Friends / Views** (Views only shows if you share your profile views), the Plus
+    pill if you have it, **Share profile**, your song and socials, then the **Posts | Keeps** tabs.
+
+**Must still work (nothing here should have changed)**
+18. Friend map 🌍 (hide from map too), Pull up 📍, Down now 🙋, Plans 📋, See who's online 🟢, stories, the chat
+    cameras (camera inside a chat sends a peek straight to that chat).
+19. **Light and Dark mode** (phone's Settings → Display), **big text** (Settings → Display & Brightness → Text Size,
+    drag it to the right), and if you have one a **small phone** (iPhone SE): names get shorter with "…" but
+    buttons stay readable and nothing overlaps (one old thing: on the smallest phones the camera's "Allow camera"
+    button sits on top of the shutter until you allow the camera).
+20. **VoiceOver** (iPhone: triple-click the side button if you set it up): each tab reads its name and its number,
+    and the ✕ buttons say "Hide @name" or "Decline @name".
+21. **App Store app (a third phone, if you have one)**: still works exactly as before – nothing changed on the
+    server.

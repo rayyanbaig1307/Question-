@@ -131,16 +131,54 @@ and the owner's standing preferences.
   - **The owner's own Peekaboo+ ran out on 4 Dec** (a TestFlight test purchase `peekaboo_plus_monthly` replaced
     the free lifetime row – the sandbox finding from the QA pass). That is why the owner saw blank rows. NOT
     changed; give the lifetime row back only if the owner says so (then they see names, not hints).
-- **NEW LOOK + NEW ONBOARDING (6 Dec, the owner sent 6 mockups) – NOT STARTED. Say "starting the build now" before
-  any code: the owner wants to turn on ultracode first.** Mockups: 2 onboarding screens for new accounts (find
-  friends: a wall of friend bubbles; invite: a tilted card with your name, a QR code, "Scan a code" and Copy link /
-  Instagram / WhatsApp / Snapchat / Messages), then Home (Friends / Besties pills, a "Today's drop is live" card
-  with Post, feed cards with likes, comments and "peeked"), Friends (search, invite card, people you may know with
-  Add / Accept / ✕), Me (Posts / Friends / Views, PLUS badge, Share profile, song, tabs Posts / Keeps / Peeked) and
-  Chat (a row of groups, then chats), all with a bottom bar: Home · Friends · big camera button · Chat · Me.
-  The owner's answers: **no contacts** (no phone numbers exist to match; no `expo-contacts`) – people you may know,
-  search and invite instead; **drops stay open** (no "post to unblur"); **dark AND light**; **the app still opens
-  on the camera**. Only show numbers and labels that are real (songs on posts aren't built). `testing` only.
+- **NEW LOOK + NEW ONBOARDING (8 Dec, built from the owner's 6 mockups in `docs/mockups/`; the owner: "start
+  creating the UI with the screenshots I sent you … And send it to TestFlight when finished") – app on `testing`
+  only (PUBLISH_IDS_HERE; NOT on `production` – waits for the owner's "send it"). No database change. One new
+  package: `qrcode-generator` 1.4.4 (pure JavaScript, pinned exactly). No new Apple/Android build needed: the QR
+  scanner is expo-camera's own barcode scanning, which expo-camera 58.0.14's plugin turns on by default.**
+  Git tags: `redesign-start` (the code before) and `redesign-base`; `git diff redesign-start HEAD` shows it all.
+  - **Home screen** (`(app)/index.tsx`): no sideways pager any more (`HomePager*.tsx` and `PageHeader.tsx` are
+    deleted). Five pages behind a bar – Home · Friends · round camera button · Chat · Me
+    (`components/home/HomeTabBar.tsx`, 64 tall); hidden pages are `display: 'none'`, so lists keep their place.
+    Page numbers and `?page=` names only in `lib/homeTabs.ts`. Badges: Friends = friend requests, Chat = unread,
+    a dot on Home when something else waits in the Inbox. Android back on another page goes to Home first.
+  - **The app still opens on Home** (`START_PAGE = HOME`, since 7 Nov). My question to the owner wrongly said it
+    opened on the camera and they answered "Camera, as now" – so nothing changed. To open on the camera: set
+    `START_PAGE = CAMERA` in `lib/homeTabs.ts` (one line) – only if the owner asks.
+  - Pages: `HomePage` (Friends / Besties pills `FeedPills`, `DropLiveCard` "Today's drop is live" with Post and
+    time left – drops stay open, never "unblur"; the Inbox bell moved here; Plans and Down now stay in its header),
+    `FriendsPage` (search, `InviteFriendsCard` → the share sheet straight away, people you may know with
+    `FriendPill` Add / Accept / ✕ and `PersonLine`, your friends), `ChatPage` (`GroupTiles` row on top, the pencil
+    focuses search, the Inbox row stays), `MePage` (`MeStat` Posts / Friends / Views – Views = profile visits in the
+    last 30 days, hidden when you don't share views; Plus pill, Share profile, song, `SocialsCard`, `GridTabs`
+    Posts / Keeps – no "Peeked" tab), `CameraPage` unchanged (comments only). Shared pieces: `components/ui/`
+    (`PillButton`, `CircleButton`, `TabHeader`, `SectionLabel`, `SearchPill`), `pill` / `avatarTint` in `theme.ts`.
+  - **✕ on a suggestion hides that person on this phone only** (`lib/hiddenSuggestions.ts`, per account, max 200).
+    `withoutHidden()` is used everywhere suggestions show (Friends tab, `add-friends.tsx`, `FriendSuggestionsCard`,
+    the new sign-up step); a test checks every caller of `fetchFriendSuggestions`.
+  - **New sign-up steps** (a new account, once, after the birthday question): `onboarding/friends.tsx` "Find your
+    friends on Peekaboo" (`BubbleWall` of real people, who added you, people you may know, search; "🔒 Peekaboo
+    never reads your contacts"; no contacts, ever; Skip and Next both go on) → `invite-friends.tsx?first=1` (Skip and
+    Done go back to Home).
+  - **Invite card + QR** (`invite-friends.tsx`, also "Share profile" on Me): `InviteCard` (tilted card, your photo,
+    name, `QrCode`), "Scan a code" → `scan.tsx`, and Copy link / Instagram / WhatsApp / Snapchat / Messages
+    (`lib/inviteApps.ts`: opens the app if it's there, else the share sheet; the text is still just your username
+    + the App Store link). The QR holds `profileCodeText(username)` (`lib/profileCode.ts`: the App Store link +
+    `#@username`, so a phone camera opens the App Store). `lib/qr.ts` draws it (level H, logo in the middle, dots
+    1.12 of a square – 1.0 failed to read). Scanned text is untrusted: only an exact username lookup, never opened.
+  - Tests (new): `tests/frontend/{feed-card,friends-page,home-page,home-shell,home-tab-bar,invite-friends,me-page,
+    onboarding-friends,qr-code-reads,scan,ui-kit}.test.cjs`, `tests/unit/{hidden-suggestions,home-tabs,invite-apps,
+    me-cards,profile-code,qr}.test.mjs`; many older ones moved to the new pages. Before publishing: frontend
+    1402/1402, vitest 1742/1742, database 709/709, browser 27/27, typecheck and lint clean. Phone steps:
+    `docs/TESTING.md` step 108. Checked by screenshots of the web build in dark and light at 320 and 390 wide.
+  - **Not checked on a phone (nothing was):** a real camera scanning a printed/phone QR, opening WhatsApp /
+    Instagram / Snapchat / Messages, haptics, VoiceOver / TalkBack, very big text on a device, Android back.
+  - Known, left for later: the camera tab's "Allow camera" screen overlaps the shutter on a 320×568 phone (was so
+    before); `FriendsPage` and `onboarding/useFriendChanges.ts` listen to friend changes with their own channel
+    (like the old screens did – a `listenForFriendChanges` helper in `lib/friends.ts` would be tidier);
+    `react-native-pager-view` is unused now (remove it with the next native build, not in an OTA); `CameraPage`'s
+    `warm` prop is unused; the camera's top-left photo opens the old `profile/[id]` for yourself, not Me.
+
 - **QA PASS (6 Dec, the owner: "act as a tough QA tester"): done – see "QA pass (6 Dec)" below.** Break-in test:
   nobody's private things could be read or changed. Small database locks are LIVE
   (`20270125000000_qa_hardening.sql`), app fixes are on `testing` only (update group `300f7c93-acc7-421a-b02f-62b51bc0c5b2`, iOS `01a24a38-f8e0-7645-b123-5a37ad7a6fda`, commit `86dc5f6`; NOT on `production`). **Waiting on the owner:**

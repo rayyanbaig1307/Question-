@@ -1018,7 +1018,7 @@ The build ignores `.env` and substitutes `qa-backend.invalid` and a fake key. Pl
 off-machine requests except that fake host, which it intercepts. It uses temporary browser profiles, never
 the user's logged-in browser. Results go to `.qa/browser-results.json`.
 
-The suite has 72 checks: 24 on each of three screen sizes (320px and 412px phones, and desktop). All are
+The suite has 81 checks: 27 on each of three screen sizes (320px and 412px phones, and desktop). All are
 expected to pass and none is skipped. The website is checked in light and dark mode, including all legal
 pages, links, image loading, overflow and a real 404. Logged-out app forms cover empty/hostile inputs,
 taken/free names, bad login, timeout/retry, back, refresh and protected links. Signed-in checks (against the
@@ -1026,7 +1026,7 @@ fake backend) cover the Settings privacy switch after a failed save (opened from
 and its five tabs (Home, Friends, Camera, Chat, Me), the editor's "please use the phone app" message, and a
 link to `/settings` opening that page instead of home.
 
-The home screen has no pager any more (7 Dec 2026): a tap on a tab shows that page at once and hides the
+The home screen has no pager any more (8 Dec 2026): a tap on a tab shows that page at once and hides the
 others, on phones and in the browser alike, so the signed-in checks no longer wait for pages to stop sliding.
 They find a tab by its first word, because its spoken name can go on with what is waiting ("Chat, 1 unread").
 
@@ -1201,3 +1201,14 @@ expects; they never ship in the app.
 
 Not tested here: real phones, real Apple/Google sign-in, the hosted Supabase project (its Storage,
 its PostgREST version, its cf-connecting-ip header) and push delivery. See docs/TESTING.md Step 62.
+
+Re-run on 2026-12-08, after the new look (five tabs, new Home / Friends / Chat / Me pages, the new sign-up steps,
+the invite card with a QR code and the code scanner; no database change): `node --test tests/frontend/*.test.cjs`
+1402 passed, `npx vitest run` 1742 passed, `node --test tests/database/*.test.mjs` 709 passed, browser 81 passed
+(all three screen sizes). Type check and lint: no errors. New checks: `tests/frontend/{feed-card,friends-page,
+home-page,home-shell,home-tab-bar,invite-friends,me-page,onboarding-friends,qr-code-reads,scan,ui-kit}.test.cjs`
+and `tests/unit/{hidden-suggestions,home-tabs,invite-apps,me-cards,profile-code,qr}.test.mjs`.
+`qr-code-reads.test.cjs` draws real codes with `lib/qr.ts` and reads them back with a real QR reader (zxing-wasm,
+already installed with expo-camera). The website's 404 check looked for the heading "peekaboo" in small letters;
+the home page's heading has been "Peekaboo" since the glass landing page (commit c0e7a91), so the check now looks
+for that. Not tested here: a real phone camera reading a code, opening the other apps, haptics and screen readers.
