@@ -14,7 +14,9 @@ type Props = {
   ring?: boolean;
 };
 
-// Round profile picture. Shows a colorful first letter when there's no photo.
+// Round profile picture. With no photo: the first letter in white on the blue → purple blend (gradients.ocean in
+// theme.ts), the same for everyone – like the app before the new look (the owner, 8 Dec 2026: "make the no profile
+// icons like this").
 export function Avatar({ path, localUri, name, size = 40, ring = false }: Props) {
   const uri = localUri ?? avatarUrl(path);
   // Array.from keeps an emoji whole ("🦋Mia" → 🦋, not half of it).

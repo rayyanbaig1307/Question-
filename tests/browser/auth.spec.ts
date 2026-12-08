@@ -59,54 +59,24 @@ async function signInWithFakeBackend(page: Page) {
   return { id, state };
 }
 
-const homeTab = (page: Page, name: 'Chat' | 'Camera' | 'Home') => page.getByRole('tab', { name, exact: true });
-
-// The Chat, Camera and Home pages sit side by side in one sideways scroller. While it is still sliding, the
-// web app treats a tap on a button inside it as part of the swipe and drops it (the button only gets focus).
-// "Fully on screen" is not enough: a button is fully on screen while the page still has 10–40px to go.
-// So: note every scroll (call before page.goto), then wait until the scroller sits exactly on the page and
-// has not moved for 300 ms (longer than the 120 ms the pager itself waits before it calls a swipe "done").
-async function noteScrolling(page: Page) {
-  await page.addInitScript(() => document.addEventListener('scroll', () => {
-    (window as unknown as { __qaLastScroll?: number }).__qaLastScroll = performance.now();
-  }, true));
-}
-async function waitForPagesToStop(page: Page, pageNumber: number) {
-  await expect.poll(() => page.evaluate(index => {
-    const pager = [...document.querySelectorAll<HTMLElement>('*')].find(element => {
-      const style = getComputedStyle(element);
-      return (style.overflowX === 'auto' || style.overflowX === 'scroll') && style.overscrollBehaviorX === 'contain';
-    });
-    if (!pager) return 'no pages yet';
-    const target = index * pager.clientWidth;
-    if (Math.abs(pager.scrollLeft - target) >= 1) return `still moving (at ${pager.scrollLeft}px, page starts at ${target}px)`;
-    const quietFor = performance.now() - ((window as unknown as { __qaLastScroll?: number }).__qaLastScroll ?? 0);
-    return quietFor >= 300 ? 'stopped' : `still moving (last moved ${Math.round(quietFor)} ms ago)`;
-  }, pageNumber), { message: `home page ${pageNumber} should stop sliding`, intervals: [50] }).toBe('stopped');
-}
+// The bar at the bottom of the home screen: Home · Friends · (camera) · Chat · Me. It is the last "tablist" on
+// the page (a page above it may have small tabs of its own), so the five tabs are looked for inside it.
+// There is no sideways pager any more (7 Dec 2026): a tap on a tab shows that page at once, nothing slides.
+// A tab's spoken name starts with its word and may go on with what is waiting ("Chat, 1 unread"), a moment
+// after the app has opened – so a tab is found by its first word.
+type HomeTabName = 'Home' | 'Friends' | 'Camera' | 'Chat' | 'Me';
+const homeTab = (page: Page, name: HomeTabName) =>
+  page.getByRole('tablist').last().getByRole('tab', { name: new RegExp(`^${name}(,.*)?$`) });
+const fitsTheScreen = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 test('signed-in settings preserve privacy after a failed save', async ({ page }) => {
   page.on('pageerror', error => console.log('Signed-in browser error:', error.message));
-  const { id, state } = await signInWithFakeBackend(page);
-  await noteScrolling(page);
-  // Open Settings the way a person does: home → my profile → Settings.
+  const { state } = await signInWithFakeBackend(page);
+  // Open Settings the way a person does: home → the Me tab → Settings.
   // (Opening /settings straight from a link is checked separately below.)
   await page.goto('/');
-  await homeTab(page, 'Chat').click();
-  await expect(page.getByLabel('Search friends', { exact: true })).toBeInViewport({ ratio: 1 });
-  // Wait until the Chat page has stopped sliding (Chat is the first page): see waitForPagesToStop.
-  await waitForPagesToStop(page, 0);
-  // The Chat page comes first, so its "My profile" button is the first one. Tapping it must open your own
-  // profile. If a tap is still dropped, tap again like a person would (only while we are not there yet);
-  // a note on the test says how many taps it took.
-  const myProfile = page.getByLabel('My profile', { exact: true }).first();
-  const myProfileAddress = new RegExp(`/profile/${id}$`);
-  let taps = 0;
-  await expect(async () => {
-    if (!myProfileAddress.test(new URL(page.url()).pathname)) { taps += 1; await myProfile.click({ timeout: 2_000 }); }
-    await expect(page).toHaveURL(myProfileAddress, { timeout: 2_000 });
-  }).toPass({ timeout: 15_000 });
-  if (taps > 1) test.info().annotations.push({ type: 'note', description: `"My profile" needed ${taps} taps` });
+  await homeTab(page, 'Me').click();
+  await expect(homeTab(page, 'Me')).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByText('Privacy & safety', { exact: true })).toBeVisible();
@@ -134,54 +104,90 @@ test('signed-in settings preserve privacy after a failed save', async ({ page })
   await page.screenshot({ path: `.qa/settings-${test.info().project.name}.png`, fullPage: true });
 });
 
-test('signed-in home renders and the bottom tabs switch Chat, Camera and Home', async ({ page }) => {
+test('signed-in home opens on Home and the bottom tabs switch Home, Friends, Camera, Chat and Me', async ({ page }) => {
   // Any crash in the page fails this test.
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await signInWithFakeBackend(page);
-  await noteScrolling(page);
   await page.goto('/');
 
-  // The home screen opens on the camera. (Which page shows is checked by what is on screen: the web
-  // version doesn't mark the picked tab as "selected" for screen readers yet – reported separately.)
+  // One thing that is only on each page.
   const shutter = page.getByLabel('Take photo, or hold to record a video', { exact: true });
   const chatSearch = page.getByLabel('Search friends', { exact: true });
-  // (The button's name also holds its icon, so find it by its words.)
-  const homeTakePhoto = page.getByText('Take a photo', { exact: true });
-  await expect(shutter).toBeInViewport();
-  await expect(chatSearch).not.toBeInViewport();
+  // (The button's name also holds its icon, so find it by its words. Me has a "Take a photo" button too, further
+  // down the page: Home's is the first one.)
+  const homeTakePhoto = page.getByText('Take a photo', { exact: true }).first();
+  const friendsTitle = page.getByRole('heading', { name: 'Friends', exact: true });
+  const meSettings = page.getByRole('button', { name: 'Settings', exact: true });
+  // The same two, also found while their page is hidden ("is it still there?").
+  const friendsTitleKept = page.getByRole('heading', { name: 'Friends', exact: true, includeHidden: true });
+  const meSettingsKept = page.getByRole('button', { name: 'Settings', exact: true, includeHidden: true });
+  // The tab you are on is the only one marked as picked (for screen readers).
+  const picked = async (name: HomeTabName) => {
+    await expect(homeTab(page, name)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tablist').last().locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
+  };
 
-  // A sideways swipe past the first or last page stays inside the pages: on a touch screen it must not
-  // turn into the browser's "swipe back" gesture and leave the app.
-  expect(await page.evaluate(() => [...document.querySelectorAll('*')].some(element => {
-    const style = getComputedStyle(element);
-    return (style.overflowX === 'auto' || style.overflowX === 'scroll') && style.overscrollBehaviorX === 'contain';
-  }))).toBe(true);
-
-  // Tap Chat: the chat page slides into view.
-  await homeTab(page, 'Chat').click();
-  await expect(chatSearch).toBeInViewport();
-  await expect(shutter).not.toBeInViewport();
-
-  // Tap Home (two pages over): the home feed slides into view.
-  await homeTab(page, 'Home').click();
+  // The app opens on Home, not on the camera (the owner, 7 Nov).
+  await picked('Home');
   await expect(homeTakePhoto).toBeInViewport();
-  await expect(chatSearch).not.toBeInViewport();
+  await expect(shutter).toBeHidden();
+  await expect(chatSearch).toBeHidden();
+  // All five tabs fit side by side, also on the 320-wide phone.
+  for (const name of ['Home', 'Friends', 'Camera', 'Chat', 'Me'] as const) await expect(homeTab(page, name)).toBeInViewport({ ratio: 1 });
+  expect(await fitsTheScreen(page)).toBe(true);
+  // Friends and Me are only built the first time you open them.
+  await expect(friendsTitleKept).toHaveCount(0);
+  await expect(meSettingsKept).toHaveCount(0);
 
-  // Tap Camera: back to the camera.
+  // Tap Friends: the Friends page shows, Home is hidden (not thrown away: it keeps its place).
+  await homeTab(page, 'Friends').click();
+  await picked('Friends');
+  await expect(friendsTitle).toBeInViewport();
+  await expect(homeTakePhoto).toBeHidden();
+  await expect(homeTakePhoto).toBeAttached();
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  // Tap Chat.
+  await homeTab(page, 'Chat').click();
+  await picked('Chat');
+  await expect(chatSearch).toBeInViewport();
+  // Friends is hidden now, and kept (it was opened once).
+  await expect(friendsTitle).toBeHidden();
+  await expect(friendsTitleKept).toHaveCount(1);
+  await expect(meSettingsKept).toHaveCount(0);
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  // Tap Me.
+  await homeTab(page, 'Me').click();
+  await picked('Me');
+  await expect(meSettings).toBeInViewport();
+  await expect(chatSearch).toBeHidden();
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  // Tap the round camera button: the camera shows. Its own slot in the bar is empty there (the shutter sits
+  // above it) and no tab is marked as picked; the other four stay where they were.
   await homeTab(page, 'Camera').click();
   await expect(shutter).toBeInViewport();
-  await expect(homeTakePhoto).not.toBeInViewport();
+  await expect(meSettings).toBeHidden();
+  await expect(meSettingsKept).toHaveCount(1);
+  await expect(homeTab(page, 'Camera')).toHaveCount(0);
+  await expect(page.getByRole('tablist').last().locator('[role="tab"][aria-selected="true"]')).toHaveCount(0);
+  for (const name of ['Home', 'Friends', 'Chat', 'Me'] as const) await expect(homeTab(page, name)).toBeInViewport({ ratio: 1 });
+  expect(await fitsTheScreen(page)).toBe(true);
 
-  // "Take a photo" on the Home page also jumps back to the camera.
+  // Back to Home: the feed is there again and the camera is hidden.
   await homeTab(page, 'Home').click();
+  await picked('Home');
   await expect(homeTakePhoto).toBeInViewport({ ratio: 1 });
-  // Home is the third page: wait until it has stopped sliding, or the tap is dropped (see waitForPagesToStop).
-  await waitForPagesToStop(page, 2);
+  await expect(shutter).toBeHidden();
+
+  // "Take a photo" on the Home page also jumps to the camera.
   await homeTakePhoto.click();
   await expect(shutter).toBeInViewport();
+  await expect(homeTakePhoto).toBeHidden();
 
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await fitsTheScreen(page)).toBe(true);
   await page.screenshot({ path: `.qa/home-${test.info().project.name}.png` });
   expect(pageErrors).toEqual([]);
 });

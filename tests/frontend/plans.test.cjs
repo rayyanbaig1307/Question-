@@ -1264,15 +1264,8 @@ test('Settings: "New plans 📋" only once the server has Plans; every switch sa
   } finally { await unmount(tree); }
 });
 
-test('Home: the 📋 sits at the top left (the bell\'s place on Chat), and PageHeader shows `left` only without the bell', async () => {
-  assert.match(readSource('src/components/home/HomePage.tsx'), /<PageHeader logo left=\{<PlansHomeButton visible=\{visible\} \/>\}/);
-  const header = loadScreen('src/components/home/PageHeader.tsx', { '@/components/Wordmark': { Wordmark: host('Wordmark') }, '@/theme': { ...namedTheme, pageBackground: 'bg' } });
-  let tree = await renderElement(React.createElement(header.exports.PageHeader, { logo: true, left: React.createElement('LeftThing'), right: React.createElement('RightThing') }));
-  assert.equal(tree.root.findAllByType('LeftThing').length, 1);
-  assert.equal(tree.root.findAllByType('RightThing').length, 1);
-  await unmount(tree);
-  tree = await renderElement(React.createElement(header.exports.PageHeader, { title: 'Chat', inbox: { count: 0, onPress() {} }, left: React.createElement('LeftThing') }));
-  assert.equal(tree.root.findAllByType('LeftThing').length, 0, 'the bell wins');
-  assert.equal(tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'Inbox').length, 1);
-  await unmount(tree);
+test('Home: the 📋 sits at the top, first of the round buttons', async () => {
+  // (Home's new top, 7 Dec 2026: the 📋 is the first of the round buttons on the right, beside the logo.)
+  assert.match(readSource('src/components/home/HomePage.tsx'), /<TabHeader\s+logo\s+right=\{\s*<>\s*(\{\/\*[^*]*\*\/\}\s*)?<PlansHomeButton visible=\{visible\} \/>/);
 });
+

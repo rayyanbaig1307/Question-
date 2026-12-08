@@ -18,6 +18,7 @@ import {
   type Suggestion,
 } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
+import { withoutHidden } from '@/lib/hiddenSuggestions';
 import { inviteFriends } from '@/lib/invite';
 import { usePlusFor } from '@/lib/plus';
 import { supabase } from '@/lib/supabase';
@@ -29,15 +30,16 @@ let addFriendsListener = 0;
 
 // Add your friends 👯 (the owner, 2 Dec 2026): Peekaboo only works with friends in it, so a new account lands here
 // once, right after the birthday step (`first=1`), and the "Find your friends" card on Home opens it too.
-// On it: search by username ("Who invited you?"), people who already added you, people you may know (friends of
-// your friends – lib/friendSuggestions.ts), and a big Invite friends button. It can always be skipped.
+// On it: search by username ("Who invited you?"), people who already added you, Quick Add (friends of your friends,
+// then everyone your age you haven't added yet – lib/friendSuggestions.ts), and a big Invite friends button. It
+// can always be skipped.
 export default function AddFriends() {
   const { userId, profile } = useMe();
   const insets = useSafeAreaInsets();
   const { first } = useLocalSearchParams<{ first?: string }>();
   const firstTime = first === '1';
   const [links, setLinks] = useState<FriendLink[] | null>(null);
-  // People you may know: null while loading, [] when there are none (or this server has no suggestions yet).
+  // Quick Add: null while loading, [] when there are none (or this server has no suggestions yet).
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ query: string; people: Profile[] } | null>(null);
@@ -65,12 +67,14 @@ export default function AddFriends() {
     useCallback(() => {
       let current = true;
       loadLinks();
+      // People you hid with ✕ on the Friends tab stay hidden here too.
       fetchFriendSuggestions(userId)
+        .then((list) => withoutHidden(userId, list))
         .then((list) => {
           if (current) setSuggestions(list ?? []);
         })
         .catch((error) => {
-          console.warn('Could not load people you may know', error);
+          console.warn('Could not load Quick Add', error);
           if (current) setSuggestions((before) => before ?? []);
         });
       const channel = supabase
@@ -114,7 +118,7 @@ export default function AddFriends() {
   const done = added >= ADD_FRIENDS_GOAL;
   const relationWith = (personId: string) =>
     relationFrom(all.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, userId);
-  // People who already asked you are in "They added you", not also under "People you may know".
+  // People who already asked you are in "They added you", not also under "Quick Add".
   const askedMe = new Set(received.map((link) => link.requester_id));
   const mayKnow = (suggestions ?? []).filter((suggestion) => !askedMe.has(suggestion.person.id));
 
@@ -191,7 +195,7 @@ export default function AddFriends() {
               </Section>
             ) : null}
             {mayKnow.length > 0 ? (
-              <Section title="People you may know">
+              <Section title="Quick Add">
                 {mayKnow.map((suggestion) => (
                   <PersonRow
                     key={suggestion.person.id}

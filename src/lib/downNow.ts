@@ -14,6 +14,13 @@ import type { DownNow } from './types';
 // feature quietly when the server doesn't have it yet (an app update that arrives before the database change).
 // ---------------------------------------------------------------------------
 
+// 🙋 SWITCHED OFF since 8 Dec 2026 (the owner: "remove the I'm free now button everywhere since it's a useless
+// feature"). While this is false the app never asks the server about Down now and acts exactly as if the server
+// didn't have it: no 🙋 button on Home, no row on the friend map, no green "down" rings or "45m left" words, and
+// friends who are down are not moved to the top of any list. Nothing on the server was changed or deleted. To bring
+// it back: set this to true (one line, an app update is enough).
+export const DOWN_NOW_SHOWN: boolean = false;
+
 // You can turn it on at most this many times an hour (the server checks it).
 export const DOWN_NOW_LIMIT = 10;
 
@@ -145,6 +152,13 @@ function fromRows(me: string, rows: DownNow[]): DownState {
 export function refreshDownNow(me: string, force = false): Promise<void> {
   if (!me) return Promise.resolve();
   if (state.owner !== me) startOver(me);
+  // Switched off: the same as a server without Down now (every screen hides it), and nothing is asked.
+  if (!DOWN_NOW_SHOWN) {
+    if (state.available !== false) {
+      publish({ owner: me, available: false, mine: null, friends: EMPTY_FRIENDS, ids: EMPTY_IDS }, ++requests);
+    }
+    return Promise.resolve();
+  }
   if (!force && Date.now() - loadedAt < REFRESH_EVERY_MS) return Promise.resolve();
   if (loading && !force) return loading;
   const ticket = ++requests;
@@ -176,6 +190,8 @@ export function refreshDownNow(me: string, force = false): Promise<void> {
 // long), the server may have made the change anyway, so it goes back to how it was and then asks the server what's
 // true.
 export async function setDownNow(me: string, on: boolean): Promise<string | null> {
+  // Switched off: there is no button for it, so this never changes anything.
+  if (!DOWN_NOW_SHOWN) return null;
   if (changing) return state.owner === me ? state.mine : null;
   if (state.owner !== me) startOver(me);
   changing = true;
@@ -244,6 +260,11 @@ export function downNowChanged(me: string, payload: { eventType?: string; old?: 
 // again every minute anyway. Gives back the way to stop.
 export function listenForDownNow(me: string): () => void {
   if (!me) return () => {};
+  // Switched off: nothing to listen to (no channel, no loads every minute).
+  if (!DOWN_NOW_SHOWN) {
+    void refreshDownNow(me);
+    return () => {};
+  }
   let stopped = false;
   let channel: ReturnType<typeof supabase.channel> | null = null;
   const openChannel = () => {

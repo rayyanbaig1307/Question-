@@ -119,14 +119,15 @@ describe('how it is wired up', () => {
     expect(sql).toContain('using (user_id = (select auth.uid()));');
     expect(sql).toContain('not private.live_friends(person, me)');
     expect(sql).toContain('not found.show_to_friends');
-    for (const path of ['src/lib/socials.ts', 'src/lib/profiles.ts', 'src/app/(app)/profile/[id].tsx']) {
+    for (const path of ['src/lib/socials.ts', 'src/lib/profiles.ts', 'src/components/profile/ProfilePage.tsx']) {
       expect(read(path), path).not.toMatch(/from\('profile_socials'\)/);
     }
     // No backslashes (so the Supabase tool can't change anything on the way).
     expect(sql).not.toContain('\\');
   });
   it('the profile shows the pills under the bio, Edit profile has the boxes, Settings has the switch', () => {
-    expect(read('src/app/(app)/profile/[id].tsx')).toMatch(/profile\.bio \?[^\n]*\n[^\n]*\n\s*<SocialPills socials=\{socials\} \/>/);
+    // (A profile and the Me tab are one page: components/profile/ProfilePage.tsx.) The bio, then the pills.
+    expect(read('src/components/profile/ProfilePage.tsx')).toMatch(/\{profile\.bio\}\n\s*<\/Text>\n\s*\) : null\}\n[^\n]*\n\s*<SocialPills socials=\{socials\} \/>/);
     expect(read('src/app/(app)/edit-profile.tsx')).toContain('await saveMySocials(userId, socials);');
     expect(read('src/app/(app)/settings.tsx')).toContain('title="Show my socials to friends"');
   });

@@ -12,6 +12,7 @@ import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { friendlyError } from '@/lib/errors';
 import { deleteAvatar } from '@/lib/media';
+import { checkLink, cleanLink, LINK_MAX, saveMyLink } from '@/lib/profileLink';
 import { avatarReady, discardAvatar, markAvatarUsed, prepareAvatar, type PreparedAvatar } from '@/lib/preupload';
 import {
   checkUsernameFormat,
@@ -52,6 +53,11 @@ export default function EditProfile() {
   const [socials, setSocials] = useState<Socials>(NO_SOCIALS);
   const [savedSocials, setSavedSocials] = useState<Socials | null>(null);
   const [socialErrors, setSocialErrors] = useState<Partial<Record<SocialKey, string>>>({});
+  // 🔗 Your one link (lib/profileLink.ts), under your other apps. `savedLink`: what the server has (null = none);
+  // undefined until it has answered, or when this server has no profile links yet – then the box isn't shown.
+  const [link, setLink] = useState('');
+  const [savedLink, setSavedLink] = useState<string | null | undefined>(undefined);
+  const [linkError, setLinkError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     socialsAvailable(userId)
@@ -60,6 +66,10 @@ export default function EditProfile() {
         const { snapchat, instagram, tiktok } = mine;
         setSavedSocials({ snapchat, instagram, tiktok });
         setSocials({ snapchat, instagram, tiktok });
+        if (mine.link !== undefined) {
+          setSavedLink(mine.link);
+          setLink(mine.link ?? '');
+        }
       })
       .catch((error) => console.warn('Could not load your social links', error));
     return () => {
@@ -155,7 +165,11 @@ export default function EditProfile() {
       if (problem) wrong[app.key] = problem;
     }
     setSocialErrors(wrong);
-    if (Object.keys(wrong).length > 0) return;
+    // 🔗 Your link: "mysite.com" becomes "https://mysite.com"; empty takes it off.
+    const tidyLink = cleanLink(link);
+    const linkProblem = savedLink !== undefined ? checkLink(tidyLink) : null;
+    setLinkError(linkProblem);
+    if (Object.keys(wrong).length > 0 || linkProblem) return;
     setBusy(true);
     setUsernameError(null);
     try {
@@ -187,6 +201,9 @@ export default function EditProfile() {
       // 🔗 Your other apps are saved on their own (only your friends may see them), and only when they changed.
       if (savedSocials && SOCIAL_APPS.some((app) => (socials[app.key] ?? '') !== (savedSocials[app.key] ?? ''))) {
         await saveMySocials(userId, socials);
+      }
+      if (savedLink !== undefined && tidyLink !== (savedLink ?? '')) {
+        await saveMyLink(userId, tidyLink || null);
       }
       // Clean up the old picture once the new one is saved.
       if (photo.kind !== 'keep' && profile.avatar_path) deleteAvatar(profile.avatar_path).catch(() => {});
@@ -243,7 +260,9 @@ export default function EditProfile() {
         <View style={styles.socials}>
           <Text style={styles.socialsTitle}>My other apps</Text>
           <Text style={styles.switchHint}>
-            Optional. Only your friends see these on your profile. You can hide them in Settings → Privacy &amp; safety.
+            Optional. Only your friends see your usernames. You can hide them in Settings → Privacy &amp; safety.
+            Your link is public, like your bio: anyone who can see your profile sees it. No harmful, adult or scam
+            links, and no phone numbers or addresses.
           </Text>
           {SOCIAL_APPS.map((app) => (
             <TextField
@@ -263,6 +282,26 @@ export default function EditProfile() {
               hint={(socials[app.key] ?? '').length > SOCIAL_MAX - 5 ? `${(socials[app.key] ?? '').length}/${SOCIAL_MAX}` : null}
             />
           ))}
+          {/* 🔗 One link – your shop, your music, anything you want to show. Public, like your bio. */}
+          {savedLink !== undefined ? (
+            <TextField
+              label="Link"
+              value={link}
+              onChangeText={(text) => {
+                setLink(text);
+                setLinkError(null);
+              }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              textContentType="URL"
+              maxLength={LINK_MAX + 40}
+              placeholder="yoursite.com"
+              accessibilityHint="Optional. A website to show on your profile. Public, like your bio."
+              error={linkError}
+              hint={cleanLink(link).length > LINK_MAX - 20 ? `${cleanLink(link).length}/${LINK_MAX}` : null}
+            />
+          ) : null}
         </View>
       ) : null}
 

@@ -165,7 +165,8 @@ function chatPage(birthdays, { focused = true } = {}) {
     'expo-router': { router: { push() {} }, useIsFocused: () => focused },
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
-    '@/lib/chat': { fetchRecentMessages: async () => [], subscribeToMyMessages: () => noop, clearChat: async () => {} },
+    // You have written to all three (the Chat tab lists only friends you have sent something to).
+    '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['bob', 'cara', 'dan']), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [person('bob'), person('cara'), person('dan')] },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },

@@ -19,7 +19,6 @@ import { Button } from '@/components/Button';
 import { Bouncy, usePop } from '@/components/Bouncy';
 import { DareBackButton } from '@/components/DareBackButton';
 import { DareTag, ForfeitTag } from '@/components/DareBanner';
-import { DropBadge } from '@/components/DropPill';
 import { HypeRating } from '@/components/HypeRating';
 import { PostCarousel } from '@/components/PostCarousel';
 import { SongLine, SongSound } from '@/components/FeedSong';
@@ -27,7 +26,7 @@ import { Audio } from '@/lib/voice';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { PlusStar } from '@/components/PlusStar';
 import { StoryAvatar } from '@/components/StoryAvatar';
-import { dropNotYetAt, dropStatus, type DropLock } from '@/lib/drop';
+import { dropNotYetAt, dropStatus, lateLabel, type DropLock } from '@/lib/drop';
 import type { FeedPost } from '@/lib/feed';
 import { isMultiPost } from '@/lib/postItems';
 import { songOf } from '@/lib/songs';
@@ -37,8 +36,14 @@ import { colors, font, radius, space } from '@/theme';
 // Each photo's shape (width ÷ height), remembered so cards don't jump when you scroll back.
 const shapes = new Map<string, number>();
 
-// One post in the feed, Instagram-style: the whole photo (nothing cut off) with rounded corners,
-// then the like + comment buttons with their numbers, and the caption. Double-tap the photo to like it.
+// The round sound button on a video.
+const SOUND_BUTTON = 34;
+
+// One post in the feed: who posted it and when ("41m · On time" for a drop), the whole photo (nothing cut off)
+// with rounded corners, then the like + comment buttons with their numbers, and the caption. Double-tap the photo
+// to like it. A post with a song has "♫ Song · Artist" under the name and plays it by itself, with a speaker on the
+// picture to turn it off and on (components/FeedSong.tsx). On
+// your own drop, a "peeked" pill on the right shows how many friends looked at it.
 export function FeedCard({
   post,
   url,
@@ -104,6 +109,8 @@ export function FeedCard({
   const likeButton = usePop();
   const author = post.author;
   const name = author ? author.display_name || author.username : 'Someone';
+  // A drop: "On time", or how late it was ("Late by 3h"). Nothing for other posts.
+  const late = post.drop_day && post.drop_late_seconds !== null ? lateLabel(post.drop_late_seconds) : null;
 
   function tapPhoto() {
     if (locked) return;
@@ -141,8 +148,9 @@ export function FeedCard({
         <Pressable
           style={styles.author}
           onPress={() => author && router.push(`/profile/${author.id}`)}
+          accessibilityRole="button"
           accessibilityLabel={`Open ${name}'s profile`}>
-          <StoryAvatar person={author} size={36} />
+          <StoryAvatar person={author} size={40} />
           <View style={styles.authorText}>
             <View style={styles.nameLine}>
               <Text style={styles.name} numberOfLines={1}>
@@ -154,8 +162,12 @@ export function FeedCard({
             {/* 🎵 The post's song, right under the name. */}
             {song ? <SongLine song={song} /> : null}
             <View style={styles.meta}>
-              <Text style={styles.time}>{timeAgo(post.created_at)}</Text>
-              {post.drop_day && post.drop_late_seconds !== null ? <DropBadge lateSeconds={post.drop_late_seconds} /> : null}
+              {/* "41m", and for a drop "41m · On time" (green) or "41m · Late by 3h". */}
+              <Text style={styles.time}>
+                {timeAgo(post.created_at)}
+                {late ? ' · ' : null}
+                {late ? <Text style={late.onTime ? styles.onTime : undefined}>{late.text}</Text> : null}
+              </Text>
               {/* 💗 One of your pinned besties (only you see this). */}
               {bestie ? <Text style={styles.bestieTag}>💗 Bestie</Text> : null}
               {/* ⭐ / 🔒 Not for all friends: close friends, or only the people the poster ticked. */}
@@ -163,14 +175,17 @@ export function FeedCard({
             </View>
           </View>
         </Pressable>
-        <Pressable onPress={onMenu} hitSlop={10} accessibilityLabel="More">
+        <Pressable onPress={onMenu} hitSlop={11} accessibilityRole="button" accessibilityLabel="More">
           <Ionicons name="ellipsis-horizontal" size={22} color={colors.textMuted} />
         </Pressable>
       </View>
 
+      {/* The picture. Not one block for a screen reader: it reaches the buttons on the picture (sound, the song,
+          Open camera on a locked drop) one by one. Liking has its own ♡ button below. */}
       <Pressable
         onPress={tapPhoto}
         onLongPress={locked ? undefined : () => router.push(`/post/${post.id}`)}
+        accessible={false}
         style={styles.photoWrap}>
         {locked ? (
           // Blurry preview + "give a peek to get a peek" until you've posted your own drop.
@@ -240,7 +255,10 @@ export function FeedCard({
               <Bouncy
                 style={styles.sound}
                 pressScale={0.85}
+                // 34 wide plus 5 on each side = 44 for your finger.
+                hitSlop={5}
                 onPress={() => setMuted(!muted)}
+                accessibilityRole="button"
                 accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'}>
                 <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={18} color={colors.white} />
               </Bouncy>
@@ -319,20 +337,25 @@ export function FeedCard({
             {post.commentCount}
           </Text>
         </Bouncy>
+        {post.peek_stats ? (
+          // Your own drop: how many people peeked, on the right (only you see this). A tap shows who.
+          // Nobody else's posts have this number, so nothing is shown there.
+          <Bouncy
+            style={styles.peeked}
+            pressScale={0.94}
+            hitSlop={PEEKED_HIT_SLOP}
+            onPress={() => router.push(`/peekers/${post.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={peekedLabel(post.peek_stats.revealed)}
+            accessibilityHint="Shows who peeked">
+            <Ionicons name="eye-outline" size={16} color={colors.pink} />
+            <Text style={styles.peekedText} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+              {post.peek_stats.revealed} peeked
+            </Text>
+          </Bouncy>
+        ) : null}
       </View>
 
-      {post.peek_stats ? (
-        // Your own drop: who peeked (only you see this).
-        <Pressable
-          style={styles.peeked}
-          onPress={() => router.push(`/peekers/${post.id}`)}
-          accessibilityLabel="See who peeked">
-          <Text style={styles.peekedText}>
-            👀 {post.peek_stats.revealed} peeked · {post.peek_stats.passed} scrolled past
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </Pressable>
-      ) : null}
       {post.dare_day ? <DareTag day={post.dare_day} /> : null}
       {post.dare_day && canDareBack && post.author ? (
         <DareBackButton person={{ id: post.user_id, name: post.author.display_name || post.author.username }} />
@@ -355,6 +378,16 @@ export function FeedCard({
       ) : null}
     </View>
   );
+}
+
+// The "peeked" pill is 36 high: this much extra touch room above and below makes it 44 for your finger.
+const PEEKED_HIT_SLOP = { top: 4, bottom: 4 };
+
+// What a screen reader says for the "peeked" pill on your own drop: "Nobody peeked yet", "1 person peeked" or
+// "5 people peeked".
+export function peekedLabel(count: number): string {
+  if (count <= 0) return 'Nobody peeked yet';
+  return count === 1 ? '1 person peeked' : `${count} people peeked`;
 }
 
 // What a screen reader says with the ♡ button: "No likes yet", "1 like" or "5 likes".
@@ -432,25 +465,26 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     overflow: 'hidden',
   },
+  // The "18 peeked" pill at the right end of the row under the picture (marginLeft: 'auto' pushes it there).
   peeked: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: space.xs,
+    gap: 6,
+    minHeight: 36,
+    marginLeft: 'auto',
     paddingHorizontal: space.md,
-    paddingVertical: 6,
     borderRadius: radius.pill,
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.purple,
   },
   peekedText: {
     ...font.small,
     color: colors.text,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   card: {
-    gap: space.sm,
+    gap: space.md,
     paddingBottom: space.xl,
   },
   header: {
@@ -477,14 +511,21 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     flexShrink: 1,
   },
+  // The time and the small labels after it. With big text they go onto a second line instead of being cut off.
   meta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
+    flexWrap: 'wrap',
+    columnGap: space.sm,
+    rowGap: 2,
   },
   time: {
     ...font.small,
-    fontSize: 12,
+  },
+  // "On time" on a drop: green (a darker green in Light mode, so it is easy to read).
+  onTime: {
+    color: colors.greenText,
+    fontWeight: '700',
   },
   photoWrap: {
     borderRadius: radius.lg,
@@ -500,9 +541,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: space.md,
     bottom: space.md,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: SOUND_BUTTON,
+    height: SOUND_BUTTON,
+    borderRadius: SOUND_BUTTON / 2,
     backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -546,10 +587,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // ♡ and 💬 on the left, the "peeked" pill on the right. With very big text or huge numbers the row wraps.
   actions: {
     flexDirection: 'row',
-    gap: space.xl,
-    paddingTop: space.xs,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: space.xl,
+    rowGap: space.sm,
+    minHeight: 36,
   },
   action: {
     flexDirection: 'row',

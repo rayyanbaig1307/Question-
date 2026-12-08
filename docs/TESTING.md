@@ -2916,3 +2916,114 @@ Control Centre → 🔔).
 14. **App Store app (third phone)**: the post shows without the song strip, and everything else works.
 15. Light and Dark mode, big text, a small phone: the song row and the strip still fit; long song names are cut
     with "…".
+
+## Step 108 – The new look: 5 tabs, new sign-up steps and your QR invite card (8 Dec)
+
+You need 2 phones with the TestFlight app: **A** (your account) and **B** (a second account). For steps 9–12 B
+must be a **brand-new** account (Continue with Apple with another Apple ID). Open the app once, close it fully and
+open it again so the update loads.
+
+**The bar at the bottom**
+1. **A**: the app opens on **Home** (as before). At the bottom: **Home · Friends · a round camera button · Chat ·
+   Me**. Tap each one. Every page shows straight away; there is no swiping between pages any more.
+2. Scroll down a little on Home, go to Chat, come back: Home is still where you left it. Tap **Home** again while on
+   Home: it goes back to the top.
+3. **Android only**: on Friends, Chat, Me or the camera, press the phone's back button: you land on Home, and the
+   app stays open.
+
+**Home**
+4. At the top: the Peekaboo logo, 📋 Plans, 🙋 Down now and the 🔔 bell (the Inbox moved here). Under it the
+   **Friends | Besties** pills: Besties shows only the friends you pinned 💗.
+5. When the drop is on: a **Today's drop is live** card with **Post** and the time left. Tap Post: the drop camera
+   opens. (Nobody has to post to see drops – that's unchanged.)
+6. Posts look like before, in rounded cards (likes, comments, song ▶ if it has one).
+
+**Friends**
+7. Search, the **Invite friends to Peekaboo** card (tap it: the phone's share sheet opens with your username and
+   the App Store link), **People you may know** with **Add** and **✕**, then your friends.
+8. Tap ✕ on someone: they go away. Close the app, open it: still gone (only on this phone – the other person is
+   never told). With a request from B waiting, A sees B with a pink **Accept** and a ✕ (✕ says no). The number on
+   the Friends tab is the requests waiting.
+
+**New sign-up steps (B, brand-new account)**
+9. After the birthday question: **Find your friends on Peekaboo** – round photos at the top, then the people who
+   added you and people you may know, a search box, and at the bottom **🔒 Peekaboo never reads your contacts**.
+   Search A's username and tap **Add**: it says **Requested**.
+10. Tap **Next** (or **Skip**): **your invite card** – a tilted card with your photo, name and a QR code, then
+    **Scan a code** and Copy link / Instagram / WhatsApp / Snapchat / Messages. **Done** (or Skip) goes to Home.
+11. **A**: the Friends tab shows a **1**; accept B.
+12. These two steps only come once. Close and open the app: they don't come back.
+
+**Your QR code**
+13. **A**: Me → **Share profile**: the same invite card. Tap **Copy link**, paste it in Notes: just your username
+    and the App Store link. Try **WhatsApp** and **Messages**: they open with the words typed in. **Instagram**
+    and **Snapchat**: the words are copied, the screen says so, then the app opens. An app that isn't on the phone
+    → the share sheet opens instead.
+14. **B**: **Scan a code** (on B's invite card) → allow the camera → point it at A's QR code on A's phone: A's
+    profile opens. Point it at any other QR code (a shop's): nothing opens, it says **That's not a Peekaboo code**.
+15. A phone's normal camera app pointed at A's code opens Peekaboo's App Store page.
+
+**Chat and Me**
+16. **Chat**: a row of your groups as round tiles (and **+ New**), then your chats. The pencil at the top puts you
+    in the search box. The number on the Chat tab = unread chats and peeks.
+17. **Me**: your photo, **Posts / Friends / Views** (Views only shows if you share your profile views), the Plus
+    pill if you have it, **Share profile**, your song and socials, then the **Posts | Keeps** tabs.
+
+**Must still work (nothing here should have changed)**
+18. Friend map 🌍 (hide from map too), Pull up 📍, Down now 🙋, Plans 📋, See who's online 🟢, stories, the chat
+    cameras (camera inside a chat sends a peek straight to that chat).
+19. **Light and Dark mode** (phone's Settings → Display), **big text** (Settings → Display & Brightness → Text Size,
+    drag it to the right), and if you have one a **small phone** (iPhone SE): names get shorter with "…" but
+    buttons stay readable and nothing overlaps (one old thing: on the smallest phones the camera's "Allow camera"
+    button sits on top of the shutter until you allow the camera).
+20. **VoiceOver** (iPhone: triple-click the side button if you set it up): each tab reads its name and its number,
+    and the ✕ buttons say "Hide @name" or "Decline @name".
+21. **App Store app (a third phone, if you have one)**: still works exactly as before – nothing changed on the
+    server.
+
+## Step 109 – Me page, Quick Add, Chat only shows people you messaged, group photos, profile link (8 Dec)
+
+You need 2 phones with TestFlight: **A** (your account) and **B** (a second account, also 13+; for Quick Add both must
+be on the same side of 18). Open the app, close it fully and open it again so the update loads.
+
+**Bottom bar and Home**
+1. The round camera button is pink → purple; the tab you are on is pink. There is no "I'm free now" / Down now button
+   anywhere (Home, Friends, the map, a friend's profile).
+
+**Me page (the old layout)**
+2. **A**: tap **Me**. You see your picture, Posts and Friends numbers, name, bio, then your Snapchat / Instagram /
+   TikTok buttons and your link, and **under them** Share profile with your QR card. Your posts are below.
+3. Tap the gear (top right): Settings opens. Tap your Friends number: your friends list opens.
+
+**Profile link 🔗 (public)**
+4. **A**: Me → **Edit profile** → type `mysite.com` in **Link** → Save. It shows on Me as a "mysite.com" button.
+5. **B** (NOT friends with A): search A's username, open the profile: the link is there. Tap it: "Open this link?"
+   with the website's name → **Open** opens it.
+6. **A**: Settings → turn **"Show my socials to friends"** off. **B** still sees the link (only the Snapchat /
+   Instagram / TikTok names hide). Turn it back on.
+7. **A**: type `javascript:alert(1)` or `hello` in Link → Save: "That link doesn't look right". Empty the box →
+   Save: the link is gone for everyone.
+8. **A** blocks **B**: B no longer sees A's profile or link. Unblock afterwards.
+
+**Quick Add (Friends tab)**
+9. **A**: tap **Friends**. Under Quick Add you see people your own age you haven't added, with "On Peekaboo" under
+   their name (friends of friends first, "2 friends in common"). There is no My friends or Besties row on this page.
+10. Tap **Add** on B: B gets a friend request as usual. Tap ✕ on someone: they go and the next person moves up.
+
+**Chat: only people you messaged**
+11. **A**: tap **Chat**. Under CHATS you only see friends you have sent something to. A friend you never wrote to
+    is not there – search their name in **Search friends** and tap them to start a chat.
+12. **B** (a friend A never wrote to) sends A a text or a sticker: on A it shows under **NEW**, bold. A opens it and
+    goes back: B leaves NEW (until A replies – then B is under CHATS for good). The number on the Chat tab goes away
+    too.
+
+**Group photos**
+13. **A**: Chat → a group → the group page: tap **Add a group photo** at the top → pick a photo → it shows on the
+    group tile in Chat. Tap it again: **Change** or **Remove**. Making a new group also has the photo button.
+
+**Every page**
+14. Try Me, Friends, Chat and a group in **Light and Dark mode**, with **big text**, and on the smallest phone you
+    have. With VoiceOver, the link button says "Link: mysite.com".
+15. **App Store app (if you have a third phone)**: still works. It still lists every friend in Chat and doesn't show
+    links (that comes with the update).
+

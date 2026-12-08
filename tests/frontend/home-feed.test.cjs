@@ -28,7 +28,6 @@ function loadHome({ feed, rings, guess = Promise.resolve(0) }) {
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },
     '@/theme': { colors: {}, font: {}, space: {}, pageBackground: {} },
     './HomeTabBar': { useTabBarSpace: () => 0 },
-    './PageHeader': { PageHeader: host('PageHeader') },
     './StoryRow': { StoryRow: host('StoryRow') },
   });
   return screen;

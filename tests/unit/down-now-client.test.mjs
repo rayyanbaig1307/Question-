@@ -11,7 +11,7 @@ const START = Date.parse('2026-11-27T18:00:00.000Z');
 const MINUTE = 60_000;
 const iso = (ms) => new Date(ms).toISOString();
 
-function setup() {
+function setup({ shown = true } = {}) {
   const clock = { now: START };
   class FakeDate extends Date {
     constructor(...args) { super(...(args.length ? args : [clock.now])); }
@@ -57,8 +57,17 @@ function setup() {
     useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
     useEffect: (effect) => { effect(); },
   };
-  const lib = loadLibrary('downNow', { supabase, mocks: { react }, globals });
+  // Down now is switched off in the app since 8 Dec 2026 (DOWN_NOW_SHOWN). These tests switch it back on, so it stays
+  // safe to bring back; the test at the end checks the switched-off app.
+  const lib = loadLibrary('downNow', { supabase, mocks: { react }, globals, rewrite: shown ? switchedOn : null });
   return { lib, clock, timers, intervals, loads, taps, channels, removed };
+}
+
+const OFF = 'export const DOWN_NOW_SHOWN: boolean = false;';
+function switchedOn(source, path) {
+  if (!path.endsWith('downNow.ts')) return source;
+  if (!source.includes(OFF)) throw new Error('DOWN_NOW_SHOWN is not switched off in src/lib/downNow.ts');
+  return source.replace(OFF, 'export const DOWN_NOW_SHOWN: boolean = true;');
 }
 
 const flush = async () => { for (let n = 0; n < 5; n++) await new Promise((resolve) => setImmediate(resolve)); };
@@ -522,4 +531,27 @@ it('useDownNow loads when a screen opens (Home\'s button only once the app has f
   await flush();
   expect(lib.useDownNow('me')).toMatchObject({ available: true, mine: null });
   expect(lib.useDownNow('')).toMatchObject({ available: false });
+});
+
+it('switched off (8 Dec 2026, the owner): it never asks the server, opens no channel, and every screen hides it', async () => {
+  expect(readFileSync('src/lib/downNow.ts', 'utf8')).toContain(OFF);
+  const { lib, loads, taps, channels, intervals } = setup({ shown: false });
+  // Nothing at all before anything loads.
+  expect(lib.useDownNow('me', false)).toMatchObject({ available: false, mine: null });
+  // A screen that opens asks nothing and learns it isn't there – exactly like a server without Down now.
+  lib.useDownNow('me');
+  await lib.refreshDownNow('me', true);
+  expect(loads).toHaveLength(0);
+  expect(lib.useDownNow('me')).toMatchObject({ available: false, checked: true, mine: null });
+  expect(lib.useDownNow('me').friends.size).toBe(0);
+  // The friend map and friends list listen to nothing and load nothing every minute.
+  const stop = lib.listenForDownNow('me');
+  await flush();
+  expect(channels).toHaveLength(0);
+  expect(intervals.size).toBe(0);
+  stop();
+  // Turning it on does nothing (there is no button for it anyway).
+  expect(await lib.setDownNow('me', true)).toBeNull();
+  expect(taps).toHaveLength(0);
+  expect(loads).toHaveLength(0);
 });

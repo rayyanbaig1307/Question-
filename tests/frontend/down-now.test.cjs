@@ -4,7 +4,7 @@ const { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, unmoun
 
 // Down now 🟢 on the screens: the friends list (down friends first, with a green line), the real toggle row and Home
 // button (src/components/DownNow.tsx), the friend map (green ring and line, never a ghost), the web map, and the two
-// small changes it needed (PersonRow's `status`, PageHeader's `right`). The rules themselves are on the server
+// small changes it needed (PersonRow's `status`, a spot in Home's header). The rules themselves are on the server
 // (tests/database/down-now.test.mjs) and in src/lib/downNow.ts (tests/unit/down-now-client.test.mjs).
 
 const UNTIL = '2026-11-27T19:00:00.000Z';
@@ -379,8 +379,12 @@ test('the Home button: a first check that got no answer is tried again every 30 
   await unmount(noneTree);
 });
 
-test('Home puts the 🙋 button at the top right (and Plans 📋 at the top left), and tells both when Home is on screen', () => {
-  assert.match(readSource('src/components/home/HomePage.tsx'), /<PageHeader logo left=\{<PlansHomeButton visible=\{visible\} \/>\} right=\{<DownNowButton visible=\{visible\} \/>\} \/>/);
+test('Home puts the 🙋 button at the top right (after Plans 📋, before the Inbox bell), and tells both when Home is on screen', () => {
+  // (Home's new top, 7 Dec 2026: the logo on the left, the round buttons on the right.)
+  const home = readSource('src/components/home/HomePage.tsx');
+  const top = home.slice(home.indexOf('<TabHeader'), home.lastIndexOf('<FlatList'));
+  assert.match(top, /<TabHeader\s+logo\s+right=\{/);
+  assert.match(top, /<PlansHomeButton visible=\{visible\} \/>\s*<DownNowButton visible=\{visible\} \/>[\s\S]*<CircleButton/);
 });
 
 // ---------------------------------------------------------------------------
@@ -597,7 +601,7 @@ test('the web map lists who is down first (read only), counts them, and loads it
 });
 
 // ---------------------------------------------------------------------------
-// PersonRow's status line and PageHeader's right side
+// PersonRow's status line
 // ---------------------------------------------------------------------------
 
 test('PersonRow shows a status line only when given one, and screen readers hear it too', async () => {
@@ -628,13 +632,3 @@ test('Light theme: the green for words is dark enough to read on the cards; Dark
   }
 });
 
-test('PageHeader shows what the page puts on the right', async () => {
-  const screen = loadScreen('src/components/home/PageHeader.tsx', { '@/components/Wordmark': { Wordmark: host('Wordmark') } });
-  const tree = await renderElement(React.createElement(screen.exports.PageHeader, { logo: true, right: React.createElement('DownNowButton') }));
-  assert.equal(tree.root.findAllByType('DownNowButton').length, 1);
-  assert.equal(tree.root.findAllByType('Wordmark').length, 1);
-  await unmount(tree);
-  const plain = await renderElement(React.createElement(screen.exports.PageHeader, { title: 'Chat' }));
-  assert.equal(plain.root.findAllByType('DownNowButton').length, 0);
-  await unmount(plain);
-});

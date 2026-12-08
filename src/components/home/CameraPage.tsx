@@ -93,7 +93,8 @@ const MODE_RING: Record<CameraMode, string> = {
 // starts, or no internet). After that it switches off and the Peekaboo+ screen opens.
 const PLUS_CHECK_MS = 8000;
 
-// The home screen: a full-screen camera.
+// The Camera page of the home screen: a full-screen camera. You get to it with the round camera button in the
+// bar at the bottom (the pages are tabs on that bar: there is no sideways swipe between them).
 // Also used on its own (with `sendTo`) when you tap the camera inside a chat.
 // After a pinch, double taps are ignored for this long, so lifting your fingers never flips the camera.
 const PINCH_QUIET_MS = 700;
@@ -106,7 +107,8 @@ function nowMs(): number {
 export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup, groupDare, groupGuess = false, groupGuessOk = false, dare = false, drop = false, guess = false, checkIn = false, forfeit, forfeitText }: {
   // The camera only runs while you're looking at it (saves battery).
   active: boolean;
-  // You're swiping towards the camera: start it early so it's ready when you get there.
+  // Start the camera early, before its page is showing. Nothing uses this any more: it was for the old sideways
+  // swipe towards the camera, and now a tap on the bar opens the Camera page straight away.
   warm?: boolean;
   // A friend's id: the photo goes straight to them as a peek.
   sendTo?: string;

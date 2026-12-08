@@ -22,7 +22,15 @@ const as = (i, sql, args = [], role = 'authenticated') => asUser(db, users[i], (
 const outcome = (work) => work.then(() => 'ok', (error) => error.message);
 const save = async (i, snap, insta, tik, expected = users[i]) =>
   (await as(i, 'select save_my_socials($1, $2, $3, $4) as r', [snap, insta, tik, expected])).rows[0].r;
-const seenBy = async (viewer, owner) => (await as(viewer, 'select socials_of($1) as r', [users[owner]])).rows[0].r;
+// Since 8 Dec 2026 the answer also has "link" (the profile link – tests/database/profile-link.test.mjs checks it).
+// Nobody here has a link, so it is always null: left out to keep these checks about the usernames.
+const seenBy = async (viewer, owner) => {
+  const answer = (await as(viewer, 'select socials_of($1) as r', [users[owner]])).rows[0].r;
+  if (answer === null) return null;
+  assert.ok(answer.link == null); // null, or not there at all (the older function)
+  const { link, ...rest } = answer;
+  return rest;
+};
 const birthday = (i, years) => db.query("insert into age_checks(user_id, birthday, blocked) values ($1, (current_date - make_interval(years => $2))::date, $3) on conflict (user_id) do update set birthday = excluded.birthday, blocked = excluded.blocked", [users[i], years, years < 18]);
 
 test('Saving tidies the usernames, and you always see your own', async () => {

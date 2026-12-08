@@ -171,8 +171,9 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
   }
 
   // When the row stops moving, whichever spot is closest to the middle wins.
-  // Only switches modes – it never opens a page (the row also settles after swiping between pages,
-  // and that must not count as a second tap on Dare or Guess Who). Settling on 🌆 only parks the row there.
+  // Only switches modes – it never opens another screen (the row also comes to rest when nobody tapped a bubble,
+  // e.g. after it glides into place by itself, and that must not count as a second tap on Dare or Guess Who).
+  // Settling on 🌆 only parks the row there.
   function settled(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const at = Math.round(event.nativeEvent.contentOffset.x / SLOT_WIDTH);
     const next = SLOTS[Math.max(0, Math.min(SLOTS.length - 1, at))];
@@ -186,7 +187,8 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
       ref={scroll}
       horizontal
       showsHorizontalScrollIndicator={false}
-      // Swiping sideways here moves the row, not the Chat / Camera / Home pages underneath.
+      // Swiping sideways here only moves this row. (The pages of the home screen are tabs on the bar at the
+      // bottom now: there is no sideways swipe between them.)
       nestedScrollEnabled
       snapToInterval={SLOT_WIDTH}
       decelerationRate="fast"

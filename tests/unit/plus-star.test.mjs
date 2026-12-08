@@ -172,7 +172,8 @@ describe('where the star is, and what it looks like', () => {
   });
 
   it('the big "⭐ Plus" badge is on the profile page only; everywhere else shows the same gold pill, smaller (the owner, 6 Dec)', () => {
-    const users = ['src/app/(app)/profile/[id].tsx'];
+    // A profile and the Me tab (your own profile) are one page since 8 Dec 2026: components/profile/ProfilePage.tsx.
+    const users = ['src/components/profile/ProfilePage.tsx'];
     const withPill = [];
     const walk = (dir) => {
       for (const entry of require('node:fs').readdirSync(dir, { withFileTypes: true })) {

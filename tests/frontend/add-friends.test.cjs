@@ -1,9 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, unmount, host } = require('./harness.cjs');
 
 // 👯 Add your friends (the owner, 2 Dec 2026): the step for new accounts right after the birthday step, the screen
-// itself (src/app/(app)/add-friends.tsx), the "Find your friends" card on Home, and People you may know on Friends.
+// itself (src/app/(app)/add-friends.tsx), the "Find your friends" card on Home, and Quick Add (called People you
+// may know until 8 Dec 2026) on Friends.
 const ALICE = 'alice';
 const person = (id) => ({ id, username: id, display_name: id[0].toUpperCase() + id.slice(1), avatar_path: null });
 const link = (id, requester, addressee, status) => ({ id, requester_id: requester, addressee_id: addressee, status, requester: person(requester), addressee: person(addressee) });
@@ -29,19 +32,13 @@ function loadHome({ askedBirthday, birthday, needsStep }) {
   const listeners = new Set();
   const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
   const seen = { pushed: [], marked: [], askedFor: [] };
-  class Value { constructor(value) { this.value = value; } interpolate() { return 0; } }
+  // (The pages and the bar are stand-ins; the home screen has no pager any more – 7 Dec 2026.)
   const screen = loadScreen('src/app/(app)/index.tsx', {
     'expo-router': { router: { push: (to) => seen.pushed.push(to), setParams() {} }, useIsFocused: () => true, useLocalSearchParams: () => ({}) },
     'expo-status-bar': { StatusBar: host('StatusBar') },
-    'react-native': {
-      Animated: { Value, add: () => ({ interpolate: () => 0 }), event: () => () => {}, View: host('AnimatedView') },
-      StyleSheet: { create: (value) => value, absoluteFill: {} },
-      View: host('View'),
-    },
     '@/components/home/CameraPage': { CameraPage: host('CameraPage') },
     '@/components/home/ChatPage': { ChatPage: host('ChatPage') },
     '@/components/home/HomePage': { HomePage: host('HomePage') },
-    '@/components/home/HomePager': { HomePager: host('HomePager') },
     '@/components/home/HomeTabBar': { HomeTabBar: host('HomeTabBar') },
     '@/components/ThemeScene': { ThemeScene: host('ThemeScene') },
     '@/lib/auth': { useMe: () => ({ userId: ALICE, profile: { id: ALICE, username: ALICE, created_at: '2026-12-01T10:00:00Z' } }) },
@@ -51,7 +48,8 @@ function loadHome({ askedBirthday, birthday, needsStep }) {
     '@/lib/friends': { useIncomingRequestCount: () => 0 },
     '@/lib/friendSuggestions': {
       needsAddFriendsStep: async (me, createdAt) => { seen.askedFor.push([me, createdAt]); return needsStep; },
-      markAddFriendsStepShown: (me) => seen.marked.push(me),
+      // (What was already opened when the step is marked as shown: nothing – it is marked first, then opened.)
+      markAddFriendsStepShown: (me) => { seen.marked.push(me); seen.pushedWhenMarked = seen.pushed.length; },
     },
     '@/lib/hitups': { useHitUps: () => ({ hitUps: [], reload() {} }) },
     '@/lib/notifications': { useClearNotificationsWhenOpen() {} },
@@ -61,7 +59,27 @@ function loadHome({ askedBirthday, birthday, needsStep }) {
   return { screen, seen, start() { done = true; listeners.forEach((listener) => listener()); } };
 }
 
-test('a new account with too few friends gets the Add your friends step once – after the birthday step, never before it', async () => {
+// Is there really a screen at this address? (Its file under src/app/(app).) Sending someone to a screen that is
+// not there shows "not found".
+const APP_SCREENS = path.resolve(__dirname, '../../src/app/(app)');
+const screenIsThere = (address) => ['.tsx', '/index.tsx'].some((end) => fs.existsSync(path.join(APP_SCREENS, address + end)));
+const addressOf = (to) => (typeof to === 'string' ? to : to.pathname);
+
+// 🧭 Which screen is the step? The new look brings its own "Find your friends" screen, /onboarding/friends. The
+// home screen may only send people there once that screen is really in the app (the step is offered once, so a
+// "not found" there is a lost step). So this test follows the app:
+//   - the new screen is not in the app yet → today's Add your friends screen, /add-friends?first=1;
+//   - the new screen is in the app          → /onboarding/friends, and nothing else.
+// If it fails right after the new screen went in: change the one line in src/app/(app)/index.tsx to
+// router.push('/onboarding/friends').
+const NEW_STEP = '/onboarding/friends';
+const newStepIsThere = screenIsThere(NEW_STEP);
+const FIRST_STEP = newStepIsThere ? NEW_STEP : { pathname: '/add-friends', params: { first: '1' } };
+const WHY_THIS_STEP = newStepIsThere
+  ? 'the new Find your friends screen is in the app: the home screen (src/app/(app)/index.tsx) must open /onboarding/friends now'
+  : 'the new Find your friends screen is not in the app yet: the home screen must still open /add-friends?first=1';
+
+test('a new account with too few friends gets the Find your friends step once – after the birthday step, never before it', async () => {
   // The birthday hasn't been asked yet: only the birthday screen opens.
   const first = loadHome({ askedBirthday: false, birthday: null, needsStep: true });
   let tree = await renderScreen(first.screen);
@@ -71,18 +89,22 @@ test('a new account with too few friends gets the Add your friends step once –
     await act(() => first.start());
     await flush();
     assert.deepEqual(first.seen.pushed, ['/birthday']);
+    assert.ok(screenIsThere('/birthday'));
     assert.deepEqual(first.seen.marked, []);
   } finally { await unmount(tree); }
 
-  // The birthday step is behind you (saved, or "Not now"): now Add your friends opens, and is marked as shown.
+  // The birthday step is behind you (saved, or "Not now"): now Find your friends opens, and is marked as shown.
   for (const birthday of ['2008-05-01', null]) {
     const next = loadHome({ askedBirthday: true, birthday, needsStep: true });
     tree = await renderScreen(next.screen);
     try {
       await act(() => next.start());
       await flush();
-      assert.deepEqual(JSON.parse(JSON.stringify(next.seen.pushed)), [{ pathname: '/add-friends', params: { first: '1' } }]);
+      assert.deepEqual(JSON.parse(JSON.stringify(next.seen.pushed)), [FIRST_STEP], WHY_THIS_STEP);
+      // Wherever it sends you, that screen is really there (the step is used up the moment it opens).
+      for (const to of next.seen.pushed) assert.ok(screenIsThere(addressOf(to)), `${addressOf(to)} is a screen in the app`);
       assert.deepEqual(next.seen.marked, [ALICE]);
+      assert.equal(next.seen.pushedWhenMarked, 0, 'marked as shown before it opens');
       assert.deepEqual(next.seen.askedFor, [[ALICE, '2026-12-01T10:00:00Z']], 'it goes by when the account was made');
     } finally { await unmount(tree); }
   }
@@ -145,7 +167,7 @@ test('a brand-new account: people who added you, people you may know, "0 of 3 ad
       ['dan', 'From an invite link', 'none'],
     ]);
     assert.match(said(tree), /They added you \(1\)/);
-    assert.match(said(tree), /People you may know/);
+    assert.match(said(tree), /Quick Add/);
     assert.match(said(tree), /0 of 3 added/);
     // The first time there is no back arrow: the way out is the small button at the bottom.
     assert.equal(tree.root.findByType('ScreenHeader').props.showBack, false);
@@ -271,7 +293,8 @@ test('Home: with fewer than 3 friends the card shows up to 3 people you may know
     assert.match(said(card.tree), /👯 Find your friends/);
     assert.match(said(card.tree), /You have 1 friend here/);
     assert.deepEqual(rows(card.tree), [['bob', '3 friends in common', 'none'], ['cara', '2 friends in common', 'none'], ['dan', '1 friend in common', 'none']]);
-    assert.deepEqual(card.calls.asked, [[ALICE, 3]]);
+    // It asks for 20 more than it shows, in case some were hidden with ✕ on the Friends tab.
+    assert.deepEqual(card.calls.asked, [[ALICE, 23]]);
     await act(() => button(card.tree, 'Add friends').props.onPress());
     assert.deepEqual(card.calls.pushed, ['/add-friends']);
   } finally { await unmount(card.tree); }
@@ -283,6 +306,16 @@ test('Home: with fewer than 3 friends the card shows up to 3 people you may know
     assert.equal(empty.tree.root.findAllByType('PersonRow').length, 0);
     assert.ok(button(empty.tree, 'Add friends'));
   } finally { await unmount(empty.tree); }
+});
+
+test('Home: with Quick Add the card still shows 3 only; people your age you have not added say "On Peekaboo"', async () => {
+  const card = await renderCard({
+    suggestions: [suggestion('bob', 1), suggestion('gus', 0, 'new'), suggestion('hal', 0, 'new'), suggestion('ivy', 0, 'new')],
+  });
+  try {
+    assert.deepEqual(card.calls.asked, [[ALICE, 23]]);
+    assert.deepEqual(rows(card.tree), [['bob', '1 friend in common', 'none'], ['gus', 'On Peekaboo', 'none'], ['hal', 'On Peekaboo', 'none']]);
+  } finally { await unmount(card.tree); }
 });
 
 test('Home: 3 friends or more – no card, and the server is not even asked for suggestions', async () => {
@@ -325,9 +358,9 @@ test('Home: "Not now" hides the card for 3 days; a hidden card asks the server n
 });
 
 // ---------------------------------------------------------------------------
-// 4. People you may know on the Friends screen
+// 4. Quick Add on the Friends screen
 // ---------------------------------------------------------------------------
-test('Friends: "People you may know" shows under your requests, and never someone you are already linked with', async () => {
+test('Friends: "Quick Add" shows under your requests, and never someone you are already linked with', async () => {
   const screen = loadScreen('src/app/(app)/friends.tsx', {
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
     '@/components/FriendButton': { FriendButton: host('FriendButton') },
@@ -347,11 +380,11 @@ test('Friends: "People you may know" shows under your requests, and never someon
     await flush();
     assert.deepEqual(tree.root.findAllByType('PersonRow').map((row) => [row.props.person.id, row.props.note ?? null]), [
       ['eve', null], // Friend requests
-      ['bob', '2 friends in common'], // People you may know (Eve and Fay are already in other lists)
+      ['bob', '2 friends in common'], // Quick Add (Eve and Fay are already in other lists)
       ['cara', null], // My friends
       ['fay', null], // Waiting for them
     ]);
-    assert.match(said(tree), /People you may know/);
+    assert.match(said(tree), /Quick Add/);
   } finally { await unmount(tree); }
 });
 

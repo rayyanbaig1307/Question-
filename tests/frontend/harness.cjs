@@ -34,6 +34,23 @@ function loadPure(relative, imports = {}) {
   return module.exports;
 }
 
+// 🔗 The real link tidying, checking and short form from src/lib/profileLink.ts (the profile link, 8 Dec 2026).
+// `checkClean`: the word check to use (by default nothing is refused). Saving and opening are left to each test.
+function realProfileLink(checkClean = () => null) {
+  return loadPure('src/lib/profileLink.ts', {
+    'react-native': { Linking: { openURL: async () => {} } },
+    './cleanWords': { checkClean },
+    './supabase': { supabase: {} },
+  });
+}
+
+// The real page numbers of the home screen (src/lib/homeTabs.ts): numbers and one small function, read once.
+let homeTabsCache;
+function realHomeTabs() {
+  if (homeTabsCache === undefined) homeTabsCache = loadPure('src/lib/homeTabs.ts');
+  return homeTabsCache;
+}
+
 // The real filterPeople from src/lib/friends.ts (the rest of that file talks to the server, so it is left out).
 let filterPeopleCache;
 function realFilterPeople() {
@@ -299,13 +316,36 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       // Swipes (the friend map's card): the handlers a screen gives are passed on as they are, so a test can call
       // onPanResponderRelease(event, { dy, vy }) itself.
       PanResponder: { create: (config) => ({ panHandlers: { ...config } }) },
+      // Android's back button: nobody presses it here (the home screen's own test brings one that can be pressed).
+      BackHandler: { addEventListener: () => ({ remove() {} }) },
     },
     'react-native-reanimated': reanimatedStandIn(),
     '@expo/vector-icons/Ionicons': host('Ionicons'),
     'expo-haptics': { notificationAsync: async () => {}, impactAsync: async () => {}, selectionAsync: async () => {}, NotificationFeedbackType: { Success: 'success' }, ImpactFeedbackStyle: { Light: 'light' } },
     'expo-router': { router: Object.fromEntries(['back', 'push', 'replace', 'dismissTo'].map(name => [name, (...args) => calls.routes.push([name, ...args])])), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }), useIsFocused: () => true },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) },
-    '@/theme': { colors: {}, font: {}, radius: {}, space: {} },
+    // gradients.ocean: the blue → purple blend behind a letter when there is no photo (people and groups).
+    '@/theme': { colors: {}, font: {}, radius: {}, space: {}, pill: {}, avatarTint: () => '#7C3AED', gradients: { brand: ['BRAND-1', 'BRAND-2'], ocean: ['OCEAN-1', 'OCEAN-2'] } },
+    'expo-linear-gradient': { LinearGradient: host('LinearGradient') },
+    // 🧭 The home screen's five tabs (Home · Friends · Camera · Chat · Me): the real page numbers (plain code), and
+    // stand-ins for the bar and the two new pages. The bar's own test is home-tab-bar.test.cjs, the home screen's is
+    // home-shell.test.cjs.
+    '@/lib/homeTabs': realHomeTabs(),
+    '@/components/home/HomeTabBar': { HomeTabBar: host('HomeTabBar'), TAB_BAR_HEIGHT: 64, useTabBarSpace: () => 0 },
+    './HomeTabBar': { HomeTabBar: host('HomeTabBar'), TAB_BAR_HEIGHT: 64, useTabBarSpace: () => 0 },
+    '@/components/home/FriendsPage': { FriendsPage: host('FriendsPage') },
+    '@/components/home/MePage': { MePage: host('MePage') },
+    // 🎨 The new look's shared parts (src/components/ui): stand-ins that keep what they were given, like Button
+    // above – find one by its type and call its onPress / onChangeText. TabHeader also draws its `right` buttons,
+    // so a test can find and press them. Their own test is ui-kit.test.cjs.
+    '@/components/ui/PillButton': { PillButton: host('PillButton') },
+    '@/components/ui/CircleButton': { CircleButton: host('CircleButton') },
+    '@/components/ui/TabHeader': { TabHeader: (props) => React.createElement('TabHeader', props, props.right) },
+    '@/components/ui/SectionLabel': { SectionLabel: host('SectionLabel') },
+    '@/components/ui/SearchPill': { SearchPill: host('SearchPill') },
+    // 👯 The row of group tiles on the Chat page (components/home/GroupTiles.tsx): a stand-in that keeps what it
+    // was given. The tests of the tiles themselves (chat-list.test.cjs) bring the real one.
+    './GroupTiles': { GroupTiles: host('GroupTiles') },
     '@/components/Overlays': { useOverlays: () => ({ showToast: (...args) => calls.toasts.push(args) }) },
     '@/lib/auth': { useMe: () => ({ userId: 'alice', profile: { id: 'alice', username: 'alice', display_name: 'Alice' } }) },
     '@/lib/errors': { friendlyError: e => e.message || String(e) },
@@ -488,6 +528,16 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/groups/GroupPollCard': { GroupPollCard: host('GroupPollCard') },
     // 🚪 Leave / 🗑️ Delete in a group's ⋯ menu: nothing by default (tests/frontend/group-delete.test.cjs loads the real one).
     '@/components/groups/leaveOrDelete': { leaveOrDeleteOptions: () => [] },
+    // 📷 A group's own picture (lib/groupPhoto.ts): no picture options and a picker that is never opened, unless a
+    // test brings the real one (tests/frontend/group-photo.test.cjs). The round picture button keeps what it was given.
+    '@/lib/groupPhoto': {
+      GROUP_PHOTO_WORDS: { change: '📷 Change group photo', remove: 'Remove group photo', changed: 'New group photo 📷', removed: 'Group photo removed', failed: 'Could not change the photo', notSaved: "Your group is made, but its photo didn't save. Hold the group on Chat to try again." },
+      groupPhotoOptions: () => [],
+      changeGroupPhoto: async () => false,
+      pickGroupPhoto: async () => null,
+      saveGroupPhoto: async () => {},
+    },
+    '@/components/groups/GroupPhotoButton': { GroupPhotoButton: host('GroupPhotoButton') },
     '@/components/SocialSignIn': { SOCIAL_SIGN_IN_AVAILABLE: false, SocialSignInButtons: host('SocialSignInButtons') },
     // Peekaboo+ (payments, chat backgrounds, pinned chats): off by default, so screens look like they do without it.
     '@/lib/plus': {
@@ -594,12 +644,31 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       fetchFriendSuggestions: async () => [], needsAddFriendsStep: async () => false, markAddFriendsStepShown() {},
       friendsCardHidden: async () => false, hideFriendsCard() {},
     },
+    // ✕ on a person you may know (the Friends tab): nobody is hidden and nothing is saved, unless a test brings the
+    // real file (its own tests are friends-page.test.cjs and tests/unit/hidden-suggestions.test.mjs).
+    '@/lib/hiddenSuggestions': { HIDDEN_SUGGESTIONS_MAX: 200, hiddenSuggestionIds: async () => new Set(), hideSuggestion: async () => {}, withoutHidden: async (me, list) => list },
+    // 💌 Your invite card, the code on it, the bubbles of "Find your friends" and the five share buttons: stand-ins
+    // that keep what they were given; every share button says it worked. Their own tests (invite-friends.test.cjs,
+    // onboarding-friends.test.cjs, tests/unit/invite-apps.test.mjs) bring the real files.
+    '@/components/InviteCard': { InviteCard: host('InviteCard') },
+    '@/components/QrCode': { QrCode: host('QrCode') },
+    '@/components/onboarding/BubbleWall': { BubbleWall: host('BubbleWall') },
+    // Live friend changes on "Find your friends": nothing ever changes (its own test is onboarding-friends.test.cjs).
+    '@/components/onboarding/useFriendChanges': { useFriendChanges() {} },
+    '@/lib/inviteApps': {
+      copyInviteLink: async () => 'copied', inviteByInstagram: async () => 'opened', inviteByWhatsApp: async () => 'opened',
+      inviteBySnapchat: async () => 'opened', inviteByMessages: async () => 'opened',
+    },
     // The "Find your friends" card at the top of Home (its own test is friend-suggestions.test.cjs).
     './FriendSuggestionsCard': { FriendSuggestionsCard: () => null },
     // 😈 The "Dare Sam" card at the top of Home (its own test is first-dare.test.cjs).
     './FirstDareCard': { FirstDareCard: () => null },
     // 👀 The "friend requests waiting" banner at the top of Home (its own test is in add-friends.test.cjs).
     './FriendRequestsBanner': { FriendRequestsBanner: () => null },
+    // 👀 The "Today's drop is live" card and the Friends | Besties pills on Home: stand-ins that keep what they
+    // were given (find one by its type; the pills' onChange picks a pill). Their own test is home-page.test.cjs.
+    './DropLiveCard': { DropLiveCard: host('DropLiveCard') },
+    './FeedPills': { FeedPills: host('FeedPills') },
     // 🔔 Asking for notifications at a good moment: by default they're allowed, so nothing is asked and Settings
     // behaves as before. The "moments" are the real ones. Its own test is notification-ask.test.cjs.
     '@/lib/moments': loadPure('src/lib/moments.ts'),
@@ -638,11 +707,14 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       ...loadPure('src/lib/socials.ts', {
         'react-native': { Linking: { openURL: async () => {} } },
         './cleanWords': { checkClean: () => null },
+        './profileLink': realProfileLink(),
         './supabase': { supabase: {} },
       }),
       fetchSocials: async () => null, socialsAvailable: async () => null, saveMySocials: async () => ({}), setSocialsShown: async () => {},
       openSocial: async () => {},
     },
+    // 🔗 The one link on a profile: the real tidying and checking; nothing is saved or opened.
+    '@/lib/profileLink': { ...realProfileLink(), saveMyLink: async () => null, openProfileLink: async () => {} },
     '@/components/SocialPills': { SocialPills: host('SocialPills') },
     // 🖼️ The camera roll button next to the message box in a 1-on-1 chat (its own test is roll-button.test.cjs).
     '@/components/chat/RollButton': { RollButton: host('RollButton') },
@@ -752,5 +824,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, loadScreen, loadPure, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

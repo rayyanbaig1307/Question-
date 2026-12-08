@@ -15,18 +15,21 @@ import {
   type Suggestion,
 } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, relationFrom, type FriendLink } from '@/lib/friends';
+import { withoutHidden } from '@/lib/hiddenSuggestions';
 import { usePlusFor } from '@/lib/plus';
 import { useStartupDone } from '@/lib/startup';
 import { colors, font, radius, space } from '@/theme';
 
 // How many people the card shows (the rest are one tap away on Add your friends).
 const SHOWN = 3;
+// Asked for on top, in case you hid some of them with ✕ on the Friends tab (only SHOWN are drawn).
+const SPARE = 20;
 // Coming back to Home asks the server again only if what the card has is older than this.
 const FRESH_FOR_MS = 60_000;
 
 // "Find your friends" 👯 at the top of Home, for anyone with fewer than 3 friends (the owner, 2 Dec 2026): up to 3
-// people you may know with an Add button each, and a button to the Add your friends screen. "Not now" hides it for
-// 3 days. With 3 friends or more it is never shown. `watch`: Home is on screen.
+// people to add (the first 3 of Quick Add) with an Add button each, and a button to the Add your friends screen.
+// "Not now" hides it for 3 days. With 3 friends or more it is never shown. `watch`: Home is on screen.
 export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolean }) {
   // Nothing here is urgent: it waits until Home's own posts and stories have had their turn (lib/startup.ts).
   const later = useStartupDone();
@@ -44,7 +47,8 @@ export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolea
         const links = await fetchMyFriendLinks(me);
         // 3 friends or more: no card, and no need to ask for suggestions.
         if (friendCount(links) >= ADD_FRIENDS_GOAL) return null;
-        const suggestions = (await fetchFriendSuggestions(me, SHOWN).catch(() => null)) ?? [];
+        // People you hid with ✕ on the Friends tab stay hidden here too.
+        const suggestions = (await withoutHidden(me, await fetchFriendSuggestions(me, SHOWN + SPARE).catch(() => null))) ?? [];
         return { me, links, suggestions };
       })()
         .then((next) => {

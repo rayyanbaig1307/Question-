@@ -40,7 +40,7 @@ test('unknown website page shows a real 404 and a working home link', async ({ p
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await page.getByRole('link', { name: 'Go to the home page' }).click();
-  await expect(page.getByRole('heading', { name: 'peekaboo', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Peekaboo', exact: true })).toBeVisible();
 });
 
 // Personal invite links (…/invite?c=<code>): the page shows the code and an "Open in Peekaboo" button, and asks

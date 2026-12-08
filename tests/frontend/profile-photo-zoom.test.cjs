@@ -1,12 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScreen, renderScreen, act, unmount, host } = require('./harness.cjs');
+const { loadProfileScreen } = require('./profile-helpers.cjs');
 
 // Tapping (or pressing and holding) a profile picture shows it big, like Instagram.
 const bob = { id: 'bob', username: 'bob', display_name: 'Bob', avatar_path: 'bob/avatar.jpg', is_private: false, bio: null };
 
 function screen({ story = null } = {}) {
-  return loadScreen('src/app/(app)/profile/[id].tsx', {
+  return loadProfileScreen({
     'expo-router': { router: { push() {} }, useFocusEffect: callback => require('./harness.cjs').React.useEffect(callback, [callback]), useLocalSearchParams: () => ({ id: 'bob' }) },
     '@/components/FriendActions': { FriendActions: host('FriendActions') },
     '@/components/FriendButton': { FriendButton: host('FriendButton') },

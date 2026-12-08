@@ -161,6 +161,25 @@ const sunset: typeof dark = {
 const palettes = { dark, light, gold, midnight, sunset };
 export const colors = palettes[activeTheme];
 
+// The main button of the new look: a pill in the text color with words in the background color. It flips by
+// itself – white with near-black words in Dark, near-black with cream words in Light – and it fits the
+// Peekaboo+ themes too (gold on black, and so on).
+export const pill = { bg: colors.text, text: colors.bg } as const;
+
+// The letter pictures of people (and groups) without a photo: one of six friendly colors, picked from the
+// name, so the same name always gets the same color. The colors are the same in every theme: white letters
+// are easy to read on all six, and each one shows up on a dark and on a light background.
+const AVATAR_TINTS = ['#7C3AED', '#1E40AF', '#BE123C', '#0F766E', '#2563EB', '#C2410C'] as const;
+export function avatarTint(name?: string | null): string {
+  // "Mia", "mia" and " Mia " are the same name.
+  const key = (name ?? '').trim().toLowerCase();
+  // No name: always the first color (purple).
+  if (!key) return AVATAR_TINTS[0];
+  let sum = 0;
+  for (const letter of key) sum = (sum * 31 + (letter.codePointAt(0) ?? 0)) % 1000003;
+  return AVATAR_TINTS[sum % AVATAR_TINTS.length];
+}
+
 // Text boxes get a keyboard in the matching color.
 export const keyboardAppearance: 'dark' | 'light' = isDark ? 'dark' : 'light';
 

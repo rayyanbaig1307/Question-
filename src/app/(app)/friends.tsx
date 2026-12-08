@@ -13,6 +13,7 @@ import { useFriendsBirthdays } from '@/lib/birthdays';
 import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
 import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
+import { withoutHidden } from '@/lib/hiddenSuggestions';
 import { inviteFriends } from '@/lib/invite';
 import { useFriendsOnline, watchFriendsOnline } from '@/lib/online';
 import { usePlusFor } from '@/lib/plus';
@@ -20,8 +21,10 @@ import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
 import { colors, font, space } from '@/theme';
 
-// How many people "People you may know" shows here.
+// How many people "Quick Add" shows here (the Friends tab has the long list).
 const MAY_KNOW_SHOWN = 5;
+// Asked for on top, in case you hid some of them with ✕ on the Friends tab.
+const MAY_KNOW_SPARE = 20;
 
 // Each visit gets its own channel name – two listeners on the same name break the realtime library (docs/HANDOFF.md).
 let friendsListener = 0;
@@ -32,7 +35,8 @@ export default function Friends() {
   const [links, setLinks] = useState<FriendLink[] | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ query: string; people: Profile[] } | null>(null);
-  // 👯 People you may know: friends of your friends (nothing at all until the server has it – lib/friendSuggestions.ts).
+  // ➕ Quick Add: friends of your friends, then people your age you haven't added yet (nothing at all until the
+  // server has it – lib/friendSuggestions.ts).
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   // Down now 🟢: which friends are free to hang out right now (nothing at all until the server has it).
   const down = useDownNow(userId);
@@ -69,11 +73,15 @@ export default function Friends() {
       setFocused(true);
       // Asked each time the screen opens. The list is kept while you tap Add, so a person you just added stays put.
       let wanted = true;
-      fetchFriendSuggestions(userId, MAY_KNOW_SHOWN)
+      // People you hid with ✕ on the Friends tab stay hidden here too.
+      // More than are shown are asked for, so the people you hid leave room for the next ones.
+      fetchFriendSuggestions(userId, MAY_KNOW_SHOWN + MAY_KNOW_SPARE)
+        .then((list) => withoutHidden(userId, list))
+        .then((list) => list?.slice(0, MAY_KNOW_SHOWN) ?? null)
         .then((list) => {
           if (wanted) setSuggestions(list ?? []);
         })
-        .catch((error) => console.warn('Could not load people you may know', error));
+        .catch((error) => console.warn('Could not load Quick Add', error));
       const stopDown = listenForDownNow(userId);
       // Who's online: asked now and every minute while this screen is open.
       const stopOnline = watchFriendsOnline(userId);
@@ -149,12 +157,12 @@ export default function Friends() {
   };
 
   // Someone you're already linked with (you just added them, or they asked you) is in one of the lists below, not
-  // also under People you may know.
+  // also under Quick Add.
   const mayKnow = suggestions.filter(
     (suggestion) => !all.some((link) => link.requester_id === suggestion.person.id || link.addressee_id === suggestion.person.id),
   );
   const searchResults = results && results.query === trimmed ? results.people : null;
-  // ⭐ Who has Peekaboo+ among everyone on this screen (friends, requests, search results, people you may know):
+  // ⭐ Who has Peekaboo+ among everyone on this screen (friends, requests, search results, Quick Add):
   // one question for all of them (lib/plus.ts).
   usePlusFor([
     ...all.map((link) => otherPerson(link, userId)?.id),
@@ -220,7 +228,7 @@ export default function Friends() {
               <Section title={`Friend requests (${received.length})`}>{received.map((link) => renderLink(link))}</Section>
             ) : null}
             {mayKnow.length > 0 ? (
-              <Section title="People you may know">
+              <Section title="Quick Add">
                 {mayKnow.map((suggestion) => (
                   <PersonRow
                     key={suggestion.person.id}
