@@ -40,7 +40,9 @@ and the owner's standing preferences.
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
 - **TYPE YOUR USERNAME AND "DELETE" TO DELETE YOUR ACCOUNT (8 Dec, the owner: "the user must type in username"
-  and "it must say DELETE, not delete account") – not published yet (see the line under this one once it is).**
+  and "it must say DELETE, not delete account") – app on `testing` only (update group
+  `f922e16e-62f1-4d42-9e1b-2e56f7c7f066`, iOS `01a254bf-163e-7377-9abc-ec8c2745fd16`, Android
+  `01a254bf-163e-7f50-ba40-9056a74301d0`, commit `c09fd9d`; NOT on `production`).**
   Settings → Delete account → the same first warning (with the Peekaboo+ billing line) → **Delete** now opens
   `components/DeleteAccountCheck.tsx` instead of the second pop-up: one box for the username (an @, capitals and
   spaces at the ends don't matter) and one for `DELETE` (capital letters only; "delete" or "DELETE ACCOUNT" don't
