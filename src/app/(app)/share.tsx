@@ -438,7 +438,7 @@ export default function Share() {
             <Option
               emoji="✨"
               title="My Story"
-              subtitle="Your friends see it for 24 hours"
+              subtitle="Your friends and followers see it for 24 hours"
               selected={toStory}
               onPress={() => toggle(setToStory, !toStory)}
             />

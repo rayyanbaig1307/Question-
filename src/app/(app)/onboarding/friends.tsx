@@ -27,8 +27,9 @@ const SHORT_PHONE = 700;
 // Find your friends 👯 – the first step for a new account, right after the birthday question (the home
 // screen opens it once; it can always be skipped).
 // On it: a wall of bubbles, the people asking to follow you, Quick Add (people your age to follow with one tap –
-// the server picks them: lib/friendSuggestions.ts), and a search box for a friend's username. Peekaboo never
-// reads your contacts. Following each other makes you friends (lib/follows.ts).
+// the server picks them: lib/friendSuggestions.ts), and a search box for a friend's username. Contacts are never
+// read here (Import contacts on the Friends tab reads them on the phone only, never uploaded). Following each other
+// makes you friends (lib/follows.ts).
 // "Skip" and "Next" both go on to your invite card (/invite-friends).
 export default function FindYourFriends() {
   const { userId } = useMe();
@@ -223,8 +224,8 @@ export default function FindYourFriends() {
         {/* At the bottom of the screen when the list is short; after the list when it is long. */}
         <View style={styles.footer}>
           <PillButton title="Next" onPress={next} />
-          <Text style={styles.promise} accessibilityLabel="Peekaboo never reads your contacts" maxFontSizeMultiplier={1.5}>
-            🔒 Peekaboo never reads your contacts
+          <Text style={styles.promise} accessibilityLabel="Your contacts never leave your phone" maxFontSizeMultiplier={1.5}>
+            🔒 Your contacts never leave your phone
           </Text>
         </View>
       </ScrollView>

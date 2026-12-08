@@ -1142,3 +1142,28 @@ test('"Get a new link" takes away waiting requests from your old link, but never
   // The flag is only for that one change: a real decline later in the same session still stops the follow.
   assert.equal((await db.query("select coalesce(current_setting('peekaboo.invite_reset', true), '') as v")).rows[0].v === 'on', false);
 });
+
+test('A "no" stops holding back once the one who said it reaches out, or the two become friends', async () => {
+  // Old app: 1 declines 0's Add. 0's Add again saves nothing (the 7-day no).
+  await as(0, 'select send_friend_request($1)', [users[1]]);
+  const asked = (await db.query('select id from friendships where requester_id = $1 and addressee_id = $2', [users[0], users[1]])).rows[0].id;
+  await as(1, 'select respond_to_friend_request($1, false)', [asked]);
+  assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'pending');
+  assert.equal(await friendship(0, 1), null);
+  // Then 1 changes their mind and Adds 0 (old app), and takes it back: 0's Add is a real request again.
+  await as(1, 'select send_friend_request($1)', [users[0]]);
+  await as(1, 'delete from friendships where requester_id = $1 and addressee_id = $2', [users[1], users[0]]);
+  assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'pending');
+  assert.deepEqual(await friendship(0, 1), { requester_id: users[0], addressee_id: users[1], status: 'pending' });
+
+  // 3 (private) says no to 2's follow request; later they become friends another way (an invite link, a hit up).
+  await makePrivate(3);
+  assert.equal(await follow(2, 3), 'requested');
+  assert.equal(await answer(3, 2, false), 'declined');
+  await db.query("insert into friendships(requester_id, addressee_id, status, accepted_at) values ($1, $2, 'accepted', now())", [users[3], users[2]]);
+  assert.equal(await areFriends(2, 3), true);
+  // They stop being friends the old way: 2 may ask to follow again at once (the old no is gone).
+  await db.query('delete from friendships where requester_id = $1 and addressee_id = $2', [users[3], users[2]]);
+  assert.equal(await follow(2, 3), 'requested');
+  assert.equal(await state(2, 3), 'pending', 'saved this time');
+});

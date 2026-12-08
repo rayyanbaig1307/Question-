@@ -455,6 +455,11 @@ begin
     on conflict (follower_id, followee_id) do update
       set status = 'accepted', accepted_at = coalesce(excluded.accepted_at, now())
       where f.status <> 'accepted';
+    -- Friends now: an older "no" between the two of them doesn't hold a later request back any more.
+    update private.follow_marks m set said_no_at = null
+     where ((m.follower_id = new.requester_id and m.followee_id = new.addressee_id)
+         or (m.follower_id = new.addressee_id and m.followee_id = new.requester_id))
+       and m.said_no_at is not null;
   elsif tg_op = 'INSERT' then
     insert into public.follows (follower_id, followee_id, status)
     values (new.requester_id, new.addressee_id, 'pending')
@@ -628,6 +633,9 @@ begin
   if private.is_blocked(me, target) then
     raise exception 'You cannot add this user';
   end if;
+  -- You reached out to them: a "no" you once gave them doesn't hold their next request back (the same as follow()).
+  update private.follow_marks m set said_no_at = null
+   where m.follower_id = target and m.followee_id = me and m.said_no_at is not null;
 
   select * into existing from public.friendships
   where least(requester_id, addressee_id) = least(me, target)

@@ -2947,7 +2947,7 @@ open it again so the update loads.
 
 **New sign-up steps (B, brand-new account)**
 9. After the birthday question: **Find your friends on Peekaboo** – round photos at the top, then the people who
-   added you and people you may know, a search box, and at the bottom **🔒 Peekaboo never reads your contacts**.
+   added you and people you may know, a search box, and at the bottom **🔒 Your contacts never leave your phone**.
    Search A's username and tap **Add**: it says **Requested**.
 10. Tap **Next** (or **Skip**): **your invite card** – a tilted card with your photo, name and a QR code, then
     **Scan a code** and Copy link / Instagram / WhatsApp / Snapchat / Messages. **Done** (or Skip) goes to Home.
@@ -3044,8 +3044,9 @@ Needs two phones, **A** and **B**, friends with each other, and the database fil
 6. **A**: Me → **Keeps** → tap **Saved posts**: B's post is there. Tap it → it opens full screen. **•••** there now
    says **📦 Remove from Keeps** – tap it, go back, pull down: it's gone.
 7. Save it again. **B** deletes that post → on **A**, Keeps → Saved posts no longer shows it (pull down).
-8. Save another B post, then **B** unfriends A (or blocks A): it disappears from A's Saved posts. B is never told
-   anything when A saves.
+8. Save another B post that is for **Close friends**, then **B** blocks A (or B removes A as a follower and A
+   doesn't follow B any more): it disappears from A's Saved posts. (With followers, an **Everyone** post stays while
+   A still follows B – A can still see it.) B is never told anything when A saves.
 9. **Kept** (the first pill) still shows what you kept from the editor, as before.
 
 **No "unlocks" words**
@@ -3103,7 +3104,8 @@ yet). Open the app, close it fully and open it again so the update loads. Check 
    for 7 days – the button still says Requested.)
 
 **Under 18**
-9. With a test account under 18 (public): following it is always a **request** – nothing shows until they accept.
+9. With a test account under 18 (public): following it is always a **request** – their stories and anything for
+   friends stay hidden until they accept. (Their "Everyone" posts can still show, as for any public account.)
 
 **Lists and removing**
 10. **A**: Me → tap your **Followers** number: the **Followers | Following** screen opens. Tap **•••** on someone →

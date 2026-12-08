@@ -8,7 +8,7 @@ const part = (name) => Object.assign(host(name), { part: name });
 // 👯 "Find your friends" – the first step for a new account (7 Dec 2026): src/app/(app)/onboarding/friends.tsx
 // and the wall of bubbles above its title (src/components/onboarding/BubbleWall.tsx).
 // On it: "Skip", the bubbles, the title, the people asking to follow you and people you may know (each with a
-// Follow button), a search box for a username, "Next", and the promise that Peekaboo never reads your contacts.
+// Follow button), a search box for a username, "Next", and the promise that your contacts never leave your phone.
 // The screen and the wall are the real files; the server and the shared buttons are stand-ins.
 
 const ALICE = 'alice'; // the person logged in
@@ -178,8 +178,8 @@ test('the words on the screen: Skip, the title, a line in our words, the search 
     assert.equal(next.props.small, undefined);
 
     // The promise: the lock is only for the eyes, a screen reader hears the words.
-    const promise = view.all('Text').find((node) => textOf(node) === '🔒 Peekaboo never reads your contacts');
-    assert.equal(promise.props.accessibilityLabel, 'Peekaboo never reads your contacts');
+    const promise = view.all('Text').find((node) => textOf(node) === '🔒 Your contacts never leave your phone');
+    assert.equal(promise.props.accessibilityLabel, 'Your contacts never leave your phone');
 
     // Only those two buttons – nothing about allowing or picking contacts.
     assert.deepEqual(view.all('PillButton').map((node) => node.props.title), ['Skip', 'Next']);
