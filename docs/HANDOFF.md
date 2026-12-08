@@ -39,6 +39,22 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **8 DEC BATCH – on `testing` only (update group `075c8402-a795-43b2-a686-98e38537ba88`, iOS
+  `01a25480-02be-7b05-bf15-d3803f35d62b`, Android `01a25480-02be-74df-bae6-9dd82af25aac`, commit `8ed1391`; NOT on
+  `production`). The 4 database parts ARE LIVE (8 Dec, recorded as `quick_add`, `chat_partners`, `stickers_read`,
+  `profile_link`; no `\u` in any; no data changed – one nullable column `profile_socials.link`).** What's in it:
+  Me tab back to the old profile layout (`components/profile/ProfilePage.tsx`, socials + link above Share profile);
+  tab bar in brand colours; Down now switched off (`DOWN_NOW_SHOWN = false`); Friends tab without My friends /
+  Besties rows; **Quick Add** – everyone your own age you aren't linked with (live for the App Store app too: it
+  shows them as "You may know them"; off switch in the migration's header); **Chat** lists only friends you sent
+  something to (+ NEW for unread from others; the App Store app still lists everyone); stickers now count as read
+  (fixes the App Store app's stuck Chat number too); **group photos** from the group page and new-group screen;
+  **profile link** – PUBLIC like the bio (owner: "the link is not friends only"), usernames stay friends-only.
+  Privacy Policy (Quick Add + link), Terms 3.8 and Guidelines updated, `TERMS_VERSION` unchanged; `website/`
+  regenerated – still has to be put online the usual way. Phone steps: `docs/TESTING.md` Step 109. Open questions
+  for the owner: the App Review account (@peekaboo_review) can show up in Quick Add for adults; an under-18's link
+  is public too (the Privacy Policy and Edit profile tell them not to put contact details there).
+
 - **A SONG ON A POST 🎵 (7 Dec, the owner: "add option to add music to posts"; the details are item 4 of their
   earlier 4-feature brief) – app on `testing` only (update group `07b27033-9a41-4181-9fc6-7c4139d1b821`, iOS
   `01a24f8f-ca7a-7f4d-8f14-279923a5a080`, Android `01a24f8f-ca7a-7b5f-8a6d-16ff0d9781c7`, commit `ed442c7`; NOT on
