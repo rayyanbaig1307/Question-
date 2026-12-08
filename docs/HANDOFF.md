@@ -39,8 +39,9 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
-- **8 DEC BATCH – on `testing` only (update group `075c8402-a795-43b2-a686-98e38537ba88`, iOS
-  `01a25480-02be-7b05-bf15-d3803f35d62b`, Android `01a25480-02be-74df-bae6-9dd82af25aac`, commit `8ed1391`; NOT on
+- **8 DEC BATCH – on `testing` only (latest: update group `d572fc1d-6e7a-453b-8d72-f555f9e6e576`, iOS
+  `01a2548b-8687-76d3-89ba-49bd88764223`, Android `01a2548b-8687-73e4-b293-d46ce99c932f`, commit `52f7faa` – adds the
+  blue → purple no-photo pictures; before it `075c8402-…`, commit `8ed1391`; NOT on
   `production`). The 4 database parts ARE LIVE (8 Dec, recorded as `quick_add`, `chat_partners`, `stickers_read`,
   `profile_link`; no `\u` in any; no data changed – one nullable column `profile_socials.link`).** What's in it:
   Me tab back to the old profile layout (`components/profile/ProfilePage.tsx`, socials + link above Share profile);
