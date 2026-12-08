@@ -330,7 +330,8 @@ Two friends, two phones.
 ## Step 15 – Round of fixes
 
 1. **Settings:** your profile → pink/purple ⚙️ (top right). It has Edit profile, Private account, Hide me on the map,
-   Blocked accounts, Invite friends, Log out and **Delete account** (two warnings first – it really deletes everything).
+   Blocked accounts, Invite friends, Log out and **Delete account** (a warning, then you type your username and
+   DELETE – it really deletes everything).
 2. **Discover** (🔥 tab) is now the photo feed: your friends' posts and yours first, then
    **"✨ More from everyone on Peekaboo"**. It refreshes every time you open it; pull down to refresh too.
 3. **Stories** (✨ tab) is only stories: a row of circles at the top (**My Story** first – tap the pink ＋ to add one),
@@ -434,7 +435,10 @@ Where it works:
 3. **Report a comment:** hold down on someone else's comment → **Report comment** → pick a reason.
 4. Reports are saved privately (the person never finds out). They show up in Supabase → Table editor →
    **reports** (reason = spam / bullying / nudity / other).
-5. **Delete account** (try with a test account!): Settings → **Delete account** → confirm twice. You're logged
+5. **Delete account** (try with a test account!): Settings → **Delete account** → **Delete**. A box slides up:
+   type your username in the first box and **DELETE** in capital letters in the second. **Delete forever** stays
+   grey until both are right (try "delete" in small letters, or someone else's username: it stays grey). **Keep
+   my account** closes it and nothing happens. With both right, tap **Delete forever**. You're logged
    out, and the account, its photos, videos, posts, stories, chats, comments and likes are gone for good.
    Logging in with it again says the login is wrong.
 

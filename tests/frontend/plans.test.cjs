@@ -1214,6 +1214,7 @@ function settingsScreen(lib, saves) {
     'expo-constants': { __esModule: true, default: { expoConfig: { version: '1.0.0' }, executionEnvironment: 'standalone' }, ExecutionEnvironment: { StoreClient: 'storeClient' } },
     'expo-router': { router: { push() {} }, useFocusEffect: focusEffect },
     '@/components/BirthdayForm': { formatBirthday: (value) => value },
+    '@/components/DeleteAccountCheck': { DeleteAccountCheck: () => null },
     '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions() {} }) },
     '@/lib/auth': { useMe: () => ({ userId: ALICE, profile: { ...person(ALICE), is_private: false, location_sharing: false, hit_ups_from: 'everyone' }, setProfile() {}, signOut: async () => {}, currentUserId: () => ALICE, refreshProfile: async () => person(ALICE) }) },
     '@/lib/birthday': { fetchMyBirthday: async () => null },

@@ -406,6 +406,7 @@ function settingsScreen(birthdays, { birthday = '2005-03-14' } = {}) {
     'expo-constants': { __esModule: true, default: { expoConfig: {}, executionEnvironment: 'standalone' }, ExecutionEnvironment: { Bare: 'bare', Standalone: 'standalone', StoreClient: 'storeClient' } },
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
     '@/components/BirthdayForm': { formatBirthday: (value) => value },
+    '@/components/DeleteAccountCheck': { DeleteAccountCheck: () => null },
     '@/components/Overlays': { useOverlays: () => ({ showToast: (...args) => toasts.push(args), showOptions() {} }) },
     '@/lib/auth': { useMe: () => ({ userId: 'alice', profile: { id: 'alice', username: 'alice', display_name: 'Alice', is_private: false, location_sharing: false, hit_ups_from: 'everyone' }, setProfile() {}, signOut: async () => {}, currentUserId: () => 'alice', refreshProfile: async () => ({}) }) },
     '@/lib/birthday': { fetchMyBirthday: async () => birthday },

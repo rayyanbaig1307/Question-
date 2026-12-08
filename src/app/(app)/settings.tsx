@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { formatBirthday } from '@/components/BirthdayForm';
+import { DeleteAccountCheck } from '@/components/DeleteAccountCheck';
 import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
@@ -84,6 +85,8 @@ export default function Settings() {
   const locationRequest = useRef(0);
   const active = useRef(true);
   const deleting = useRef(false);
+  // The last step before deleting: type your username and DELETE (components/DeleteAccountCheck.tsx).
+  const [typeToDelete, setTypeToDelete] = useState(false);
   useEffect(() => {
     active.current = true;
     return () => { active.current = false; };
@@ -324,7 +327,8 @@ export default function Settings() {
     }
   }
 
-  // Two warnings before anything is deleted – there's no undo.
+  // Two steps before anything is deleted – there's no undo: a warning, then you type your username and
+  // DELETE in capital letters (components/DeleteAccountCheck.tsx).
   // If you have Peekaboo+ (the App Store or the server says so), the first one also says Apple keeps billing until
   // you cancel (deleting your account can't stop an App Store subscription), with a button to Apple's
   // subscriptions sheet.
@@ -343,32 +347,29 @@ export default function Settings() {
           style: 'destructive',
           onPress: () => {
             if (!active.current) return;
-            Alert.alert('Are you really sure?', `@${profile?.username ?? 'you'} will be deleted right now.`, [
-              { text: 'Keep my account', style: 'cancel' },
-              {
-                text: 'Delete forever',
-                style: 'destructive',
-                onPress: async () => {
-                  if (!active.current || deleting.current) return;
-                  deleting.current = true;
-                  try {
-                    await deleteMyAccount(userId);
-                    if (active.current) showToast('Your account was deleted. Bye 👋');
-                    // The login no longer exists, so this just clears it from the phone – even if you left
-                    // Settings while it was deleting. signOut(userId) does nothing if someone else is logged in now.
-                    await signOut(userId).catch(() => {});
-                  } catch (error) {
-                    if (active.current) Alert.alert('Could not delete your account', friendlyError(error));
-                  } finally {
-                    deleting.current = false;
-                  }
-                },
-              },
-            ]);
+            setTypeToDelete(true);
           },
         },
       ],
     );
+  }
+
+  // Both boxes were typed right and "Delete forever" was tapped.
+  async function deleteForever() {
+    if (!active.current || deleting.current) return;
+    setTypeToDelete(false);
+    deleting.current = true;
+    try {
+      await deleteMyAccount(userId);
+      if (active.current) showToast('Your account was deleted. Bye 👋');
+      // The login no longer exists, so this just clears it from the phone – even if you left
+      // Settings while it was deleting. signOut(userId) does nothing if someone else is logged in now.
+      await signOut(userId).catch(() => {});
+    } catch (error) {
+      if (active.current) Alert.alert('Could not delete your account', friendlyError(error));
+    } finally {
+      deleting.current = false;
+    }
   }
 
   function confirmSignOut() {
@@ -699,6 +700,15 @@ export default function Settings() {
           Peekaboo {appVersion()} · made with 💛
         </Text>
       </ScrollView>
+
+      <DeleteAccountCheck
+        visible={typeToDelete}
+        username={profile?.username ?? ''}
+        onCancel={() => setTypeToDelete(false)}
+        onConfirm={() => {
+          deleteForever();
+        }}
+      />
     </View>
   );
 }

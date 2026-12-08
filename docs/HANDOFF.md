@@ -39,6 +39,14 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **TYPE YOUR USERNAME AND "DELETE" TO DELETE YOUR ACCOUNT (8 Dec, the owner: "the user must type in username"
+  and "it must say DELETE, not delete account") – not published yet (see the line under this one once it is).**
+  Settings → Delete account → the same first warning (with the Peekaboo+ billing line) → **Delete** now opens
+  `components/DeleteAccountCheck.tsx` instead of the second pop-up: one box for the username (an @, capitals and
+  spaces at the ends don't matter) and one for `DELETE` (capital letters only; "delete" or "DELETE ACCOUNT" don't
+  count). "Delete forever" stays grey until both are right. The deleting itself (`deleteForever` in
+  `settings.tsx`) is the same as before. No database change. Tests: `tests/frontend/delete-account-check.test.cjs`,
+  `settings.test.cjs`. TESTING Step 22 item 5 was rewritten.
 - **LIVE ON THE APP STORE APP (`production`) since 7 Dec, the owner: "Push it live" – update group
   `5eb01b54-4201-4bed-8508-3c9ac3faa923` (iOS `01a25029-2c13-7202-8104-7b2cdd5c8d51`, Android
   `01a25029-2c13-7992-872c-69f3c36489e9`), from commit `da24422` (the same app code as `testing` update

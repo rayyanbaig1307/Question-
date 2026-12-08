@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { React, loadScreen, renderScreen, act, option, unmount, textOf } = require('./harness.cjs');
+const { React, loadScreen, renderScreen, act, option, unmount, textOf, host } = require('./harness.cjs');
 
 // `app`: what the app download itself says about its version (expo-application's native part), or null when it
 // isn't there; `environment`: 'storeClient' in Expo Go, 'standalone' in a real download; `configVersion`: the
@@ -16,6 +16,7 @@ function settingsHarness({ delayWrite = false, delayLocation = false, signOut = 
     'expo-constants': { __esModule: true, default: { expoConfig: { version: configVersion }, executionEnvironment: environment }, ExecutionEnvironment: { Bare: 'bare', Standalone: 'standalone', StoreClient: 'storeClient' } },
     'expo-router': { router: { push(route) { state.routes.push(route); } }, useFocusEffect: callback => React.useEffect(callback, [callback]) },
     '@/components/BirthdayForm': { formatBirthday: value => value },
+    '@/components/DeleteAccountCheck': { DeleteAccountCheck: host('DeleteAccountCheck') },
     '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions: value => state.options.push(value) }) },
     '@/lib/auth': { useMe: () => { const [profile, set] = React.useState(state.profile); return { userId: 'alice', profile, setProfile: value => { state.profile = value; set(value); }, signOut, currentUserId: () => state.signedIn, refreshProfile: refreshProfile ? () => refreshProfile(state, saved) : async () => { state.refreshes++; return { ...saved }; } }; } },
     '@/lib/birthday': { fetchMyBirthday: async () => null },
@@ -111,11 +112,29 @@ test('a failed confirmed logout in Settings is explained without an unhandled re
   } finally { await unmount(tree); }
 });
 
+// The last step: the box where you type your username and DELETE (components/DeleteAccountCheck.tsx).
+const typeCheck = tree => tree.root.findAllByType('DeleteAccountCheck')[0];
+
 async function deleteCallback(tree, screen) {
   await act(() => option(tree, 'Delete account').props.onPress());
+  assert.equal(typeCheck(tree).props.visible, false, 'not before the first warning');
   await act(() => screen.calls.alerts[0][2].find(item => item.text === 'Delete').onPress());
-  return screen.calls.alerts[1][2].find(item => item.text === 'Delete forever').onPress;
+  assert.equal(typeCheck(tree).props.visible, true, 'Delete opens the type-to-delete box');
+  assert.equal(typeCheck(tree).props.username, 'alice');
+  assert.equal(screen.calls.alerts.length, 1, 'no second pop-up: the box takes its place');
+  return typeCheck(tree).props.onConfirm;
 }
+
+test('Delete account: Delete opens the type-to-delete box; Keep my account closes it and deletes nothing', async () => {
+  const fixture = settingsHarness();
+  const tree = await renderScreen(fixture.screen);
+  try {
+    await deleteCallback(tree, fixture.screen);
+    await act(() => typeCheck(tree).props.onCancel());
+    assert.equal(typeCheck(tree).props.visible, false);
+    assert.equal(fixture.state.deleted.length, 0);
+  } finally { await unmount(tree); }
+});
 
 test('an old native delete confirmation cannot delete a later signed-in account', async () => {
   const fixture = settingsHarness();
@@ -286,7 +305,7 @@ test('Delete account warns a Peekaboo+ subscriber that Apple keeps billing, and 
     assert.equal(fixture.screen.calls.alerts.length, 1, 'no second warning until Delete is tapped');
     // Delete still works after the warning.
     await act(() => buttons.find(item => item.text === 'Delete').onPress());
-    await act(() => fixture.screen.calls.alerts[1][2].find(item => item.text === 'Delete forever').onPress());
+    await act(() => typeCheck(tree).props.onConfirm());
     assert.deepEqual(fixture.state.deleted, [['alice']]);
   } finally { await unmount(tree); }
 });
