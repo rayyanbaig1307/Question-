@@ -209,13 +209,63 @@ test('Home, an app build without sound: the pill shows the song as plain words �
 });
 
 test('Home: a song tapped on a post that is mostly off the screen stops by itself after a moment', async () => {
-  const { tree, sound, playButton, screen } = await strip({ chip: true, active: false });
+  const toggles = [];
+  const { tree, sound, playButton, screen } = await strip({ chip: true, active: false, onToggle: (on) => toggles.push(on) });
   try {
     await act(async () => { playButton().props.onPress(); });
     assert.equal(sound.player.playing, true);
     assert.equal(screen.calls.timers.length, 1);
     await act(async () => { screen.calls.timers[0](); });
     assert.equal(sound.player.playing, false);
+    // The card hears that it stopped.
+    assert.deepEqual(toggles, [true, false]);
+  } finally { await unmount(tree); }
+});
+
+// The card needs to know when the song stops even without a tap: a post with several videos keeps them silent
+// only while its song really plays (FeedCard → PostCarousel `quiet`).
+test('Home: the card is told when the pill\'s song stops without a tap – scrolled away, or another song started', async () => {
+  const toggles = [];
+  const { tree, sound, playButton, redraw } = await strip({ chip: true, active: true, onToggle: (on) => toggles.push(on) });
+  try {
+    await act(async () => { playButton().props.onPress(); });
+    assert.deepEqual(toggles, [true], 'told once – not again when the player says it has started');
+    // The post scrolls away: the song stops, and the card hears it.
+    await redraw({ active: false });
+    assert.equal(sound.player.playing, false);
+    assert.deepEqual(toggles, [true, false]);
+    // Back on screen, nothing is said until you tap.
+    await redraw({ active: true });
+    assert.deepEqual(toggles, [true, false]);
+    await act(async () => { playButton().props.onPress(); });
+    // Another song starts somewhere else and stops this one (SongCard's onlyThisPlays pauses it).
+    await act(async () => { sound.player.pause(); });
+    assert.deepEqual(toggles, [true, false, true, false]);
+    assert.equal(playButton().props.accessibilityLabel, 'Play song: Dancing Queen by ABBA');
+  } finally { await unmount(tree); }
+});
+
+test('Home: a tapped song that never got going counts as stopped once the post scrolls away', async () => {
+  const toggles = [];
+  const sound = fakeSound();
+  // The phone never starts it (no signal, say).
+  sound.player.play = () => { sound.log.push('play'); };
+  const { tree, playButton, redraw } = await strip({ chip: true, active: true, onToggle: (on) => toggles.push(on) }, { sound });
+  try {
+    await act(async () => { playButton().props.onPress(); });
+    assert.deepEqual(toggles, [true]);
+    await redraw({ active: false });
+    assert.deepEqual(toggles, [true, false]);
+  } finally { await unmount(tree); }
+});
+
+test('opened post: leaving the screen is not reported as ⏸ (the strip only tells about taps and starting by itself)', async () => {
+  const toggles = [];
+  const { tree, sound, redraw } = await strip({ autoPlay: true, active: true, onToggle: (on) => toggles.push(on) });
+  try {
+    await redraw({ active: false });
+    assert.equal(sound.player.playing, false);
+    assert.deepEqual(toggles, [true], 'post/[id].tsx keeps its video quiet as before');
   } finally { await unmount(tree); }
 });
 
@@ -349,7 +399,10 @@ test('picking several photos on the home camera starts a fresh post, without a s
 test('the feed card shows the song as a pill on the picture, plays only on a tap, and never on a post you cannot see yet', () => {
   const card = readSource('src/components/FeedCard.tsx');
   assert.match(card, /const song = locked \? null : songOf\(post\);/);
-  assert.match(card, /<PostSong chip song=\{song\} active=\{onScreen\} onToggle=\{\(playing\) => playing && setMuted\(true\)\} \/>/);
+  assert.match(card, /<PostSong chip song=\{song\} active=\{onScreen\} onToggle=\{songChanged\} \/>/);
+  // Playing the song: a video goes quiet, and so do the videos of a post with several (feed-card.test.cjs).
+  assert.match(card, /function songChanged\(playing: boolean\) \{\s*setSongOn\(playing\);[^}]*if \(playing\) setMuted\(true\);\s*\}/);
+  assert.match(card, /quiet=\{songOn\}/);
   assert.equal(card.match(/<PostSong\b/g).length, 1, 'the pill only: the full strip is on the opened post');
   assert.doesNotMatch(card, /<PostSong[^>]*autoPlay/);
   const home = readSource('src/components/home/HomePage.tsx');

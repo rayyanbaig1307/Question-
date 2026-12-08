@@ -14,27 +14,34 @@ import { RowClose } from './PersonLine';
 //   friends      → "Friends" (tap to unfriend)
 // It does the same things and says the same words as components/FriendButton.tsx: keep the two in step.
 // The server decides what "Add" does (a request, or friends straight away), and the button shows its answer.
-export function FriendPill({ person, relation, onChanged, onHide }: {
+export function FriendPill({ person, relation, onChanged, listNumber, onHide }: {
   person: { id: string; username: string };
   relation: Relation;
-  // Your friends changed: the page loads them again.
-  onChanged: () => void;
+  // Your friends changed: the page loads them again, and gives back the number that list will have.
+  onChanged: () => number;
+  // The number of the page's list of friends on screen (it goes up with each newer list).
+  listNumber: number;
   // The ✕ next to "Add" (a suggestion you don't want to see).
   onHide?: () => void;
 }) {
   const { showOptions, showToast } = useOverlays();
   const [busy, setBusy] = useState(false);
-  // What the server answered to your "Add". It is shown until the page's own list of friends has caught up
-  // (that takes a moment), so the button never jumps back to "Add" in between.
-  const [answer, setAnswer] = useState<'pending' | 'accepted' | null>(null);
-  if (answer && relation.kind !== 'none') setAnswer(null);
-  const shown: Relation['kind'] = relation.kind !== 'none' ? relation.kind : answer === 'accepted' ? 'friends' : answer === 'pending' ? 'sent' : 'none';
+  // What the server answered to your "Add", and the number of the list the page asked for right after it. The
+  // answer is shown until a list at least that new is on screen (loading it may fail for a while), so the button
+  // never jumps back to "Add" in between. From then on the list says what is true – also when the request is gone
+  // again (they said no, or you took it back on another screen).
+  const [answer, setAnswer] = useState<{ kind: 'pending' | 'accepted'; list: number } | null>(null);
+  if (answer && (relation.kind !== 'none' || listNumber >= answer.list)) setAnswer(null);
+  const shown: Relation['kind'] =
+    relation.kind !== 'none' ? relation.kind : answer?.kind === 'accepted' ? 'friends' : answer?.kind === 'pending' ? 'sent' : 'none';
 
-  async function run(action: () => Promise<void>) {
+  // `action` gives back the server's answer when it was an "Add".
+  async function run(action: () => Promise<'pending' | 'accepted' | void>) {
     setBusy(true);
     try {
-      await action();
-      onChanged();
+      const result = await action();
+      const list = onChanged();
+      if (result) setAnswer({ kind: result, list });
     } catch (error) {
       Alert.alert('Oops', friendlyError(error));
     } finally {
@@ -54,8 +61,8 @@ export function FriendPill({ person, relation, onChanged, onHide }: {
           onPress={() =>
             run(async () => {
               const result = await sendFriendRequest(person.id);
-              setAnswer(result);
               showToast(result === 'accepted' ? `You and @${person.username} are friends! 🎉` : 'Friend request sent 💌');
+              return result;
             })
           }
         />
@@ -96,7 +103,8 @@ export function FriendPill({ person, relation, onChanged, onHide }: {
   }
 
   // "Requested" and "Friends" open a small sheet to take it back. Until the page knows which request it is
-  // (right after "Add"), a tap only asks the page to load your friends again.
+  // (right after "Add"), a tap only asks the page to load your friends again; once that list is in, the button
+  // follows it.
   const linkId = relation.kind === 'sent' || relation.kind === 'friends' ? relation.linkId : null;
 
   if (shown === 'sent') {
@@ -110,7 +118,10 @@ export function FriendPill({ person, relation, onChanged, onHide }: {
         accessibilityLabel={`Requested @${person.username}`}
         accessibilityHint="Opens a way to cancel your request"
         onPress={() => {
-          if (!linkId) return onChanged();
+          if (!linkId) {
+            onChanged();
+            return;
+          }
           showOptions({
             title: `Cancel your request to @${person.username}?`,
             options: [
@@ -139,7 +150,10 @@ export function FriendPill({ person, relation, onChanged, onHide }: {
       style={styles.pill}
       accessibilityLabel={`Friends with @${person.username}`}
       onPress={() => {
-        if (!linkId) return onChanged();
+        if (!linkId) {
+          onChanged();
+          return;
+        }
         showOptions({
           title: `@${person.username}`,
           options: [

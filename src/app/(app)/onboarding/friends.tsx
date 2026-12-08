@@ -19,6 +19,7 @@ import {
   useIncomingRequestCount,
   type FriendLink,
 } from '@/lib/friends';
+import { hiddenSuggestionIds } from '@/lib/hiddenSuggestions';
 import { usePlusFor } from '@/lib/plus';
 import type { Profile } from '@/lib/types';
 import { colors, font, space } from '@/theme';
@@ -72,12 +73,13 @@ export default function FindYourFriends() {
 
   // People you may know are loaded when the screen opens (and again when you come back to it). The list is
   // kept while you tap Add, so a person you just added stays where they were and shows "Requested".
+  // Someone you hid with ✕ on the Friends tab stays hidden here too (lib/hiddenSuggestions.ts, this phone only).
   useEffect(() => {
     if (!focused) return;
     let current = true;
-    fetchFriendSuggestions(userId)
-      .then((list) => {
-        if (current) setSuggestions(list ?? []);
+    Promise.all([fetchFriendSuggestions(userId), hiddenSuggestionIds(userId)])
+      .then(([list, hidden]) => {
+        if (current) setSuggestions((list ?? []).filter((suggestion) => !hidden.has(suggestion.person.id)));
       })
       .catch((error) => {
         console.warn('Could not load people you may know', error);

@@ -501,6 +501,65 @@ test('Friends: the button shows the server\'s answer even when loading your frie
   });
 });
 
+test('Friends: after Add, the first list that loads later decides the button – also when the request is gone again', async () => {
+  // The three ways a newer list comes in: a live update, coming back to the page, or a tap on the button itself.
+  const ways = {
+    'a live update': async (page) => { await act(async () => page.fire()); },
+    'coming back to the page': async (page, tree) => { await page.show(tree, false); await page.show(tree, true); },
+    'a tap on the button': async (page, tree, title) => { await act(() => pill(tree, title).props.onPress()); },
+  };
+  await quietly(async () => {
+    for (const [answer, title] of [['pending', 'Requested'], ['accepted', 'Friends']]) {
+      for (const [way, newerList] of Object.entries(ways)) {
+        const page = loadPage({ suggestions: [suggestion('bob', 2)], answer });
+        const tree = await page.render();
+        try {
+          // The Add goes through, but your friends can't be loaded again for a while (weak signal).
+          page.state.linksFail = true;
+          await act(() => pill(tree, 'Add').props.onPress());
+          await flush();
+          await act(async () => page.fire());
+          await flush();
+          assert.deepEqual(pills(tree).map((node) => node.props.title), [title], `${answer}, ${way}`);
+          // Meanwhile it is undone somewhere else (Bob said no, or you took it back on another screen). The next
+          // list that loads says so, and the button follows it: Add again, with the ✕ to hide him.
+          page.state.links = [];
+          page.state.linksFail = false;
+          await newerList(page, tree, title);
+          await flush();
+          assert.deepEqual(body(tree).slice(-3), ['tap:Open @bob. 2 friends in common', 'pill:Add', 'tap:Hide @bob'], `${answer}, ${way}`);
+          assert.deepEqual(page.calls.sheets, [], `${answer}, ${way}`);
+        } finally { await unmount(tree); }
+      }
+    }
+  });
+});
+
+test('Friends: a list asked for before your Add that comes in after it does not turn the button back into Add', async () => {
+  const page = loadPage({ suggestions: [suggestion('bob')], answer: 'pending' });
+  const tree = await page.render();
+  try {
+    // From now on each load waits until the test lets it answer.
+    const answers = [];
+    page.screen.modules['@/lib/friends'].fetchMyFriendLinks = () => new Promise((resolve) => { answers.push(resolve); });
+    // A live update starts a load, and while it is on its way you tap Add (the page asks again right after).
+    await act(async () => page.fire());
+    await act(() => pill(tree, 'Add').props.onPress());
+    await flush();
+    assert.equal(answers.length, 2);
+    // The older list comes in now: Bob's request is not in it. The button keeps the server's answer.
+    await act(async () => answers[0]([]));
+    await flush();
+    assert.deepEqual(pills(tree).map((node) => node.props.title), ['Requested']);
+    // Then the newer list, with the request in it: the same button, and now it can be canceled.
+    await act(async () => answers[1](page.state.links));
+    await flush();
+    assert.deepEqual(pills(tree).map((node) => node.props.title), ['Requested']);
+    await act(() => pill(tree, 'Requested').props.onPress());
+    assert.equal(page.calls.sheets.length, 1);
+  } finally { await unmount(tree); }
+});
+
 test('Friends: when Add is refused you get the server\'s words, and the button stays Add', async () => {
   const page = loadPage({ suggestions: [suggestion('bob')] });
   page.state.addFails = true;
@@ -740,6 +799,53 @@ test('Friends: someone adds you while you are on the page – they show up witho
     assert.equal(page.calls.changed, before + 1, 'the reload asks the server again, not a load from before the change');
     assert.equal(page.calls.linkLoads, 2);
     assert.deepEqual(body(tree).slice(2), ['label:People you may know', 'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan', 'tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob']);
+  } finally { await unmount(tree); }
+});
+
+test('Friends: someone you may know adds you while you are here – once you answer, they do not come back as a suggestion', async () => {
+  for (const yes of [true, false]) {
+    const page = loadPage({ suggestions: [suggestion('dan', 2), suggestion('bob')] });
+    const tree = await page.render();
+    try {
+      page.state.links = [link('r1', 'dan', ALICE, 'pending')];
+      await act(async () => page.fire());
+      await flush();
+      // Dan is shown once, as someone who added you.
+      const rest = ['tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob'];
+      assert.deepEqual(body(tree).slice(2), ['label:People you may know', 'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan', ...rest]);
+      if (yes) await act(() => pill(tree, 'Accept', 'Accept @dan').props.onPress());
+      else await act(() => tap(tree, 'Decline @dan').props.onPress());
+      await flush();
+      assert.deepEqual(page.calls.answered, [['r1', yes]]);
+      // His row is gone, and he does not show up again lower down (as "Friends", or with "Add" after a no).
+      const after = [`tap:My friends, ${yes ? '1 friend' : '0 friends'}`, 'label:People you may know', ...rest];
+      assert.deepEqual(body(tree).slice(1), after, yes ? 'accepted' : 'declined');
+      await act(async () => page.fire());
+      await flush();
+      assert.deepEqual(body(tree).slice(1), after, 'still after a live update');
+      // The next time the server's list is asked for, it decides again (as everywhere else in the app).
+      page.state.suggestions = [suggestion('dan', 2), suggestion('bob')];
+      await act(() => tree.root.findByType('ScrollView').props.refreshControl.props.onRefresh());
+      await flush();
+      assert.equal(tap(tree, 'Open @dan. 2 friends in common') !== undefined, true, 'the new list is shown as the server sends it');
+    } finally { await unmount(tree); }
+  }
+});
+
+test('Friends: answering someone you may know from the search results also keeps them out of the suggestions', async () => {
+  const page = loadPage({ links: [link('r1', 'dan', ALICE, 'pending')], suggestions: [suggestion('dan', 2), suggestion('bob')], found: [person('dan')] });
+  const tree = await page.render();
+  try {
+    await typeInSearch(tree, 'dan');
+    await act(async () => page.screen.calls.timers[0]());
+    await flush();
+    assert.deepEqual(body(tree), ['label:Results', 'found:dan:received']);
+    // You say no from the result's own button (it calls the page back once it is done).
+    page.state.links = [];
+    await act(() => tree.root.findByType('PersonRow').props.right.props.onChanged());
+    await flush();
+    await typeInSearch(tree, '');
+    assert.deepEqual(body(tree).slice(1), ['tap:My friends, 0 friends', 'label:People you may know', 'tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob']);
   } finally { await unmount(tree); }
 });
 

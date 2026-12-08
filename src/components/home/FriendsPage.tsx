@@ -62,6 +62,9 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   // be from before a change). A load that fails keeps what is on screen.
   const asked = useRef(0);
   const shown = useRef(0);
+  // The number of the list on screen. A button that shows the server's answer to "Add" uses it to know when the
+  // list is newer than that answer (components/home/friends/FriendPill.tsx).
+  const [linksNumber, setLinksNumber] = useState(0);
   const loadLinks = useCallback(() => {
     const ticket = ++asked.current;
     return fetchMyFriendLinks(userId)
@@ -69,6 +72,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
         if (ticket < shown.current) return;
         shown.current = ticket;
         setLinks(list);
+        setLinksNumber(ticket);
       })
       .catch((error) => console.warn('Could not load friends', error))
       .finally(() => setLinksTried(true));
@@ -77,6 +81,8 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   // People you may know, and who you hid. Only the newest ask counts. The list is kept while you tap Add, so a
   // person you just added stays put (with "Requested" on their button) until the next time it is loaded.
   const askedMayKnow = useRef(0);
+  // The number of the "People you may know" list on screen (see `answered` below).
+  const [mayKnowNumber, setMayKnowNumber] = useState(0);
   const loadMayKnow = useCallback(() => {
     const ticket = ++askedMayKnow.current;
     return Promise.all([fetchFriendSuggestions(userId, MAY_KNOW_ASKED), hiddenSuggestionIds(userId)])
@@ -84,17 +90,25 @@ export function FriendsPage({ visible }: { visible: boolean }) {
         if (ticket !== askedMayKnow.current) return;
         // null = this server has no suggestions (yet): nobody to show, and nothing is wrong.
         setSuggestions(list ?? []);
+        setMayKnowNumber(ticket);
         setHidden((current) => new Set([...current, ...saved]));
       })
       .catch((error) => console.warn('Could not load people you may know', error))
       .finally(() => setMayKnowTried(true));
   }, [userId]);
 
+  // People who added you and got your answer on this page (yes or no), with the number of the newest "People you
+  // may know" ask at that moment. The list on screen may be from before your answer and still have them in it:
+  // they stay out of it until a list asked for after your answer comes in (then the server decides again).
+  const [answered, setAnswered] = useState<ReadonlyMap<string, number>>(new Map());
+
   // Your friends changed (you added, accepted or declined someone here, or a live update says someone else did):
-  // the next load asks the server again instead of reusing one that started before the change.
+  // the next load asks the server again instead of reusing one that started before the change. Gives back the
+  // number of that load.
   const changed = useCallback(() => {
     friendsChanged();
     void loadLinks();
+    return asked.current;
   }, [loadLinks]);
 
   // Load each time you come to this page, and listen for friend changes while you're on it (someone adds you,
@@ -151,11 +165,29 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   const all = links ?? [];
   const relationWith = (personId: string) =>
     relationFrom(all.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, userId);
+  // After a change with a person on this page (from their row or a search result): your friends load again. If
+  // they had added you, your answer is in, so they don't pop back up under "People you may know" right away.
+  const changedWith = (personId: string) => {
+    const theyAddedYou = relationWith(personId).kind === 'received';
+    return () => {
+      if (theyAddedYou) setAnswered((current) => new Map(current).set(personId, askedMayKnow.current));
+      return changed();
+    };
+  };
+  const answeredHere = (personId: string) => {
+    const at = answered.get(personId);
+    return at !== undefined && mayKnowNumber <= at;
+  };
   // The people who added you and are waiting for your answer.
   const received = all.filter((link) => link.status === 'pending' && link.addressee_id === userId && link.requester);
   // Someone who added you is shown once, as a request – not a second time as a suggestion.
   const mayKnow = suggestions
-    .filter((suggestion) => !hidden.has(suggestion.person.id) && !received.some((link) => link.requester_id === suggestion.person.id))
+    .filter(
+      (suggestion) =>
+        !hidden.has(suggestion.person.id) &&
+        !received.some((link) => link.requester_id === suggestion.person.id) &&
+        !answeredHere(suggestion.person.id),
+    )
     .slice(0, MAY_KNOW_SHOWN);
 
   // The search: your own friends that match (by name or username) come first, then other people on Peekaboo
@@ -204,7 +236,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
                   <PersonRow
                     key={person.id}
                     person={person}
-                    right={<FriendButton person={person} relation={relationWith(person.id)} onChanged={changed} small />}
+                    right={<FriendButton person={person} relation={relationWith(person.id)} onChanged={changedWith(person.id)} small />}
                   />
                 ))}
               </View>
@@ -255,7 +287,14 @@ export function FriendsPage({ visible }: { visible: boolean }) {
                       key={link.id}
                       person={link.requester}
                       note="Added you"
-                      right={<FriendPill person={link.requester} relation={relationFrom(link, userId)} onChanged={changed} />}
+                      right={
+                        <FriendPill
+                          person={link.requester}
+                          relation={relationFrom(link, userId)}
+                          onChanged={changedWith(link.requester_id)}
+                          listNumber={linksNumber}
+                        />
+                      }
                     />
                   ) : null,
                 )}
@@ -268,7 +307,8 @@ export function FriendsPage({ visible }: { visible: boolean }) {
                       <FriendPill
                         person={suggestion.person}
                         relation={relationWith(suggestion.person.id)}
-                        onChanged={changed}
+                        onChanged={changedWith(suggestion.person.id)}
+                        listNumber={linksNumber}
                         onHide={() => hide(suggestion.person.id)}
                       />
                     }

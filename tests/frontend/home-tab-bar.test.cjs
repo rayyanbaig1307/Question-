@@ -145,11 +145,14 @@ test('on the Camera page the round button is not drawn (the shutter sits above t
       assert.ok(style.textShadowRadius > 0, 'a soft shadow keeps the words readable on a bright picture');
     }
     // The icons get the same soft shadow as the words (they had none: white icons on a white wall were lost).
+    const shadowOf = (style) => ({ color: style.textShadowColor, radius: style.textShadowRadius, offset: style.textShadowOffset });
+    const wordShadow = shadowOf(flat(bar.tree.root.findAllByType('Text').find((text) => textOf(text) === 'Home').props.style));
     assert.equal(bar.tree.root.findAllByType('Ionicons').length, 4);
     for (const node of bar.tree.root.findAllByType('Ionicons')) {
       const style = flat(node.props.style);
       assert.ok(style.textShadowRadius > 0, `${node.props.name} has a shadow`);
       assert.match(style.textShadowColor, /^rgba\(0,0,0,0\.[5-9]\d*\)$/, 'a dark one');
+      assert.deepEqual(shadowOf(style), wordShadow, `${node.props.name}: the same shadow as the words`);
     }
     // The other four still open their pages from here.
     for (const node of bar.tabs()) await act(() => node.props.onPress());
@@ -180,9 +183,9 @@ test('on the Camera page a soft dark fade sits behind the bar, so the white icon
       assert.deepEqual([style.left, style.right, style.bottom], [0, 0, 0]);
       assert.equal(fade.props.pointerEvents, 'none');
       assert.equal('flex' in style, false, 'it takes no room of its own');
-      // It covers the bar from its top edge down. It may start a little above the bar (so it comes in softly), but
-      // it never reaches the camera's own buttons: they end 12 above the bar.
-      assert.ok(style.top <= 0 && style.top >= -12, `starts ${-style.top} above the bar`);
+      // It covers the bar from its top edge down, and nothing above it: the camera and its own buttons (they end
+      // 12 above the bar) are never darkened.
+      assert.equal(style.top, 0, 'it starts at the top edge of the bar, not above it');
       assert.match(readSource('src/components/home/CameraPage.tsx'), /bottomAboveTabs: \{\s*paddingBottom: TAB_BAR_HEIGHT \+ space\.md,/);
       assert.equal(loadPure('src/theme.ts', {
         'expo-file-system': { File: class { constructor() { this.exists = false; } }, Paths: { document: 'documents' } },

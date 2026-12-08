@@ -91,6 +91,13 @@ export function FeedCard({
   const [muted, setMuted] = useState(true);
   // 🎵 The song picked for this post, if any (not shown on a post you can't see yet).
   const song = locked ? null : songOf(post);
+  // Is that song playing right now? (The pill says so – also when it stops by itself, e.g. the post scrolled away.)
+  const [songOn, setSongOn] = useState(false);
+  function songChanged(playing: boolean) {
+    setSongOn(playing);
+    // Two sounds at once is a mess: the video goes quiet when the song starts.
+    if (playing) setMuted(true);
+  }
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   // A video with text/stickers is shown in the full-screen shape it was decorated in, so they line up.
   const cardShape = isVideo && post.overlay_path ? screenWidth / screenHeight : shape;
@@ -232,6 +239,8 @@ export function FeedCard({
             }}
             onPress={tapPhoto}
             onLongPress={() => router.push(`/post/${post.id}`)}
+            // While the song plays, its videos stay silent and their sound button hides (as on the opened post).
+            quiet={songOn}
           />
         ) : isVideo && videoUrl ? (
           <Animated.View entering={justUnlocked ? ZoomIn.springify().damping(12) : undefined}>
@@ -249,7 +258,10 @@ export function FeedCard({
             <Bouncy
               style={styles.sound}
               pressScale={0.85}
+              // 34 wide plus 5 on each side = 44 for your finger.
+              hitSlop={5}
               onPress={() => setMuted(!muted)}
+              accessibilityRole="button"
               accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'}>
               <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={18} color={colors.white} />
             </Bouncy>
@@ -284,7 +296,7 @@ export function FeedCard({
           <View
             style={[styles.songSpot, (isVideo || multi) && styles.songBesideSound, multi && styles.songAboveDots]}
             pointerEvents="box-none">
-            <PostSong chip song={song} active={onScreen} onToggle={(playing) => playing && setMuted(true)} />
+            <PostSong chip song={song} active={onScreen} onToggle={songChanged} />
           </View>
         ) : null}
       </Pressable>

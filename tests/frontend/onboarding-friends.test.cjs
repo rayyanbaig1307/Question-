@@ -41,9 +41,9 @@ async function quietly(work) {
 }
 
 // The screen with a pretend server and a pretend phone. `state` can be changed by a test while the screen is open.
-function loadStep({ me = ALICE, links = [], suggestions = [], found = [], width = 320, height = 568, insets = { top: 0, bottom: 0 } } = {}) {
-  const calls = { routes: [], linkLoads: 0, suggestionAsks: [], searches: [], plus: [], changed: 0, waits: [], counts: [] };
-  const state = { links, suggestions, found, focused: true, waiting: 0, linksFail: false, suggestionsFail: false, searchFail: false, searchWait: null };
+function loadStep({ me = ALICE, links = [], suggestions = [], found = [], hidden = [], width = 320, height = 568, insets = { top: 0, bottom: 0 } } = {}) {
+  const calls = { routes: [], linkLoads: 0, suggestionAsks: [], hiddenAsks: [], searches: [], plus: [], changed: 0, waits: [], counts: [] };
+  const state = { links, suggestions, found, hidden, focused: true, waiting: 0, linksFail: false, suggestionsFail: false, searchFail: false, searchWait: null };
   const shared = {
     'react-native': {
       ...Object.fromEntries(['View', 'Text', 'ScrollView', 'ActivityIndicator'].map((name) => [name, host(name)])),
@@ -95,6 +95,8 @@ function loadStep({ me = ALICE, links = [], suggestions = [], found = [], width 
         return state.suggestions;
       },
     },
+    // The people you hid with ✕ on the Friends tab (saved on this phone only).
+    '@/lib/hiddenSuggestions': { hiddenSuggestionIds: async (who) => { calls.hiddenAsks.push(who); return new Set(state.hidden); } },
     '@/lib/plus': { usePlusFor: (ids) => { calls.plus = [...ids]; } },
   });
   // The wait before a search is written down (how long), and still only runs when a test says so.
@@ -218,6 +220,27 @@ test('the people who added you come first ("Added you"), then people you may kno
     }
     // ⭐ One question about Peekaboo+ for everyone on the screen.
     assert.deepEqual(setup.calls.plus, ['zoe', 'ben', 'cara', 'dan']);
+  } finally { await view.close(); }
+});
+
+test('someone you hid with ✕ on the Friends tab stays hidden here too – in the list and in the bubbles', async () => {
+  const setup = loadStep({
+    height: 844,
+    links: [link('l1', 'zoe', ALICE, 'pending')],
+    suggestions: [suggestion('ben'), suggestion('cara'), suggestion('zoe'), suggestion('dan')],
+    // Zoe is hidden as a suggestion, but she added you: her request still shows (requests are never hidden).
+    hidden: ['cara', 'zoe'],
+  });
+  const view = await open(setup);
+  try {
+    assert.deepEqual(setup.calls.hiddenAsks, [ALICE], 'your own list, on this phone');
+    assert.deepEqual(view.rows().map((row) => [row.who, row.note]), [
+      ['zoe', 'Added you'],
+      ['ben', '1 friend in common'],
+      ['dan', '1 friend in common'],
+    ]);
+    assert.deepEqual(plain(view.tree.root.findByType(setup.wall.exports.BubbleWall).props.people.map((who) => who.id)), ['zoe', 'ben', 'dan']);
+    assert.deepEqual(setup.calls.plus, ['zoe', 'ben', 'dan']);
   } finally { await view.close(); }
 });
 

@@ -33,8 +33,8 @@ const namedTheme = {
 // ---------------------------------------------------------------------------
 // `state.besties` / `state.available`: your pins and whether this server has besties (a test can change them).
 // `state.bestiePosts`: what the server gives for "the newest posts of these people". `state.bestiesFail`: that
-// question fails.
-function loadHome({ posts = [], besties = [], available = true, bestiePosts = [], next = null } = {}) {
+// question fails. `mocks`: other stand-ins for one test, added to (or replacing) the ones below, module by module.
+function loadHome({ posts = [], besties = [], available = true, bestiePosts = [], next = null, mocks = {} } = {}) {
   const state = { besties, available, bestiePosts, bestiesFail: false, liked: [] };
   const asked = { discover: [], newest: [] };
   const menus = [];
@@ -44,7 +44,7 @@ function loadHome({ posts = [], besties = [], available = true, bestiePosts = []
     react: React,
     './supabase': { supabase: {} },
   });
-  const screen = loadScreen('src/components/home/HomePage.tsx', {
+  const stands = {
     '@/components/FeedCard': { FeedCard: host('FeedCard') },
     '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions: (menu) => menus.push(menu) }) },
     '@/lib/besties': { ...realBesties, useBesties: () => ({ ids: state.besties, available: state.available }) },
@@ -77,7 +77,9 @@ function loadHome({ posts = [], besties = [], available = true, bestiePosts = []
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock: (_person, done) => done() }) },
     '@/theme': { colors: {}, font: {}, space: {}, pageBackground: {} },
     './StoryRow': { StoryRow: host('StoryRow') },
-  });
+  };
+  for (const [name, mock] of Object.entries(mocks)) stands[name] = { ...stands[name], ...mock };
+  const screen = loadScreen('src/components/home/HomePage.tsx', stands);
   // A list that draws its posts and remembers where it was scrolled to.
   screen.modules['react-native'].FlatList = React.forwardRef(function FlatList(props, ref) {
     React.useImperativeHandle(ref, () => ({ scrollToOffset: (where) => scrolls.push({ ...where }) }));
@@ -383,6 +385,86 @@ test('Besties pill when the posts could not be loaded: it says that (not "nothin
   } finally { console.warn = warn; await unmount(tree); }
 });
 
+// A post only the Besties list has gets the same care as the feed's: its picture, the Who peeked report and a
+// comment number that catches up. Bob's old post b0 (400 hours old) is only in the Besties list: it is older than
+// the 7 days "besties first" looks at, so it never gets into the Friends feed. b1 is in both lists.
+function loadBestiesOnly(b0 = {}) {
+  const seen = [];
+  const statsAsked = [];
+  const pictures = [];
+  const done = new Set();
+  const setup = loadHome({
+    posts: [feedPost('a1', 'ann', 1), feedPost('b1', 'bob', 2)],
+    besties: ['bob'],
+    bestiePosts: [feedPost('b1', 'bob', 2), feedPost('b0', 'bob', 400, b0)],
+    mocks: {
+      // Each post's picture is its own file, and every file gets a link.
+      '@/lib/drop': { postMedia: (post) => ({ still: post.media_path, video: null, overlay: null, locked: false, lock: null }) },
+      '@/lib/media': { useMediaUrls: (paths) => { pictures.push(paths); return Object.fromEntries(paths.map((file) => [file, `https://x/${file}`])); } },
+      // Who peeked: what Home tells the database.
+      '@/lib/peeks': { noteDropSeen: (id, unlocked) => { seen.push([id, unlocked]); } },
+      // A comment that finished sending (the outbox), and the real number the server gives for that post.
+      '@/lib/feed': { fetchPostStats: async (me, id) => { statsAsked.push([me, id]); return { likeCount: 0, commentCount: 5, likedByMe: false }; } },
+      '@/lib/outbox': { onOutboxDone: (listener) => { done.add(listener); return () => done.delete(listener); }, useDropSending: () => null },
+    },
+  });
+  const finish = async (postId) => {
+    await act(async () => { done.forEach((listener) => listener({ owner: ME, state: 'sent', what: { kind: 'comment', postId, body: 'hi', parentId: null } })); });
+    await flush();
+  };
+  return { ...setup, seen, statsAsked, pictures, finish };
+}
+
+test('Besties pill: a post only that list has still gets its picture', async () => {
+  const setup = loadBestiesOnly();
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    assert.deepEqual(cards(tree), ['b1', 'b0']);
+    assert.equal(card(tree, 'b0').props.url, 'https://x/bob/posts/b0.jpg', 'not an empty grey box');
+    assert.equal(card(tree, 'b1').props.url, 'https://x/bob/posts/b1.jpg');
+    // Both lists' pictures are asked for together (each file once), so nothing blinks when you change pill.
+    assert.deepEqual([...setup.pictures.at(-1)].sort(), ['ann/posts/a1.jpg', 'bob/posts/b0.jpg', 'bob/posts/b1.jpg']);
+    await pickPill(tree, 'friends');
+    assert.equal(card(tree, 'a1').props.url, 'https://x/ann/posts/a1.jpg');
+  } finally { await unmount(tree); }
+});
+
+test('Besties pill: a friend\'s drop only that list has is reported to Who peeked when it is on your screen', async () => {
+  const setup = loadBestiesOnly({ drop_day: '2026-12-01' });
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    assert.deepEqual(setup.seen, [], 'nothing until it is on screen');
+    const b0 = card(tree, 'b0').props.post;
+    await act(async () => { tree.root.findByType('FlatList').props.onViewableItemsChanged({ viewableItems: [{ item: b0 }] }); });
+    assert.equal(card(tree, 'b0').props.onScreen, true);
+    // Seen, and open to you (not locked) – and nothing else was reported.
+    assert.ok(setup.seen.length > 0);
+    assert.deepEqual([...new Set(setup.seen.map(([id, unlocked]) => `${id} ${unlocked}`))], ['b0 true']);
+  } finally { await unmount(tree); }
+});
+
+test('Besties pill: a comment that finishes sending later makes the number go up there (and under Friends too)', async () => {
+  const setup = loadBestiesOnly();
+  const { tree } = await renderHome(setup);
+  try {
+    await pickPill(tree, 'besties');
+    assert.equal(card(tree, 'b0').props.post.commentCount, 0);
+    // A post only the Besties list has.
+    await setup.finish('b0');
+    assert.deepEqual(setup.statsAsked, [[ME, 'b0']]);
+    assert.equal(card(tree, 'b0').props.post.commentCount, 5);
+    // A post that is in both lists: the number goes up in both.
+    await setup.finish('b1');
+    assert.deepEqual(setup.statsAsked.at(-1), [ME, 'b1']);
+    assert.equal(card(tree, 'b1').props.post.commentCount, 5);
+    await pickPill(tree, 'friends');
+    assert.equal(card(tree, 'b1').props.post.commentCount, 5);
+    assert.equal(card(tree, 'a1').props.post.commentCount, 0);
+  } finally { await unmount(tree); }
+});
+
 // The pills themselves (src/components/home/FeedPills.tsx).
 function loadPills() {
   return loadScreen('src/components/home/FeedPills.tsx', {
@@ -572,7 +654,8 @@ test('drop card, the app left open overnight: its own clock brings the new day\'
 // of the screen worked out for as long as its inputs look the same. (It has kept an old clock answer on screen
 // before – see tests/unit/compiler-hooks.test.mjs.) The card must still count down and still notice a new day.
 function loadBuiltDropCard(drop) {
-  const file = path.resolve(__dirname, '../../src/components/home/DropLiveCard.tsx');
+  // (Found from this folder – tests/frontend, where harness.cjs is – so it works from anywhere.)
+  const file = path.resolve(path.dirname(require.resolve('./harness.cjs')), '../../src/components/home/DropLiveCard.tsx');
   const built = require('@babel/core').transformSync(fs.readFileSync(file, 'utf8'), {
     presets: [['babel-preset-expo', { 'react-compiler': {} }]],
     filename: file,

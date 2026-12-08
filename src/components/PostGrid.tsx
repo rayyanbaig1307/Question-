@@ -45,53 +45,66 @@ export function PostGrid({ posts, header, empty, refreshing, onRefresh, hideDare
       renderItem={({ item }) => {
         const locked = isDropLocked(item, userId, myDrops);
         const uri = urls[visiblePath(item, userId, myDrops) ?? ''];
-        return (
-          <Pressable
-            accessibilityLabel={isMultiPost(item) ? 'Open post with several photos' : 'Open photo'}
-            onPress={() => router.push(`/post/${item.id}`)}
-            style={({ pressed }) => [{ width: size, height: size }, pressed && styles.pressed]}>
-            {uri ? (
-              <Image
-                source={{ uri, cacheKey: locked ? (item.blur_path ?? undefined) : item.media_path }}
-                blurRadius={locked ? 12 : 0}
-                style={styles.image}
-                contentFit="cover"
-                transition={200}
-                recyclingKey={item.id}
-              />
-            ) : (
-              <View style={[styles.image, styles.loading]} />
-            )}
-            {locked ? (
-              <View style={styles.lockedTile}>
-                <Text style={styles.lockedEmoji}>🙈</Text>
-              </View>
-            ) : null}
-            {item.media_type === 'video' && !locked ? (
-              <View style={styles.playBadge} pointerEvents="none">
-                <Ionicons name="play" size={14} color={colors.white} />
-              </View>
-            ) : null}
-            {/* 📸📸 More than one photo/video inside. */}
-            {isMultiPost(item) && !locked ? (
-              <View style={styles.multiBadge} pointerEvents="none">
-                <Ionicons name="copy" size={14} color={colors.white} />
-              </View>
-            ) : null}
-            {item.drop_day ? (
-              <View style={styles.dropBadge}>
-                <Text style={styles.dareBadgeText}>👀</Text>
-              </View>
-            ) : null}
-            {item.dare_day && !hideDareBadge ? (
-              <View style={styles.dareBadge}>
-                <Text style={styles.dareBadgeText}>🎯</Text>
-              </View>
-            ) : null}
-          </Pressable>
-        );
+        return <PostTile item={item} size={size} uri={uri} locked={locked} hideDareBadge={hideDareBadge} />;
       }}
     />
+  );
+}
+
+// One square of the grid: the photo (or a video's still picture), with its little badges. Tap it to open the post.
+// Also used by the Me tab's own grid (components/home/MePage.tsx).
+// `uri`: the photo's link once it has loaded. `locked`: a friend's drop you can't see yet (blurry, with 🙈).
+export function PostTile({ item, size, uri, locked, hideDareBadge = false }: {
+  item: Post;
+  size: number;
+  uri: string | undefined;
+  locked: boolean;
+  hideDareBadge?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={isMultiPost(item) ? 'Open post with several photos' : 'Open photo'}
+      onPress={() => router.push(`/post/${item.id}`)}
+      style={({ pressed }) => [{ width: size, height: size }, pressed && styles.pressed]}>
+      {uri ? (
+        <Image
+          source={{ uri, cacheKey: locked ? (item.blur_path ?? undefined) : item.media_path }}
+          blurRadius={locked ? 12 : 0}
+          style={styles.image}
+          contentFit="cover"
+          transition={200}
+          recyclingKey={item.id}
+        />
+      ) : (
+        <View style={[styles.image, styles.loading]} />
+      )}
+      {locked ? (
+        <View style={styles.lockedTile}>
+          <Text style={styles.lockedEmoji}>🙈</Text>
+        </View>
+      ) : null}
+      {item.media_type === 'video' && !locked ? (
+        <View style={styles.playBadge} pointerEvents="none">
+          <Ionicons name="play" size={14} color={colors.white} />
+        </View>
+      ) : null}
+      {/* 📸📸 More than one photo/video inside. */}
+      {isMultiPost(item) && !locked ? (
+        <View style={styles.multiBadge} pointerEvents="none">
+          <Ionicons name="copy" size={14} color={colors.white} />
+        </View>
+      ) : null}
+      {item.drop_day ? (
+        <View style={styles.dropBadge}>
+          <Text style={styles.dareBadgeText}>👀</Text>
+        </View>
+      ) : null}
+      {item.dare_day && !hideDareBadge ? (
+        <View style={styles.dareBadge}>
+          <Text style={styles.dareBadgeText}>🎯</Text>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 

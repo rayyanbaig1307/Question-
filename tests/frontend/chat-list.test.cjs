@@ -315,9 +315,10 @@ function savedPins(pins) {
 const named = id => ({ id, username: id, display_name: id[0].toUpperCase() + id.slice(1) });
 // The Chat page with the real tiles. `friends`: your friends' ids. `groups`: your groups. `unread`: unread messages
 // per group id. `messages`: your latest messages. `pins`: your pinned chats. `found`: who a search finds.
+// A test can change `world.unread` (and `world.found`) later: the next time the page asks, it gets the new answer.
 function newLook({ friends = ['bob', 'carol'], groups = [], unread = {}, messages = [], pins = [], inboxCount = 0, found = [] } = {}) {
   const menus = [], noop = () => {};
-  const world = { invited: [], refreshedInbox: 0, searched: [], groupLoads: 0, found };
+  const world = { invited: [], refreshedInbox: 0, searched: [], groupLoads: 0, groupChatLoads: 0, unread, found };
   const screen = loadChatPage({
     '@/theme': LOOK,
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
@@ -332,7 +333,10 @@ function newLook({ friends = ['bob', 'carol'], groups = [], unread = {}, message
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },
     '@/lib/groupChat': {
-      fetchGroupChats: async () => new Map(Object.entries(unread).map(([id, count]) => [id, { group_id: id, unread: count, last_body: 'see you at 8', last_at: null, last_sender: 'bob', muted: false }])),
+      fetchGroupChats: async () => {
+        world.groupChatLoads++;
+        return new Map(Object.entries(world.unread).map(([id, count]) => [id, { group_id: id, unread: count, last_body: 'see you at 8', last_at: null, last_sender: 'bob', muted: false }]));
+      },
       subscribeToGroupChat: () => noop,
     },
     '@/lib/groups': { fetchGroups: async () => { world.groupLoads++; return groups; } },
@@ -461,6 +465,11 @@ test('under the search box: GROUPS with "+ New", the row of tiles, then CHATS an
     const row = tree.root.findByType('ScrollView');
     assert.equal(row.props.horizontal, true);
     assert.equal(row.props.showsHorizontalScrollIndicator, false);
+    // The pencil puts the cursor in the search box while the box is still empty, so the tiles stay on screen with
+    // the keyboard up. The first tap on a tile must open the group, not just put the keyboard away: the tile row
+    // and the list around it both let the tap through.
+    assert.equal(row.props.keyboardShouldPersistTaps, 'handled');
+    assert.equal(tree.root.findByType('FlatList').props.keyboardShouldPersistTaps, 'handled');
   } finally { await unmount(tree); }
 });
 
@@ -676,6 +685,34 @@ test('the "new in your Inbox" row stays on Chat: it shows the real count, opens 
   try {
     assert.equal(inboxRows(tree).length, 0);
     assert.ok(!tree.root.findAllByType('Text').some(text => /new in your Inbox/.test(textOf(text))));
+  } finally { await unmount(tree); }
+});
+
+test('pulling the list down asks for the group chats again: a group with something new gets its pink dot, a read one loses it', async () => {
+  const { screen, world } = newLook({ groups: [WEEKEND, ADVENTURE] });
+  const tree = await renderScreen(screen);
+  try {
+    const styles = screen.tiles.getBinding('styles');
+    const labels = () => groupTiles(tree).map(tile => tile.props.accessibilityLabel);
+    const dots = () => groupTiles(tree).map(tile => tile.findAll(node => node.type === 'View' && node.props.style === styles.dot).length);
+    const pullDown = () => act(() => tree.root.findByType('FlatList').props.refreshControl.props.onRefresh());
+    assert.deepEqual(labels(), ['Weekend crew', 'Adventure', 'New group']);
+    assert.deepEqual(dots(), [0, 0, 0]);
+    const loadsBefore = world.groupChatLoads;
+
+    // Two messages came in for Weekend crew. You pull the list down: the page asks again, and the tile shows it.
+    world.unread = { g1: 2 };
+    await pullDown();
+    assert.equal(world.groupChatLoads, loadsBefore + 1);
+    assert.deepEqual(labels(), ['Weekend crew, 2 unread', 'Adventure', 'New group']);
+    assert.deepEqual(dots(), [1, 0, 0]);
+
+    // You read them in the group chat. Pull down again: the dot is gone.
+    world.unread = { g1: 0 };
+    await pullDown();
+    assert.equal(world.groupChatLoads, loadsBefore + 2);
+    assert.deepEqual(labels(), ['Weekend crew', 'Adventure', 'New group']);
+    assert.deepEqual(dots(), [0, 0, 0]);
   } finally { await unmount(tree); }
 });
 

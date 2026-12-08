@@ -201,6 +201,9 @@ test('on a video the pill stops before the sound button, and playing the song tu
     assert.equal(flat(boxOf(song()).props.style).right, 12 + 34 + 8);
     assert.equal(flat(sound().props.style).right, 12);
     assert.equal(flat(sound().props.style).width, 34);
+    // The sound button is a button for a screen reader, and 34 wide plus 5 on each side = 44 for a finger.
+    assert.equal(sound().props.accessibilityRole, 'button');
+    assert.ok(34 + 2 * sound().props.hitSlop >= 44);
     assert.equal(flat(boxOf(song()).props.style).bottom, 12);
     // You turn the video's sound on…
     await act(async () => sound().props.onPress());
@@ -234,12 +237,32 @@ test('on a post with several photos the pill sits above the dots, clear of the s
   assert.match(carousel, /sound: \{\s*position: 'absolute',\s*right: space\.md,\s*bottom: space\.md,\s*width: 34,\s*height: 34,/);
 });
 
+test('several photos and videos: while the song plays the videos stay silent, and they get their sound back when it stops', async () => {
+  const screen = loadCard();
+  const more = [{ media_path: 'maya/posts/p1-2.mp4', media_type: 'video', poster_path: 'maya/posts/p1-2.poster.jpg', overlay_path: null }];
+  const tree = await renderCard(screen, post({ ...SONG, more }), { active: true, onScreen: true });
+  try {
+    const carousel = () => tree.root.findByType('PostCarousel');
+    const song = () => tree.root.findByType('PostSong');
+    assert.equal(carousel().props.quiet, false, 'no song playing: the videos are as you left them');
+    // You tap the song: the carousel's videos go quiet (it also hides their sound button – PostCarousel.tsx).
+    await act(async () => song().props.onToggle(true));
+    assert.equal(carousel().props.quiet, true);
+    // The song stops – with a tap, or by itself when the post scrolls away or another song starts (the pill
+    // tells the card either way: post-song.test.cjs).
+    await act(async () => song().props.onToggle(false));
+    assert.equal(carousel().props.quiet, false);
+  } finally { await unmount(tree); }
+  const carousel = readSource('src/components/PostCarousel.tsx');
+  assert.match(carousel, /muted=\{muted \|\| quiet\}/);
+});
+
 // ---------------------------------------------------------------------------
 // The "peeked" pill (only on your own drop)
 // ---------------------------------------------------------------------------
 test('your own drop: "18 peeked" on the right of the row, and a tap shows who peeked', async () => {
   const screen = loadCard();
-  const tree = await renderCard(screen, post({ drop_day: '2026-12-07', drop_late_seconds: 30, peek_stats: { revealed: 18, skipped: 4 } }));
+  const tree = await renderCard(screen, post({ drop_day: '2026-12-07', drop_late_seconds: 30, peek_stats: { revealed: 18, passed: 4 } }));
   try {
     const pill = peekedPill(tree);
     assert.ok(pill);
@@ -265,7 +288,7 @@ test('your own drop: "18 peeked" on the right of the row, and a tap shows who pe
 test('the real number, 0 and 1 too', async () => {
   const screen = loadCard();
   for (const [count, shown, said] of [[0, '0 peeked', 'Nobody peeked yet'], [1, '1 peeked', '1 person peeked'], [240, '240 peeked', '240 people peeked']]) {
-    const tree = await renderCard(screen, post({ drop_day: '2026-12-07', peek_stats: { revealed: count, skipped: 0 } }));
+    const tree = await renderCard(screen, post({ drop_day: '2026-12-07', peek_stats: { revealed: count, passed: 0 } }));
     try {
       assert.equal(textOf(peekedPill(tree)), shown);
       assert.equal(peekedPill(tree).props.accessibilityLabel, said);

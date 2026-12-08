@@ -32,10 +32,9 @@ const BIG_TEXT_LIMIT = 1.2;
 // The soft dark fade behind the bar on the Camera page. Without it the white icons and words cannot be seen on
 // something bright: a sky, a white wall, or the white "Allow camera" screen in Light mode – and the bar is the
 // only way off that page on an iPhone.
-// It starts a little above the bar (the camera's own buttons end 12 above it, so it never touches them) and is
-// at its full strength where the icons begin, 12 below the bar's top edge. From there down, white on pure white
-// is easy to read.
-const FADE_ABOVE_BAR = 12;
+// It covers the bar only, never the camera above it. It is see-through at the bar's top edge (so there is no hard
+// line across the picture) and at its full strength where the icons begin, 12 below that edge. From there down,
+// white on pure white is easy to read.
 const FADE_FULL_AT = 12;
 const FADE_COLORS = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.55)'] as const;
 
@@ -60,8 +59,9 @@ export function HomeTabBar({ page, onSelect, unread, requests, homeDot }: {
 }) {
   const insets = useSafeAreaInsets();
   const overCamera = page === CAMERA;
-  // Where the fade reaches its full strength, as a part of its whole height (0 = its top, 1 = its bottom).
-  const fadeFullAt = (FADE_ABOVE_BAR + FADE_FULL_AT) / (FADE_ABOVE_BAR + TAB_BAR_HEIGHT + insets.bottom);
+  // Where the fade reaches its full strength, as a part of the bar's whole height, the phone's home-bar area
+  // included (0 = the bar's top edge, 1 = the bottom of the screen).
+  const fadeFullAt = FADE_FULL_AT / (TAB_BAR_HEIGHT + insets.bottom);
 
   const tab = (item: Tab, count = 0, dot = false, spoken = item.label) => (
     <TabButton
@@ -187,10 +187,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
-  // On the Camera page: the soft dark fade behind the icons and words (see FADE_COLORS at the top).
+  // On the Camera page: the soft dark fade behind the icons and words (see FADE_COLORS at the top). Exactly as big
+  // as the bar: it does not reach up over the camera.
   cameraFade: {
     position: 'absolute',
-    top: -FADE_ABOVE_BAR,
+    top: 0,
     left: 0,
     right: 0,
     bottom: 0,

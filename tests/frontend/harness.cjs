@@ -625,6 +625,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // ✕ on a person you may know (the Friends tab): nobody is hidden and nothing is saved, unless a test brings the
     // real file (its own tests are friends-page.test.cjs and tests/unit/hidden-suggestions.test.mjs).
     '@/lib/hiddenSuggestions': { HIDDEN_SUGGESTIONS_MAX: 200, hiddenSuggestionIds: async () => new Set(), hideSuggestion: async () => {} },
+    // ✕ on a tip of the Me tab ("Add your Snap and Insta"): no tip was closed and nothing is saved, unless a test
+    // brings the real file (its own tests are me-page.test.cjs and tests/unit/me-cards.test.mjs).
+    '@/lib/meCards': { meCardHidden: async () => false, hideMeCard: async () => {} },
     // 💌 Your invite card, the code on it, the bubbles of "Find your friends" and the five share buttons: stand-ins
     // that keep what they were given; every share button says it worked. Their own tests (invite-friends.test.cjs,
     // onboarding-friends.test.cjs, tests/unit/invite-apps.test.mjs) bring the real files.

@@ -176,6 +176,8 @@ function PlayButton({
 const CHIP_HIT_SLOP = { top: 6, bottom: 6 };
 
 // The chip as a button: tap to play, tap again to stop. Only drawn when the app has sound (Audio exists).
+// The card is told each time the song starts or stops – also when it stops without a tap (the post scrolled
+// away, Home closed, another song started, or it never got going), so a video on the card can have its sound back.
 function PlayChip({
   song,
   autoPlay,
@@ -187,7 +189,22 @@ function PlayChip({
   active: boolean;
   onToggle?: (playing: boolean) => void;
 }) {
-  const { playing, toggle } = useSongPlayer({ url: song.previewUrl, autoPlay, active, onToggle });
+  // What the card was told last: is the song on?
+  const toldOn = useRef(false);
+  const tell = (on: boolean) => {
+    toldOn.current = on;
+    onToggle?.(on);
+  };
+  const { playing, toggle } = useSongPlayer({ url: song.previewUrl, autoPlay, active, onToggle: tell });
+  const latestTell = useRef(tell);
+  useEffect(() => {
+    latestTell.current = tell;
+  });
+  // The player started or stopped by itself: tell the card. (Also checked when the post leaves the screen: a song
+  // that was tapped but never started counts as stopped then.)
+  useEffect(() => {
+    if (playing !== toldOn.current) latestTell.current(playing);
+  }, [playing, active]);
 
   return (
     <Bouncy
