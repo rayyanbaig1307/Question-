@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
@@ -22,13 +22,14 @@ import { TabHeader } from '@/components/ui/TabHeader';
 import { useMe } from '@/lib/auth';
 import { localDay, refreshFriendsBirthdays, useFriendsBirthdays } from '@/lib/birthdays';
 import { MAX_PINS, pinKeyForFriend, pinKeyForGroup, sortByPins, useChatPins } from '@/lib/chatPins';
-import { clearChat, fetchRecentMessages, isChatPhoto, subscribeToMyMessages, type Message } from '@/lib/chat';
+import { clearChat, fetchChatPartners, fetchRecentMessages, isChatPhoto, subscribeToMyMessages, type Message } from '@/lib/chat';
 import { fetchCloseFriendIds, setCloseFriend } from '@/lib/closeFriends';
 import { friendlyError } from '@/lib/errors';
 import { fetchFriends, fetchMyFriendLinks, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
 import { fetchFriendSettings, saveFriendSettings, type FriendSettings } from '@/lib/friendSettings';
 import { fetchGroupChats, subscribeToGroupChat, type GroupChatSummary } from '@/lib/groupChat';
 import { subscribeToGroupGuesses } from '@/lib/groupGuess';
+import { groupPhotoOptions } from '@/lib/groupPhoto';
 import { fetchGroups, type PeekGroup } from '@/lib/groups';
 import { inviteFriends } from '@/lib/invite';
 import { refreshFriendsOnline, useFriendsOnline, type Presence } from '@/lib/online';
@@ -49,12 +50,20 @@ type ChatRow = {
   // How many of those new peeks are photos picked from Photos (they never disappear).
   newPhotos: number;
   newChats: number;
+  // You have sent them something (a message, a peek, a voice note…) – ever. Only these friends are listed under CHATS.
+  messaged: boolean;
+  // Anything from them you haven't opened yet (of any kind – the same as the number on the Chat tab).
+  unopened: number;
 };
 
 // The Chat page: a search box, your groups as a row of tiles, then your chats, most recent first. Hit ups, friend
 // requests and activity live in the Inbox (the 🔔 bell at the top of Home); when something waits there, a row
-// near the top of this list says so. The pencil at the top puts the cursor in the search box: every friend
-// already has a row here, so a "new chat" is just finding that friend. Pull down to refresh.
+// near the top of this list says so. Pull down to refresh.
+// 💬 Your chats (the owner, 8 Dec 2026: "I should only have people in my DMs who I have messaged"): CHATS lists only
+// friends YOU have sent something to (lib/chat.ts fetchChatPartners), and any chat you pinned (Peekaboo+). So
+// nobody's message is ever missed, a friend you never wrote to who sent you something you haven't opened yet shows
+// under NEW, above CHATS – only until you open it. The pencil at the top puts the cursor in the search box: the
+// search finds ALL your friends, so a "new chat" is just finding that friend.
 export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   visible: boolean;
   // New things waiting in your Inbox 🔔 (hit ups, friend requests, activity, pull ups): the number in the
@@ -222,11 +231,18 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
     setRefreshing(false);
   }
 
-  // Pinned chats stay at the top, in the order you pinned them.
-  const shown = rows ? sortByPins(rows, (row) => pinKeyForFriend(row.friend.id), pins) : null;
-  // While searching: only the chats whose name matches, and new people (not friends yet) below.
+  // Every friend: pinned chats at the top, in the order you pinned them, then the most recent chats.
+  const everyone = rows ? sortByPins(rows, (row) => pinKeyForFriend(row.friend.id), pins) : null;
+  const isPinned = (row: ChatRow) => pins.includes(pinKeyForFriend(row.friend.id));
+  // CHATS: only friends you have sent something to – and a chat you pinned always stays.
+  const chats = (everyone ?? []).filter((row) => row.messaged || isPinned(row));
+  // NEW: a friend you never wrote to who sent you something you haven't opened yet. Once you've opened it they leave
+  // the list again (unless you reply). So the number on the Chat tab always matches something on this page.
+  const newFromOthers = (everyone ?? []).filter((row) => !row.messaged && !isPinned(row) && row.unopened > 0);
+  // While searching: ALL your friends whose name matches (also ones not in your chats, so you can start a chat with
+  // anyone), and new people (not friends yet) below.
   const needle = trimmed.toLowerCase();
-  const matching = (shown ?? []).filter(
+  const matching = (everyone ?? []).filter(
     (row) =>
       row.friend.username.toLowerCase().includes(needle) ||
       (row.friend.display_name ?? '').toLowerCase().includes(needle),
@@ -263,7 +279,8 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
     };
   }
 
-  // Hold down a group: pin it to the top, or open its chat.
+  // Hold down a group: pin it to the top, open its chat, or change its picture 📷 (any member may – lib/groupPhoto.ts;
+  // the tiles only show groups you are in). The tiles load again after a new picture.
   function openGroupMenu(group: PeekGroup) {
     if (!active.current) return;
     showOptions({
@@ -271,6 +288,17 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
       options: [
         pinOption(pinKeyForGroup(group.id)),
         { label: '💬 Open group chat', onPress: () => router.push(`/groups/chat/${group.id}`) },
+        ...groupPhotoOptions(userId, group, {
+          showToast,
+          stillHere: () => active.current,
+          onChanged: () => {
+            fetchGroups()
+              .then((loaded) => {
+                if (active.current) setGroups(loaded);
+              })
+              .catch(() => {});
+          },
+        }),
       ],
     });
   }
@@ -365,6 +393,20 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
     });
   }
 
+  // One chat row (under CHATS, NEW, or in the search results).
+  const renderRow = (row: ChatRow) => (
+    <ChatRowView
+      row={row}
+      me={userId}
+      pinned={isPinned(row)}
+      muted={!!settings.get(row.friend.id)?.mute_messages}
+      presence={online.get(row.friend.id) ?? null}
+      birthday={birthdays.has(row.friend.id)}
+      streak={streaks.get(row.friend.id) ?? null}
+      onMenu={() => openFriendMenu(row.friend)}
+    />
+  );
+
   return (
     <View style={styles.fill}>
       <TabHeader
@@ -383,7 +425,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
         <ActivityIndicator color={colors.accent} style={styles.loading} />
       ) : (
         <FlatList
-          data={searching ? matching : shown ?? []}
+          data={searching ? matching : chats}
           keyExtractor={(row) => row.friend.id}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -422,6 +464,15 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
                     style={styles.section}
                   />
                   <GroupTiles groups={groups} chats={groupChats} pins={pins} onMenu={openGroupMenu} />
+                  {/* Something you haven't opened yet from a friend you never wrote to (they're not under CHATS). */}
+                  {newFromOthers.length > 0 ? (
+                    <>
+                      <SectionLabel title="NEW" style={styles.section} />
+                      {newFromOthers.map((row) => (
+                        <Fragment key={row.friend.id}>{renderRow(row)}</Fragment>
+                      ))}
+                    </>
+                  ) : null}
                   <SectionLabel title="CHATS" style={styles.section} />
                 </>
               ) : null}
@@ -451,7 +502,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
             ) : undefined
           }
           ListEmptyComponent={
-            searching ? undefined : (
+            searching ? undefined : rows.length === 0 ? (
             <EmptyState
               emoji="👀"
               title="It's quiet in here… too quiet"
@@ -459,32 +510,43 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
               <PillButton title="Invite friends" icon="paper-plane" onPress={() => inviteFriends(profile?.username)} />
               <PillButton title="Find friends" icon="search" tone="soft" onPress={() => router.push('/friends')} />
             </EmptyState>
+            ) : (
+              // You have friends, but you haven't sent anyone anything yet.
+              <Text style={styles.noChats}>{NO_CHATS_YET}</Text>
             )
           }
-          renderItem={({ item }) => (
-            <ChatRowView
-              row={item}
-              me={userId}
-              pinned={pins.includes(pinKeyForFriend(item.friend.id))}
-              muted={!!settings.get(item.friend.id)?.mute_messages}
-              presence={online.get(item.friend.id) ?? null}
-              birthday={birthdays.has(item.friend.id)}
-              streak={streaks.get(item.friend.id) ?? null}
-              onMenu={() => openFriendMenu(item.friend)}
-            />
-          )}
+          renderItem={({ item }) => renderRow(item)}
         />
       )}
     </View>
   );
 }
 
+// Under CHATS when you haven't sent anyone anything yet.
+export const NO_CHATS_YET = "No chats yet. Tap the pencil at the top, or search a friend's name, to start one.";
+
 async function fetchRows(me: string): Promise<ChatRow[]> {
-  const [friends, messages] = await Promise.all([fetchFriends(me), fetchRecentMessages(me)]);
-  return buildRows(friends, messages);
+  // Who you've ever sent something to comes from the server. If it can't answer (an older server, or no signal for
+  // that one question), the list is worked out from your newest messages alone.
+  const [friends, messages, partners] = await Promise.all([
+    fetchFriends(me),
+    fetchRecentMessages(me),
+    fetchChatPartners(me).catch((error) => {
+      console.warn('Could not load who you have messaged', error);
+      return null;
+    }),
+  ]);
+  return buildRows(me, friends, messages, partners);
 }
 
-function buildRows(friends: Profile[], messages: Message[]): ChatRow[] {
+// `partners`: everyone you have ever sent something to (null = the server can't say). Your newest messages always
+// count too, so a chat you just started shows straight away.
+function buildRows(me: string, friends: Profile[], messages: Message[], partners: Set<string> | null): ChatRow[] {
+  const sentTo = new Set(partners ?? []);
+  for (const m of messages) {
+    // A screenshot notice is sent by the app itself, not by you (the server doesn't count it either).
+    if (m.sender_id === me && m.kind !== 'screenshot') sentTo.add(m.recipient_id);
+  }
   const rows = friends.map((friend) => {
     const withFriend = messages.filter((m) => m.sender_id === friend.id || m.recipient_id === friend.id);
     const unopened = withFriend.filter((m) => m.sender_id === friend.id && m.opened_at === null);
@@ -494,6 +556,8 @@ function buildRows(friends: Profile[], messages: Message[]): ChatRow[] {
       newSnaps: unopened.filter((m) => m.kind === 'snap').length,
       newPhotos: unopened.filter((m) => m.kind === 'snap' && isChatPhoto(m)).length,
       newChats: unopened.filter((m) => m.kind === 'text' || m.kind === 'voice' || m.kind === 'reaction' || m.kind === 'dare').length,
+      messaged: sentTo.has(friend.id),
+      unopened: unopened.length,
     };
   });
   // Most recent conversations first; friends you haven't talked to yet at the bottom.
@@ -808,7 +872,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     gap: space.sm,
   },
-  // The small grey labels ("GROUPS", "CHATS") line up with the rows under them.
+  // "No chats yet…" under CHATS.
+  noChats: {
+    ...font.small,
+    paddingHorizontal: space.lg,
+    paddingTop: space.xs,
+  },
+  // The small grey labels ("GROUPS", "NEW", "CHATS") line up with the rows under them.
   section: {
     marginHorizontal: space.lg,
     marginTop: space.sm,

@@ -516,6 +516,16 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/groups/GroupPollCard': { GroupPollCard: host('GroupPollCard') },
     // 🚪 Leave / 🗑️ Delete in a group's ⋯ menu: nothing by default (tests/frontend/group-delete.test.cjs loads the real one).
     '@/components/groups/leaveOrDelete': { leaveOrDeleteOptions: () => [] },
+    // 📷 A group's own picture (lib/groupPhoto.ts): no picture options and a picker that is never opened, unless a
+    // test brings the real one (tests/frontend/group-photo.test.cjs). The round picture button keeps what it was given.
+    '@/lib/groupPhoto': {
+      GROUP_PHOTO_WORDS: { change: '📷 Change group photo', remove: 'Remove group photo', changed: 'New group photo 📷', removed: 'Group photo removed', failed: 'Could not change the photo', notSaved: "Your group is made, but its photo didn't save. Hold the group on Chat to try again." },
+      groupPhotoOptions: () => [],
+      changeGroupPhoto: async () => false,
+      pickGroupPhoto: async () => null,
+      saveGroupPhoto: async () => {},
+    },
+    '@/components/groups/GroupPhotoButton': { GroupPhotoButton: host('GroupPhotoButton') },
     '@/components/SocialSignIn': { SOCIAL_SIGN_IN_AVAILABLE: false, SocialSignInButtons: host('SocialSignInButtons') },
     // Peekaboo+ (payments, chat backgrounds, pinned chats): off by default, so screens look like they do without it.
     '@/lib/plus': {

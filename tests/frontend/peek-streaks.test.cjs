@@ -36,7 +36,8 @@ function chatPage(streaks, { focused = true, recent = [] } = {}) {
     'expo-router': { router: { push() {} }, useIsFocused: () => focused },
     '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/GroupFaces': { GroupFaces: host('GroupFaces') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: message => toasts.push(message) }) },
-    '@/lib/chat': { fetchRecentMessages: async () => recent, subscribeToMyMessages: () => noop, clearChat: async () => {}, isChatPhoto: () => false, canReplay: () => false },
+    // You have written to all three (the Chat tab lists only friends you have sent something to).
+    '@/lib/chat': { fetchRecentMessages: async () => recent, fetchChatPartners: async () => new Set(['bob', 'cara', 'dan']), subscribeToMyMessages: () => noop, clearChat: async () => {}, isChatPhoto: () => false, canReplay: () => false },
     '@/lib/friends': { fetchFriends: async () => [person('bob'), person('cara'), person('dan')] },
     '@/lib/closeFriends': { fetchCloseFriendIds: async () => new Set() },
     '@/lib/friendSettings': { fetchFriendSettings: async () => new Map() },

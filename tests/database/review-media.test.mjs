@@ -629,6 +629,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.mark_group_chat_read(grp uuid)',
   'public.my_activity()',
   'public.my_broken_streaks()',
+  'public.my_chat_partners(expected_user_id uuid)',
   'public.my_group_chats()',
   'public.my_invite_code()',
   'public.my_location_settings()',
