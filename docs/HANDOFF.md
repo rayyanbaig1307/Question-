@@ -133,7 +133,8 @@ and the owner's standing preferences.
     changed; give the lifetime row back only if the owner says so (then they see names, not hints).
 - **NEW LOOK + NEW ONBOARDING (8 Dec, built from the owner's 6 mockups in `docs/mockups/`; the owner: "start
   creating the UI with the screenshots I sent you … And send it to TestFlight when finished") – app on `testing`
-  only (PUBLISH_IDS_HERE; NOT on `production` – waits for the owner's "send it"). No database change. One new
+  only (update group `be6a9cd8-6875-43ee-aae3-d4e960a50a26`, iOS `01a25414-6da3-7977-8d71-ab94b03f8b56`,
+  Android `01a25414-6da3-7528-9e1f-11ba7948dce5`, commit `7d2782a`; NOT on `production` – waits for the owner's "send it"). No database change. One new
   package: `qrcode-generator` 1.4.4 (pure JavaScript, pinned exactly). No new Apple/Android build needed: the QR
   scanner is expo-camera's own barcode scanning, which expo-camera 58.0.14's plugin turns on by default.**
   Git tags: `redesign-start` (the code before) and `redesign-base`; `git diff redesign-start HEAD` shows it all.
