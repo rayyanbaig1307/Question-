@@ -39,6 +39,18 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **IMPORT CONTACTS 📇 (8 Dec, the owner: "Import contacts, add the button above the current invite friends to
+  peekaboo button" + chose "Invite contacts" over matching by phone number) – code done; NEEDS A NEW NATIVE BUILD
+  (new native module `expo-contacts` ~58.0.12 + its permission text in `app.json`).** On today's builds the card is
+  hidden (`CONTACTS_AVAILABLE` false), so publishing the JS is harmless. Friends tab: `ImportContactsCard` above the
+  invite card → `(app)/contacts.tsx`: contacts with a phone number, A to Z, search, **Invite** opens Messages with
+  `inviteMessage` (`sms:` link: `&body=` on iPhone, `?body=` on Android), then "✓ Invited"; denied → Open Settings;
+  iOS limited access → Choose more (`presentAccessPickerAsync`). Contacts never leave the phone (Privacy Policy
+  section 2 now says so; App Privacy stays "Contacts: No" – see the checklist). Matching contacts to accounts was
+  NOT built: accounts have no phone numbers (it would need phone sign-up with SMS codes – the owner may want it
+  later). `npx expo install --check` already listed small version gaps before this (e.g. `expo-video` 58.0.13 vs
+  58.0.14 expected) – left alone on purpose: `--fix` also moves `expo` to 58.1.x, too big to slip in. Tests:
+  `tests/frontend/contacts.test.cjs`, `friends-page.test.cjs`. TESTING Step 110.
 - **TWO SESSIONS JOINED (8 Dec): `claude/festive-dirac-6bcgh2` now holds this branch
   (`claude/dare-vote-group-chats-7tc910`, the new look + 8 Dec batch) PLUS the work from the other session:
   the song that plays by itself (FeedSong – live on `production` since 7 Dec) and type-to-delete

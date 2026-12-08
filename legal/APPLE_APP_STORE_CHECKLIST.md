@@ -34,7 +34,7 @@ Start with **"Yes, we collect data from this app"**. Unless a row says otherwise
 | Contact Info → **Email Address** | Yes | Apple ID email or Hide-My-Email address; older accounts' email |
 | Contact Info → Phone / Physical address | No | – |
 | Contact Info → **Other User Contact Info** | Yes (from 6 Dec 2026) | Snapchat, Instagram and TikTok usernames, and (from 8 Dec 2026) one web link on the profile, only if the person adds them; linked to the user; used for App Functionality; not used for tracking |
-| Health & Fitness, Sensitive Info, Contacts, Browsing History | No | – |
+| Health & Fitness, Sensitive Info, Contacts, Browsing History | No | – (Contacts: "Import contacts", from 8 Dec 2026, reads the phone's contacts on the phone only to text invites; nothing leaves the phone, so Apple's "collected" doesn't apply. The contacts permission text is in `app.json` → `expo-contacts`.) |
 | Financial Info | No | Apple handles payment; we never see card details |
 | Location → **Precise Location** | Yes | Friend map, only while sharing is on (adults who share their exact spot); the spot of a check-in an adult makes at a named place while sharing their exact spot |
 | Location → **Coarse Location** | **Yes (new, 30 Nov – World map)** | "Only my rough area" (the server saves the middle of a ~2 km square, never the exact spot; always for under-18s), check-ins made with "Just the area", and the city names of your own check-ins ("My map"). Purpose: App Functionality. Linked to the user. Not used for tracking |

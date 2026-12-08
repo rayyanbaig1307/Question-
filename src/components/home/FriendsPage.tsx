@@ -11,6 +11,7 @@ import { SearchPill } from '@/components/ui/SearchPill';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { TabHeader } from '@/components/ui/TabHeader';
 import { useMe } from '@/lib/auth';
+import { CONTACTS_AVAILABLE } from '@/lib/contacts';
 import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, filterPeople, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
 import { hiddenSuggestionIds, hideSuggestion } from '@/lib/hiddenSuggestions';
@@ -20,6 +21,7 @@ import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
 import { colors, font, pageBackground, space } from '@/theme';
 import { FriendPill } from './friends/FriendPill';
+import { ImportContactsCard } from './friends/ImportContactsCard';
 import { InviteFriendsCard } from './friends/InviteFriendsCard';
 import { PersonLine } from './friends/PersonLine';
 import { useTabBarSpace } from './HomeTabBar';
@@ -256,6 +258,9 @@ export function FriendsPage({ visible }: { visible: boolean }) {
           </>
         ) : (
           <>
+            {/* 📇 Import contacts: your phone's contacts, each with Invite (a text with your username + the app link).
+                Only on app builds that can read contacts. */}
+            {CONTACTS_AVAILABLE ? <ImportContactsCard onPress={() => router.push('/contacts')} /> : null}
             {/* Invite friends: opens the share sheet straight away (your username + the App Store link). */}
             <InviteFriendsCard profile={profile} onPress={invite} />
             {/* No Down now, Pull up or Plans rows here (the owner, 28 Nov: "there's already a place for it"), and no

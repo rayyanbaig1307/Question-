@@ -3027,3 +3027,27 @@ be on the same side of 18). Open the app, close it fully and open it again so th
 15. **App Store app (if you have a third phone)**: still works. It still lists every friend in Chat and doesn't show
     links (that comes with the update).
 
+
+## Step 110 – Import contacts 📇 (8 Dec)
+
+Needs the **new app build** (TestFlight / App Store) that has contacts in it. On an older build the button simply
+isn't there – that is expected.
+
+1. Open the **Friends** tab. Just above **Invite friends to Peekaboo** there is a new card: 📖 **Import contacts** –
+   "Invite friends from your phone", with a › on the right.
+2. Tap it. The **first time**, the phone asks to let Peekaboo see your contacts, with the words "Peekaboo shows
+   your contacts so you can text them an invite. They stay on your phone and are never uploaded."
+   - iPhone (iOS 18+): you can pick **Share all** or **Select contacts**.
+3. **Share all**: the **Invite contacts** screen lists everyone with a phone number, A to Z, with their number and
+   an **Invite** button. People with no phone number aren't listed.
+4. Type in the search box: the list narrows (by name, or by part of a number).
+5. Tap **Invite** next to someone: the Messages app opens to them with "Add me on Peekaboo 👀 My username is
+   @yourname" and the App Store link already typed. Send it (or cancel). Back in Peekaboo, the button now says
+   **✓ Invited**.
+6. **Only some contacts** (iPhone): on top it says "You shared only some of your contacts." with **Choose more** –
+   it opens the phone's own picker; the ones you add show up after.
+7. **Don't allow**: the screen says "Peekaboo can't see your contacts" with **Open Settings**. Allow Contacts there,
+   come back to Peekaboo: the list shows by itself.
+8. Android: the same, and Invite opens the phone's text message app.
+9. Nothing about your contacts is sent to Peekaboo: your friends can't see who is in your contacts, and nobody is
+   told you have their number.

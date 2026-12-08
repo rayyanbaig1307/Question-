@@ -32,6 +32,7 @@ const FILES = [
   'src/components/home/friends/PersonLine.tsx',
   'src/components/home/friends/FriendPill.tsx',
   'src/components/home/friends/InviteFriendsCard.tsx',
+  'src/components/home/friends/ImportContactsCard.tsx',
 ];
 // A failed load is written to the log by the page; that is expected in a few tests, so it is kept out of the output.
 async function quietly(work) {
@@ -42,7 +43,8 @@ async function quietly(work) {
 
 // The Friends page with a pretend server. `memory` is the phone's memory (give two pages the same one to see what
 // is remembered). `state` can be changed by a test while the page is open (what the server has, what fails).
-function loadPage({ me = ALICE, links = [], suggestions = [], found = [], besties = false, memory = new Map(), answer = 'pending', tabSpace = 80 } = {}) {
+// `contacts`: an app build that can read the phone's contacts (then "Import contacts" shows).
+function loadPage({ me = ALICE, links = [], suggestions = [], found = [], besties = false, memory = new Map(), answer = 'pending', tabSpace = 80, contacts = false } = {}) {
   const calls = {
     routes: [], toasts: [], sheets: [], invited: [], linkLoads: 0, suggestionAsks: [], searches: [], sent: [], answered: [], removed: [],
     changed: 0, besties: [], bestieRefreshes: [], plus: [], channels: [], closed: [],
@@ -115,6 +117,7 @@ function loadPage({ me = ALICE, links = [], suggestions = [], found = [], bestie
     // The real "hide a suggestion" file, on the pretend phone memory.
     '@/lib/hiddenSuggestions': loadPure('src/lib/hiddenSuggestions.ts', { '@react-native-async-storage/async-storage': storage }),
     '@/lib/invite': { inviteFriends: (username) => { calls.invited.push(username); } },
+    '@/lib/contacts': { CONTACTS_AVAILABLE: contacts },
     '@/lib/supabase': { supabase },
     '@/lib/besties': {
       useBesties: (who, watch) => { calls.besties.push([who, watch]); return { ids: [], available: besties }; },
@@ -127,11 +130,13 @@ function loadPage({ me = ALICE, links = [], suggestions = [], found = [], bestie
   const personLine = loadScreen('src/components/home/friends/PersonLine.tsx', shared);
   const friendPill = loadScreen('src/components/home/friends/FriendPill.tsx', { ...shared, './PersonLine': personLine.exports });
   const inviteCard = loadScreen('src/components/home/friends/InviteFriendsCard.tsx', shared);
+  const contactsCard = loadScreen('src/components/home/friends/ImportContactsCard.tsx', shared);
   const screen = loadScreen('src/components/home/FriendsPage.tsx', {
     ...shared,
     './friends/PersonLine': personLine.exports,
     './friends/FriendPill': friendPill.exports,
     './friends/InviteFriendsCard': inviteCard.exports,
+    './friends/ImportContactsCard': contactsCard.exports,
   });
   const { FriendsPage } = screen.exports;
   return {
@@ -247,7 +252,7 @@ test('Friends: someone who added you is shown once (as a request), and a request
   } finally { await unmount(tree); }
 });
 
-test('Friends: no My friends or Besties rows; no contacts, Down now, Pull up or Plans rows', async () => {
+test('Friends: no My friends or Besties rows; no Down now, Pull up or Plans rows', async () => {
   const page = loadPage({ links: [link('f1', ALICE, 'zoe', 'accepted')], suggestions: [suggestion('bob')] });
   const tree = await page.render();
   try {
@@ -260,7 +265,8 @@ test('Friends: no My friends or Besties rows; no contacts, Down now, Pull up or 
     const imports = source.split('\n').filter((line) => line.startsWith('import ')).join('\n');
     assert.doesNotMatch(imports, /downNow|pullUp|plans|besties/i, file);
     // …and these words are nowhere in the files.
-    assert.doesNotMatch(source, /contacts|phone number|unblur/i, file);
+    // (Contacts are only read on the phone to invite people – never matched by phone number: lib/contacts.ts.)
+    assert.doesNotMatch(source, /phone number|unblur/i, file);
   }
 });
 
@@ -298,6 +304,31 @@ test('Friends: the invite card opens the share sheet straight away with your use
     assert.deepEqual(page.calls.invited, [ALICE]);
     // Nothing else opens: no other screen in between.
     assert.deepEqual(page.calls.routes, []);
+  } finally { await unmount(tree); }
+});
+
+// 📇 Import contacts (the owner, 8 Dec 2026: "add the button above the current invite friends to peekaboo button").
+test('Friends: "Import contacts" sits just above the invite card and opens the contacts screen', async () => {
+  const page = loadPage({ contacts: true, links: [link('f1', ALICE, 'zoe', 'accepted')], suggestions: [suggestion('bob')] });
+  const tree = await page.render();
+  try {
+    assert.deepEqual(body(tree).slice(0, 3), ['tap:Import contacts', 'tap:Invite friends', 'label:Quick Add']);
+    const card = tap(tree, 'Import contacts');
+    assert.equal(card.props.accessibilityRole, 'button');
+    assert.equal(card.props.accessibilityHint, "Shows your phone's contacts so you can invite them");
+    assert.ok(said(tree).includes('Invite friends from your phone'));
+    await act(() => card.props.onPress());
+    assert.deepEqual(page.calls.routes, [['push', '/contacts']]);
+    assert.deepEqual(page.calls.invited, [], 'it does not open the share sheet');
+  } finally { await unmount(tree); }
+});
+
+test('Friends: an app build that cannot read contacts shows no "Import contacts"', async () => {
+  const page = loadPage({ contacts: false, links: [link('f1', ALICE, 'zoe', 'accepted')], suggestions: [suggestion('bob')] });
+  const tree = await page.render();
+  try {
+    assert.equal(tap(tree, 'Import contacts'), undefined);
+    assert.equal(body(tree)[0], 'tap:Invite friends');
   } finally { await unmount(tree); }
 });
 
