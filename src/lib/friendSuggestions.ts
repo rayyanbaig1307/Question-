@@ -13,9 +13,11 @@ import type { Profile } from './types';
 // * Anyone with fewer than 3 friends sees a "Find your friends" card at the top of Home
 //   (components/home/FriendSuggestionsCard.tsx).
 //
-// "People you may know" comes from the SERVER (supabase/migrations/20270117000000_friend_suggestions.sql): friends
-// of your friends, in your own age group only (under-18s only see under-18s), never anyone blocked or banned.
-// Until the server has it (an app update that arrives before the database change), there are simply no suggestions:
+// "Quick Add" ➕ (the owner, 8 Dec 2026) comes from the SERVER (supabase/migrations/20270129000000_quick_add.sql):
+// first friends of your friends, then everyone else in your own age group you haven't added yet, newest first.
+// Only your own age group (under-18s only see under-18s, adults only see adults), never anyone blocked or banned.
+// A server without Quick Add yet gives friends of your friends only (20270117000000_friend_suggestions.sql). Until
+// the server has either (an app update that arrives before the database change), there are simply no suggestions:
 // searching by username and inviting still work.
 // ---------------------------------------------------------------------------
 
@@ -26,20 +28,30 @@ export const NEW_ACCOUNT_MS = 7 * 24 * 60 * 60 * 1000;
 // "Not now" on the Home card hides it for 3 days.
 export const CARD_HIDDEN_MS = 3 * 24 * 60 * 60 * 1000;
 
-export type SuggestionReason = 'mutual' | 'invite';
+// Why someone is suggested: friends in common, an old invite link, or 'new' – someone your age on Peekaboo you
+// haven't added yet (Quick Add).
+export type SuggestionReason = 'mutual' | 'invite' | 'new';
 export type Suggestion = { person: Profile; mutual: number; reason: SuggestionReason };
 
 // The line under a suggested person's name.
 export function suggestionWhy(suggestion: Pick<Suggestion, 'mutual' | 'reason'>): string {
   if (suggestion.mutual > 0) return `${suggestion.mutual} ${suggestion.mutual === 1 ? 'friend' : 'friends'} in common`;
-  return suggestion.reason === 'invite' ? 'From an invite link' : 'You may know them';
+  if (suggestion.reason === 'invite') return 'From an invite link';
+  if (suggestion.reason === 'new') return 'On Peekaboo';
+  return 'You may know them';
+}
+
+// The reasons the server gives. Anything else counts as 'mutual', so the line under the name still says something
+// true (the friends in common, or "You may know them").
+function reasonFrom(value: unknown): SuggestionReason {
+  return value === 'invite' || value === 'new' ? value : 'mutual';
 }
 
 // The answers that mean "this server has no suggestions yet": the function isn't there (PGRST202 or 42883,
 // HTTP 404), or the owner switched it off by taking away access (42501 – the emergency off switch).
 const NOT_THERE = new Set(['PGRST202', '42883', '42501']);
 
-// People you may know, best first. null = this server doesn't have suggestions (yet).
+// People to add (Quick Add), best first. null = this server doesn't have suggestions (yet).
 export async function fetchFriendSuggestions(me: string, howMany = 20): Promise<Suggestion[] | null> {
   const { data, error, status } = await supabase.rpc('friend_suggestions', { expected_user_id: me, how_many: howMany });
   if (error) {
@@ -63,7 +75,7 @@ export async function fetchFriendSuggestions(me: string, howMany = 20): Promise<
     list.push({
       person,
       mutual: typeof row.mutual === 'number' && row.mutual > 0 ? Math.floor(row.mutual) : 0,
-      reason: row.reason === 'invite' ? 'invite' : 'mutual',
+      reason: reasonFrom(row.reason),
     });
   }
   return list;

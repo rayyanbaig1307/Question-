@@ -5,7 +5,8 @@ const path = require('node:path');
 const { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, unmount, host } = require('./harness.cjs');
 
 // 👯 Add your friends (the owner, 2 Dec 2026): the step for new accounts right after the birthday step, the screen
-// itself (src/app/(app)/add-friends.tsx), the "Find your friends" card on Home, and People you may know on Friends.
+// itself (src/app/(app)/add-friends.tsx), the "Find your friends" card on Home, and Quick Add (called People you
+// may know until 8 Dec 2026) on Friends.
 const ALICE = 'alice';
 const person = (id) => ({ id, username: id, display_name: id[0].toUpperCase() + id.slice(1), avatar_path: null });
 const link = (id, requester, addressee, status) => ({ id, requester_id: requester, addressee_id: addressee, status, requester: person(requester), addressee: person(addressee) });
@@ -166,7 +167,7 @@ test('a brand-new account: people who added you, people you may know, "0 of 3 ad
       ['dan', 'From an invite link', 'none'],
     ]);
     assert.match(said(tree), /They added you \(1\)/);
-    assert.match(said(tree), /People you may know/);
+    assert.match(said(tree), /Quick Add/);
     assert.match(said(tree), /0 of 3 added/);
     // The first time there is no back arrow: the way out is the small button at the bottom.
     assert.equal(tree.root.findByType('ScreenHeader').props.showBack, false);
@@ -306,6 +307,16 @@ test('Home: with fewer than 3 friends the card shows up to 3 people you may know
   } finally { await unmount(empty.tree); }
 });
 
+test('Home: with Quick Add the card still asks for 3 only; people your age you have not added say "On Peekaboo"', async () => {
+  const card = await renderCard({
+    suggestions: [suggestion('bob', 1), suggestion('gus', 0, 'new'), suggestion('hal', 0, 'new'), suggestion('ivy', 0, 'new')],
+  });
+  try {
+    assert.deepEqual(card.calls.asked, [[ALICE, 3]]);
+    assert.deepEqual(rows(card.tree), [['bob', '1 friend in common', 'none'], ['gus', 'On Peekaboo', 'none'], ['hal', 'On Peekaboo', 'none']]);
+  } finally { await unmount(card.tree); }
+});
+
 test('Home: 3 friends or more – no card, and the server is not even asked for suggestions', async () => {
   const card = await renderCard({
     links: [link('l1', ALICE, 'bob', 'accepted'), link('l2', 'cara', ALICE, 'accepted'), link('l3', ALICE, 'dan', 'accepted')],
@@ -346,9 +357,9 @@ test('Home: "Not now" hides the card for 3 days; a hidden card asks the server n
 });
 
 // ---------------------------------------------------------------------------
-// 4. People you may know on the Friends screen
+// 4. Quick Add on the Friends screen
 // ---------------------------------------------------------------------------
-test('Friends: "People you may know" shows under your requests, and never someone you are already linked with', async () => {
+test('Friends: "Quick Add" shows under your requests, and never someone you are already linked with', async () => {
   const screen = loadScreen('src/app/(app)/friends.tsx', {
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
     '@/components/FriendButton': { FriendButton: host('FriendButton') },
@@ -368,11 +379,11 @@ test('Friends: "People you may know" shows under your requests, and never someon
     await flush();
     assert.deepEqual(tree.root.findAllByType('PersonRow').map((row) => [row.props.person.id, row.props.note ?? null]), [
       ['eve', null], // Friend requests
-      ['bob', '2 friends in common'], // People you may know (Eve and Fay are already in other lists)
+      ['bob', '2 friends in common'], // Quick Add (Eve and Fay are already in other lists)
       ['cara', null], // My friends
       ['fay', null], // Waiting for them
     ]);
-    assert.match(said(tree), /People you may know/);
+    assert.match(said(tree), /Quick Add/);
   } finally { await unmount(tree); }
 });
 

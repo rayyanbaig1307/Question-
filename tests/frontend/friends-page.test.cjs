@@ -4,8 +4,9 @@ const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readS
 
 // 👯 The Friends tab of the new look (7 Dec 2026): src/components/home/FriendsPage.tsx and its small parts in
 // src/components/home/friends/. From the top: the title and "Scan a code", the search box, the invite card,
-// "My friends" and "Besties 💗", then "People you may know" – first the people who added you (Accept / ✕), then the
-// server's suggestions (Add / ✕ to hide one on this phone).
+// "My friends" and "Besties 💗", then "Quick Add" (called "People you may know" until 8 Dec 2026) – first the people
+// who added you (Accept / ✕), then the server's suggestions (Add / ✕ to hide one on this phone): friends of your
+// friends, then everyone your age you haven't added yet ("On Peekaboo"). All 50 the server gives are shown.
 // The page and its parts are the real files; the server, the phone's memory and the shared buttons are stand-ins.
 
 const ALICE = 'alice'; // the person logged in
@@ -193,7 +194,7 @@ test('Friends: title and Scan, the search box, the invite card, My friends, Best
   const page = loadPage({
     besties: true,
     links: [link('f1', ALICE, 'zoe', 'accepted'), link('f2', 'yan', ALICE, 'accepted'), link('r1', 'dan', ALICE, 'pending'), link('s1', ALICE, 'wes', 'pending'), link('r2', 'eve', ALICE, 'pending')],
-    suggestions: [suggestion('bob', 3), suggestion('cara', 0, 'invite'), suggestion('finn', 0)],
+    suggestions: [suggestion('bob', 3), suggestion('cara', 0, 'invite'), suggestion('finn', 0), suggestion('gus', 0, 'new')],
   });
   const tree = await page.render();
   try {
@@ -202,30 +203,35 @@ test('Friends: title and Scan, the search box, the invite card, My friends, Best
       'tap:Invite friends',
       'tap:My friends, 2 friends',
       'tap:Besties',
-      'label:People you may know',
+      'label:Quick Add',
       // First the people who added you…
       'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan',
       'tap:Open @eve. Added you', 'pill:Accept', 'tap:Decline @eve',
-      // …then the server's suggestions, in the server's order, with the server's reason.
+      // …then the server's suggestions, in the server's order, with the server's reason. Someone your age you
+      // haven't added yet (Quick Add's 'new') is "On Peekaboo".
       'tap:Open @bob. 3 friends in common', 'pill:Add', 'tap:Hide @bob',
       'tap:Open @cara. From an invite link', 'pill:Add', 'tap:Hide @cara',
       'tap:Open @finn. You may know them', 'pill:Add', 'tap:Hide @finn',
+      'tap:Open @gus. On Peekaboo', 'pill:Add', 'tap:Hide @gus',
     ]);
+    // The section is called Quick Add – the old name is gone from the page.
+    assert.equal(tree.root.findAllByType('SectionLabel').map((node) => node.props.title).join(), 'Quick Add');
+    assert.equal(said(tree).some((line) => /may know/i.test(line) && line !== 'You may know them'), false);
     // The request you sent (wes) is not on this page: it is in the My friends list.
     assert.equal(outline(tree).some((line) => line.includes('wes')), false);
     // The words a person sees.
     const words = said(tree);
-    for (const line of ['Invite friends to Peekaboo', '@alice', 'My friends', '2', 'Besties 💗', 'Dan', 'Added you', 'Bob', '3 friends in common']) {
+    for (const line of ['Invite friends to Peekaboo', '@alice', 'My friends', '2', 'Besties 💗', 'Dan', 'Added you', 'Bob', '3 friends in common', 'Gus', 'On Peekaboo']) {
       assert.ok(words.includes(line), `"${line}" is on the page`);
     }
     // Accept is the pink button, Add the main one, both the small size.
     assert.deepEqual(pills(tree).map((node) => [node.props.title, node.props.tone ?? 'solid', node.props.small]), [
-      ['Accept', 'pink', true], ['Accept', 'pink', true], ['Add', 'solid', true], ['Add', 'solid', true], ['Add', 'solid', true],
+      ['Accept', 'pink', true], ['Accept', 'pink', true], ['Add', 'solid', true], ['Add', 'solid', true], ['Add', 'solid', true], ['Add', 'solid', true],
     ]);
     // ⭐ One question for everyone on the page about Peekaboo+.
-    assert.deepEqual(page.calls.plus, ['dan', 'eve', 'bob', 'cara', 'finn']);
+    assert.deepEqual(page.calls.plus, ['dan', 'eve', 'bob', 'cara', 'finn', 'gus']);
     // The suggestions come from the server only (asked once, for this account).
-    assert.deepEqual(page.calls.suggestionAsks, [[ALICE, 30]]);
+    assert.deepEqual(page.calls.suggestionAsks, [[ALICE, 50]]);
     assert.equal(page.calls.linkLoads, 1);
   } finally { await unmount(tree); }
 });
@@ -237,7 +243,7 @@ test('Friends: someone who added you is shown once (as a request), and a request
   try {
     assert.deepEqual(body(tree), [
       'tap:Invite friends', 'tap:My friends, 0 friends',
-      'label:People you may know',
+      'label:Quick Add',
       'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan',
       'tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob',
     ]);
@@ -248,7 +254,7 @@ test('Friends: no Besties row until the server has besties; no contacts, Down no
   const page = loadPage({ links: [link('f1', ALICE, 'zoe', 'accepted')], suggestions: [suggestion('bob')] });
   const tree = await page.render();
   try {
-    assert.deepEqual(body(tree).slice(0, 3), ['tap:Invite friends', 'tap:My friends, 1 friend', 'label:People you may know']);
+    assert.deepEqual(body(tree).slice(0, 3), ['tap:Invite friends', 'tap:My friends, 1 friend', 'label:Quick Add']);
     assert.equal(said(tree).some((line) => /bestie/i.test(line)), false);
   } finally { await unmount(tree); }
   for (const file of FILES) {
@@ -336,7 +342,7 @@ test('Friends: a load that fails never crashes or shows a made-up number, and ke
     page.state.linksFail = true;
     const tree = await page.render();
     try {
-      assert.deepEqual(body(tree), ['tap:Invite friends', 'tap:My friends', 'label:People you may know', 'tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob']);
+      assert.deepEqual(body(tree), ['tap:Invite friends', 'tap:My friends', 'label:Quick Add', 'tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob']);
       // Pulling down tries again; now it works.
       page.state.linksFail = false;
       await act(() => tree.root.findByType('ScrollView').props.refreshControl.props.onRefresh());
@@ -378,7 +384,7 @@ test('Friends: Accept says yes to that request, shows the toast, and the page lo
     assert.equal(page.calls.linkLoads, 2, 'loaded again after the change');
     assert.ok(page.calls.changed >= 1, 'the reload is a fresh one');
     // Dan is a friend now: his request is gone, the number went up, Eve still waits.
-    assert.deepEqual(body(tree), ['tap:Invite friends', 'tap:My friends, 1 friend', 'label:People you may know', 'tap:Open @eve. Added you', 'pill:Accept', 'tap:Decline @eve']);
+    assert.deepEqual(body(tree), ['tap:Invite friends', 'tap:My friends, 1 friend', 'label:Quick Add', 'tap:Open @eve. Added you', 'pill:Accept', 'tap:Decline @eve']);
     assert.deepEqual([page.calls.sent, page.calls.removed], [[], []]);
   } finally { await unmount(tree); }
 });
@@ -393,7 +399,7 @@ test('Friends: ✕ on a request declines it (and only that)', async () => {
     await flush();
     assert.deepEqual(page.calls.answered, [['r2', false]]);
     assert.deepEqual(page.calls.toasts, ['Request declined']);
-    assert.deepEqual(body(tree), ['tap:Invite friends', 'tap:My friends, 0 friends', 'label:People you may know', 'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan']);
+    assert.deepEqual(body(tree), ['tap:Invite friends', 'tap:My friends, 0 friends', 'label:Quick Add', 'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan']);
     // Declining is not hiding: nothing is saved on the phone.
     assert.equal(page.memory.size, 0);
   } finally { await unmount(tree); }
@@ -428,7 +434,7 @@ test('Friends: Add → the server answers "pending" → the button says Requeste
     assert.deepEqual(page.calls.toasts, ['Friend request sent 💌']);
     // Bob stays where he was, with "Requested" (never "Friends"), and without the ✕ to hide him.
     assert.deepEqual(body(tree).slice(2), [
-      'label:People you may know',
+      'label:Quick Add',
       'tap:Open @bob. 2 friends in common', 'pill:Requested',
       'tap:Open @cara. 1 friend in common', 'pill:Add', 'tap:Hide @cara',
     ]);
@@ -459,7 +465,7 @@ test('Friends: Add → the server answers "accepted" → the button says Friends
     await act(() => pill(tree, 'Add').props.onPress());
     await flush();
     assert.deepEqual(page.calls.toasts, ['You and @bob are friends! 🎉']);
-    assert.deepEqual(body(tree), ['tap:Invite friends', 'tap:My friends, 1 friend', 'label:People you may know', 'tap:Open @bob. 2 friends in common', 'pill:Friends']);
+    assert.deepEqual(body(tree), ['tap:Invite friends', 'tap:My friends, 1 friend', 'label:Quick Add', 'tap:Open @bob. 2 friends in common', 'pill:Friends']);
     assert.equal(pill(tree, 'Friends').props.accessibilityLabel, 'Friends with @bob');
     // Tapping Friends offers Unfriend, like the old button.
     await act(() => pill(tree, 'Friends').props.onPress());
@@ -584,7 +590,7 @@ test('Friends: ✕ on a suggestion takes that person off the list at once, and n
   try {
     await act(() => tap(tree, 'Hide @bob').props.onPress());
     await flush();
-    assert.deepEqual(body(tree).slice(2), ['label:People you may know', 'tap:Open @cara. 1 friend in common', 'pill:Add', 'tap:Hide @cara']);
+    assert.deepEqual(body(tree).slice(2), ['label:Quick Add', 'tap:Open @cara. 1 friend in common', 'pill:Add', 'tap:Hide @cara']);
     assert.deepEqual([page.calls.sent, page.calls.answered, page.calls.removed], [[], [], []]);
     assert.equal(page.calls.linkLoads, 1, 'nothing is loaded again for it');
     assert.deepEqual([...page.memory], [['peekaboo-hidden-suggestions:alice', '["bob"]']]);
@@ -626,19 +632,45 @@ test('Friends: a hidden person stays hidden the next time (and after a reload), 
   } finally { await unmount(tree); }
 });
 
-test('Friends: asks the server for 30 people and shows 20 at most, so hiding a few still leaves a full list', async () => {
-  const many = Array.from({ length: 30 }, (_, n) => suggestion(`friend${String(n + 1).padStart(2, '0')}`));
+test('Friends: Quick Add asks the server for 50 people and shows them all, in the server\'s order, minus the ones you hid', async () => {
+  // 2 friends of friends, then 48 people your age you haven't added yet (the server's 'new', newest first).
+  const many = [
+    suggestion('friend01', 2), suggestion('friend02', 1),
+    ...Array.from({ length: 48 }, (_, n) => suggestion(`friend${String(n + 3).padStart(2, '0')}`, 0, 'new')),
+  ];
   const page = loadPage({ suggestions: many });
   const tree = await page.render();
   try {
-    assert.deepEqual(page.calls.suggestionAsks, [[ALICE, 30]]);
+    assert.deepEqual(page.calls.suggestionAsks, [[ALICE, 50]]);
     const shown = () => outline(tree).filter((line) => line.startsWith('tap:Open @')).map((line) => line.slice(10, 18));
-    assert.equal(shown().length, 20);
-    assert.equal(shown()[19], 'friend20');
+    assert.equal(shown().length, 50, 'all 50 are on the page');
+    assert.deepEqual(shown().slice(0, 3), ['friend01', 'friend02', 'friend03']);
+    assert.equal(shown()[49], 'friend50');
+    assert.deepEqual(body(tree).slice(2, 6), ['label:Quick Add', 'tap:Open @friend01. 2 friends in common', 'pill:Add', 'tap:Hide @friend01']);
+    assert.ok(tap(tree, 'Open @friend50. On Peekaboo'), 'the new people say "On Peekaboo"');
+    assert.equal(pills(tree).filter((node) => node.props.title === 'Add').length, 50, 'each with its own Add button');
+    // ✕ takes one off; everyone else stays.
     await act(() => tap(tree, 'Hide @friend03').props.onPress());
-    assert.equal(shown().length, 20);
+    assert.equal(shown().length, 49);
     assert.equal(shown().includes('friend03'), false);
-    assert.equal(shown()[19], 'friend21', 'the next one moves up');
+    assert.equal(shown()[48], 'friend50');
+  } finally { await unmount(tree); }
+});
+
+test('Friends: Quick Add leaves out people who already added you (they are shown once, as a request) and the ones you hid before', async () => {
+  const memory = new Map([['peekaboo-hidden-suggestions:alice', '["cara"]']]);
+  const page = loadPage({
+    memory,
+    links: [link('r1', 'dan', ALICE, 'pending')],
+    suggestions: [suggestion('dan', 0, 'new'), suggestion('cara', 0, 'new'), suggestion('gus', 0, 'new')],
+  });
+  const tree = await page.render();
+  try {
+    assert.deepEqual(body(tree).slice(2), [
+      'label:Quick Add',
+      'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan',
+      'tap:Open @gus. On Peekaboo', 'pill:Add', 'tap:Hide @gus',
+    ]);
   } finally { await unmount(tree); }
 });
 
@@ -683,7 +715,7 @@ test('Friends: typing shows your own friends that match at once, then new people
 
     // Emptying the box brings the page back.
     await typeInSearch(tree, '');
-    assert.deepEqual(body(tree).slice(0, 3), ['tap:Invite friends', 'tap:My friends, 2 friends', 'label:People you may know']);
+    assert.deepEqual(body(tree).slice(0, 3), ['tap:Invite friends', 'tap:My friends, 2 friends', 'label:Quick Add']);
   } finally { await unmount(tree); }
 });
 
@@ -762,7 +794,7 @@ test('Friends: nothing is loaded or listened to while the page is not showing', 
     // You tap the Friends tab: now it loads and listens.
     await page.show(tree, true);
     assert.equal(page.calls.linkLoads, 1);
-    assert.deepEqual(page.calls.suggestionAsks, [[ALICE, 30]]);
+    assert.deepEqual(page.calls.suggestionAsks, [[ALICE, 50]]);
     assert.deepEqual(page.calls.besties.at(-1), [ALICE, true]);
     assert.deepEqual(page.open(), ['friends-page-alice-1']);
     assert.deepEqual(JSON.parse(JSON.stringify(page.listeners())), [['postgres_changes', { event: '*', schema: 'public', table: 'friendships' }]]);
@@ -798,7 +830,7 @@ test('Friends: someone adds you while you are on the page – they show up witho
     await flush();
     assert.equal(page.calls.changed, before + 1, 'the reload asks the server again, not a load from before the change');
     assert.equal(page.calls.linkLoads, 2);
-    assert.deepEqual(body(tree).slice(2), ['label:People you may know', 'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan', 'tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob']);
+    assert.deepEqual(body(tree).slice(2), ['label:Quick Add', 'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan', 'tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob']);
   } finally { await unmount(tree); }
 });
 
@@ -812,13 +844,13 @@ test('Friends: someone you may know adds you while you are here – once you ans
       await flush();
       // Dan is shown once, as someone who added you.
       const rest = ['tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob'];
-      assert.deepEqual(body(tree).slice(2), ['label:People you may know', 'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan', ...rest]);
+      assert.deepEqual(body(tree).slice(2), ['label:Quick Add', 'tap:Open @dan. Added you', 'pill:Accept', 'tap:Decline @dan', ...rest]);
       if (yes) await act(() => pill(tree, 'Accept', 'Accept @dan').props.onPress());
       else await act(() => tap(tree, 'Decline @dan').props.onPress());
       await flush();
       assert.deepEqual(page.calls.answered, [['r1', yes]]);
       // His row is gone, and he does not show up again lower down (as "Friends", or with "Add" after a no).
-      const after = [`tap:My friends, ${yes ? '1 friend' : '0 friends'}`, 'label:People you may know', ...rest];
+      const after = [`tap:My friends, ${yes ? '1 friend' : '0 friends'}`, 'label:Quick Add', ...rest];
       assert.deepEqual(body(tree).slice(1), after, yes ? 'accepted' : 'declined');
       await act(async () => page.fire());
       await flush();
@@ -845,7 +877,7 @@ test('Friends: answering someone you may know from the search results also keeps
     await act(() => tree.root.findByType('PersonRow').props.right.props.onChanged());
     await flush();
     await typeInSearch(tree, '');
-    assert.deepEqual(body(tree).slice(1), ['tap:My friends, 0 friends', 'label:People you may know', 'tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob']);
+    assert.deepEqual(body(tree).slice(1), ['tap:My friends, 0 friends', 'label:Quick Add', 'tap:Open @bob. 1 friend in common', 'pill:Add', 'tap:Hide @bob']);
   } finally { await unmount(tree); }
 });
 
@@ -883,7 +915,7 @@ test('Friends: pulling down loads your friends, the suggestions and your besties
     assert.equal(page.calls.linkLoads, 2);
     assert.equal(page.calls.suggestionAsks.length, 2);
     assert.deepEqual(page.calls.bestieRefreshes, [[ALICE, true]]);
-    assert.deepEqual(body(tree), ['tap:Invite friends', 'tap:My friends, 1 friend', 'label:People you may know', 'tap:Open @cara. 4 friends in common', 'pill:Add', 'tap:Hide @cara']);
+    assert.deepEqual(body(tree), ['tap:Invite friends', 'tap:My friends, 1 friend', 'label:Quick Add', 'tap:Open @cara. 4 friends in common', 'pill:Add', 'tap:Hide @cara']);
   } finally { await unmount(tree); }
 });
 
@@ -975,7 +1007,7 @@ test('Friends: the page goes through the friend functions only – it never writ
   // The server is only touched for the live channel (as the My friends screen does).
   assert.deepEqual([...page.matchAll(/supabase\s*\.\s*(\w+)/g)].map((match) => match[1]), ['channel', 'removeChannel']);
   for (const file of FILES.slice(1)) assert.doesNotMatch(readSource(file), /supabase/, file);
-  assert.match(page, /fetchFriendSuggestions\(userId, MAY_KNOW_ASKED\)/);
+  assert.match(page, /fetchFriendSuggestions\(userId, QUICK_ADD_ASKED\)/);
   assert.match(page, /export function FriendsPage\(\{ visible \}: \{ visible: boolean \}\)/);
 });
 

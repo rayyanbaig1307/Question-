@@ -7,7 +7,7 @@ import { friendlyError } from '@/lib/errors';
 import { removeFriendLink, respondToRequest, sendFriendRequest, type Relation } from '@/lib/friends';
 import { RowClose } from './PersonLine';
 
-// The buttons at the end of a row under "People you may know" on the Friends tab, in the new look:
+// The buttons at the end of a row under "Quick Add" on the Friends tab, in the new look:
 //   nobody yet   → "Add" (and a ✕ that hides the person, when `onHide` is given)
 //   they added you → pink "Accept" and a ✕ that declines
 //   you asked them → "Requested" (tap to cancel)

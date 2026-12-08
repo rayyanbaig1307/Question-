@@ -67,7 +67,7 @@ function loadStep({ me = ALICE, links = [], suggestions = [], found = [], hidden
     },
     '@/components/FriendButton': { FriendButton: part('FriendButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
-    // The Friends tab's rows and buttons, used for the people under "People you may know".
+    // The Friends tab's rows and buttons, used for the people under "Quick Add".
     '@/components/home/friends/PersonLine': { PersonLine: host('PersonLine') },
     '@/components/home/friends/FriendPill': { FriendPill: part('FriendPill') },
     '@/components/onboarding/BubbleWall': wall.exports,
@@ -220,7 +220,7 @@ test('the people who added you come first ("Added you"), then people you may kno
   const view = await open(setup);
   try {
     assert.deepEqual(setup.calls.suggestionAsks, [[ALICE, undefined]], 'the server picks who you may know');
-    assert.deepEqual(view.labels(), ['People you may know']);
+    assert.deepEqual(view.labels(), ['Quick Add']);
     assert.deepEqual(view.rows().map((row) => [row.who, row.note]), [
       ['zoe', 'Added you'],
       ['ben', '3 friends in common'],

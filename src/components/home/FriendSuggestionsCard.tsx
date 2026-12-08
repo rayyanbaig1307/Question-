@@ -26,8 +26,8 @@ const SHOWN = 3;
 const FRESH_FOR_MS = 60_000;
 
 // "Find your friends" 👯 at the top of Home, for anyone with fewer than 3 friends (the owner, 2 Dec 2026): up to 3
-// people you may know with an Add button each, and a button to the Add your friends screen. "Not now" hides it for
-// 3 days. With 3 friends or more it is never shown. `watch`: Home is on screen.
+// people to add (the first 3 of Quick Add) with an Add button each, and a button to the Add your friends screen.
+// "Not now" hides it for 3 days. With 3 friends or more it is never shown. `watch`: Home is on screen.
 export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolean }) {
   // Nothing here is urgent: it waits until Home's own posts and stories have had their turn (lib/startup.ts).
   const later = useStartupDone();

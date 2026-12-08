@@ -25,8 +25,9 @@ const SHORT_PHONE = 700;
 
 // Find your friends 👯 – the first step for a new account, right after the birthday question (the home
 // screen opens it once; it can always be skipped).
-// On it: a wall of bubbles, the people who already added you, people you may know (the server picks them:
-// lib/friendSuggestions.ts), and a search box for a friend's username. Peekaboo never reads your contacts.
+// On it: a wall of bubbles, the people who already added you, Quick Add (people your age to add with one tap –
+// the server picks them: lib/friendSuggestions.ts), and a search box for a friend's username. Peekaboo never
+// reads your contacts.
 // "Skip" and "Next" both go on to your invite card (/invite-friends).
 export default function FindYourFriends() {
   const { userId } = useMe();
@@ -34,7 +35,7 @@ export default function FindYourFriends() {
   const { width, height } = useWindowDimensions();
   const focused = useIsFocused();
   const [links, setLinks] = useState<FriendLink[] | null>(null);
-  // People you may know: null while loading, [] when there are none (or this server has no suggestions yet).
+  // Quick Add: null while loading, [] when there are none (or this server has no suggestions yet).
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ query: string; people: Profile[] } | null>(null);
@@ -76,8 +77,8 @@ export default function FindYourFriends() {
   }, [loadLinks]);
   useFriendChanges(userId, focused, changed);
 
-  // People you may know are loaded when the screen opens (and again when you come back to it). The list is
-  // kept while you tap Add, so a person you just added stays where they were and shows "Requested".
+  // Quick Add is loaded when the screen opens (and again when you come back to it). The list is kept while you
+  // tap Add, so a person you just added stays where they were and shows "Requested".
   // Someone you hid with ✕ on the Friends tab stays hidden here too (lib/hiddenSuggestions.ts, this phone only).
   useEffect(() => {
     if (!focused) return;
@@ -87,7 +88,7 @@ export default function FindYourFriends() {
         if (current) setSuggestions((list ?? []).filter((suggestion) => !hidden.has(suggestion.person.id)));
       })
       .catch((error) => {
-        console.warn('Could not load people you may know', error);
+        console.warn('Could not load Quick Add', error);
         if (current) setSuggestions((before) => before ?? []);
       });
     return () => {
@@ -120,7 +121,7 @@ export default function FindYourFriends() {
   const received = all.filter((link) => link.status === 'pending' && link.addressee_id === userId && link.requester);
   const relationWith = (personId: string) =>
     relationFrom(all.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, userId);
-  // Someone who added you is shown once, with "Added you" – not a second time as a person you may know.
+  // Someone who added you is shown once, with "Added you" – not a second time under Quick Add.
   const askedMe = new Set(received.map((link) => link.requester_id));
   const mayKnow = (suggestions ?? []).filter((suggestion) => !askedMe.has(suggestion.person.id));
 
@@ -197,9 +198,10 @@ export default function FindYourFriends() {
           </Text>
         ) : (
           <View style={styles.section}>
-            <SectionLabel title="People you may know" />
-            {/* First the people who added you, then the people the server thinks you may know. The same rows as
-                the Friends tab: the name gets shorter first, so it still shows on a small phone. */}
+            <SectionLabel title="Quick Add" />
+            {/* First the people who added you, then the people the server picked (friends of your friends, then
+                everyone your age). The same rows as the Friends tab: the name gets shorter first, so it still
+                shows on a small phone. */}
             {received.map((link) =>
               link.requester ? (
                 <PersonLine

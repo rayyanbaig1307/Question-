@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ---------------------------------------------------------------------------
-// The ✕ next to a person under "People you may know" (the Friends tab, 7 Dec 2026).
+// The ✕ next to a person under "Quick Add" (was "People you may know"; the Friends tab, 7 Dec 2026).
 //
 // Tapping it hides that person from your suggestions on THIS phone only. Nothing is sent to the server and the
 // person is never told. They can still be found by searching their username, and they can still add you.
@@ -50,7 +50,7 @@ export function hideSuggestion(me: string, id: string): Promise<void> {
   return saving;
 }
 
-// A list of people you may know without the ones you hid on this phone. Every screen that shows suggestions
+// A list of suggested people (Quick Add) without the ones you hid on this phone. Every screen that shows suggestions
 // uses it (the Friends tab, My friends, Add friends, the card on Home, Find your friends), so a person you hid
 // stays hidden everywhere. `null` (this server has no suggestions) stays `null`.
 export async function withoutHidden<T extends { person: { id: string } }>(me: string, list: T[] | null): Promise<T[] | null> {
