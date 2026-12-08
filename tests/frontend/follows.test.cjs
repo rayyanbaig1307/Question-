@@ -35,6 +35,9 @@ test('followRelationFrom: every way two people can be linked, with follows on th
   assert.deepEqual(relation([row('bob', ALICE, 'pending'), row(ALICE, 'bob', 'pending')]), { kind: 'asked_you', youFollow: 'requested' });
   // They follow you and sent a friend request from the older app: following back makes you friends.
   assert.deepEqual(relation([row('bob', ALICE)], [link('r1', 'bob', ALICE, 'pending')]), { kind: 'follows_you', wantsFriends: true, linkId: 'r1' });
+  // The same while your own request to follow them waits (their older app can't show it): "Follow back" says yes to
+  // their friend request, so nobody is stuck on "Requested".
+  assert.deepEqual(relation([row('bob', ALICE), row(ALICE, 'bob', 'pending')], [link('r1', 'bob', ALICE, 'pending')]), { kind: 'follows_you', wantsFriends: true, linkId: 'r1' });
   // Rows about other people don't count.
   assert.deepEqual(relation([row(ALICE, 'cara'), row('cara', ALICE)]), { kind: 'none' });
 });
@@ -372,7 +375,7 @@ test('Follow button: Accept says who follows you now (or that you are friends); 
 // 5. Followers | Following (follows/[id].tsx)
 // ---------------------------------------------------------------------------
 
-function listScreen({ id = ALICE, list, pages = {}, state = { follows: true, links: [], rows: [], requests: [], waiting: [] }, profiles = {} } = {}) {
+function listScreen({ id = ALICE, list, pages = {}, state = { follows: true, links: [], rows: [], requests: [], waiting: [] }, profiles = {}, birthday = '1990-01-01' } = {}) {
   const calls = { lists: [], removed: [], sheets: [], toasts: [], loads: 0 };
   const screen = loadScreen('src/app/(app)/follows/[id].tsx', {
     'expo-router': {
@@ -396,6 +399,9 @@ function listScreen({ id = ALICE, list, pages = {}, state = { follows: true, lin
     },
     '@/lib/profiles': { fetchProfile: async (who) => person(who, profiles[who]) },
     '@/lib/plus': { usePlusFor() {} },
+    // Your birthday (for what "Remove follower" says): an adult unless the test says otherwise.
+    '@/lib/birthday': { fetchMyBirthday: async () => { calls.birthdays = (calls.birthdays ?? 0) + 1; return birthday; } },
+    '@/lib/invite': { isAdultBirthday: (day) => !!day && day <= '2008-12-08' },
   });
   return { screen, calls };
 }
@@ -430,13 +436,14 @@ test('Followers | Following: two tabs, each person with a Follow button; on your
     await act(() => more[0].props.onPress());
     let sheet = setup.calls.sheets.at(-1);
     assert.equal(sheet.title, 'Remove @bob?');
-    assert.match(sheet.message, /^They won't be told\. You follow each other, so you stop being friends too/);
+    // A public adult account: it says what really happens – they can follow again, and you'd be friends again.
+    assert.equal(sheet.message, "They won't be told. You stop being friends now: no more chats or peeks. Your account is public, so they can follow you again – and if you still follow them, you'll be friends again. To stop them for good, block them.");
     assert.deepEqual(setup.calls.removed, []);
     // Remove someone who only follows you.
     await act(() => more[1].props.onPress());
     sheet = setup.calls.sheets.at(-1);
-    // Your account is public: anyone can still see your "Everyone" posts, so it doesn't promise they are hidden.
-    assert.equal(sheet.message, "They won't be told. They won't see your stories for followers any more. Your account is public, so anyone can still see your posts for Everyone – make your account private or block them to stop that.");
+    // Your account is public (and you're an adult): they can follow you again at once – it never promises more.
+    assert.equal(sheet.message, "They won't be told. Your account is public, so they can follow you again. To stop them for good, block them.");
     assert.deepEqual(JSON.parse(JSON.stringify(sheet.options.map((choice) => [choice.label, choice.destructive]))), [['Remove follower', true]]);
     await act(() => sheet.options[0].onPress());
     await flush();
@@ -460,8 +467,95 @@ test('Remove follower on a PRIVATE account: they won\'t see your posts and stori
   try {
     const more = tree.root.findAll((node) => node.type === 'Pressable' && /remove follower$/.test(node.props.accessibilityLabel ?? ''));
     await act(() => more[0].props.onPress());
-    assert.equal(setup.calls.sheets.at(-1).message, "They won't be told. They won't see your posts and stories for followers any more.");
+    assert.equal(setup.calls.sheets.at(-1).message, "They won't be told. They won't see your posts and stories any more. You won't get a new follow request from them for 7 days, and they can only follow you again if you say yes.");
   } finally { await unmount(tree); }
+});
+
+test('Remove follower: the words never promise more than the server does (public adult, under 18, private, friends)', async () => {
+  // The words on their own (follows/[id].tsx).
+  const { removeFollowerWords } = listScreen().screen.exports;
+  assert.equal(removeFollowerWords(false, false, false), "They won't be told. Your account is public, so they can follow you again. To stop them for good, block them.");
+  assert.match(removeFollowerWords(true, false, false), /^They won't be told\. You stop being friends now: no more chats or peeks\. .*if you still follow them, you'll be friends again\. To stop them for good, block them\.$/);
+  // Under 18 (or no birthday) on a public account: their yes is needed again, and "Everyone" posts stay public.
+  assert.equal(removeFollowerWords(false, false, true), "They won't be told. They won't see your stories any more. Your account is public, so anyone can still see your posts for Everyone. You won't get a new follow request from them for 7 days, and they can only follow you again if you say yes.");
+  assert.equal(removeFollowerWords(true, true, true), "They won't be told. You stop being friends now: no more chats or peeks. They won't see your posts and stories any more. You won't get a new follow request from them for 7 days, and they can only follow you again if you say yes.");
+  for (const friends of [true, false]) {
+    for (const [mePrivate, needsYes] of [[false, false], [false, true], [true, true]]) {
+      const words = removeFollowerWords(friends, mePrivate, needsYes);
+      // A public adult never hears "only with your yes"; anyone who needs a yes never hears "block them".
+      assert.equal(/say yes/.test(words), needsYes, words);
+      assert.equal(/block them/.test(words), !needsYes, words);
+      assert.equal(/stop being friends/.test(words), friends, words);
+      assert.ok(words.length < 320, 'short');
+    }
+  }
+  // On the screen: a public account under 18 (or with no birthday) gets the "your yes" words.
+  for (const birthday of ['2012-05-01', null]) {
+    const entry = (who) => ({ person: person(who), since: '2026-12-08T10:00:00.000Z', youFollow: null });
+    const setup = listScreen({ list: 'followers', birthday, state: { follows: true, links: [], rows: [row('cara', ALICE)], requests: [], waiting: [] }, pages: { followers: { people: [entry('cara')], next: null } } });
+    const tree = await openList(setup);
+    try {
+      assert.equal(setup.calls.birthdays, 1, 'your own list asks for your birthday once');
+      const more = tree.root.findAll((node) => node.type === 'Pressable' && /remove follower$/.test(node.props.accessibilityLabel ?? ''));
+      await act(() => more[0].props.onPress());
+      assert.match(setup.calls.sheets.at(-1).message, /they can only follow you again if you say yes\.$/, String(birthday));
+    } finally { await unmount(tree); }
+  }
+  // Someone else's list never asks for your birthday.
+  const other = listScreen({ id: 'bob', list: 'followers', pages: { followers: { people: [], next: null } } });
+  const tree = await openList(other);
+  try { assert.equal(other.calls.birthdays, undefined); } finally { await unmount(tree); }
+});
+
+test('Followers | Following: a row with two buttons (Accept + Decline, Follow back + Decline) puts them on their own line, full size', async () => {
+  const entry = (who, youFollow = null) => ({ person: person(who), since: '2026-12-08T10:00:00.000Z', youFollow });
+  const state = {
+    follows: true,
+    links: [link('r1', 'bob', ALICE, 'pending')],
+    // bob follows you and sent an old friend request; dan asks to follow you (and you follow dan); cara just follows you.
+    rows: [row('bob', ALICE), row('dan', ALICE, 'pending'), row(ALICE, 'dan'), row('cara', ALICE)],
+    requests: [],
+    waiting: [],
+  };
+  const setup = listScreen({
+    list: 'followers',
+    state,
+    pages: { followers: { people: [entry('bob'), entry('cara')], next: null }, following: { people: [entry('dan', 'following')], next: null } },
+  });
+  const tree = await openList(setup);
+  const rowOf = (who) => tree.root.findAllByType('PersonRow').find((node) => node.props.person.id === who);
+  const merged = (node) => [node.props.style].flat(Infinity).reduce((all, part) => ({ ...all, ...part }), {});
+  try {
+    const buttons = tree.root.findAllByType('FollowButton');
+    assert.deepEqual(buttons.map((node) => [node.props.person.id, node.props.relation.kind, node.props.small === true]), [['bob', 'follows_you', false], ['cara', 'follows_you', true]]);
+    // bob: not squeezed next to the name (that side is at most 55% of the row) – under it, with the full words.
+    assert.equal(rowOf('bob').findAllByType('FollowButton').length, 0);
+    // (The nearest real view around a part: the stand-ins wrap each one.)
+    const viewAround = (node) => { let up = node.parent; while (up && typeof up.type !== 'string') up = up.parent; return up; };
+    const under = viewAround(buttons[0]);
+    assert.equal(under.type, 'View');
+    assert.ok('paddingBottom' in merged(under) && !('maxWidth' in merged(under)), 'its own line, as wide as the row');
+    // The "•••" for Remove stays next to the name, and the two parts make one card.
+    assert.equal(rowOf('bob').findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'More for @bob: remove follower').length, 1);
+    const card = viewAround(under);
+    assert.ok('borderRadius' in merged(card) && 'backgroundColor' in merged(card));
+    assert.ok(card.findAllByType('PersonRow').some((node) => node.props.person.id === 'bob'));
+    // cara (one button): next to the name, small, as before.
+    assert.equal(rowOf('cara').findAllByType('FollowButton').length, 1);
+    // The Following tab: dan asks to follow you (Accept + Decline): under the name too.
+    await act(() => tree.root.findAllByType('Bouncy')[1].props.onPress());
+    await flush();
+    const dan = tree.root.findAllByType('FollowButton');
+    assert.deepEqual(dan.map((node) => [node.props.relation.kind, node.props.small === true]), [['asked_you', false]]);
+    assert.equal(rowOf('dan').findAllByType('FollowButton').length, 0);
+  } finally { await unmount(tree); }
+  // The rule itself.
+  const { twoFollowButtons } = followsLib();
+  assert.equal(twoFollowButtons({ kind: 'asked_you', youFollow: null }), true);
+  assert.equal(twoFollowButtons({ kind: 'follows_you', wantsFriends: true, linkId: 'r1' }), true);
+  for (const relation of [{ kind: 'follows_you' }, { kind: 'none' }, { kind: 'requested' }, { kind: 'following' }, { kind: 'friends' }]) {
+    assert.equal(twoFollowButtons(relation), false, relation.kind);
+  }
 });
 
 test('Followers | Following: someone else\'s lists have no Remove; you never get a button for yourself; not allowed says why', async () => {
@@ -576,6 +670,9 @@ test('friendAsksIn: people who follow you and sent an old friend request – not
     waiting: [],
   };
   assert.deepEqual(friendAsksIn(state, ALICE).map((ask) => ask.person.id), ['bob']);
+  // Also when you asked to follow them and they haven't answered (shown, so the bell's number matches).
+  const waiting = { ...state, links: [...state.links, link('r3', 'gus', ALICE, 'pending')], rows: [...state.rows, row('gus', ALICE), row(ALICE, 'gus', 'pending')] };
+  assert.deepEqual(friendAsksIn(waiting, ALICE).map((ask) => ask.person.id), ['bob', 'gus']);
   assert.deepEqual(friendAsksIn({ ...state, follows: false }, ALICE), []);
   assert.deepEqual(friendAsksIn(null, ALICE), []);
 });
@@ -663,7 +760,7 @@ test('Follow button: Unfollow shows what it did at once – a friend still follo
   }
 });
 
-test('Follow button: someone who follows you and sent an old friend request gets "Follow back" and "Decline" – Decline keeps them as a follower', async () => {
+test('Follow button: someone who follows you and sent an old friend request gets "Follow back" and "Decline" – Decline stops their follow too', async () => {
   const declined = [];
   const relation = { kind: 'follows_you', wantsFriends: true, linkId: 'r1' };
   const setup = followButton(relation, { friends: { respondToRequest: async (linkId, accept) => { declined.push([linkId, accept]); } } });
@@ -673,8 +770,9 @@ test('Follow button: someone who follows you and sent an old friend request gets
     assert.deepEqual(tree.root.findAllByType('Button').map((node) => node.props.accessibilityLabel), ['Follow @bob back', "Decline @bob's friend request"]);
     await act(() => button(tree, 'Decline').props.onPress());
     assert.deepEqual(declined, [['r1', false]]);
-    assert.deepEqual(setup.toasts, ['Request declined. @bob still follows you.']);
-    assert.deepEqual(titles(tree), ['Follow back'], 'no second Decline');
+    // In the older app "no" means "stop everything": the server stops their follow too, and the words say so.
+    assert.deepEqual(setup.toasts, ["Request declined. @bob doesn't follow you any more."]);
+    assert.deepEqual(titles(tree), ['Follow'], 'no second Decline; they don\'t follow you now');
   } finally { await unmount(tree); }
   // The small one: a ✕.
   const small = await draw(followButton(relation, { small: true }));
@@ -703,6 +801,8 @@ test('Followers | Following: no buttons until your own follows are loaded; an ol
     },
     '@/lib/profiles': { fetchProfile: async (who) => person(who) },
     '@/lib/plus': { usePlusFor() {} },
+    '@/lib/birthday': { fetchMyBirthday: async () => '1990-01-01' },
+    '@/lib/invite': { isAdultBirthday: () => true },
   });
   const tree = await openList({ screen });
   const more = () => tree.root.findAll((node) => node.type === 'Pressable' && /remove follower$/.test(node.props.accessibilityLabel ?? ''));
@@ -782,18 +882,92 @@ test('the live request number asks again for new or changed follows, but a remov
   } finally { await unmount(tree); }
 });
 
-test('the request number counts people asking to follow you and people who follow you with an old friend request – each once', async () => {
+test('the request number counts the people the Inbox shows: people asking to follow you, and people who follow you with an old friend request – each once', async () => {
+  // Your follows on a pretend server, answered by what each query asks for.
+  const follows = [
+    { id: 'f1', follower_id: 'eve', followee_id: ALICE, status: 'pending' },
+    { id: 'f2', follower_id: 'sam', followee_id: ALICE, status: 'pending' },
+    // tom follows you and sent an old friend request; you asked to follow tom (still waiting): shown as "Follow back".
+    { id: 'f3', follower_id: 'tom', followee_id: ALICE, status: 'accepted' },
+    { id: 'f4', follower_id: ALICE, followee_id: 'tom', status: 'pending' },
+    // uma sent an old friend request but doesn't follow you (any more): the Inbox doesn't show her, so no number.
+    // ivy follows you and you follow her, with an old request left over: friends, not a request.
+    { id: 'f5', follower_id: 'ivy', followee_id: ALICE, status: 'accepted' },
+    { id: 'f6', follower_id: ALICE, followee_id: 'ivy', status: 'accepted' },
+  ];
+  const matches = (steps) => follows.filter((one) => steps.every(([name, column, value]) => (
+    name === 'eq' ? one[column] === value : name === 'in' ? value.includes(one[column]) : true)));
   const server = followsServer({
     tables: {
-      follows: [{ follower_id: 'eve' }, { follower_id: 'sam' }],
-      friendships: [{ requester_id: 'sam' }, { requester_id: 'tom' }],
+      follows: matches,
+      friendships: [{ requester_id: 'sam' }, { requester_id: 'tom' }, { requester_id: 'uma' }, { requester_id: 'ivy' }],
     },
   });
   const friends = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: server }, './moments': loadPure('src/lib/moments.ts') });
-  assert.equal(await friends.countIncomingRequests(ALICE), 3);
-  for (const [, steps] of server.queries) assert.ok(steps.some(([name, value]) => name === 'limit' && value === 100));
+  assert.equal(await friends.countIncomingRequests(ALICE), 3, 'eve, sam and tom');
+  // The first two questions are cut off at 100; the follow-up only asks about the people with an old request.
+  for (const [, steps] of server.queries.slice(0, 2)) assert.ok(steps.some(([name, value]) => name === 'limit' && value === 100));
+  const asked = server.queries.slice(2).map(([, steps]) => steps.find(([name]) => name === 'in'));
+  assert.deepEqual(asked, [['in', 'follower_id', ['tom', 'uma', 'ivy']], ['in', 'followee_id', ['tom', 'uma', 'ivy']]]);
+  // Nobody with an old request beyond the people asking: no follow-up question.
+  const plain = followsServer({ tables: { follows: [{ id: 'f1', follower_id: 'eve' }], friendships: [{ requester_id: 'eve' }] } });
+  const plainFriends = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: plain }, './moments': loadPure('src/lib/moments.ts') });
+  assert.equal(await plainFriends.countIncomingRequests(ALICE), 1);
+  assert.equal(plain.queries.length, 2);
   // A server without follows: the friend requests waiting (counted by the server).
   const old = noFollowsServer();
   const oldFriends = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: old }, './moments': loadPure('src/lib/moments.ts') });
   assert.equal(await oldFriends.countIncomingRequests(ALICE), 0);
+});
+
+test('the live request number: a removed follow while a load is on its way asks again; an older answer never replaces a newer one', async () => {
+  // Each load waits until the test lets it go, with the rows it should answer.
+  const loads = [];
+  const handlers = {};
+  const server = {
+    from: (table) => {
+      const chain = new Proxy(function () {}, {
+        get: (_target, name) => {
+          if (name !== 'then') return () => chain;
+          if (table === 'friendships') return (ok) => Promise.resolve({ data: [], error: null, status: 200 }).then(ok);
+          return (ok, fail) => new Promise((resolve) => loads.push(resolve)).then((rows) => ({ data: rows, error: null, status: 200 })).then(ok, fail);
+        },
+      });
+      return chain;
+    },
+    channel: (name) => {
+      const channel = { on: (_kind, filter, handler) => { handlers[`${name}:${filter.table}`] = handler; return channel; }, subscribe: () => channel };
+      return channel;
+    },
+    removeChannel() {},
+  };
+  const friends = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: server }, './moments': loadPure('src/lib/moments.ts') });
+  // The pure check: while a load is on its way, any removed follow counts.
+  assert.equal(friends.followsChangeConcernsYou({ eventType: 'DELETE', old: { id: 'someone-else' } }, new Set(), true), true);
+  assert.equal(friends.followsChangeConcernsYou({ eventType: 'DELETE', old: { id: 'someone-else' } }, new Set(), false), false);
+  let shown = null;
+  const Probe = () => { shown = friends.useIncomingRequestCount(ALICE, true); return null; };
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(Probe)); });
+  const settle = (index, rows) => act(async () => { loads[index](rows); await new Promise((resolve) => setImmediate(resolve)); });
+  try {
+    const onFollows = Object.entries(handlers).find(([key]) => key.endsWith(':follows'))[1];
+    assert.equal(loads.length, 1, 'the first load is on its way');
+    // eve's request comes in, and she takes it back before the first load answers. Nothing is known yet, but the load
+    // may have started before she took it back: ask again.
+    await act(async () => { onFollows({ eventType: 'DELETE', old: { id: 'f-eve' } }); });
+    assert.equal(loads.length, 2, 'asked again');
+    // The newer load answers first (eve's request is gone), then the older one, late, still with eve.
+    await settle(1, []);
+    assert.equal(shown, 0);
+    await settle(0, [{ id: 'f-eve', follower_id: 'eve' }]);
+    assert.equal(shown, 0, 'the older answer is left out');
+    // Nothing on its way now: someone else's removed follow asks nothing.
+    await act(async () => { onFollows({ eventType: 'DELETE', old: { id: 'not-yours' } }); });
+    assert.equal(loads.length, 2);
+    // A new request: asked again and shown.
+    await act(async () => { onFollows({ eventType: 'INSERT', new: { id: 'f-sam' } }); });
+    await settle(2, [{ id: 'f-sam', follower_id: 'sam' }]);
+    assert.equal(shown, 1);
+  } finally { await unmount(tree); }
 });

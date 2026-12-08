@@ -22,7 +22,7 @@ import {
 // says the same words: keep the two in step.
 //   none        → "Follow"
 //   follows_you → "Follow back" (and "Decline" / ✕ when they also sent an old friend request: you say no to being
-//                 friends, they still follow you)
+//                 friends, and the server stops their follow of you too – "no" in their older app means that)
 //   requested   → "Requested" (tap → cancel your request, after asking)
 //   following   → "Following" (tap → Unfollow)
 //   friends     → "Friends"   (tap → Unfollow, which ends the friendship – it says so)
@@ -103,8 +103,8 @@ export function FollowButton({ person, relation, onChanged, small }: {
           onPress={() =>
             run(async () => {
               await declineFriendAsk(relation);
-              setAnswer({ kind: 'follows_you', from: relation.kind });
-              showToast(`Request declined. ${at} still follows you.`);
+              setAnswer({ kind: 'none', from: relation.kind });
+              showToast(`Request declined. ${at} doesn't follow you any more.`);
             })
           }
         />

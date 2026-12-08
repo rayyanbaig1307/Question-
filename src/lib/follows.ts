@@ -96,14 +96,15 @@ export function followRelationFrom(
   const youFollow = mine ? (mine.status === 'accepted' ? 'following' : 'requested') : null;
   if (theirs?.status === 'pending') return { kind: 'asked_you', youFollow };
   if (link?.status === 'accepted' || (youFollow === 'following' && theirs?.status === 'accepted')) return { kind: 'friends' };
+  // They follow you and also sent you a friend request from the older app (you said yes to their follow request,
+  // which is only a yes to the follow). Following back makes you friends. Also when you asked to follow them and
+  // they haven't answered: their app can't show your request, but Follow back says yes to their friend request.
+  if (theirs?.status === 'accepted' && link?.status === 'pending' && link.requester_id === other) {
+    return { kind: 'follows_you', wantsFriends: true, linkId: link.id };
+  }
   if (youFollow === 'requested') return { kind: 'requested' };
   if (youFollow === 'following') return { kind: 'following' };
-  if (theirs?.status === 'accepted') {
-    // They follow you and also sent you a friend request from the older app (you said yes to their follow request,
-    // which is only a yes to the follow). Following back makes you friends.
-    const wantsFriends = link?.status === 'pending' && link.requester_id === other;
-    return wantsFriends && link ? { kind: 'follows_you', wantsFriends: true, linkId: link.id } : { kind: 'follows_you' };
-  }
+  if (theirs?.status === 'accepted') return { kind: 'follows_you' };
   return { kind: 'none' };
 }
 
@@ -127,6 +128,12 @@ export function youAskedThem(relation: FollowRelation): boolean {
   return relation.kind === 'requested' || (relation.kind === 'asked_you' && relation.youFollow === 'requested');
 }
 
+// Does the Follow button show two buttons for this relation (Accept + Decline, or Follow back + Decline)? A list row
+// then puts them on their own line under the name, so they fit on a small phone and with big text.
+export function twoFollowButtons(relation: FollowRelation): boolean {
+  return relation.kind === 'asked_you' || (relation.kind === 'follows_you' && relation.wantsFriends === true && !!relation.linkId);
+}
+
 // What a Follow button shows right after you answered a request, before the screen loads again (so Accept and
 // Decline can't be tapped twice). The server keeps your own follow as it was.
 export type ShownKind = Exclude<FollowRelation['kind'], 'asked_you'>;
@@ -144,7 +151,8 @@ export function kindAfterUnfollow(relation: FollowRelation): ShownKind {
 }
 
 // People who follow you and also sent you a friend request from the older app ("Follow back" makes you friends;
-// ✕ says no to the friend request, and they still follow you). Shown with the follow requests.
+// ✕ says no to the friend request, and they stop following you too). Shown with the follow requests. The number on
+// the bell counts the same people (countIncomingRequests in lib/friends.ts).
 export function friendAsksIn(state: FollowState | null, me: string): FollowRequest[] {
   if (!state?.follows) return [];
   return state.links
@@ -422,7 +430,8 @@ export async function answerFollowRequest(
 }
 
 // "✕" on someone who follows you and sent you an old friend request (an older app's Add): says no to being
-// friends. They still follow you (you can remove them from your followers too).
+// friends. In the older app "no" means "stop everything", so the server also stops their follow of you (their app
+// can't show or undo it), and they can't ask again for 7 days.
 export async function declineFriendAsk(relation: FollowRelation): Promise<void> {
   const linkId = relation.kind === 'follows_you' ? relation.linkId : undefined;
   if (!linkId) throw new Error('That request is gone');

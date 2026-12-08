@@ -586,7 +586,7 @@ test('Old app: Add on a public adult is a friend request; Accept, Remove friend,
   assert.equal(await state(7, 6), 'accepted');
 });
 
-test('Old app: a friend request never turns an accepted follow back into a request, and declining it keeps the follow', async () => {
+test('Old app: a friend request never turns an accepted follow back into a request; declining it stops that follow too', async () => {
   await makePrivate(2);
   await follow(0, 2);
   await answer(2, 0, true);
@@ -595,8 +595,9 @@ test('Old app: a friend request never turns an accepted follow back into a reque
   assert.equal((await friendship(0, 2)).status, 'pending');
   assert.equal(await state(0, 2), 'accepted');
   const id = (await db.query('select id from friendships where requester_id = $1', [users[0]])).rows[0].id;
+  // A Decline in the App Store app means "stop everything": the follow it came with goes too.
   await as(2, 'select respond_to_friend_request($1, false)', [id]);
-  assert.equal(await state(0, 2), 'accepted');
+  assert.equal(await state(0, 2), null);
   // A teen accepting in the old app: both follows accepted (the teen said yes).
   await birthday(3, 15);
   assert.equal((await as(0, 'select send_friend_request($1) as r', [users[3]])).rows[0].r, 'pending');
@@ -1048,4 +1049,75 @@ test('The bio and song through profile_about: a private account\'s only for itse
   assert.equal(await about(6), null);
   assert.equal((await db.query('select profile_about($1) as r', [users[0]])).rows[0].r, null, 'no login');
   assert.match(await outcome(as(2, 'select profile_about($1)', [users[0]], 'anon')), /permission denied/);
+});
+
+// ---------------------------------------------------------------------------
+// Third review
+// ---------------------------------------------------------------------------
+
+test('You asked to follow them, then they Added you in the App Store app: your yes to their follow makes you friends', async () => {
+  // 0 has a private account and the App Store app. 1 (new app) asks to follow 0; then 0 taps Add on 1.
+  await makePrivate(0);
+  assert.equal(await follow(1, 0), 'requested');
+  assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'pending');
+  assert.equal(await state(0, 1), 'pending');
+  // 1 says yes to 0's follow request: 0's Add and 1's yes are both people's yes. Nothing is left waiting for 0,
+  // whose app can't show a follow request.
+  await clearPushes();
+  assert.equal(await answer(1, 0, true), 'friends');
+  const row = await friendship(0, 1);
+  assert.equal(row.status, 'accepted');
+  assert.deepEqual([row.requester_id, row.addressee_id], [users[0], users[1]], 'accepted by the one it was sent to');
+  assert.equal(await state(0, 1), 'accepted');
+  assert.equal(await state(1, 0), 'accepted');
+  assert.equal(await areFriends(0, 1), true);
+  assert.equal((await db.query("select count(*)::int as n from follows where status = 'pending'")).rows[0].n, 0);
+  assert.deepEqual((await pushes()).map((p) => [p.to, p.title, p.data.type]), [[users[0], 'You have a new friend 🎉', 'friends']], 'only the friendship push');
+  // Under 18 it is the teen's own yes either way: a teen saying yes, and a teen who Added.
+  await makePrivate(2);
+  await birthday(3, 15);
+  assert.equal(await follow(3, 2), 'requested');
+  assert.equal((await as(2, 'select send_friend_request($1) as r', [users[3]])).rows[0].r, 'pending');
+  assert.equal(await answer(3, 2, true), 'friends');
+  assert.equal((await friendship(2, 3)).addressee_id, users[3]);
+  assert.equal((await db.query('select private.live_friends($1, $2) as r', [users[3], users[2]])).rows[0].r, true);
+  await birthday(4, 16);
+  assert.equal(await follow(5, 4), 'requested');
+  assert.equal((await as(4, 'select send_friend_request($1) as r', [users[5]])).rows[0].r, 'pending');
+  assert.equal(await answer(5, 4, true), 'friends');
+  assert.equal((await friendship(4, 5)).requester_id, users[4], 'the teen asked');
+  // Without a request of your own, a yes is still only a yes to the follow.
+  await as(6, 'select send_friend_request($1)', [users[7]]);
+  assert.equal(await answer(7, 6, true), 'accepted');
+  assert.equal(await areFriends(6, 7), false);
+});
+
+test('Declining an old friend request (App Store Decline, or the new app\'s ✕) also stops the asker\'s follow you said yes to', async () => {
+  // 0 (App Store app) taps Add on 1; 1 (new app) says yes to the follow, then ✕ on the friend request.
+  assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'pending');
+  assert.equal(await answer(1, 0, true), 'accepted');
+  assert.equal(await state(0, 1), 'accepted');
+  const id = (await db.query('select id from friendships where requester_id = $1 and addressee_id = $2', [users[0], users[1]])).rows[0].id;
+  await as(1, 'select respond_to_friend_request($1, false)', [id]);
+  // Nothing is left behind that 0's app can't show or undo.
+  assert.equal(await friendship(0, 1), null);
+  assert.equal(await state(0, 1), null);
+  assert.deepEqual(await counts(1, 1), { followers: 0, following: 0 });
+  // It is a no: Add again saves nothing for 7 days, and 1 gets nothing.
+  await clearPushes();
+  assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'pending');
+  assert.equal(await friendship(0, 1), null);
+  assert.equal((await pushes()).length, 0);
+  // 1's own follow of 0 (if any) is not touched by 1's no.
+  await as(2, 'select send_friend_request($1)', [users[3]]);
+  await answer(3, 2, true);
+  await follow(3, 2);
+  assert.equal(await areFriends(2, 3), true, 'following back made them friends');
+  await as(4, 'select send_friend_request($1)', [users[5]]);
+  await answer(5, 4, true);
+  assert.equal(await follow(6, 5), 'following');
+  const other = (await db.query('select id from friendships where requester_id = $1 and addressee_id = $2', [users[4], users[5]])).rows[0].id;
+  await as(5, 'select respond_to_friend_request($1, false)', [other]);
+  assert.equal(await state(4, 5), null);
+  assert.equal(await state(6, 5), 'accepted', 'other followers stay');
 });

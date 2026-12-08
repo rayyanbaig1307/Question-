@@ -37,7 +37,9 @@
 --   - A friendship removed the OLD ways (the App Store app's Remove friend, a block, an account deleted) -> both
 --     follows go: in the App Store app "remove friend" means "stop everything". A friend request taken back the
 --     old way (that app has no Unfollow) -> the follow of the person who asked goes too, even an accepted one. A
---     friend request declined the old way -> that waiting follow request goes (an accepted follow stays).
+--     friend request declined the old way (Decline there, or the new app's ✕ on it) -> the follow of the person who
+--     asked goes too, even one already accepted: "no" in that app means "stop everything", and that app can't show
+--     or undo a follow. They can't ask again for 7 days.
 --   - The new unfollow / remove_follower do their own thing: the friendship ends, the other person's follow stays.
 --     But a friendship was a yes to a FRIENDSHIP, not to a one-way follow: when the account the kept follow points
 --     at needs requests (private, under 18 or no birthday), that follow becomes a request again, for them to
@@ -53,7 +55,10 @@
 -- * Following back a person who sent you an OLD friend request (from the App Store app) says yes to it: you are
 --   friends at once, like "Add" did before. Saying yes to their follow request does NOT: it only lets them follow
 --   you (the new app calls it a follow request; under 18 that must never open chat or the map). Their friend
---   request then waits for a follow back or a Decline. Following back someone's follow REQUEST does not accept
+--   request then waits for a follow back or a Decline. One exception: you had ALREADY asked to follow them (your
+--   request waits). Then their Add and your yes are both people's yes, so you are friends at once (you accept their
+--   friend request, as the one it was sent to, so the under-18 check holds). Otherwise your request would wait for
+--   them in an app that can't show it. Following back someone's follow REQUEST does not accept
 --   it: you accept it with answer_follow_request (so a private account is never opened by accident).
 -- * One change at a time for the same two people, always locked in the same order, so two people tapping at the
 --   same moment (one in the App Store app) can't block each other: first the pair lock (private.lock_follow_pair,
@@ -464,8 +469,9 @@ create trigger friendships_to_follows after insert or update of status on public
   for each row execute function private.friendship_to_follows();
 
 -- A friendship removed the old ways (App Store app's Remove friend, Decline, taking a request back, a block,
--- a deleted account): friends -> both follows go; a request taken back by the one who asked -> their follow goes
--- (waiting or accepted); any other removed request -> that waiting follow request goes.
+-- a deleted account): friends -> both follows go; a request taken back by the one who asked, or declined by the one
+-- asked -> the asker's follow goes (waiting or accepted); any other removed request -> that waiting follow request
+-- goes.
 create or replace function private.friendship_gone_to_follows()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -481,18 +487,24 @@ begin
     -- taking back an Add also stops their follow, also one the other person had already said yes to.
     delete from public.follows f
      where f.follower_id = old.requester_id and f.followee_id = old.addressee_id;
-  else
+  elsif auth.uid() = old.addressee_id then
+    -- Declined by the person asked (the App Store app's Decline, or the new app's ✕ on it): "no" in the App Store app
+    -- means "stop everything", so the asker's follow goes too, also one already said yes to (that app can't show or
+    -- undo it). It is the declining person's own no.
     delete from public.follows f
-     where f.follower_id = old.requester_id and f.followee_id = old.addressee_id and f.status = 'pending';
-    -- Declined by the person asked (the App Store app's Decline): a no, like declining a follow request – no new
-    -- request to them for 7 days. (Not when an account is being deleted.)
-    if auth.uid() = old.addressee_id
-       and exists (select 1 from public.profiles p where p.id = old.requester_id)
+     where f.follower_id = old.requester_id and f.followee_id = old.addressee_id;
+    -- A no, like declining a follow request: no new request to them for 7 days. (Not when an account is being
+    -- deleted.)
+    if exists (select 1 from public.profiles p where p.id = old.requester_id)
        and exists (select 1 from public.profiles p where p.id = old.addressee_id) then
       insert into private.follow_marks (follower_id, followee_id, said_no_at)
       values (old.requester_id, old.addressee_id, now())
       on conflict (follower_id, followee_id) do update set said_no_at = now();
     end if;
+  else
+    -- Removed some other way (a block, a deleted account): that waiting follow request goes.
+    delete from public.follows f
+     where f.follower_id = old.requester_id and f.followee_id = old.addressee_id and f.status = 'pending';
   end if;
   return old;
 end;
@@ -721,6 +733,7 @@ grant execute on function public.follow(uuid, uuid) to authenticated;
 -- A yes is ONLY a yes to the follow, also when they sent a friend request from the App Store app as well: the app
 -- shows it as "wants to follow you", so it must not make you friends (chat, map, peeks). That friend request stays,
 -- and the app then shows "Follows you · wants to be friends": Follow back makes you friends, Decline says no to it.
+-- Except when you had already asked to follow them: then you both said yes, and you're friends at once ('friends').
 create or replace function public.answer_follow_request(follower uuid, accept boolean, expected_user_id uuid)
 returns text language plpgsql security definer set search_path = '' as $$
 declare
@@ -765,6 +778,18 @@ begin
 
   update public.follows f set status = 'accepted', accepted_at = now()
    where f.follower_id = follower and f.followee_id = me;
+
+  -- They sent you an old friend request (the App Store app's Add) and you had already asked to follow them (your
+  -- request still waits): their Add and your yes are both people's yes. You accept their friend request, as the one
+  -- it was sent to (so the under-18 check holds), and you're friends: both follows become accepted. Only the
+  -- friendship's own push goes ("accepted your friend request"), which the App Store app understands. (Otherwise
+  -- your request would wait for them in an app that can't show it.)
+  if old_request is not null
+     and exists (select 1 from public.follows f
+                  where f.follower_id = me and f.followee_id = follower and f.status = 'pending') then
+    update public.friendships set status = 'accepted', accepted_at = now() where id = old_request;
+    return 'friends';
+  end if;
 
   name := private.push_name(me);
   if private.follows(me, follower) then

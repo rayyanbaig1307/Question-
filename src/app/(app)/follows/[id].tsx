@@ -11,17 +11,20 @@ import { useOverlays } from '@/components/Overlays';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
+import { fetchMyBirthday } from '@/lib/birthday';
 import { friendlyError } from '@/lib/errors';
 import {
   fetchFollowList,
   fetchFollowState,
   relationInList,
   removeFollower,
+  twoFollowButtons,
   type FollowListCursor,
   type FollowListPerson,
   type FollowRelation,
   type FollowState,
 } from '@/lib/follows';
+import { isAdultBirthday } from '@/lib/invite';
 import { usePlusFor } from '@/lib/plus';
 import { fetchProfile } from '@/lib/profiles';
 import type { Profile } from '@/lib/types';
@@ -56,6 +59,9 @@ export default function FollowLists() {
   const [loadingMore, setLoadingMore] = useState(false);
   // Your own follows, for each row's button.
   const [mine, setMine] = useState<FollowState | null>(null);
+  // Are you 18 or over? (null = not known yet.) Under 18, or with no birthday saved, a new follower always needs
+  // your yes – what "Remove follower" says depends on it.
+  const [adult, setAdult] = useState<boolean | null>(null);
   const isMine = id === userId;
 
   // Each load gets a number: an answer that comes in after a newer load started is left out.
@@ -97,7 +103,12 @@ export default function FollowLists() {
         .catch(() => {});
       loadMine();
       loadFirst(which);
-    }, [id, which, loadFirst, loadMine]),
+      if (id === userId) {
+        fetchMyBirthday(userId)
+          .then((day) => setAdult(isAdultBirthday(day)))
+          .catch(() => {});
+      }
+    }, [id, which, userId, loadFirst, loadMine]),
   );
 
   // Only what was loaded for this person and this list (never the other list from a moment ago).
@@ -158,7 +169,7 @@ export default function FollowLists() {
     const mePrivate = (isMine && person ? person.is_private : profile?.is_private) === true;
     showOptions({
       title: `Remove @${follower.username}?`,
-      message: removeFollowerWords(friends, mePrivate),
+      message: removeFollowerWords(friends, mePrivate, mePrivate || adult === false),
       options: [
         {
           label: 'Remove follower',
@@ -223,24 +234,38 @@ export default function FollowLists() {
           ListEmptyComponent={<EmptyState emoji="👥" title={emptyWords.title} message={emptyWords.message} />}
           ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.accent} style={styles.more} /> : undefined}
           renderItem={({ item }) => {
-            const relation = relationWith(item);
+            const relation = item.person.id === userId ? null : relationWith(item);
+            const dots =
+              relation && isMine && which === 'followers' ? (
+                <Pressable
+                  onPress={() => openRemove(item)}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.dots, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`More for @${item.person.username}: remove follower`}>
+                  <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
+                </Pressable>
+              ) : null;
+            // Two buttons (Accept + Decline, or Follow back + Decline) don't fit next to the name on a small phone or
+            // with big text: they get their own line under it, full size.
+            if (relation && twoFollowButtons(relation)) {
+              return (
+                <View style={styles.card}>
+                  <PersonRow person={item.person} right={dots ?? undefined} />
+                  <View style={styles.below}>
+                    <FollowButton person={item.person} relation={relation} onChanged={changed} />
+                  </View>
+                </View>
+              );
+            }
             return (
               <PersonRow
                 person={item.person}
                 right={
-                  item.person.id === userId || !relation ? undefined : (
+                  !relation ? undefined : (
                     <View style={styles.right}>
                       <FollowButton person={item.person} relation={relation} onChanged={changed} small />
-                      {isMine && which === 'followers' ? (
-                        <Pressable
-                          onPress={() => openRemove(item)}
-                          hitSlop={6}
-                          style={({ pressed }) => [styles.dots, pressed && styles.pressed]}
-                          accessibilityRole="button"
-                          accessibilityLabel={`More for @${item.person.username}: remove follower`}>
-                          <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
-                        </Pressable>
-                      ) : null}
+                      {dots}
                     </View>
                   )
                 }
@@ -253,14 +278,32 @@ export default function FollowLists() {
   );
 }
 
-// What "Remove follower" says. A public account's "Everyone" posts can be seen by anyone logged in, so removing a
-// follower only stops your stories there – say so, so nobody thinks their posts are hidden from that person now.
-export function removeFollowerWords(friends: boolean, mePrivate: boolean): string {
-  const start = friends
-    ? "They won't be told. You follow each other, so you stop being friends too: no more chats or peeks."
-    : "They won't be told.";
-  if (mePrivate) return friends ? start : `${start} They won't see your posts and stories for followers any more.`;
-  return `${start} They won't see your stories for followers any more. Your account is public, so anyone can still see your posts for Everyone – make your account private or block them to stop that.`;
+// What "Remove follower" says – only what the server really does (20270201000000_follows.sql, remove_follower):
+// * their follow goes, and a friendship ends (your own follow of them stays);
+// * a public account's "Everyone" posts can still be seen by anyone logged in;
+// * `needsYes` (a private account, or under 18 / no birthday saved): no new follow request from them for 7 days,
+//   and after that they can only follow you if you say yes;
+// * otherwise (a public adult account) they can follow you again at once – and if you still follow them, you're
+//   friends again. Only a block stops that.
+export function removeFollowerWords(friends: boolean, mePrivate: boolean, needsYes: boolean = mePrivate): string {
+  const parts = ["They won't be told."];
+  if (friends) parts.push('You stop being friends now: no more chats or peeks.');
+  if (needsYes) {
+    parts.push(
+      mePrivate
+        ? "They won't see your posts and stories any more."
+        : "They won't see your stories any more. Your account is public, so anyone can still see your posts for Everyone.",
+    );
+    parts.push("You won't get a new follow request from them for 7 days, and they can only follow you again if you say yes.");
+  } else {
+    parts.push(
+      friends
+        ? "Your account is public, so they can follow you again – and if you still follow them, you'll be friends again."
+        : 'Your account is public, so they can follow you again.',
+    );
+    parts.push('To stop them for good, block them.');
+  }
+  return parts.join(' ');
 }
 
 const styles = StyleSheet.create({
@@ -313,6 +356,15 @@ const styles = StyleSheet.create({
     gap: space.xs,
     flexShrink: 1,
     maxWidth: '55%',
+  },
+  // A row with its two buttons on a line under the name: one card (the same colour as the row).
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+  },
+  below: {
+    paddingHorizontal: space.md,
+    paddingBottom: space.md,
   },
   // 32 wide plus 6 all around: 44 points for your finger.
   dots: {

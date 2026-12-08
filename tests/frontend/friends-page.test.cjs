@@ -1039,7 +1039,7 @@ test('FollowButton: the small ✕ says "Decline @name\'s follow request" to a sc
   } finally { await unmount(tree); }
 });
 
-test('Friends: someone who follows you and sent a friend request from the older app gets "Follow back" and a ✕ that says no (they still follow you)', async () => {
+test('Friends: someone who follows you and sent a friend request from the older app gets "Follow back" and a ✕ that says no (they stop following you too)', async () => {
   const page = loadPage();
   const { FollowPill } = page.followPill.exports;
   let changed = 0;
@@ -1053,10 +1053,12 @@ test('Friends: someone who follows you and sent a friend request from the older 
     await act(() => no.props.onPress());
     await flush();
     assert.deepEqual(page.calls.answered, [['r9', false]], 'only the old friend request is turned down');
-    assert.deepEqual(page.calls.toasts, ['Request declined. @sam still follows you.']);
+    // In the older app "no" means "stop everything": the server stops their follow too, and the words say so.
+    assert.deepEqual(page.calls.toasts, ["Request declined. @sam doesn't follow you any more."]);
     assert.equal(changed, 1);
-    // No second ✕ while the page loads again; Follow back stays.
+    // No second ✕ while the page loads again; they don't follow you now, so it is a plain Follow.
     assert.equal(tap(tree, "Decline @sam's friend request"), undefined);
-    assert.ok(pill(tree, 'Follow back'));
+    assert.ok(pill(tree, 'Follow'));
+    assert.equal(pill(tree, 'Follow back'), undefined);
   } finally { await unmount(tree); }
 });

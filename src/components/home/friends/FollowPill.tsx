@@ -21,8 +21,8 @@ import { RowClose } from './PersonLine';
 
 // The buttons at the end of a row on the Friends tab (Quick Add and follow requests), in the new look:
 //   nobody yet       → "Follow" (and a ✕ that hides the person, when `onHide` is given)
-//   they follow you  → "Follow back" (and a ✕ that says no, when they also sent an old friend request – they still
-//                      follow you)
+//   they follow you  → "Follow back" (and a ✕ that says no, when they also sent an old friend request – then they
+//                      stop following you too)
 //   they asked you   → pink "Accept" and a ✕ that declines
 //   you asked them   → "Requested" (tap to cancel)
 //   you follow them  → "Following" (tap to unfollow)
@@ -92,8 +92,8 @@ export function FollowPill({ person, relation, onChanged, onHide }: {
             onPress={() =>
               run(async () => {
                 await declineFriendAsk(relation);
-                setAnswer({ kind: 'follows_you', from: relation.kind });
-                showToast(`Request declined. ${at} still follows you.`);
+                setAnswer({ kind: 'none', from: relation.kind });
+                showToast(`Request declined. ${at} doesn't follow you any more.`);
               })
             }
           />

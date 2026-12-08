@@ -3054,12 +3054,20 @@ yet). Open the app, close it fully and open it again so the update loads. Check 
 
 **Lists and removing**
 10. **A**: Me → tap your **Followers** number: the **Followers | Following** screen opens. Tap **•••** on someone →
-    **Remove follower**: they're gone (they aren't told).
+    **Remove follower**: they're gone (they aren't told). The words say what really happens: on a public adult
+    account they can follow you again (block them to stop that); on a private account, or under 18, you get no new
+    request from them for 7 days, and then only with your yes.
 11. On a friend's profile the numbers open their lists too. On someone who isn't your friend, the numbers can't be
     tapped.
 
 **Every page**
 12. Try profiles, the lists and Follow requests in **Light and Dark mode**, with **big text** and on the smallest phone.
-    With VoiceOver the button says "Follow @B", the numbers say "B's followers: 3".
+    With VoiceOver the button says "Follow @B", the numbers say "B's followers: 3". On the smallest phone, a row
+    with two buttons (**Accept** + **Decline**, or **Follow back** + **Decline**) shows them on their own line under
+    the name, with nothing cut off.
 13. **App Store app (third phone, if you have one)**: still works. **Add** on a public adult now says **Requested**
     until they follow back (or accept) – friends are still friends, and chat, map and peeks are unchanged.
+14. **App Store app + new app**: B (new app) asks to follow A (private, App Store app); then A taps **Add** on B.
+    B taps **Accept** on A's request: they are friends at once (A gets "accepted your friend request"). Another time,
+    B taps **Accept**, then **✕** on "wants to be friends": A doesn't follow B any more (B's Followers number goes
+    down), and the bell's number matches what the Inbox shows.
