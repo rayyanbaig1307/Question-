@@ -118,7 +118,7 @@ describe('how it is wired up', () => {
     expect(home).toContain('data={showing}');
     expect(home).toContain('bestie={!onBesties && ordered.top.has(item.id)}');
     expect(read('src/components/FeedCard.tsx')).toContain('{bestie ? <Text style={styles.bestieTag}>💗 Bestie</Text> : null}');
-    const profile = read('src/app/(app)/profile/[id].tsx');
+    const profile = read('src/components/profile/ProfilePage.tsx');
     expect(profile).toContain("label: isBestie ? '💔 Unpin bestie' : '💗 Pin as bestie'");
     expect(profile).toContain("besties.available && data?.relation.kind === 'friends'");
     expect(read('src/app/(app)/settings.tsx')).toContain("onPress={() => router.push('/besties')}");

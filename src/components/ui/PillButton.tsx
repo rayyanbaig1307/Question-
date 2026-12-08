@@ -7,7 +7,7 @@ import { colors, pill, radius, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
 // The rounded button of the new look.
-//   tone "solid" – the main button on a screen (Post, Add, Share profile, Next): white with dark words in
+//   tone "solid" – the main button on a screen (Post, Add, Next): white with dark words in
 //                  Dark mode, dark with light words in Light mode.
 //   tone "soft"  – a quieter button in the card color.
 //   tone "pink"  – pink with white words (Accept).
