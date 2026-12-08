@@ -34,10 +34,10 @@ test('followRelationFrom: every way two people can be linked, with follows on th
   assert.deepEqual(relation([row('bob', ALICE, 'pending'), row(ALICE, 'bob')]), { kind: 'asked_you', youFollow: 'following' });
   assert.deepEqual(relation([row('bob', ALICE, 'pending'), row(ALICE, 'bob', 'pending')]), { kind: 'asked_you', youFollow: 'requested' });
   // They follow you and sent a friend request from the older app: following back makes you friends.
-  assert.deepEqual(relation([row('bob', ALICE)], [link('r1', 'bob', ALICE, 'pending')]), { kind: 'follows_you', wantsFriends: true, linkId: 'r1' });
+  assert.deepEqual(relation([row('bob', ALICE)], [link('r1', 'bob', ALICE, 'pending')]), { kind: 'follows_you', wantsFriends: true, linkId: 'r1', youAsked: false });
   // The same while your own request to follow them waits (their older app can't show it): "Follow back" says yes to
   // their friend request, so nobody is stuck on "Requested".
-  assert.deepEqual(relation([row('bob', ALICE), row(ALICE, 'bob', 'pending')], [link('r1', 'bob', ALICE, 'pending')]), { kind: 'follows_you', wantsFriends: true, linkId: 'r1' });
+  assert.deepEqual(relation([row('bob', ALICE), row(ALICE, 'bob', 'pending')], [link('r1', 'bob', ALICE, 'pending')]), { kind: 'follows_you', wantsFriends: true, linkId: 'r1', youAsked: true });
   // Rows about other people don't count.
   assert.deepEqual(relation([row(ALICE, 'cara'), row('cara', ALICE)]), { kind: 'none' });
 });
@@ -920,7 +920,7 @@ test('the request number counts the people the Inbox shows: people asking to fol
   assert.equal(await oldFriends.countIncomingRequests(ALICE), 0);
 });
 
-test('the live request number: a removed follow while a load is on its way asks again; an older answer never replaces a newer one', async () => {
+test('the live request number: a follow removed while a load is on its way asks again only if that load still holds it; an older answer never replaces a newer one; strangers never start a load', async () => {
   // Each load waits until the test lets it go, with the rows it should answer.
   const loads = [];
   const handlers = {};
@@ -942,9 +942,8 @@ test('the live request number: a removed follow while a load is on its way asks 
     removeChannel() {},
   };
   const friends = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: server }, './moments': loadPure('src/lib/moments.ts') });
-  // The pure check: while a load is on its way, any removed follow counts.
-  assert.equal(friends.followsChangeConcernsYou({ eventType: 'DELETE', old: { id: 'someone-else' } }, new Set(), true), true);
-  assert.equal(friends.followsChangeConcernsYou({ eventType: 'DELETE', old: { id: 'someone-else' } }, new Set(), false), false);
+  // The pure check: a removed follow you didn't load never counts by itself.
+  assert.equal(friends.followsChangeConcernsYou({ eventType: 'DELETE', old: { id: 'someone-else' } }, new Set()), false);
   let shown = null;
   const Probe = () => { shown = friends.useIncomingRequestCount(ALICE, true); return null; };
   let tree;
@@ -953,21 +952,38 @@ test('the live request number: a removed follow while a load is on its way asks 
   try {
     const onFollows = Object.entries(handlers).find(([key]) => key.endsWith(':follows'))[1];
     assert.equal(loads.length, 1, 'the first load is on its way');
-    // eve's request comes in, and she takes it back before the first load answers. Nothing is known yet, but the load
-    // may have started before she took it back: ask again.
+    // eve's request comes in, and she takes it back before the first load answers. Strangers' follows are removed
+    // too. None of them starts a load by itself.
     await act(async () => { onFollows({ eventType: 'DELETE', old: { id: 'f-eve' } }); });
-    assert.equal(loads.length, 2, 'asked again');
-    // The newer load answers first (eve's request is gone), then the older one, late, still with eve.
+    await act(async () => { onFollows({ eventType: 'DELETE', old: { id: 'stranger-1' } }); });
+    assert.equal(loads.length, 1, 'nothing new asked yet');
+    // The first load answers, still with eve (it read her row before it went): shown, then asked again.
+    await settle(0, [{ id: 'f-eve', follower_id: 'eve' }]);
+    assert.equal(shown, 1);
+    assert.equal(loads.length, 2, 'asked again because the answer holds a removed follow');
+    // The second load answers without eve.
     await settle(1, []);
     assert.equal(shown, 0);
-    await settle(0, [{ id: 'f-eve', follower_id: 'eve' }]);
+    // An older answer never replaces a newer one: two loads, the newer answers first.
+    await act(async () => { onFollows({ eventType: 'INSERT', new: { id: 'f-amy' } }); });
+    await act(async () => { onFollows({ eventType: 'INSERT', new: { id: 'f-amy2' } }); });
+    assert.equal(loads.length, 4);
+    await settle(3, []);
+    assert.equal(shown, 0);
+    await settle(2, [{ id: 'f-amy', follower_id: 'amy' }]);
     assert.equal(shown, 0, 'the older answer is left out');
+    // A stranger's removed follow while a load is on its way, and the load doesn't hold it: nothing more asked.
+    await act(async () => { onFollows({ eventType: 'INSERT', new: { id: 'f-x' } }); });
+    await act(async () => { onFollows({ eventType: 'DELETE', old: { id: 'stranger-2' } }); });
+    assert.equal(loads.length, 5);
+    await settle(4, []);
+    assert.equal(loads.length, 5, 'no chain of loads from strangers');
     // Nothing on its way now: someone else's removed follow asks nothing.
     await act(async () => { onFollows({ eventType: 'DELETE', old: { id: 'not-yours' } }); });
-    assert.equal(loads.length, 2);
+    assert.equal(loads.length, 5);
     // A new request: asked again and shown.
     await act(async () => { onFollows({ eventType: 'INSERT', new: { id: 'f-sam' } }); });
-    await settle(2, [{ id: 'f-sam', follower_id: 'sam' }]);
+    await settle(5, [{ id: 'f-sam', follower_id: 'sam' }]);
     assert.equal(shown, 1);
   } finally { await unmount(tree); }
 });

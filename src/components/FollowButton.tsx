@@ -103,7 +103,8 @@ export function FollowButton({ person, relation, onChanged, small }: {
           onPress={() =>
             run(async () => {
               await declineFriendAsk(relation);
-              setAnswer({ kind: 'none', from: relation.kind });
+              // Your own follow request to them stays (only their friend request goes).
+              setAnswer({ kind: relation.kind === 'follows_you' && relation.youAsked ? 'requested' : 'none', from: relation.kind });
               showToast(`Request declined. ${at} doesn't follow you any more.`);
             })
           }

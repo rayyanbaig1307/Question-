@@ -45,7 +45,7 @@ export type FollowRelation =
   | { kind: 'none' }
   | { kind: 'requested'; linkId?: string }
   | { kind: 'following' }
-  | { kind: 'follows_you'; wantsFriends?: boolean; linkId?: string }
+  | { kind: 'follows_you'; wantsFriends?: boolean; linkId?: string; youAsked?: boolean }
   | { kind: 'friends'; linkId?: string }
   | { kind: 'asked_you'; youFollow: 'following' | 'requested' | null; linkId?: string };
 
@@ -100,7 +100,7 @@ export function followRelationFrom(
   // which is only a yes to the follow). Following back makes you friends. Also when you asked to follow them and
   // they haven't answered: their app can't show your request, but Follow back says yes to their friend request.
   if (theirs?.status === 'accepted' && link?.status === 'pending' && link.requester_id === other) {
-    return { kind: 'follows_you', wantsFriends: true, linkId: link.id };
+    return { kind: 'follows_you', wantsFriends: true, linkId: link.id, youAsked: youFollow === 'requested' };
   }
   if (youFollow === 'requested') return { kind: 'requested' };
   if (youFollow === 'following') return { kind: 'following' };

@@ -95,6 +95,6 @@ test('Inbox: someone who follows you and sent a friend request from the older ap
     const rows = tree.root.findAllByType('PersonRow').map((node) => [node.props.person.id, node.props.note]);
     assert.deepEqual(rows, [['eve', 'Wants to follow you'], ['sam', 'Follows you · wants to be friends']]);
     const buttons = tree.root.findAllByType('PersonRow').map((node) => JSON.parse(JSON.stringify(node.props.right.props.relation)));
-    assert.deepEqual(buttons[1], { kind: 'follows_you', wantsFriends: true, linkId: 'r1' });
+    assert.deepEqual(buttons[1], { kind: 'follows_you', wantsFriends: true, linkId: 'r1', youAsked: false });
   } finally { await unmount(tree); }
 });

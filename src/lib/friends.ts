@@ -235,14 +235,13 @@ async function loadIncomingRequests(me: string): Promise<{ count: number; follow
 
 // Does a live change to the follows matter for you? A new or changed follow only reaches you when you are in it (the
 // server checks). A REMOVED follow reaches every phone listening, with only its random id (the server can't check
-// who may see a row that is gone), so it matters only when it is one of the follows you loaded (`known`) – or when a
-// load is on its way (`loading`): `known` is from before it, and the load may have started before the row went.
+// who may see a row that is gone), so it matters only when it is one of the follows you loaded (`known`). (One removed
+// while a load is on its way is checked against that load's answer: see useIncomingRequestCount.)
 export function followsChangeConcernsYou(
   payload: { eventType?: string; old?: { id?: unknown } | null } | null | undefined,
   known: ReadonlySet<string>,
-  loading = false,
 ): boolean {
-  if (payload?.eventType !== 'DELETE' || loading) return true;
+  if (payload?.eventType !== 'DELETE') return true;
   const id = payload.old?.id;
   return typeof id !== 'string' || known.has(id);
 }
@@ -269,6 +268,10 @@ export function useIncomingRequestCount(me: string, active: boolean): number {
     let shown = 0;
     let onTheWay = 0;
     let stopped = false;
+    // Removed follows we didn't know about, seen while a load was on its way. The load may have read one of them
+    // just before it was removed: if its answer still holds one, ask again. (Other people's removed follows reach
+    // every phone too, so they must never start a load on their own.)
+    let goneMeanwhile = new Set<string>();
     const refresh = () => {
       const ticket = ++started;
       onTheWay += 1;
@@ -278,10 +281,15 @@ export function useIncomingRequestCount(me: string, active: boolean): number {
           shown = ticket;
           known = new Set(found.followIds);
           setCount(found.count);
+          if (found.followIds.some((id) => goneMeanwhile.has(id))) {
+            goneMeanwhile = new Set();
+            refresh();
+          }
         })
         .catch(() => {})
         .finally(() => {
           onTheWay -= 1;
+          if (onTheWay === 0) goneMeanwhile = new Set();
         });
     };
     refresh();
@@ -292,7 +300,12 @@ export function useIncomingRequestCount(me: string, active: boolean): number {
     const followsChannel = supabase
       .channel(`${channelName}-follows`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'follows' }, (payload: { eventType?: string; old?: { id?: unknown } | null }) => {
-        if (followsChangeConcernsYou(payload, known, onTheWay > 0)) refresh();
+        if (followsChangeConcernsYou(payload, known)) {
+          refresh();
+          return;
+        }
+        const id = payload?.old?.id;
+        if (onTheWay > 0 && typeof id === 'string') goneMeanwhile.add(id);
       })
       .subscribe();
     return () => {

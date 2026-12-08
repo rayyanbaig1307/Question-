@@ -487,6 +487,12 @@ begin
     -- taking back an Add also stops their follow, also one the other person had already said yes to.
     delete from public.follows f
      where f.follower_id = old.requester_id and f.followee_id = old.addressee_id;
+  elsif auth.uid() = old.addressee_id and current_setting('peekaboo.invite_reset', true) = 'on' then
+    -- "Get a new link" (public.reset_invite_code) takes away the waiting friend requests that came through your old
+    -- link. That isn't a no to the person: only their waiting follow request goes, never a follow you already said
+    -- yes to.
+    delete from public.follows f
+     where f.follower_id = old.requester_id and f.followee_id = old.addressee_id and f.status = 'pending';
   elsif auth.uid() = old.addressee_id then
     -- Declined by the person asked (the App Store app's Decline, or the new app's ✕ on it): "no" in the App Store app
     -- means "stop everything", so the asker's follow goes too, also one already said yes to (that app can't show or
@@ -513,6 +519,46 @@ revoke all on function private.friendship_gone_to_follows() from public, anon, a
 drop trigger if exists friendships_gone_to_follows on public.friendships;
 create trigger friendships_gone_to_follows after delete on public.friendships
   for each row execute function private.friendship_gone_to_follows();
+
+-- "Get a new link": the same as before (20261223000000_invite_links.sql), but it tells the trigger above that these
+-- removed requests are not a no (peekaboo.invite_reset, only for this one change).
+create or replace function public.reset_invite_code()
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  fresh text;
+  tries int := 0;
+begin
+  if not private.invite_user_ok(me) then
+    raise exception 'Please log in again';
+  end if;
+  -- Waits until anyone who is using your link right now has finished.
+  perform pg_advisory_xact_lock(hashtextextended('invite-inviter:' || me::text, 0));
+  loop
+    tries := tries + 1;
+    if tries > 10 then
+      raise exception 'Something went wrong – please try again';
+    end if;
+    fresh := private.new_invite_code();
+    begin
+      insert into public.invite_codes (user_id, code) values (me, fresh)
+      on conflict (user_id) do update set code = excluded.code, created_at = now();
+      exit;
+    exception when unique_violation then
+      null;                                   -- someone else has that code (very unlikely): try another
+    end;
+  end loop;
+  perform set_config('peekaboo.invite_reset', 'on', true);
+  delete from public.friendships f
+   using private.invite_accepts a
+   where a.inviter = me and a.outcome = 'requested' and a.used_at > now() - interval '7 days'
+     and f.id = a.friendship_id and f.status = 'pending' and f.addressee_id = me;
+  perform set_config('peekaboo.invite_reset', 'off', true);
+  return fresh;
+end;
+$$;
+revoke execute on function public.reset_invite_code() from public, anon;
+grant execute on function public.reset_invite_code() to authenticated;
 
 -- A block (made any way): no follows either way. It takes the pair lock first, so a follow made at the same moment
 -- either ends before (and is removed here) or waits and then sees the block.

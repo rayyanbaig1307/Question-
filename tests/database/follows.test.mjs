@@ -1121,3 +1121,24 @@ test('Declining an old friend request (App Store Decline, or the new app\'s ✕)
   assert.equal(await state(4, 5), null);
   assert.equal(await state(6, 5), 'accepted', 'other followers stay');
 });
+
+test('"Get a new link" takes away waiting requests from your old link, but never a follower you said yes to', async () => {
+  // Notes of earlier links (kept by other tests here for the same test users) would stop the invite link working.
+  await db.query('truncate private.past_links, private.invite_accepts');
+  await db.query('update profiles set is_private = true where id = $1', [users[0]]);
+  const code = (await as(0, 'select my_invite_code() as code')).rows[0].code;
+  // 1 and 2 use 0's link (0 is private: requests). 0 says yes to 1's follow, not to 2's.
+  await as(1, 'select accept_invite($1, $2)', [code, users[1]]);
+  await as(2, 'select accept_invite($1, $2)', [code, users[2]]);
+  assert.equal(await answer(0, 1, true), 'accepted');
+  assert.equal(await state(1, 0), 'accepted');
+  assert.equal(await state(2, 0), 'pending');
+  await as(0, 'select reset_invite_code()');
+  assert.equal(await state(1, 0), 'accepted', 'the follower 0 said yes to stays');
+  assert.equal(await state(2, 0), null, 'the waiting request from the old link goes');
+  // It is not a no to anyone: no 7-day wait.
+  const marks = (await db.query('select count(*)::int as n from private.follow_marks where followee_id = $1 and said_no_at is not null', [users[0]])).rows[0].n;
+  assert.equal(marks, 0);
+  // The flag is only for that one change: a real decline later in the same session still stops the follow.
+  assert.equal((await db.query("select coalesce(current_setting('peekaboo.invite_reset', true), '') as v")).rows[0].v === 'on', false);
+});

@@ -169,7 +169,8 @@ export default function FollowLists() {
     const mePrivate = (isMine && person ? person.is_private : profile?.is_private) === true;
     showOptions({
       title: `Remove @${follower.username}?`,
-      message: removeFollowerWords(friends, mePrivate, mePrivate || adult === false),
+      // Until your birthday is known, the careful words ("needs your yes") – never promise less than the server does.
+      message: removeFollowerWords(friends, mePrivate, mePrivate || adult !== true),
       options: [
         {
           label: 'Remove follower',
