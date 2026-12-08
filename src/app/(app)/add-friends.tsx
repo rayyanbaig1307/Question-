@@ -18,6 +18,7 @@ import {
   type Suggestion,
 } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
+import { withoutHidden } from '@/lib/hiddenSuggestions';
 import { inviteFriends } from '@/lib/invite';
 import { usePlusFor } from '@/lib/plus';
 import { supabase } from '@/lib/supabase';
@@ -65,7 +66,9 @@ export default function AddFriends() {
     useCallback(() => {
       let current = true;
       loadLinks();
+      // People you hid with ✕ on the Friends tab stay hidden here too.
       fetchFriendSuggestions(userId)
+        .then((list) => withoutHidden(userId, list))
         .then((list) => {
           if (current) setSuggestions(list ?? []);
         })

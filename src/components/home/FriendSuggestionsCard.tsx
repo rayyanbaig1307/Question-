@@ -15,6 +15,7 @@ import {
   type Suggestion,
 } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, relationFrom, type FriendLink } from '@/lib/friends';
+import { withoutHidden } from '@/lib/hiddenSuggestions';
 import { usePlusFor } from '@/lib/plus';
 import { useStartupDone } from '@/lib/startup';
 import { colors, font, radius, space } from '@/theme';
@@ -44,7 +45,8 @@ export function FriendSuggestionsCard({ me, watch }: { me: string; watch: boolea
         const links = await fetchMyFriendLinks(me);
         // 3 friends or more: no card, and no need to ask for suggestions.
         if (friendCount(links) >= ADD_FRIENDS_GOAL) return null;
-        const suggestions = (await fetchFriendSuggestions(me, SHOWN).catch(() => null)) ?? [];
+        // People you hid with ✕ on the Friends tab stay hidden here too.
+        const suggestions = (await withoutHidden(me, await fetchFriendSuggestions(me, SHOWN).catch(() => null))) ?? [];
         return { me, links, suggestions };
       })()
         .then((next) => {

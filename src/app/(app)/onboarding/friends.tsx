@@ -4,6 +4,8 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FriendButton } from '@/components/FriendButton';
+import { FriendPill } from '@/components/home/friends/FriendPill';
+import { PersonLine } from '@/components/home/friends/PersonLine';
 import { BubbleWall, type WallPerson } from '@/components/onboarding/BubbleWall';
 import { useFriendChanges } from '@/components/onboarding/useFriendChanges';
 import { PersonRow } from '@/components/PersonRow';
@@ -40,6 +42,10 @@ export default function FindYourFriends() {
   // Each load gets a number, so an answer that comes in after a newer one is already on screen is left out.
   const asked = useRef(0);
   const shown = useRef(0);
+  // The number of the list on screen. The Add / Accept buttons use it to know when the list is newer than the
+  // server's answer to a tap (components/home/friends/FriendPill.tsx).
+  const [linksNumber, setLinksNumber] = useState(0);
+  // Loads your friends again and gives back the number that list will have.
   const loadLinks = useCallback(() => {
     const ticket = ++asked.current;
     fetchMyFriendLinks(userId)
@@ -47,11 +53,13 @@ export default function FindYourFriends() {
         if (ticket < shown.current) return;
         shown.current = ticket;
         setLinks(list);
+        setLinksNumber(ticket);
       })
       .catch((error) => {
         console.warn('Could not load friends', error);
         setLinks((current) => current ?? []);
       });
+    return ticket;
   }, [userId]);
 
   // Your friends load when the screen shows (and again when you come back to it).
@@ -190,28 +198,36 @@ export default function FindYourFriends() {
         ) : (
           <View style={styles.section}>
             <SectionLabel title="People you may know" />
-            {/* First the people who added you, then the people the server thinks you may know. */}
+            {/* First the people who added you, then the people the server thinks you may know. The same rows as
+                the Friends tab: the name gets shorter first, so it still shows on a small phone. */}
             {received.map((link) =>
               link.requester ? (
-                <PersonRow
+                <PersonLine
                   key={link.id}
                   person={link.requester}
                   note="Added you"
-                  right={<FriendButton person={link.requester} relation={relationFrom(link, userId)} onChanged={loadLinks} small />}
+                  right={
+                    <FriendPill
+                      person={link.requester}
+                      relation={relationFrom(link, userId)}
+                      onChanged={loadLinks}
+                      listNumber={linksNumber}
+                    />
+                  }
                 />
               ) : null,
             )}
             {mayKnow.map((suggestion) => (
-              <PersonRow
+              <PersonLine
                 key={suggestion.person.id}
                 person={suggestion.person}
                 note={suggestionWhy(suggestion)}
                 right={
-                  <FriendButton
+                  <FriendPill
                     person={suggestion.person}
                     relation={relationWith(suggestion.person.id)}
                     onChanged={loadLinks}
-                    small
+                    listNumber={linksNumber}
                   />
                 }
               />

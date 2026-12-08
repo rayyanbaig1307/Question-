@@ -49,3 +49,12 @@ export function hideSuggestion(me: string, id: string): Promise<void> {
   });
   return saving;
 }
+
+// A list of people you may know without the ones you hid on this phone. Every screen that shows suggestions
+// uses it (the Friends tab, My friends, Add friends, the card on Home, Find your friends), so a person you hid
+// stays hidden everywhere. `null` (this server has no suggestions) stays `null`.
+export async function withoutHidden<T extends { person: { id: string } }>(me: string, list: T[] | null): Promise<T[] | null> {
+  if (!list || list.length === 0) return list;
+  const hidden = await hiddenSuggestionIds(me);
+  return hidden.size === 0 ? list : list.filter((suggestion) => !hidden.has(suggestion.person.id));
+}

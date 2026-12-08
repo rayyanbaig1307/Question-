@@ -2,6 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readSource } = require('./harness.cjs');
 
+// A stand-in that remembers its name, so a test can tell which button a row was given.
+const part = (name) => Object.assign(host(name), { part: name });
+
 // 👯 "Find your friends" – the first step for a new account (7 Dec 2026): src/app/(app)/onboarding/friends.tsx
 // and the wall of bubbles above its title (src/components/onboarding/BubbleWall.tsx).
 // On it: "Skip", the bubbles, the title, the people who added you and people you may know (each with an Add
@@ -62,8 +65,11 @@ function loadStep({ me = ALICE, links = [], suggestions = [], found = [], hidden
       router: Object.fromEntries(['replace', 'push', 'back', 'dismissTo'].map((name) => [name, (...args) => calls.routes.push([name, ...args])])),
       useIsFocused: () => state.focused,
     },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FriendButton': { FriendButton: part('FriendButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    // The Friends tab's rows and buttons, used for the people under "People you may know".
+    '@/components/home/friends/PersonLine': { PersonLine: host('PersonLine') },
+    '@/components/home/friends/FriendPill': { FriendPill: part('FriendPill') },
     '@/components/onboarding/BubbleWall': wall.exports,
     // Live friend changes (its own test is further down, with a pretend server): who listens, and whether.
     '@/components/onboarding/useFriendChanges': {
@@ -124,10 +130,14 @@ async function open(setup) {
     all,
     pill: (title) => all('PillButton').find((node) => node.props.title === title),
     texts: () => all('Text').map(textOf),
-    rows: () => all('PersonRow').map((node) => ({
+    // The people on the screen: search results (PersonRow + FriendButton) or, when not searching, the people you
+    // may know (PersonLine + FriendPill). The two lists are never on screen at the same time.
+    rows: () => [...all('PersonRow'), ...all('PersonLine')].map((node) => ({
+      kind: node.type,
       who: node.props.person.id,
       note: node.props.note,
       button: node.props.right.props,
+      buttonType: node.props.right.type.part,
     })),
     search: () => tree.root.findByType('SearchPill').props,
     labels: () => all('SectionLabel').map((node) => node.props.title),
@@ -221,9 +231,12 @@ test('the people who added you come first ("Added you"), then people you may kno
     const [zoe, ben] = view.rows();
     assert.deepEqual(plain(zoe.button.relation), { kind: 'received', linkId: 'l1' });
     assert.deepEqual(plain(ben.button.relation), { kind: 'none' });
+    // The Friends tab's rows (they fit a 320-wide phone: the name gets shorter first), with no ✕ to hide anyone.
     for (const row of view.rows()) {
-      assert.equal(row.button.small, true);
+      assert.equal(row.kind, 'PersonLine');
+      assert.equal(row.buttonType, 'FriendPill');
       assert.equal(row.button.person.id, row.who);
+      assert.equal(row.button.onHide, undefined);
     }
     // ⭐ One question about Peekaboo+ for everyone on the screen.
     assert.deepEqual(setup.calls.plus, ['zoe', 'ben', 'cara', 'dan']);
@@ -258,8 +271,13 @@ test('after Add the person stays where they were and the button shows what the s
     const loadsBefore = setup.calls.linkLoads;
     // The button did its work (the server now has your request) and tells the screen.
     setup.state.links = [link('new', ALICE, 'ben', 'pending')];
-    await act(() => view.rows()[0].button.onChanged());
+    // The button is told the number of the list that is being loaded, and keeps showing the server's answer until
+    // the list on screen is at least that new (components/home/friends/FriendPill.tsx).
+    let asked;
+    await act(() => { asked = view.rows()[0].button.onChanged(); });
     await flush();
+    assert.equal(typeof asked, 'number');
+    assert.equal(view.rows()[0].button.listNumber, asked, 'the new list is on screen, with its number');
     assert.equal(setup.calls.linkLoads, loadsBefore + 1, 'your friends are loaded again');
     assert.deepEqual(view.rows().map((row) => row.who), ['ben', 'cara'], 'nobody jumps around');
     assert.deepEqual(plain(view.rows()[0].button.relation), { kind: 'sent', linkId: 'new' });
@@ -347,6 +365,8 @@ test('search: a short wait, then usernames from the server, each with the right 
     assert.deepEqual(view.rows().map((row) => row.who), ['sam', 'samira']);
     assert.deepEqual(plain(view.rows()[0].button.relation), { kind: 'friends', linkId: 'l1' });
     assert.deepEqual(plain(view.rows()[1].button.relation), { kind: 'none' });
+    assert.equal(view.rows()[1].kind, 'PersonRow');
+    assert.equal(view.rows()[1].buttonType, 'FriendButton');
     assert.equal(view.rows()[1].button.small, true);
     // ⭐ The people found are asked about too (with the ones the box will show again when it is emptied).
     assert.deepEqual(setup.calls.plus, ['sam', 'samira', 'ben']);

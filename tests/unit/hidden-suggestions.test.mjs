@@ -1,7 +1,7 @@
 // The ✕ next to a person under "People you may know" on the Friends tab (src/lib/hiddenSuggestions.ts, 7 Dec 2026):
 // it hides that person on this phone only. The list is kept per account in the phone's memory, as a plain list of
 // ids with the newest last, and nothing is ever sent to the server.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadLibrary } from './libHarness.mjs';
 
@@ -105,5 +105,47 @@ describe('hiding a person you may know', () => {
     const imports = [...source.matchAll(/^import .* from '([^']+)';$/gm)].map((match) => match[1]);
     expect(imports).toEqual(['@react-native-async-storage/async-storage']);
     expect(source).not.toMatch(/supabase|fetch\(/);
+  });
+});
+
+describe('lists of people you may know leave out the people you hid', () => {
+  const list = (...ids) => ids.map((id) => ({ person: { id }, mutual: 1, reason: 'mutual' }));
+
+  it('the hidden people are left out, the order of the rest is kept', async () => {
+    const { lib } = setup();
+    await lib.hideSuggestion('alice', 'cara');
+    await lib.hideSuggestion('alice', 'zed');
+    const shown = await lib.withoutHidden('alice', list('ben', 'cara', 'dan'));
+    expect(shown.map((s) => s.person.id)).toEqual(['ben', 'dan']);
+  });
+
+  it('each account has its own hidden list', async () => {
+    const { lib } = setup();
+    await lib.hideSuggestion('alice', 'ben');
+    expect((await lib.withoutHidden('bob', list('ben', 'dan'))).map((s) => s.person.id)).toEqual(['ben', 'dan']);
+  });
+
+  it('no suggestions from the server (null) stays null, and an empty list stays empty, without reading memory', async () => {
+    const { lib, calls } = setup();
+    expect(await lib.withoutHidden('alice', null)).toBe(null);
+    expect(await lib.withoutHidden('alice', [])).toEqual([]);
+    expect(calls.get).toEqual([]);
+  });
+
+  it('a broken memory shows everyone (the worst case is that someone shows up again)', async () => {
+    const { lib } = setup({ broken: true });
+    expect((await lib.withoutHidden('alice', list('ben', 'cara'))).map((s) => s.person.id)).toEqual(['ben', 'cara']);
+  });
+
+  it('every screen that asks for people you may know also leaves out the hidden ones', () => {
+    // Every file under src that calls fetchFriendSuggestions (except the file that defines it).
+    const files = readdirSync('src', { recursive: true })
+      .map((name) => `src/${name}`)
+      .filter((file) => /\.tsx?$/.test(file) && file !== 'src/lib/friendSuggestions.ts')
+      .filter((file) => /fetchFriendSuggestions\(/.test(readFileSync(file, 'utf8')));
+    expect(files.length).toBeGreaterThanOrEqual(5);
+    for (const file of files) {
+      expect(readFileSync(file, 'utf8'), file).toMatch(/withoutHidden\(|hiddenSuggestionIds\(/);
+    }
   });
 });

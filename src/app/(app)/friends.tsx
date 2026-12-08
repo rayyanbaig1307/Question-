@@ -13,6 +13,7 @@ import { useFriendsBirthdays } from '@/lib/birthdays';
 import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
 import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
+import { withoutHidden } from '@/lib/hiddenSuggestions';
 import { inviteFriends } from '@/lib/invite';
 import { useFriendsOnline, watchFriendsOnline } from '@/lib/online';
 import { usePlusFor } from '@/lib/plus';
@@ -69,7 +70,9 @@ export default function Friends() {
       setFocused(true);
       // Asked each time the screen opens. The list is kept while you tap Add, so a person you just added stays put.
       let wanted = true;
+      // People you hid with ✕ on the Friends tab stay hidden here too.
       fetchFriendSuggestions(userId, MAY_KNOW_SHOWN)
+        .then((list) => withoutHidden(userId, list))
         .then((list) => {
           if (wanted) setSuggestions(list ?? []);
         })
