@@ -113,9 +113,10 @@ test('signed-in home opens on Home and the bottom tabs switch Home, Friends, Cam
 
   // One thing that is only on each page.
   const shutter = page.getByLabel('Take photo, or hold to record a video', { exact: true });
-  const chatSearch = page.getByLabel('Search friends', { exact: true });
-  // (The button's name also holds its icon, so find it by its words.)
-  const homeTakePhoto = page.getByText('Take a photo', { exact: true });
+  const chatSearch = page.getByLabel('Search chats', { exact: true });
+  // (The button's name also holds its icon, so find it by its words. Me has a "Take a photo" button too, further
+  // down the page: Home's is the first one.)
+  const homeTakePhoto = page.getByText('Take a photo', { exact: true }).first();
   const friendsTitle = page.getByRole('heading', { name: 'Friends', exact: true });
   const meSettings = page.getByRole('button', { name: 'Settings', exact: true });
   // The same two, also found while their page is hidden ("is it still there?").

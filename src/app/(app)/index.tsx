@@ -101,10 +101,9 @@ export default function Home() {
         // 3 friends is asked to add some, once (lib/friendSuggestions.ts). It can be skipped.
         if (cancelled || !(await needsAddFriendsStep(userId, profile?.created_at)) || cancelled) return;
         markAddFriendsStepShown(userId);
-        // Today's "Add your friends" screen. The new "Find your friends" screen (/onboarding/friends) takes its
-        // place on the day that screen is in the app – not before: a screen that is not there shows "not found",
-        // and this step is only offered once. (tests/frontend/add-friends.test.cjs says when to change this line.)
-        router.push({ pathname: '/add-friends', params: { first: '1' } });
+        // The new sign-up steps: "Find your friends" (/onboarding/friends), then "Invite your friends"
+        // (/invite-friends?first=1), then back here. Both can be skipped.
+        router.push('/onboarding/friends');
       })
       .catch(() => {});
     return () => {

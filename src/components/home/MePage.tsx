@@ -73,8 +73,15 @@ export function MePage({ visible, onCamera }: { visible: boolean; onCamera: () =
   const [refreshing, setRefreshing] = useState(false);
   // 🔍 Your profile picture shown big (tap or press and hold it).
   const [photoOpen, setPhotoOpen] = useState(false);
-  // 🎵 Goes up each time the page is hidden, so the song card starts afresh and a preview that was playing stops.
+  // 🎵 No sound from a hidden page. Each time you leave this page (another tab, or a screen opens on top), the song
+  // card is swapped for a fresh copy of itself: the old one lets go of its player, so a playing preview stops.
+  // The card stays in its place. `songTake` is the copy's number; `wasVisible` is what `visible` was last time.
   const [songTake, setSongTake] = useState(0);
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (!visible) setSongTake((take) => take + 1);
+  }
 
   // Each load gets a number: an answer that comes in after a newer load started is left out.
   const asked = useRef(0);
@@ -137,12 +144,6 @@ export function MePage({ visible, onCamera }: { visible: boolean; onCamera: () =
     if (!visible || tab !== 'keeps') return;
     void loadKeeps();
   }, [visible, tab, loadKeeps]);
-
-  // No sound from a hidden page: when you leave (another tab, or a screen opens on top), the song card is swapped
-  // for a fresh copy of itself. The old one's player is let go, so its preview stops. The card stays in its place.
-  useEffect(() => {
-    if (!visible) setSongTake((take) => take + 1);
-  }, [visible]);
 
   // Pull down: everything again, your name and bio too.
   const pullToRefresh = async () => {

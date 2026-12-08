@@ -42,8 +42,10 @@ async function quietly(work) {
 
 // The screen with a pretend server and a pretend phone. `state` can be changed by a test while the screen is open.
 function loadStep({ me = ALICE, links = [], suggestions = [], found = [], hidden = [], width = 320, height = 568, insets = { top: 0, bottom: 0 } } = {}) {
-  const calls = { routes: [], linkLoads: 0, suggestionAsks: [], hiddenAsks: [], searches: [], plus: [], changed: 0, waits: [], counts: [] };
-  const state = { links, suggestions, found, hidden, focused: true, waiting: 0, linksFail: false, suggestionsFail: false, searchFail: false, searchWait: null };
+  const calls = { routes: [], linkLoads: 0, suggestionAsks: [], hiddenAsks: [], searches: [], plus: [], changed: 0, waits: [], listens: [] };
+  // `friendChange`: what the screen asked to run when the server says one of your friendships changed (null while
+  // it is not listening). A test calls it to play such a change.
+  const state = { links, suggestions, found, hidden, focused: true, friendChange: null, linksFail: false, suggestionsFail: false, searchFail: false, searchWait: null };
   const shared = {
     'react-native': {
       ...Object.fromEntries(['View', 'Text', 'ScrollView', 'ActivityIndicator'].map((name) => [name, host(name)])),
@@ -63,6 +65,13 @@ function loadStep({ me = ALICE, links = [], suggestions = [], found = [], hidden
     '@/components/FriendButton': { FriendButton: host('FriendButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/onboarding/BubbleWall': wall.exports,
+    // Live friend changes (its own test is further down, with a pretend server): who listens, and whether.
+    '@/components/onboarding/useFriendChanges': {
+      useFriendChanges: (who, active, onChange) => {
+        calls.listens.push([who, active]);
+        state.friendChange = active ? onChange : null;
+      },
+    },
     '@/lib/auth': { useMe: () => ({ userId: me, profile: { id: me, username: me, display_name: 'Alice A' } }) },
     // The real helpers (who is who in a friendship); the server's part is pretend.
     '@/lib/friends': {
@@ -79,8 +88,6 @@ function loadStep({ me = ALICE, links = [], suggestions = [], found = [], hidden
         if (state.searchFail) throw new Error('no signal');
         return typeof state.found === 'function' ? state.found(query) : state.found;
       },
-      // The live number of people waiting for your answer.
-      useIncomingRequestCount: (who, active) => { calls.counts.push([who, active]); return state.waiting; },
       friendsChanged: () => { calls.changed += 1; },
     },
     '@/lib/friendSuggestions': {
@@ -395,18 +402,24 @@ test('search: only the answer for what is typed now counts – an older answer t
   } finally { await view.close(); }
 });
 
+// A friendship changes on the server while the screen is open (the live update comes in).
+async function friendChangeArrives(setup) {
+  assert.equal(typeof setup.state.friendChange, 'function', 'the screen is listening');
+  await act(() => setup.state.friendChange());
+  await flush();
+}
+
 test('live: when someone adds you while the screen is open, your friends load again – fresh from the server', async () => {
   const setup = loadStep({ suggestions: [suggestion('ben')] });
   const view = await open(setup);
   try {
-    assert.deepEqual(setup.calls.counts.at(-1), [ALICE, true], 'it listens while the screen is showing');
+    assert.deepEqual(setup.calls.listens.at(-1), [ALICE, true], 'it listens while the screen is showing');
     assert.equal(setup.calls.linkLoads, 1);
     assert.equal(setup.calls.changed, 0);
 
-    // Zoe adds you: the live number goes from 0 to 1.
+    // Zoe adds you.
     setup.state.links = [link('l9', 'zoe', ALICE, 'pending')];
-    setup.state.waiting = 1;
-    await view.redraw();
+    await friendChangeArrives(setup);
     assert.equal(setup.calls.linkLoads, 2);
     assert.equal(setup.calls.changed, 1, 'a load from before the change is not reused');
     assert.deepEqual(view.rows().map((row) => [row.who, row.note]), [['zoe', 'Added you'], ['ben', '1 friend in common']]);
@@ -417,6 +430,102 @@ test('live: when someone adds you while the screen is open, your friends load ag
   } finally { await view.close(); }
 });
 
+test('live: when someone accepts your request while the screen is open, their button says you are friends – never "Requested"', async () => {
+  // You asked Ben (in the list of people you may know) and Sam (found with the search box).
+  const setup = loadStep({
+    links: [link('l1', ALICE, 'ben', 'pending'), link('l2', ALICE, 'sam', 'pending')],
+    suggestions: [suggestion('ben'), suggestion('cara')],
+    found: [person('sam')],
+  });
+  const view = await open(setup);
+  try {
+    assert.deepEqual(plain(view.rows()[0].button.relation), { kind: 'sent', linkId: 'l1' });
+
+    // Ben says yes. Nobody new is waiting for YOUR answer, but the screen still hears about it and loads again.
+    // (Before, "Requested" stayed, and "Cancel request" on it would have removed the new friendship.)
+    setup.state.links = [link('l1', ALICE, 'ben', 'accepted'), link('l2', ALICE, 'sam', 'pending')];
+    await friendChangeArrives(setup);
+    assert.equal(setup.calls.changed, 1, 'a load from before the change is not reused');
+    assert.deepEqual(view.rows().map((row) => row.who), ['ben', 'cara'], 'nobody jumps around');
+    assert.deepEqual(plain(view.rows()[0].button.relation), { kind: 'friends', linkId: 'l1' });
+    assert.deepEqual(plain(view.rows()[1].button.relation), { kind: 'none' });
+
+    // The same while you search: Sam says yes.
+    await view.type('sam');
+    await view.waitOver();
+    assert.deepEqual(plain(view.rows()[0].button.relation), { kind: 'sent', linkId: 'l2' });
+    setup.state.links = [link('l1', ALICE, 'ben', 'accepted'), link('l2', ALICE, 'sam', 'accepted')];
+    await friendChangeArrives(setup);
+    assert.deepEqual(plain(view.rows()[0].button.relation), { kind: 'friends', linkId: 'l2' });
+
+    // Someone says no (or unfriends you): the button goes back to Add.
+    setup.state.links = [link('l1', ALICE, 'ben', 'accepted')];
+    await friendChangeArrives(setup);
+    assert.deepEqual(plain(view.rows()[0].button.relation), { kind: 'none' });
+  } finally { await view.close(); }
+});
+
+// The real live listener (src/components/onboarding/useFriendChanges.ts) with a pretend server.
+function loadListener() {
+  const channels = [];
+  const supabase = {
+    channel(name) {
+      const channel = {
+        name, listeners: [], subscribed: false, removed: false,
+        on(kind, filter, callback) { channel.listeners.push({ kind, filter, callback }); return channel; },
+        subscribe() { channel.subscribed = true; return channel; },
+      };
+      channels.push(channel);
+      return channel;
+    },
+    removeChannel(channel) { channel.removed = true; },
+  };
+  const hook = loadScreen('src/components/onboarding/useFriendChanges.ts', { '@/lib/supabase': { supabase } }).exports;
+  // A tiny screen that only listens.
+  const Listening = ({ me, active, onChange }) => { hook.useFriendChanges(me, active, onChange); return null; };
+  return { channels, Listening };
+}
+
+test('the live listener: every change to your friendships while the screen shows, each with its own channel', async () => {
+  const { channels, Listening } = loadListener();
+  const heard = [];
+  const onChange = () => heard.push('changed');
+  let first;
+  let second;
+  await act(async () => { first = renderer.create(React.createElement(Listening, { me: ALICE, active: false, onChange })); });
+  try {
+    assert.equal(channels.length, 0, 'nothing while another screen is on top');
+
+    await act(async () => { first.update(React.createElement(Listening, { me: ALICE, active: true, onChange })); });
+    assert.equal(channels.length, 1);
+    const [channel] = channels;
+    assert.match(channel.name, /^onboarding-friends-alice-\d+$/);
+    assert.equal(channel.subscribed, true);
+    // Any change (added, accepted, said no, unfriended) to the friendships table – the server only sends yours.
+    assert.deepEqual(plain(channel.listeners.map(({ kind, filter }) => [kind, filter])), [
+      ['postgres_changes', { event: '*', schema: 'public', table: 'friendships' }],
+    ]);
+    channel.listeners[0].callback({ eventType: 'UPDATE' });
+    channel.listeners[0].callback({ eventType: 'DELETE' });
+    assert.deepEqual(heard, ['changed', 'changed']);
+
+    // A second listener at the same time gets a channel of its own (two on one name would crash the app).
+    await act(async () => { second = renderer.create(React.createElement(Listening, { me: ALICE, active: true, onChange })); });
+    assert.equal(channels.length, 2);
+    assert.notEqual(channels[1].name, channels[0].name);
+
+    // Another screen on top: it stops listening.
+    await act(async () => { first.update(React.createElement(Listening, { me: ALICE, active: false, onChange })); });
+    assert.equal(channels[0].removed, true);
+    assert.equal(channels[1].removed, false);
+  } finally {
+    await unmount(first);
+    if (second) await unmount(second);
+  }
+  // Closed: nothing is left listening.
+  assert.ok(channels.every((channel) => channel.removed));
+});
+
 test('nothing is loaded or listened to while another screen is on top; coming back loads again', async () => {
   const setup = loadStep({ suggestions: [suggestion('ben')] });
   setup.state.focused = false;
@@ -424,12 +533,14 @@ test('nothing is loaded or listened to while another screen is on top; coming ba
   try {
     assert.equal(setup.calls.linkLoads, 0);
     assert.deepEqual(setup.calls.suggestionAsks, []);
-    assert.deepEqual(setup.calls.counts.at(-1), [ALICE, false]);
+    assert.deepEqual(setup.calls.listens.at(-1), [ALICE, false]);
+    assert.equal(setup.state.friendChange, null, 'not listening');
 
     setup.state.focused = true;
     await view.redraw();
     assert.equal(setup.calls.linkLoads, 1);
     assert.equal(setup.calls.suggestionAsks.length, 1);
+    assert.deepEqual(setup.calls.listens.at(-1), [ALICE, true]);
     assert.deepEqual(view.rows().map((row) => row.who), ['ben']);
   } finally { await view.close(); }
 });
@@ -554,6 +665,8 @@ test('the screen keeps the rules: no contacts, no server calls of its own, frien
   const source = readSource('src/app/(app)/onboarding/friends.tsx');
   // It never talks to the server itself, and never builds its own list of people.
   assert.doesNotMatch(source, /@\/lib\/supabase/);
+  // Its live listener only listens: it never changes a friendship or asks for data itself.
+  assert.doesNotMatch(readSource('src/components/onboarding/useFriendChanges.ts'), /\.(from|rpc)\(/);
   assert.doesNotMatch(source, /sendFriendRequest|respondToRequest|removeFriendLink/, 'FriendButton does the adding');
   assert.match(source, /fetchFriendSuggestions\(userId\)/);
   // No contacts, no phone numbers.

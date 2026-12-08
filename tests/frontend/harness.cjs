@@ -634,6 +634,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/InviteCard': { InviteCard: host('InviteCard') },
     '@/components/QrCode': { QrCode: host('QrCode') },
     '@/components/onboarding/BubbleWall': { BubbleWall: host('BubbleWall') },
+    // Live friend changes on "Find your friends": nothing ever changes (its own test is onboarding-friends.test.cjs).
+    '@/components/onboarding/useFriendChanges': { useFriendChanges() {} },
     '@/lib/inviteApps': {
       copyInviteLink: async () => 'copied', inviteByInstagram: async () => 'opened', inviteByWhatsApp: async () => 'opened',
       inviteBySnapchat: async () => 'opened', inviteByMessages: async () => 'opened',

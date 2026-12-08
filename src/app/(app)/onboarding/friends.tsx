@@ -5,20 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FriendButton } from '@/components/FriendButton';
 import { BubbleWall, type WallPerson } from '@/components/onboarding/BubbleWall';
+import { useFriendChanges } from '@/components/onboarding/useFriendChanges';
 import { PersonRow } from '@/components/PersonRow';
 import { PillButton } from '@/components/ui/PillButton';
 import { SearchPill } from '@/components/ui/SearchPill';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { useMe } from '@/lib/auth';
 import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
-import {
-  fetchMyFriendLinks,
-  friendsChanged,
-  relationFrom,
-  searchUsers,
-  useIncomingRequestCount,
-  type FriendLink,
-} from '@/lib/friends';
+import { fetchMyFriendLinks, friendsChanged, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
 import { hiddenSuggestionIds } from '@/lib/hiddenSuggestions';
 import { usePlusFor } from '@/lib/plus';
 import type { Profile } from '@/lib/types';
@@ -60,16 +54,19 @@ export default function FindYourFriends() {
       });
   }, [userId]);
 
-  // Live: this number changes the moment someone adds you (or you answer them), and the list loads again.
-  const waiting = useIncomingRequestCount(userId, focused);
-  const lastWaiting = useRef(waiting);
+  // Your friends load when the screen shows (and again when you come back to it).
   useEffect(() => {
-    if (!focused) return;
-    // The number changed: a load that started before that may not have the change, so it is not reused.
-    if (lastWaiting.current !== waiting) friendsChanged();
-    lastWaiting.current = waiting;
+    if (focused) loadLinks();
+  }, [focused, loadLinks]);
+
+  // Live: someone adds you, accepts your request, says no or unfriends you while the screen is open. Your friends
+  // load again, so every button shows the truth (never "Requested" for someone who is already your friend).
+  // A load that started before the change may not have it, so it is not reused.
+  const changed = useCallback(() => {
+    friendsChanged();
     loadLinks();
-  }, [focused, waiting, loadLinks]);
+  }, [loadLinks]);
+  useFriendChanges(userId, focused, changed);
 
   // People you may know are loaded when the screen opens (and again when you come back to it). The list is
   // kept while you tap Add, so a person you just added stays where they were and shows "Requested".
