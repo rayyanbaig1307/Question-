@@ -190,3 +190,29 @@ it('a server without follows yet: the circle is you and your friends, as before'
   expect(server.requests.find((r) => r.table === 'posts' && !isEveryone(r)).calls).toContainEqual(['in', 'user_id', ['me', 'ray', 'sam']]);
   expect(result.posts.map((p) => [p.id, p.followOnly === true])).toEqual([['f1', false]]);
 });
+
+it('many follows: the circle stops at 150 people (you and your friends first), so the feed address stays short', async () => {
+  const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const followed = Array.from({ length: 400 }, (_, n) => uuid(n + 1));
+  const answer = (table, request) => {
+    if (table === 'follows') {
+      // Newest follows first, and never more than the circle can hold (no silent cut-off by the server).
+      expect(request.calls).toContainEqual(['order', 'created_at', { ascending: false }]);
+      expect(request.calls).toContainEqual(['limit', 150]);
+      return { data: followed.slice(0, 150).map((id) => ({ followee_id: id })), error: null };
+    }
+    return friendsAndEveryone({ friendsPosts: [], everyonePosts: [] })(table, request);
+  };
+  const server = fakeServer(answer);
+  const feed = loadLibrary('feed', { supabase: server.supabase });
+  await feed.fetchDiscover('me');
+  const posts = server.requests.filter((r) => r.table === 'posts');
+  const circle = posts.find((r) => !isEveryone(r)).calls.find(([method]) => method === 'in')[2];
+  expect(circle).toHaveLength(150);
+  // You and your friends always come first.
+  expect(circle.slice(0, 3)).toEqual(['me', 'ray', 'sam']);
+  expect(new Set(circle).size).toBe(150);
+  // Each id is about 40 letters in the address (with its comma): well under the 8 KB many servers allow.
+  const everyone = posts.find(isEveryone).calls.find(([method]) => method === 'not')[3];
+  expect(encodeURIComponent(everyone).length).toBeLessThan(7000);
+});

@@ -746,3 +746,50 @@ test('a private account you follow: everything shows, with Following on the butt
     assert.equal(second.root.findByType('FollowButton').props.relation.kind, 'follows_you');
   } finally { await unmount(second); }
 });
+
+test('a private account you follow that also asked to follow you: open (Accept / Decline), not the lock', async () => {
+  for (const about of [ABOUT_BOB, null]) {
+    // With the server's answer (not hidden), and without one (an older server, or it couldn't say): the same.
+    const setup = followWorld({ profiles: { [ALICE]: alice(), bob: person('bob', { is_private: true, bio: 'bio on the row' }) }, posts: [post('b1', 'bob')], rows: [[ALICE, 'bob'], ['bob', ALICE, 'pending']], about });
+    const tree = await setup.profile('bob');
+    try {
+      assert.deepEqual(JSON.parse(JSON.stringify(tree.root.findByType('FollowButton').props.relation)), { kind: 'asked_you', youFollow: 'following' });
+      assert.ok(outline(tree).includes('number:21 Posts'), String(about));
+      assert.deepEqual(tree.root.findByType('PostGrid').props.posts.map((item) => item.id), ['b1']);
+      assert.equal(tree.root.findAllByType('HitUpButton').length, 1);
+    } finally { await unmount(tree); }
+  }
+});
+
+test('a private account you asked to follow, that also asked to follow you: the lock says your request is waiting', async () => {
+  const setup = followWorld({ profiles: { [ALICE]: alice(), bob: person('bob', { is_private: true }) }, rows: [[ALICE, 'bob', 'pending'], ['bob', ALICE, 'pending']], about: { bio: null, song: null, hidden: true } });
+  const tree = await setup.profile('bob');
+  try {
+    assert.equal(tree.root.findByType('EmptyState').props.message, "Your follow request is waiting. Once @bob accepts, you'll see their posts and stories.");
+  } finally { await unmount(tree); }
+});
+
+test('the server says a profile is hidden: locked, even when the app thinks otherwise', async () => {
+  const setup = followWorld({ profiles: { [ALICE]: alice(), bob: person('bob', { is_private: false }) }, posts: [post('b1', 'bob')], about: { bio: null, song: null, hidden: true } });
+  const tree = await setup.profile('bob');
+  try {
+    assert.equal(tree.root.findByType('EmptyState').props.title, 'This account is private');
+    assert.equal(tree.root.findByType('PostGrid').props.posts.length, 0);
+  } finally { await unmount(tree); }
+});
+
+test('the three numbers share the room evenly, with a gap, so they never run into each other on a small phone', async () => {
+  const setup = followWorld({ fontScale: 1.4, about: ABOUT_BOB });
+  const tree = await setup.profile('bob');
+  try {
+    const stats = tree.root.findAll((node) => node.type === 'View' && flat(node.props.style).flexDirection === 'row' && flat(node.props.style).gap > 0 && node.findAll((child) => child.props.accessibilityLabel === '21 Posts').length > 0);
+    assert.ok(stats.length > 0, 'a row with a gap');
+    const row = stats.at(-1);
+    const shares = row.children.filter((child) => typeof child !== 'string');
+    assert.equal(shares.length, 3);
+    for (const share of shares) {
+      assert.equal(flat(share.props.style).flex, 1);
+      assert.equal(flat(share.props.style).minWidth, 0);
+    }
+  } finally { await unmount(tree); }
+});

@@ -15,7 +15,7 @@ import { friendlyError } from '@/lib/errors';
 import {
   fetchFollowList,
   fetchFollowState,
-  relationIn,
+  relationInList,
   removeFollower,
   type FollowListCursor,
   type FollowListPerson,
@@ -78,9 +78,14 @@ export default function FollowLists() {
     [id],
   );
 
+  // Your own follows, with a number of their own: an older load that comes back late never replaces a newer one.
+  const askedMine = useRef(0);
   const loadMine = useCallback(() => {
+    const ticket = ++askedMine.current;
     fetchFollowState(userId)
-      .then(setMine)
+      .then((state) => {
+        if (ticket === askedMine.current) setMine(state);
+      })
       .catch((error) => console.warn('Could not load who you follow', error));
   }, [userId]);
 
@@ -138,17 +143,17 @@ export default function FollowLists() {
     if (isMine) loadFirst(which);
   };
 
-  // A row's relation: from your follows, or – until they are loaded – from what the list said.
-  const relationWith = (row: FollowListPerson): FollowRelation => {
-    if (mine) return relationIn(mine, userId, row.person.id);
-    if (row.youFollow === 'following') return { kind: 'following' };
-    if (row.youFollow === 'requested') return { kind: 'requested' };
-    return { kind: 'none' };
-  };
+  // A row's relation: from your follows and what the list says (on your own followers list, they follow you).
+  // null until your follows are loaded: no buttons until then, so nothing can miss "you stop being friends".
+  const relationWith = (row: FollowListPerson): FollowRelation | null =>
+    mine ? relationInList(mine, userId, row, isMine && which === 'followers') : null;
 
   // "•••" on your own followers list: remove them, after asking.
-  function openRemove(follower: Profile) {
-    const friends = relationIn(mine, userId, follower.id).kind === 'friends';
+  function openRemove(row: FollowListPerson) {
+    const relation = relationWith(row);
+    if (!relation) return;
+    const follower = row.person;
+    const friends = relation.kind === 'friends';
     showOptions({
       title: `Remove @${follower.username}?`,
       message: friends
@@ -160,7 +165,7 @@ export default function FollowLists() {
           destructive: true,
           onPress: async () => {
             try {
-              await removeFollower(userId, follower.id, relationIn(mine, userId, follower.id));
+              await removeFollower(userId, follower.id, relation);
               showToast(`Removed @${follower.username} from your followers`);
               changed();
             } catch (error) {
@@ -217,28 +222,31 @@ export default function FollowLists() {
           onEndReachedThreshold={0.5}
           ListEmptyComponent={<EmptyState emoji="👥" title={emptyWords.title} message={emptyWords.message} />}
           ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.accent} style={styles.more} /> : undefined}
-          renderItem={({ item }) => (
-            <PersonRow
-              person={item.person}
-              right={
-                item.person.id === userId ? undefined : (
-                  <View style={styles.right}>
-                    <FollowButton person={item.person} relation={relationWith(item)} onChanged={changed} small />
-                    {isMine && which === 'followers' ? (
-                      <Pressable
-                        onPress={() => openRemove(item.person)}
-                        hitSlop={6}
-                        style={({ pressed }) => [styles.dots, pressed && styles.pressed]}
-                        accessibilityRole="button"
-                        accessibilityLabel={`More for @${item.person.username}: remove follower`}>
-                        <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
-                      </Pressable>
-                    ) : null}
-                  </View>
-                )
-              }
-            />
-          )}
+          renderItem={({ item }) => {
+            const relation = relationWith(item);
+            return (
+              <PersonRow
+                person={item.person}
+                right={
+                  item.person.id === userId || !relation ? undefined : (
+                    <View style={styles.right}>
+                      <FollowButton person={item.person} relation={relation} onChanged={changed} small />
+                      {isMine && which === 'followers' ? (
+                        <Pressable
+                          onPress={() => openRemove(item)}
+                          hitSlop={6}
+                          style={({ pressed }) => [styles.dots, pressed && styles.pressed]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`More for @${item.person.username}: remove follower`}>
+                          <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  )
+                }
+              />
+            );
+          }}
         />
       )}
     </View>

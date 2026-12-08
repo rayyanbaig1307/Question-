@@ -1,8 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { React, loadScreen, renderScreen, act, button, unmount, host, textOf } = require('./harness.cjs');
+const { React, loadScreen, renderScreen, act, button, unmount, host, textOf, followsLib, followsServer } = require('./harness.cjs');
 
-function fixture({ respond } = {}) {
+function fixture({ respond, follows } = {}) {
   const calls = { routes: [], clear: 0, seen: 0, reload: 0, replies: [], channels: [], removed: 0 };
   const noop = () => {};
   const reload = () => { calls.reload++; };
@@ -18,6 +18,7 @@ function fixture({ respond } = {}) {
     '@/lib/supabase': { supabase: { channel: name => { const channel = { name, callbacks: [], on(_kind, _filter, callback) { this.callbacks.push(callback); return this; }, subscribe() { return this; } }; calls.channels.push(channel); return channel; }, removeChannel: () => { calls.removed++; } } },
     '@/lib/time': { timeAgo: () => 'now' },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report: noop, confirmBlock: noop }) },
+    ...(follows ? { '@/lib/follows': follows } : {}),
   });
   return { screen, calls };
 }
@@ -72,4 +73,28 @@ test('rapid Hit back and Ignore presses cannot submit contradictory responses', 
     assert.equal(calls.replies.length, 1);
     assert.deepEqual(calls.replies[0], ['hit1', true]);
   } finally { release(); await unmount(tree); }
+});
+
+test('Inbox: someone who follows you and sent a friend request from the older app is under Follow requests too', async () => {
+  const person = (id) => ({ id, username: id, display_name: id, avatar_path: null });
+  const row = (follower, followee, status = 'accepted') => ({ follower_id: follower, followee_id: followee, status, created_at: '2026-12-08T10:00:00Z' });
+  const server = followsServer({
+    tables: {
+      follows: (steps) => {
+        if (steps.some(([name, column]) => name === 'eq' && column === 'follower_id')) return [];
+        if (steps.some(([name, column, value]) => name === 'eq' && column === 'status' && value === 'pending')) return [{ ...row('eve', 'alice', 'pending'), person: person('eve') }];
+        return [row('sam', 'alice'), row('eve', 'alice', 'pending')];
+      },
+    },
+  });
+  const links = [{ id: 'r1', requester_id: 'sam', addressee_id: 'alice', status: 'pending', created_at: '2026-12-07T10:00:00Z', requester: person('sam'), addressee: person('alice') }];
+  const { screen } = fixture({ follows: followsLib({ fetchMyFriendLinks: async () => links }, server) });
+  const tree = await renderScreen(screen);
+  try {
+    await act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
+    const rows = tree.root.findAllByType('PersonRow').map((node) => [node.props.person.id, node.props.note]);
+    assert.deepEqual(rows, [['eve', 'Wants to follow you'], ['sam', 'Follows you · wants to be friends']]);
+    const buttons = tree.root.findAllByType('PersonRow').map((node) => JSON.parse(JSON.stringify(node.props.right.props.relation)));
+    assert.deepEqual(buttons[1], { kind: 'follows_you', wantsFriends: true, linkId: 'r1' });
+  } finally { await unmount(tree); }
 });

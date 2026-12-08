@@ -23,6 +23,8 @@ import {
   fetchFollowRelation,
   fetchProfileAbout,
   followersWord,
+  youAskedThem,
+  youFollowThem,
   type FollowCounts,
   type FollowRelation,
   type ProfileAbout,
@@ -201,12 +203,15 @@ export function ProfilePage({ id, active, tab }: {
   const data = loaded?.id === id ? loaded : null;
   const profile = data?.profile ?? null;
   const isFriend = data?.relation.kind === 'friends';
-  // 🔒 A private account you don't follow (accepted) shows almost nothing (see the top of this file). The server
-  // says so too (profile_about's "hidden").
-  const locked =
-    !!profile && !isMe && ((profile.is_private && !isFriend && data?.relation.kind !== 'following') || data?.about?.hidden === true);
-  // The bio and song: from the server's rule when it has one, else from the profile. Nothing when locked.
+  // 🔒 A private account you don't follow (accepted) shows almost nothing (see the top of this file). The server's
+  // answer (profile_about's "hidden") counts when it has one; else: private, and you don't follow them. (You may
+  // follow them while they ask to follow you too – then it is open.)
   const about = data?.about;
+  const locked =
+    !!profile &&
+    !isMe &&
+    (about ? about.hidden : profile.is_private && !(data && youFollowThem(data.relation)));
+  // The bio and song: from the server's rule when it has one, else from the profile. Nothing when locked.
   const bio = locked ? '' : about ? about.bio : (profile?.bio ?? '');
   const song = locked ? null : about ? songOf(about.song) : profileSong(profile);
   // 💗 Your pinned besties (only you see them; not needed on your own profile).
@@ -326,7 +331,11 @@ export function ProfilePage({ id, active, tab }: {
           label={`See ${isMe ? 'your' : `${profile.username}'s`} profile picture`}
         />
         <View style={styles.stats}>
-          {locked ? null : <Stat number={data.stats.posts} label={data.stats.posts === 1 ? 'Post' : 'Posts'} />}
+          {locked ? null : (
+            <View style={styles.statButton}>
+              <Stat number={data.stats.posts} label={data.stats.posts === 1 ? 'Post' : 'Posts'} />
+            </View>
+          )}
           <Pressable
             disabled={!canOpenLists}
             onPress={() => openList('followers')}
@@ -463,7 +472,7 @@ export function ProfilePage({ id, active, tab }: {
       emoji="🔒"
       title="This account is private"
       message={
-        data.relation.kind === 'requested'
+        youAskedThem(data.relation)
           ? `Your follow request is waiting. Once @${profile.username} accepts, you'll see their posts and stories.`
           : 'Follow to see their posts and stories.'
       }
@@ -534,18 +543,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.xl,
   },
-  // The numbers share the room beside the picture (also on a 320-wide phone with big text).
+  // The numbers share the room beside the picture evenly, with a little space between them (also on a 320-wide
+  // phone with big text: each one shrinks its words to fit its own share).
   stats: {
     flex: 1,
     minWidth: 0,
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    gap: space.sm,
   },
   stat: {
     alignItems: 'center',
   },
   statButton: {
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   statNumber: {
     ...font.heading,

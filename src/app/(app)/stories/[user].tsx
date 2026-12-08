@@ -29,6 +29,7 @@ import { SafeEdge } from '@/components/SafeEdge';
 import { useMe } from '@/lib/auth';
 import { sendReaction, STORY_REACTIONS } from '@/lib/chat';
 import { friendlyError } from '@/lib/errors';
+import { fetchFriendIds } from '@/lib/friends';
 import { fetchStoryInsights, recordStoryView, useContentScreenshots, type StoryInsights } from '@/lib/insights';
 import { mediaFiles, useMediaUrls } from '@/lib/media';
 import { refreshServerPlus, useServerPlus, useStorePlus } from '@/lib/plus';
@@ -82,6 +83,20 @@ export default function StoryViewer() {
   });
   // The last reaction you sent (its counter restarts the flying-emoji animation).
   const [burst, setBurst] = useState<{ count: number; emoji: string } | null>(null);
+  // Reactions land in your chat with them, and only friends can chat: someone you just follow can watch their
+  // "Everyone" stories but gets no reaction buttons. Who is a friend, for whose stories (none until it is known).
+  const [friendOf, setFriendOf] = useState<{ user: string; friend: boolean } | null>(null);
+  useEffect(() => {
+    if (isMine || !user) return;
+    let current = true;
+    fetchFriendIds(userId)
+      .then((ids) => current && setFriendOf({ user, friend: ids.includes(user) }))
+      .catch(() => current && setFriendOf({ user, friend: false }));
+    return () => {
+      current = false;
+    };
+  }, [user, userId, isMine]);
+  const canReact = friendOf?.user === user && friendOf.friend;
   const progress = useSharedValue(0);
 
   // Closing the viewer: the rings on profile pictures catch up (a watched story turns grey, a deleted one goes).
@@ -374,7 +389,7 @@ export default function StoryViewer() {
             </Pressable>
           </View>
         </SafeEdge>
-      ) : (
+      ) : canReact ? (
         <SafeEdge edge="bottom" style={styles.bottom} pointerEvents="box-none">
           <View style={styles.reactions}>
             {STORY_REACTIONS.map((emoji) => (
@@ -389,7 +404,7 @@ export default function StoryViewer() {
             ))}
           </View>
         </SafeEdge>
-      )}
+      ) : null}
       {burst ? <ReactionBurst key={burst.count} emoji={burst.emoji} style={styles.burst} /> : null}
 
       <Modal visible={viewersOpen} transparent animationType="slide" onRequestClose={() => setViewersOpen(false)}>

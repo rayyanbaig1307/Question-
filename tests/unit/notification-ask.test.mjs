@@ -177,7 +177,7 @@ describe('when our own question is shown', () => {
     const { lib } = asker();
     expect(lib.askWords('message', 'ask')).toMatchObject({ title: 'Want to know when they reply? 👀', yes: 'Yes, tell me', no: 'Not now' });
     expect(lib.askWords('dare', 'ask').title).toBe('Want to know when they reply? 👀');
-    expect(lib.askWords('friend_request', 'ask').title).toBe('Want to know when they add you back? 👀');
+    expect(lib.askWords('friend_request', 'ask').title).toBe('Want to know when they follow you back? 👀');
     expect(lib.askWords('message', 'settings')).toMatchObject({ yes: 'Open Settings', no: 'Not now' });
     expect(lib.askWords('message', 'settings').body).toMatch(/phone's Settings/);
   });

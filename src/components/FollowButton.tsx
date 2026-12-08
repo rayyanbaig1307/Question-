@@ -5,12 +5,24 @@ import { Button } from '@/components/Button';
 import { useOverlays } from '@/components/Overlays';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { UNFOLLOW_FRIEND_WORDS, answerFollowRequest, followPerson, followToast, unfollowPerson, type FollowRelation } from '@/lib/follows';
+import {
+  UNFOLLOW_FRIEND_WORDS,
+  answerFollowRequest,
+  declineFriendAsk,
+  followPerson,
+  followToast,
+  kindAfterAnswer,
+  kindAfterUnfollow,
+  unfollowPerson,
+  type FollowRelation,
+  type ShownKind,
+} from '@/lib/follows';
 
 // What the button says for each relation (lib/follows.ts). The Quick Add pill (components/home/friends/FollowPill.tsx)
 // says the same words: keep the two in step.
 //   none        → "Follow"
-//   follows_you → "Follow back"
+//   follows_you → "Follow back" (and "Decline" / ✕ when they also sent an old friend request: you say no to being
+//                 friends, they still follow you)
 //   requested   → "Requested" (tap → cancel your request, after asking)
 //   following   → "Following" (tap → Unfollow)
 //   friends     → "Friends"   (tap → Unfollow, which ends the friendship – it says so)
@@ -18,6 +30,8 @@ import { UNFOLLOW_FRIEND_WORDS, answerFollowRequest, followPerson, followToast, 
 // The server decides what "Follow" does (it counts at once, it is a request, or you're friends now), and the button
 // shows its answer until the screen's next load says what changed. When the server saved nothing (someone said no to
 // you a few days ago, so you can't ask them again yet), the answer still shows "Requested" – like a real request.
+// Accept, Decline and Unfollow also show what they did straight away, so they can't be tapped a second time while
+// the screen loads again.
 export function FollowButton({ person, relation, onChanged, small }: {
   person: { id: string; username: string };
   relation: FollowRelation;
@@ -27,8 +41,8 @@ export function FollowButton({ person, relation, onChanged, small }: {
   const { userId } = useMe();
   const { showOptions, showToast } = useOverlays();
   const [busy, setBusy] = useState(false);
-  // The server's answer to "Follow", and what the relation was when you tapped. Shown until the relation changes.
-  const [answer, setAnswer] = useState<{ kind: 'following' | 'requested' | 'friends'; from: FollowRelation['kind'] } | null>(null);
+  // What your last tap did, and what the relation was when you tapped. Shown until the relation changes.
+  const [answer, setAnswer] = useState<{ kind: ShownKind; from: FollowRelation['kind'] } | null>(null);
   if (answer && relation.kind !== answer.from) setAnswer(null);
   const kind = answer?.kind ?? relation.kind;
   const at = `@${person.username}`;
@@ -55,21 +69,44 @@ export function FollowButton({ person, relation, onChanged, small }: {
   const unfollow = (toast: string) => () =>
     run(async () => {
       await unfollowPerson(userId, person.id, relation);
-      setAnswer(null);
+      setAnswer({ kind: kindAfterUnfollow(relation), from: relation.kind });
       showToast(toast);
     });
 
   if (kind === 'none' || kind === 'follows_you') {
     const back = kind === 'follows_you';
-    return (
+    const followButton = (
       <Button
         title={back ? 'Follow back' : 'Follow'}
         icon="person-add"
         small={small}
         loading={busy}
+        style={wantsFriends(relation) && !answer && !small ? styles.grow : undefined}
         accessibilityLabel={back ? `Follow ${at} back` : `Follow ${at}`}
         onPress={follow}
       />
+    );
+    if (!wantsFriends(relation) || answer) return followButton;
+    // They follow you and sent an old friend request: Follow back makes you friends; Decline says no to that.
+    return (
+      <View style={styles.row}>
+        {followButton}
+        <Button
+          title={small ? '✕' : 'Decline'}
+          accessibilityLabel={`Decline ${at}'s friend request`}
+          variant="secondary"
+          small={small}
+          disabled={busy}
+          style={small ? undefined : styles.grow}
+          onPress={() =>
+            run(async () => {
+              await declineFriendAsk(relation);
+              setAnswer({ kind: 'follows_you', from: relation.kind });
+              showToast(`Request declined. ${at} still follows you.`);
+            })
+          }
+        />
+      </View>
     );
   }
 
@@ -106,6 +143,7 @@ export function FollowButton({ person, relation, onChanged, small }: {
           onPress={() =>
             run(async () => {
               const result = await answerFollowRequest(userId, person.id, true, asked);
+              setAnswer({ kind: kindAfterAnswer(asked, result), from: asked.kind });
               showToast(result === 'friends' ? `You and ${at} are friends now! 🎉` : `${at} follows you now`);
             })
           }
@@ -121,6 +159,7 @@ export function FollowButton({ person, relation, onChanged, small }: {
           onPress={() =>
             run(async () => {
               await answerFollowRequest(userId, person.id, false, asked);
+              setAnswer({ kind: kindAfterAnswer(asked, 'declined'), from: asked.kind });
               showToast('Request declined');
             })
           }
@@ -166,6 +205,11 @@ export function FollowButton({ person, relation, onChanged, small }: {
       }
     />
   );
+}
+
+// They follow you and also sent you a friend request from the older app.
+function wantsFriends(relation: FollowRelation): boolean {
+  return relation.kind === 'follows_you' && relation.wantsFriends === true && !!relation.linkId;
 }
 
 const styles = StyleSheet.create({

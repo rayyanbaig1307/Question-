@@ -75,7 +75,7 @@ export async function noteAsked(me: string, now = Date.now()): Promise<void> {
 
 // The words on the card.
 export function askWords(moment: Moment, kind: AskKind): { title: string; body: string; yes: string; no: string } {
-  const title = moment === 'friend_request' ? 'Want to know when they add you back? 👀' : 'Want to know when they reply? 👀';
+  const title = moment === 'friend_request' ? 'Want to know when they follow you back? 👀' : 'Want to know when they reply? 👀';
   return kind === 'ask'
     ? {
         title,

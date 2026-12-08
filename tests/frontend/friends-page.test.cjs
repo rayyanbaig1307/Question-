@@ -1038,3 +1038,25 @@ test('FollowButton: the small ✕ says "Decline @name\'s follow request" to a sc
     assert.deepEqual([decline.props.title, decline.props.accessibilityLabel], ['Decline', "Decline @dan's follow request"]);
   } finally { await unmount(tree); }
 });
+
+test('Friends: someone who follows you and sent a friend request from the older app gets "Follow back" and a ✕ that says no (they still follow you)', async () => {
+  const page = loadPage();
+  const { FollowPill } = page.followPill.exports;
+  let changed = 0;
+  const relation = { kind: 'follows_you', wantsFriends: true, linkId: 'r9' };
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(FollowPill, { person: person('sam'), relation, onChanged: () => { changed += 1; } })); });
+  try {
+    assert.ok(pill(tree, 'Follow back', 'Follow @sam back'));
+    const no = tap(tree, "Decline @sam's friend request");
+    assert.ok(no, 'a ✕ to say no');
+    await act(() => no.props.onPress());
+    await flush();
+    assert.deepEqual(page.calls.answered, [['r9', false]], 'only the old friend request is turned down');
+    assert.deepEqual(page.calls.toasts, ['Request declined. @sam still follows you.']);
+    assert.equal(changed, 1);
+    // No second ✕ while the page loads again; Follow back stays.
+    assert.equal(tap(tree, "Decline @sam's friend request"), undefined);
+    assert.ok(pill(tree, 'Follow back'));
+  } finally { await unmount(tree); }
+});

@@ -12,7 +12,7 @@ import { SectionLabel } from '@/components/ui/SectionLabel';
 import { TabHeader } from '@/components/ui/TabHeader';
 import { useMe } from '@/lib/auth';
 import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
-import { fetchFollowState, friendsIn, relationIn, type FollowState } from '@/lib/follows';
+import { fetchFollowState, friendAsksIn, friendsIn, relationIn, type FollowState } from '@/lib/follows';
 import { filterPeople, friendsChanged, searchUsers } from '@/lib/friends';
 import { hiddenSuggestionIds, hideSuggestion } from '@/lib/hiddenSuggestions';
 import { inviteFriends } from '@/lib/invite';
@@ -170,7 +170,8 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   // After a change with a person on this page (from their row or a search result): your follows load again. If
   // they had asked you, your answer is in, so they don't pop back up under Quick Add right away.
   const changedWith = (person: Profile) => {
-    const theyAskedYou = relationWith(person.id).kind === 'asked_you';
+    const relation = relationWith(person.id);
+    const theyAskedYou = relation.kind === 'asked_you' || (relation.kind === 'follows_you' && relation.wantsFriends === true);
     return () => {
       if (theyAskedYou) setAnswered((current) => new Map(current).set(person.id, { at: askedQuickAdd.current, person }));
       changed();
@@ -183,10 +184,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   // The people asking to follow you and waiting for your answer, then people who follow you and also sent a friend
   // request from the older app ("Follow back" makes you friends).
   const asking = follow?.requests ?? [];
-  const wantFriends = (follow?.links ?? [])
-    .filter((link) => link.status === 'pending' && link.addressee_id === userId && link.requester)
-    .map((link) => link.requester as Profile)
-    .filter((person) => relationWith(person.id).kind === 'follows_you');
+  const wantFriends = friendAsksIn(follow, userId).map((ask) => ask.person);
   const waitingIds = new Set([...asking.map((request) => request.person.id), ...wantFriends.map((person) => person.id)]);
   // The rows under "Follow requests": the ones waiting, then the ones you said yes to on this visit.
   const requestRows = [

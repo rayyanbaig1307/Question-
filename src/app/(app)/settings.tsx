@@ -405,7 +405,7 @@ export default function Settings() {
             icon="lock-closed"
             color={colors.pink}
             title="Private account"
-            subtitle="Only friends see your posts (strangers don't see them on Home)"
+            subtitle="New followers need your OK. Only your friends and followers see your posts and stories. People who already follow you stay – you can remove them under Followers on your profile."
             right={
               <Switch
                 value={profile?.is_private ?? false}
@@ -539,7 +539,7 @@ export default function Settings() {
 
         <Section title="Notifications">
           <Row icon="chatbubble" color={colors.blue} title="Messages & peeks" right={notifySwitch('messages')} />
-          <Row icon="person-add" color={colors.green} title="Friend requests" right={notifySwitch('friend_requests')} />
+          <Row icon="person-add" color={colors.green} title="Follow requests and new followers" right={notifySwitch('friend_requests')} />
           <Row icon="heart" color={colors.pink} title="Likes" right={notifySwitch('likes')} />
           <Row icon="chatbubble-ellipses" color={colors.purple} title="Comments" right={notifySwitch('comments')} />
           <Row

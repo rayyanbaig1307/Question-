@@ -5,18 +5,31 @@ import { useOverlays } from '@/components/Overlays';
 import { PillButton } from '@/components/ui/PillButton';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { UNFOLLOW_FRIEND_WORDS, answerFollowRequest, followPerson, followToast, unfollowPerson, type FollowRelation } from '@/lib/follows';
+import {
+  UNFOLLOW_FRIEND_WORDS,
+  answerFollowRequest,
+  declineFriendAsk,
+  followPerson,
+  followToast,
+  kindAfterAnswer,
+  kindAfterUnfollow,
+  unfollowPerson,
+  type FollowRelation,
+  type ShownKind,
+} from '@/lib/follows';
 import { RowClose } from './PersonLine';
 
 // The buttons at the end of a row on the Friends tab (Quick Add and follow requests), in the new look:
 //   nobody yet       → "Follow" (and a ✕ that hides the person, when `onHide` is given)
-//   they follow you  → "Follow back"
+//   they follow you  → "Follow back" (and a ✕ that says no, when they also sent an old friend request – they still
+//                      follow you)
 //   they asked you   → pink "Accept" and a ✕ that declines
 //   you asked them   → "Requested" (tap to cancel)
 //   you follow them  → "Following" (tap to unfollow)
 //   friends          → "Friends" (tap to unfollow, which ends the friendship)
 // It does the same things and says the same words as components/FollowButton.tsx: keep the two in step.
 // The server decides what "Follow" does, and the pill shows its answer until the page's next load says what changed.
+// Accept, ✕ and Unfollow show what they did straight away too, so they can't be tapped twice while the page loads.
 export function FollowPill({ person, relation, onChanged, onHide }: {
   person: { id: string; username: string };
   relation: FollowRelation;
@@ -28,8 +41,8 @@ export function FollowPill({ person, relation, onChanged, onHide }: {
   const { userId } = useMe();
   const { showOptions, showToast } = useOverlays();
   const [busy, setBusy] = useState(false);
-  // The server's answer to "Follow", and what the relation was when you tapped. Shown until the relation changes.
-  const [answer, setAnswer] = useState<{ kind: 'following' | 'requested' | 'friends'; from: FollowRelation['kind'] } | null>(null);
+  // What your last tap did, and what the relation was when you tapped. Shown until the relation changes.
+  const [answer, setAnswer] = useState<{ kind: ShownKind; from: FollowRelation['kind'] } | null>(null);
   if (answer && relation.kind !== answer.from) setAnswer(null);
   const kind = answer?.kind ?? relation.kind;
   const at = `@${person.username}`;
@@ -49,7 +62,7 @@ export function FollowPill({ person, relation, onChanged, onHide }: {
   const unfollow = (toast: string) => () =>
     run(async () => {
       await unfollowPerson(userId, person.id, relation);
-      setAnswer(null);
+      setAnswer({ kind: kindAfterUnfollow(relation), from: relation.kind });
       showToast(toast);
     });
 
@@ -72,6 +85,19 @@ export function FollowPill({ person, relation, onChanged, onHide }: {
           }
         />
         {onHide && !back ? <RowClose label={`Hide ${at}`} onPress={onHide} disabled={busy} /> : null}
+        {back && relation.kind === 'follows_you' && relation.wantsFriends && relation.linkId && !answer ? (
+          <RowClose
+            label={`Decline ${at}'s friend request`}
+            disabled={busy}
+            onPress={() =>
+              run(async () => {
+                await declineFriendAsk(relation);
+                setAnswer({ kind: 'follows_you', from: relation.kind });
+                showToast(`Request declined. ${at} still follows you.`);
+              })
+            }
+          />
+        ) : null}
       </>
     );
   }
@@ -89,6 +115,7 @@ export function FollowPill({ person, relation, onChanged, onHide }: {
           onPress={() =>
             run(async () => {
               const result = await answerFollowRequest(userId, person.id, true, relation);
+              setAnswer({ kind: kindAfterAnswer(relation, result), from: relation.kind });
               showToast(result === 'friends' ? `You and ${at} are friends now! 🎉` : `${at} follows you now`);
             })
           }
@@ -99,6 +126,7 @@ export function FollowPill({ person, relation, onChanged, onHide }: {
           onPress={() =>
             run(async () => {
               await answerFollowRequest(userId, person.id, false, relation);
+              setAnswer({ kind: kindAfterAnswer(relation, 'declined'), from: relation.kind });
               showToast('Request declined');
             })
           }

@@ -12,7 +12,7 @@ import { useMe } from '@/lib/auth';
 import { useFriendsBirthdays } from '@/lib/birthdays';
 import { downLabel, listenForDownNow, useDownNow } from '@/lib/downNow';
 import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
-import { fetchFollowState, relationIn, type FollowState } from '@/lib/follows';
+import { fetchFollowState, friendAsksIn, relationIn, type FollowState } from '@/lib/follows';
 import { friendsChanged, otherPerson, searchUsers, type FriendLink } from '@/lib/friends';
 import { withoutHidden } from '@/lib/hiddenSuggestions';
 import { inviteFriends } from '@/lib/invite';
@@ -135,8 +135,13 @@ export default function Friends() {
   }, [trimmed, userId]);
 
   const all = links ?? [];
-  // People asking to follow you, and the people you asked who haven't answered yet.
-  const received = follow?.requests ?? [];
+  // People asking to follow you (then people who follow you and sent an old friend request: "Follow back" makes
+  // you friends), and the people you asked who haven't answered yet.
+  const friendAsks = friendAsksIn(follow, userId);
+  const received = [
+    ...(follow?.requests ?? []).map((request) => ({ ...request, note: undefined as string | undefined })),
+    ...friendAsks.map((ask) => ({ ...ask, note: 'Follows you · wants to be friends' })),
+  ];
   const sent = follow?.waiting ?? [];
   const friends = all.filter((link) => link.status === 'accepted');
   // Friends who are down now go first (each keeps its place otherwise).
@@ -165,10 +170,11 @@ export default function Friends() {
   };
 
   // Someone who asked to follow you, or whom you asked. No green dot: only friends get one.
-  const renderPerson = (person: Profile) => (
+  const renderPerson = (person: Profile, note?: string) => (
     <PersonRow
       key={person.id}
       person={person}
+      note={note}
       online={false}
       right={<FollowButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />}
     />
@@ -243,7 +249,7 @@ export default function Friends() {
             {/* Invite friends: opens the share sheet straight away (your username + the App Store link). */}
             <Button title="Invite friends" icon="paper-plane" onPress={invite} />
             {received.length > 0 ? (
-              <Section title={`Follow requests (${received.length})`}>{received.map((request) => renderPerson(request.person))}</Section>
+              <Section title={`Follow requests (${received.length})`}>{received.map((request) => renderPerson(request.person, request.note))}</Section>
             ) : null}
             {mayKnow.length > 0 ? (
               <Section title="Quick Add">

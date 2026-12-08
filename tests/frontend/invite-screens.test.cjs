@@ -92,19 +92,19 @@ test('an invite shows who it is from and waits for your tap – nothing is added
     const text = allText(tree);
     assert.match(text, /Bob/);
     assert.match(text, /@bob/);
-    assert.match(text, /Only add people you know in real life\./);
+    assert.match(text, /Only follow people you know in real life\./);
     assert.equal(tree.root.findByType('Avatar').props.path, 'bob/face.jpg');
-    assert.ok(button(tree, 'Add Bob'));
+    assert.ok(button(tree, 'Follow Bob'));
     assert.ok(button(tree, 'Not now'));
     assert.equal(state.accepts.length, 0, 'never accepted without a tap');
     assert.deepEqual(state.cleared, [['BCDFGHJKLM']], 'the saved copy is forgotten as soon as the invite opens');
   } finally { await unmount(tree); }
 });
 
-test('tapping Add shows the right message for every result and goes back', async () => {
+test('tapping Follow shows the right message for every result and goes back', async () => {
   const expected = {
     friends: 'You and @bob are friends! 🎉',
-    requested: 'Friend request sent 💌',
+    requested: 'Follow request sent 💌',
     already: "You're already friends 🙌",
     self: "That's your own invite 😄",
     // The link was used a lot today: nothing was added (the server's own words).
@@ -114,11 +114,11 @@ test('tapping Add shows the right message for every result and goes back', async
     const { screen, state, calls } = openInvite({ accept: async () => result });
     const tree = await renderScreen(screen);
     try {
-      await act(() => button(tree, 'Add Bob').props.onPress());
+      await act(() => button(tree, 'Follow Bob').props.onPress());
       assert.deepEqual(state.accepts, [['BCDFGHJKLM', 'alice']], 'it says who is logged in (expected_user_id)');
       assert.deepEqual(state.toasts, [message]);
       assert.deepEqual(calls.routes, [['back']]);
-      // Forgotten when it opened, and again after Add (the same link may have been tapped again meanwhile).
+      // Forgotten when it opened, and again after Follow (the same link may have been tapped again meanwhile).
       assert.deepEqual(state.cleared, [['BCDFGHJKLM'], ['BCDFGHJKLM']], 'the saved invite is forgotten');
     } finally { await unmount(tree); }
   }
@@ -128,7 +128,7 @@ test('opened straight from a link (nothing to go back to), leaving goes to Home'
   const { screen, calls } = openInvite({ canGoBack: false });
   const tree = await renderScreen(screen);
   try {
-    await act(() => button(tree, 'Add Bob').props.onPress());
+    await act(() => button(tree, 'Follow Bob').props.onPress());
     assert.deepEqual(calls.routes, [['replace', '/']]);
   } finally { await unmount(tree); }
 });
@@ -150,7 +150,7 @@ test('an invite that does not work says so (no rows, or the server says so) – 
     const tree = await renderScreen(screen);
     try {
       assert.equal(tree.root.findByType('EmptyState').props.title, GONE);
-      assert.equal(button(tree, /^Add/), undefined);
+      assert.equal(button(tree, /^Follow/), undefined);
       assert.deepEqual(state.cleared, [['BCDFGHJKLM'], ['BCDFGHJKLM']]);
     } finally { await unmount(tree); }
   }
@@ -165,12 +165,12 @@ test('a link with a broken code says it does not work without asking the server'
   } finally { await unmount(tree); }
 });
 
-test('your own invite says so and offers no Add button', async () => {
+test('your own invite says so and offers no Follow button', async () => {
   const { screen, state } = openInvite({ preview: async () => ({ ...BOB, id: 'alice', username: 'alice' }) });
   const tree = await renderScreen(screen);
   try {
     assert.equal(tree.root.findByType('EmptyState').props.title, "That's your own invite 😄");
-    assert.equal(button(tree, /^Add/), undefined);
+    assert.equal(button(tree, /^Follow/), undefined);
     assert.deepEqual(state.cleared, [['BCDFGHJKLM'], ['BCDFGHJKLM']]);
   } finally { await unmount(tree); }
 });
@@ -184,7 +184,7 @@ test('any other loading problem offers Try again', async () => {
     assert.notEqual(tree.root.findByType('EmptyState').props.title, GONE);
     fail = false;
     await act(() => button(tree, 'Try again').props.onPress());
-    assert.ok(button(tree, 'Add Bob'));
+    assert.ok(button(tree, 'Follow Bob'));
     assert.equal(state.previews.length, 2);
   } finally { await unmount(tree); }
   // Forgotten when it opened; leaving after it loaded = you saw it: forgotten again.
@@ -213,11 +213,11 @@ test('opening an invite clears the matching saved code on the phone, and never a
   }
 });
 
-test('Add errors: a dead link turns into the "doesn\'t work" message; the server\'s other words are shown as they are', async () => {
+test('Follow errors: a dead link turns into the "doesn\'t work" message; the server\'s other words are shown as they are', async () => {
   let fixture = openInvite({ accept: async () => { throw new Error(GONE); } });
   let tree = await renderScreen(fixture.screen);
   try {
-    await act(() => button(tree, 'Add Bob').props.onPress());
+    await act(() => button(tree, 'Follow Bob').props.onPress());
     assert.equal(tree.root.findByType('EmptyState').props.title, GONE);
     assert.deepEqual(fixture.calls.routes, []);
   } finally { await unmount(tree); }
@@ -226,9 +226,9 @@ test('Add errors: a dead link turns into the "doesn\'t work" message; the server
     fixture = openInvite({ accept: async () => { throw new Error(message); } });
     tree = await renderScreen(fixture.screen);
     try {
-      await act(() => button(tree, 'Add Bob').props.onPress());
+      await act(() => button(tree, 'Follow Bob').props.onPress());
       assert.deepEqual(fixture.screen.calls.alerts.at(-1).slice(0, 2), ['Oops', message]);
-      assert.ok(button(tree, 'Add Bob'), 'still on the invite');
+      assert.ok(button(tree, 'Follow Bob'), 'still on the invite');
       assert.deepEqual(fixture.state.toasts, []);
     } finally { await unmount(tree); }
   }
@@ -239,7 +239,7 @@ test('a "busy" error looks exactly like a "busy" answer: the same toast, the sav
     const fixture = openInvite({ accept });
     const tree = await renderScreen(fixture.screen);
     try {
-      await act(() => button(tree, 'Add Bob').props.onPress());
+      await act(() => button(tree, 'Follow Bob').props.onPress());
       return { toasts: fixture.state.toasts, cleared: fixture.state.cleared.length > 0, routes: fixture.calls.routes, alerts: fixture.screen.calls.alerts.length };
     } finally { await unmount(tree); }
   };
@@ -250,14 +250,14 @@ test('a "busy" error looks exactly like a "busy" answer: the same toast, the sav
   assert.equal(thrown.alerts, 0, 'no "Oops" alert');
 });
 
-test('a second tap on Add while it is working does nothing', async () => {
+test('a second tap on Follow while it is working does nothing', async () => {
   let finish;
   const { screen, state } = openInvite({ accept: () => new Promise(resolve => { finish = resolve; }) });
   const tree = await renderScreen(screen);
   try {
-    const add = button(tree, 'Add Bob').props.onPress;
+    const add = button(tree, 'Follow Bob').props.onPress;
     await act(async () => { add(); await flush(); });
-    await act(async () => { button(tree, 'Add Bob').props.onPress(); await flush(); });
+    await act(async () => { button(tree, 'Follow Bob').props.onPress(); await flush(); });
     assert.equal(state.accepts.length, 1);
     await act(async () => { finish('friends'); await flush(); });
   } finally { await unmount(tree); }

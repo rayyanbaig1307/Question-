@@ -35,16 +35,17 @@ export { noFollowsHere };
 //   requested   – you asked to follow them and they haven't answered → "Requested"
 //   following   – you follow them, they don't follow you → "Following"
 //   follows_you – they follow you, you don't follow them → "Follow back"
-//                 (`wantsFriends`: they also sent you a friend request from the older app)
+//                 (`wantsFriends`: they also sent you a friend request from the older app; `linkId` is that request)
 //   friends     – you follow each other → "Friends"
 //   asked_you   – they asked to follow you → "Accept" / "Decline"
 //                 (`youFollow`: whether you already follow them, or asked to)
-// `linkId` is only there when the server has no follows yet: the old friend row, for the old way of doing things.
+// `linkId` is the old friend row: there when the server has no follows yet (for the old way of doing things), and
+// on `follows_you` when they sent you an old friend request (so you can say no to it).
 export type FollowRelation =
   | { kind: 'none' }
   | { kind: 'requested'; linkId?: string }
   | { kind: 'following' }
-  | { kind: 'follows_you'; wantsFriends?: boolean }
+  | { kind: 'follows_you'; wantsFriends?: boolean; linkId?: string }
   | { kind: 'friends'; linkId?: string }
   | { kind: 'asked_you'; youFollow: 'following' | 'requested' | null; linkId?: string };
 
@@ -100,7 +101,7 @@ export function followRelationFrom(
   if (theirs?.status === 'accepted') {
     // An older app's "Add": they follow you and also sent you a friend request. Following back makes you friends.
     const wantsFriends = link?.status === 'pending' && link.requester_id === other;
-    return wantsFriends ? { kind: 'follows_you', wantsFriends: true } : { kind: 'follows_you' };
+    return wantsFriends && link ? { kind: 'follows_you', wantsFriends: true, linkId: link.id } : { kind: 'follows_you' };
   }
   return { kind: 'none' };
 }
@@ -109,6 +110,67 @@ export function followRelationFrom(
 export function relationIn(state: FollowState | null, me: string, other: string): FollowRelation {
   if (!state) return { kind: 'none' };
   return followRelationFrom(state.rows, state.links, state.follows, me, other);
+}
+
+// Do you follow them (accepted)? Then a private account of theirs is open to you (posts, stories, bio, song).
+export function youFollowThem(relation: FollowRelation): boolean {
+  return (
+    relation.kind === 'friends' ||
+    relation.kind === 'following' ||
+    (relation.kind === 'asked_you' && relation.youFollow === 'following')
+  );
+}
+
+// Have you asked to follow them, and they haven't answered yet?
+export function youAskedThem(relation: FollowRelation): boolean {
+  return relation.kind === 'requested' || (relation.kind === 'asked_you' && relation.youFollow === 'requested');
+}
+
+// What a Follow button shows right after you answered a request, before the screen loads again (so Accept and
+// Decline can't be tapped twice). The server keeps your own follow as it was.
+export type ShownKind = Exclude<FollowRelation['kind'], 'asked_you'>;
+export function kindAfterAnswer(relation: FollowRelation, result: 'accepted' | 'friends' | 'declined'): ShownKind {
+  const youFollow = relation.kind === 'asked_you' ? relation.youFollow : null;
+  if (result === 'friends') return 'friends';
+  if (result === 'accepted') return youFollow === 'following' ? 'friends' : youFollow === 'requested' ? 'requested' : 'follows_you';
+  return youFollow ?? 'none';
+}
+
+// The same after Unfollow (or canceling your request): a friend still follows you. On a server without follows
+// (`linkId` on the old friend row) the whole friendship goes.
+export function kindAfterUnfollow(relation: FollowRelation): ShownKind {
+  return relation.kind === 'friends' && !relation.linkId ? 'follows_you' : 'none';
+}
+
+// People who follow you and also sent you a friend request from the older app ("Follow back" makes you friends;
+// ✕ says no to the friend request, and they still follow you). Shown with the follow requests.
+export function friendAsksIn(state: FollowState | null, me: string): FollowRequest[] {
+  if (!state?.follows) return [];
+  return state.links
+    .filter((link) => link.status === 'pending' && link.addressee_id === me && link.requester)
+    .filter((link) => relationIn(state, me, link.requester_id).kind === 'follows_you')
+    .map((link) => ({ person: link.requester as Profile, at: link.created_at }));
+}
+
+// A row's relation on a Followers / Following list. The list itself says whether you follow them (and, on your own
+// followers list, that they follow you): that is always right, also when your own follows were too many to load.
+export function relationInList(
+  state: FollowState,
+  me: string,
+  row: { person: { id: string }; since: string; youFollow: 'following' | 'requested' | null },
+  followsYou: boolean,
+): FollowRelation {
+  const other = row.person.id;
+  if (!state.follows) return relationIn(state, me, other);
+  const has = (from: string, to: string) => state.rows.some((one) => one.follower_id === from && one.followee_id === to);
+  const extra: FollowRow[] = [];
+  if (row.youFollow && !has(me, other)) {
+    extra.push({ follower_id: me, followee_id: other, status: row.youFollow === 'following' ? 'accepted' : 'pending', created_at: row.since });
+  }
+  if (followsYou && !has(other, me)) {
+    extra.push({ follower_id: other, followee_id: me, status: 'accepted', created_at: row.since });
+  }
+  return followRelationFrom([...state.rows, ...extra], state.links, true, me, other);
 }
 
 // How many people you follow or asked to follow ("2 of 3 followed" on Add your friends). Without follows on the
@@ -132,6 +194,12 @@ export function friendsIn(state: FollowState | null, me: string): Profile[] {
 
 type RowWithPerson = FollowRow & { person: Profile | null };
 
+// At most this many of your follows each way are loaded (newest first). Someone with more gets the newest ones;
+// for anyone older than that, a screen may show "Follow" or miss "Follow back" until they open that profile
+// (which asks about just that person) – the server still does the right thing when tapped. Friends are always
+// right (they come from the friendships), and so are the newest 100 people asking you.
+export const FOLLOW_STATE_MOST = 1000;
+
 // Loads your follows, your friendships and the requests both ways. Without follows on the server: your old friend
 // rows, with friend requests as the requests.
 export async function fetchFollowState(me: string): Promise<FollowState> {
@@ -142,13 +210,15 @@ export async function fetchFollowState(me: string): Promise<FollowState> {
       .from('follows')
       .select('follower_id, followee_id, status, created_at, person:profiles!follows_followee_id_fkey(*)')
       .eq('follower_id', me)
-      .order('created_at', { ascending: false }),
+      .order('created_at', { ascending: false })
+      .limit(FOLLOW_STATE_MOST),
     // People who follow you (no profiles: there can be many).
     supabase
       .from('follows')
       .select('follower_id, followee_id, status, created_at')
       .eq('followee_id', me)
-      .order('created_at', { ascending: false }),
+      .order('created_at', { ascending: false })
+      .limit(FOLLOW_STATE_MOST),
     // People asking to follow you, with their profiles.
     supabase
       .from('follows')
@@ -183,11 +253,15 @@ export async function fetchFollowState(me: string): Promise<FollowState> {
     status: row.status,
     created_at: row.created_at,
   });
+  const theirRows = ((theirs.data ?? []) as FollowRow[]).map(plain);
+  const askingRows = (asking.data ?? []) as unknown as RowWithPerson[];
+  // The people asking you are always in (also when your followers were too many to load them all).
+  const known = new Set(theirRows.map((row) => row.follower_id));
   return {
     follows: true,
     links,
-    rows: [...myRows.map(plain), ...((theirs.data ?? []) as FollowRow[]).map(plain)],
-    requests: ((asking.data ?? []) as unknown as RowWithPerson[])
+    rows: [...myRows.map(plain), ...theirRows, ...askingRows.filter((row) => !known.has(row.follower_id)).map(plain)],
+    requests: askingRows
       .filter((row) => row.person)
       .map((row) => ({ person: row.person as Profile, at: row.created_at })),
     waiting: myRows
@@ -224,13 +298,20 @@ export async function fetchFollowRelation(me: string, other: string): Promise<Fo
   return followRelationFrom((follows.data ?? []) as FollowRow[], links, true, me, other);
 }
 
-// The ids of the people you follow (accepted), for Home's feed. Empty without follows.
-export async function fetchFollowingIds(me: string): Promise<string[]> {
+// Home's "Friends" feed puts at most this many people in its circle: their ids go into the address of each feed
+// request, and a much longer address is refused by the server (the whole feed would fail). About 6 KB.
+export const CIRCLE_MOST = 150;
+
+// The ids of the people you follow (accepted), newest first, at most `most`, for Home's feed. Empty without follows.
+export async function fetchFollowingIds(me: string, most = CIRCLE_MOST): Promise<string[]> {
+  if (most <= 0) return [];
   const { data, error, status } = await supabase
     .from('follows')
     .select('followee_id')
     .eq('follower_id', me)
-    .eq('status', 'accepted');
+    .eq('status', 'accepted')
+    .order('created_at', { ascending: false })
+    .limit(most);
   if (error) {
     if (noFollowsHere(error, status)) return [];
     throw error;
@@ -239,16 +320,27 @@ export async function fetchFollowingIds(me: string): Promise<string[]> {
 }
 
 // Home's "Friends" feed: you, your friends and the people you follow (each once). The server still decides which
-// of their posts you may see.
+// of their posts you may see. You and your friends always come first (as before); then the people you follow
+// most recently, up to CIRCLE_MOST in all. Posts of people you follow past that still show, further down with
+// everyone else's.
 export async function fetchCircleIds(me: string): Promise<{ circle: string[]; friends: string[] }> {
   const [friends, following] = await Promise.all([
     fetchFriendIds(me),
-    fetchFollowingIds(me).catch((error) => {
+    // (Up to CIRCLE_MOST of them: some may be your friends already.)
+    fetchFollowingIds(me, CIRCLE_MOST).catch((error) => {
       console.warn('Could not load who you follow', error);
       return [] as string[];
     }),
   ]);
-  return { circle: [...new Set([me, ...friends, ...following])], friends };
+  const circle = [...new Set([me, ...friends])];
+  const inCircle = new Set(circle);
+  for (const person of following) {
+    if (circle.length >= CIRCLE_MOST) break;
+    if (inCircle.has(person)) continue;
+    inCircle.add(person);
+    circle.push(person);
+  }
+  return { circle, friends };
 }
 
 // ---------------------------------------------------------------------------
@@ -325,6 +417,14 @@ export async function answerFollowRequest(
     if (!accept) return 'declined';
     return data === 'friends' ? 'friends' : 'accepted';
   });
+}
+
+// "✕" on someone who follows you and sent you an old friend request (an older app's Add): says no to being
+// friends. They still follow you (you can remove them from your followers too).
+export async function declineFriendAsk(relation: FollowRelation): Promise<void> {
+  const linkId = relation.kind === 'follows_you' ? relation.linkId : undefined;
+  if (!linkId) throw new Error('That request is gone');
+  return change(() => respondToRequest(linkId, false));
 }
 
 // Take someone off your followers (or turn down their request). If you were friends, that ends too.

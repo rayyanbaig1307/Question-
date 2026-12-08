@@ -430,8 +430,8 @@ test('turning a notification switch on asks the phone when needed, and says when
     const tree = await renderScreen(fixture.screen);
     await act(() => new Promise(resolve => setTimeout(resolve, 0)));
     try {
-      // The switch in the "Friend requests" row.
-      const switches = () => [tree.root.findAll(node => node.props.title === 'Friend requests' && node.props.right)[0].findByType('Switch')];
+      // The switch in the "Follow requests and new followers" row.
+      const switches = () => [tree.root.findAll(node => node.props.title === 'Follow requests and new followers' && node.props.right)[0].findByType('Switch')];
       // Switching one OFF never asks the phone anything.
       await act(() => switches()[0].props.onValueChange(false));
       await act(() => new Promise(resolve => setTimeout(resolve, 0)));

@@ -48,8 +48,9 @@ async function withLikes(me: string, rows: PostRow[]): Promise<FeedPost[]> {
 }
 
 // Where Discover is up to: first the posts of your friends, the people you follow, and yours – then everyone else's
-// public posts. `circle` is you, your friends and the people you follow; `friends` is just your friends (both found
-// once for the first page and kept for "load more").
+// public posts. `circle` is you, your friends and the people you follow (at most CIRCLE_MOST in lib/follows.ts: the
+// ids go into each request's address); `friends` is just your friends (both found once for the first page and kept
+// for "load more").
 export type DiscoverCursor = { phase: 'friends' | 'everyone'; before?: string; circle?: string[]; friends?: string[] };
 // `fromEveryone`: not someone in your circle. `followOnly`: someone you follow who isn't your friend (they don't
 // follow you back) – friends-only things (rating a dare, daring back) aren't offered on their posts.

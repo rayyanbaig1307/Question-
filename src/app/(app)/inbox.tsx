@@ -14,7 +14,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { describeActivity, useActivity, type ActivityItem } from '@/lib/activity';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { fetchFollowState, relationIn, type FollowState } from '@/lib/follows';
+import { fetchFollowState, friendAsksIn, relationIn, type FollowState } from '@/lib/follows';
 import { friendsChanged } from '@/lib/friends';
 import { respondToHitUp, useHitUps, type HitUp } from '@/lib/hitups';
 import { clearDeliveredNotifications } from '@/lib/notifications';
@@ -129,11 +129,13 @@ export default function Inbox() {
   const owed = (pullUp: PullUp) =>
     keepPlace.has(pullUp.id) || (pullUp.sender_id !== userId && myAnswer(pullUp, userId) === 'waiting') ? 0 : 1;
   const pullUps = [...pull.list].sort((a, b) => owed(a) - owed(b) || Date.parse(a.starts_at) - Date.parse(b.starts_at));
-  // Follow requests waiting for you, then the ones you said yes to on this visit ("Follow back" if you don't follow
-  // them yet).
-  const waitingIds = new Set((requests ?? []).map((request) => request.person.id));
+  // Follow requests waiting for you, then people who follow you and sent an old friend request ("Follow back" makes
+  // you friends), then the ones you answered on this visit ("Follow back" if you don't follow them yet).
+  const friendAsks = friendAsksIn(follow, userId);
+  const waitingIds = new Set([...(requests ?? []), ...friendAsks].map((request) => request.person.id));
   const requestRows = [
     ...(requests ?? []).map((request) => ({ person: request.person, note: 'Wants to follow you' })),
+    ...friendAsks.map((ask) => ({ person: ask.person, note: 'Follows you · wants to be friends' })),
     ...[...answered.values()].flatMap((person) => {
       if (waitingIds.has(person.id)) return [];
       const kind = relationIn(follow, userId, person.id).kind;

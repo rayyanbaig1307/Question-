@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { React, renderer, loadScreen, act, unmount, button, followsLib, followsServer, noFollowsServer } = require('./harness.cjs');
+const { React, renderer, loadScreen, act, unmount, button, followsLib, followsServer, noFollowsServer, readSource, loadPure } = require('./harness.cjs');
 
 // 👥 Followers and Following (the owner, 8 Dec 2026). The app part: src/lib/follows.ts (the only place that talks to
 // the follow functions of supabase/migrations/20270201000000_follows.sql), the Follow button
@@ -34,7 +34,7 @@ test('followRelationFrom: every way two people can be linked, with follows on th
   assert.deepEqual(relation([row('bob', ALICE, 'pending'), row(ALICE, 'bob')]), { kind: 'asked_you', youFollow: 'following' });
   assert.deepEqual(relation([row('bob', ALICE, 'pending'), row(ALICE, 'bob', 'pending')]), { kind: 'asked_you', youFollow: 'requested' });
   // They follow you and sent a friend request from the older app: following back makes you friends.
-  assert.deepEqual(relation([row('bob', ALICE)], [link('r1', 'bob', ALICE, 'pending')]), { kind: 'follows_you', wantsFriends: true });
+  assert.deepEqual(relation([row('bob', ALICE)], [link('r1', 'bob', ALICE, 'pending')]), { kind: 'follows_you', wantsFriends: true, linkId: 'r1' });
   // Rows about other people don't count.
   assert.deepEqual(relation([row(ALICE, 'cara'), row('cara', ALICE)]), { kind: 'none' });
 });
@@ -481,4 +481,234 @@ test('the Follow button words never tell why a follow is a request (that would t
   const lib = followsLib();
   const words = [lib.followToast('requested', 'bob'), lib.followToast('following', 'bob'), lib.followToast('friends', 'bob')].join(' ');
   assert.doesNotMatch(words, /18|age|under|teen|private/i);
+});
+
+// ---------------------------------------------------------------------------
+// 6. Fixes from the app review (8 Dec 2026)
+// ---------------------------------------------------------------------------
+
+test('youFollowThem / youAskedThem: you follow them also while they ask to follow you', () => {
+  const { youFollowThem, youAskedThem } = followsLib();
+  const cases = [
+    [{ kind: 'none' }, false, false],
+    [{ kind: 'requested' }, false, true],
+    [{ kind: 'following' }, true, false],
+    [{ kind: 'follows_you' }, false, false],
+    [{ kind: 'friends' }, true, false],
+    [{ kind: 'asked_you', youFollow: null }, false, false],
+    [{ kind: 'asked_you', youFollow: 'following' }, true, false],
+    [{ kind: 'asked_you', youFollow: 'requested' }, false, true],
+  ];
+  for (const [relation, follows, asked] of cases) {
+    assert.equal(youFollowThem(relation), follows, JSON.stringify(relation));
+    assert.equal(youAskedThem(relation), asked, JSON.stringify(relation));
+  }
+});
+
+test('kindAfterAnswer / kindAfterUnfollow: what a button shows straight after the tap', () => {
+  const { kindAfterAnswer, kindAfterUnfollow } = followsLib();
+  const asked = (youFollow) => ({ kind: 'asked_you', youFollow });
+  assert.equal(kindAfterAnswer(asked(null), 'accepted'), 'follows_you');
+  assert.equal(kindAfterAnswer(asked('requested'), 'accepted'), 'requested');
+  assert.equal(kindAfterAnswer(asked('following'), 'friends'), 'friends');
+  assert.equal(kindAfterAnswer(asked(null), 'declined'), 'none');
+  assert.equal(kindAfterAnswer(asked('following'), 'declined'), 'following');
+  assert.equal(kindAfterAnswer(asked('requested'), 'declined'), 'requested');
+  // Without follows on the server (an old friend request): yes = friends, no = nothing.
+  assert.equal(kindAfterAnswer({ kind: 'asked_you', youFollow: null, linkId: 'r1' }, 'friends'), 'friends');
+  assert.equal(kindAfterUnfollow({ kind: 'friends' }), 'follows_you', 'a friend still follows you');
+  assert.equal(kindAfterUnfollow({ kind: 'friends', linkId: 'f1' }), 'none', 'the old way ends the whole friendship');
+  assert.equal(kindAfterUnfollow({ kind: 'following' }), 'none');
+  assert.equal(kindAfterUnfollow({ kind: 'requested' }), 'none');
+});
+
+test('friendAsksIn: people who follow you and sent an old friend request – not a request still waiting, not without follows', () => {
+  const { friendAsksIn } = followsLib();
+  const state = {
+    follows: true,
+    links: [link('r1', 'bob', ALICE, 'pending'), link('r2', 'eve', ALICE, 'pending'), link('s1', ALICE, 'dan', 'pending'), link('f1', 'cara', ALICE, 'accepted')],
+    rows: [row('bob', ALICE), row('eve', ALICE, 'pending'), row(ALICE, 'dan', 'pending'), row('cara', ALICE), row(ALICE, 'cara')],
+    requests: [],
+    waiting: [],
+  };
+  assert.deepEqual(friendAsksIn(state, ALICE).map((ask) => ask.person.id), ['bob']);
+  assert.deepEqual(friendAsksIn({ ...state, follows: false }, ALICE), []);
+  assert.deepEqual(friendAsksIn(null, ALICE), []);
+});
+
+test('relationInList: the list says whether you follow them (and on your own followers list that they follow you)', () => {
+  const { relationInList } = followsLib();
+  const entry = (who, youFollow) => ({ person: person(who), since: '2026-12-08T10:00:00.000Z', youFollow });
+  // Your own follows didn't include them (too many to load): the list's word counts.
+  const empty = { follows: true, links: [], rows: [], requests: [], waiting: [] };
+  assert.deepEqual(relationInList(empty, ALICE, entry('bob', 'following'), true), { kind: 'friends' });
+  assert.deepEqual(relationInList(empty, ALICE, entry('bob', null), true), { kind: 'follows_you' });
+  assert.deepEqual(relationInList(empty, ALICE, entry('bob', 'requested'), true), { kind: 'requested' });
+  assert.deepEqual(relationInList(empty, ALICE, entry('bob', 'following'), false), { kind: 'following' });
+  assert.deepEqual(relationInList(empty, ALICE, entry('bob', null), false), { kind: 'none' });
+  // What your own follows know is kept (they asked you).
+  const asking = { ...empty, rows: [row('bob', ALICE, 'pending')] };
+  assert.deepEqual(relationInList(asking, ALICE, entry('bob', 'following'), false), { kind: 'asked_you', youFollow: 'following' });
+  // No follows on the server: the old friend rows.
+  const old = { follows: false, links: [link('f1', ALICE, 'bob', 'accepted')], rows: [], requests: [], waiting: [] };
+  assert.deepEqual(relationInList(old, ALICE, entry('bob', null), true), { kind: 'friends', linkId: 'f1' });
+});
+
+test('fetchFollowState: each way is cut off at a known number (newest first), and the people asking you are always in', async () => {
+  const follows = (steps) => {
+    const pending = steps.some(([name, column, value]) => name === 'eq' && column === 'status' && value === 'pending');
+    if (steps.some(([name, column]) => name === 'eq' && column === 'follower_id')) return [];
+    // Eve's request is older than the followers that were loaded.
+    if (pending) return [{ ...row('eve', ALICE, 'pending'), person: person('eve') }];
+    return [row('bob', ALICE)];
+  };
+  const server = followsServer({ tables: { follows } });
+  const lib = followsLib({}, server);
+  const state = await lib.fetchFollowState(ALICE);
+  assert.deepEqual(lib.relationIn(state, ALICE, 'eve'), { kind: 'asked_you', youFollow: null });
+  assert.deepEqual(lib.relationIn(state, ALICE, 'bob'), { kind: 'follows_you' });
+  const limits = server.queries.map(([, steps]) => steps.find(([name]) => name === 'limit')?.[1]);
+  assert.deepEqual(limits, [lib.FOLLOW_STATE_MOST, lib.FOLLOW_STATE_MOST, 100]);
+  assert.equal(lib.FOLLOW_STATE_MOST, 1000);
+});
+
+test('fetchCircleIds: at most 150 people – you and all your friends first, then the people you followed most recently', async () => {
+  const followed = Array.from({ length: 200 }, (_, n) => `p${n}`);
+  const server = followsServer({ tables: { follows: (steps) => followed.slice(0, steps.find(([name]) => name === 'limit')[1]).map((id) => ({ followee_id: id })) } });
+  const lib = followsLib({ fetchFriendIds: async () => ['bob', 'p0'] }, server);
+  const { circle, friends } = await lib.fetchCircleIds(ALICE);
+  assert.equal(circle.length, 150);
+  assert.deepEqual(circle.slice(0, 4), [ALICE, 'bob', 'p0', 'p1']);
+  assert.equal(new Set(circle).size, 150);
+  assert.deepEqual(friends, ['bob', 'p0']);
+  const steps = server.queries[0][1];
+  assert.deepEqual(steps.find(([name]) => name === 'order'), ['order', 'created_at', { ascending: false }]);
+});
+
+test('Follow button: Accept and Decline show what they did at once, so they can\'t be tapped twice while the screen loads', async () => {
+  for (const [relation, answer, button1, after] of [
+    [{ kind: 'asked_you', youFollow: null }, 'accepted', 'Accept', ['Follow back']],
+    [{ kind: 'asked_you', youFollow: 'following' }, 'friends', 'Accept', ['Friends']],
+    [{ kind: 'asked_you', youFollow: null }, 'declined', 'Decline', ['Follow']],
+    [{ kind: 'asked_you', youFollow: 'requested' }, 'declined', 'Decline', ['Requested']],
+  ]) {
+    const setup = followButton(relation, { rpcs: { answer_follow_request: async () => ({ data: answer }) } });
+    const tree = await draw(setup);
+    try {
+      await act(() => button(tree, button1).props.onPress());
+      // The screen hasn't loaded again yet (the relation passed in is still the old one).
+      assert.deepEqual(titles(tree), after, `${relation.youFollow} ${answer}`);
+      assert.equal(setup.changed(), 1);
+    } finally { await unmount(tree); }
+  }
+});
+
+test('Follow button: Unfollow shows what it did at once – a friend still follows you, so "Follow back"', async () => {
+  for (const [relation, title, after] of [
+    [{ kind: 'friends' }, 'Friends', ['Follow back']],
+    [{ kind: 'following' }, 'Following', ['Follow']],
+    [{ kind: 'requested' }, 'Requested', ['Follow']],
+  ]) {
+    const setup = followButton(relation);
+    const tree = await draw(setup);
+    try {
+      await act(() => button(tree, title).props.onPress());
+      await act(() => setup.sheets[0].options[0].onPress());
+      assert.deepEqual(titles(tree), after, title);
+    } finally { await unmount(tree); }
+  }
+});
+
+test('Follow button: someone who follows you and sent an old friend request gets "Follow back" and "Decline" – Decline keeps them as a follower', async () => {
+  const declined = [];
+  const relation = { kind: 'follows_you', wantsFriends: true, linkId: 'r1' };
+  const setup = followButton(relation, { friends: { respondToRequest: async (linkId, accept) => { declined.push([linkId, accept]); } } });
+  const tree = await draw(setup);
+  try {
+    assert.deepEqual(titles(tree), ['Follow back', 'Decline']);
+    assert.deepEqual(tree.root.findAllByType('Button').map((node) => node.props.accessibilityLabel), ['Follow @bob back', "Decline @bob's friend request"]);
+    await act(() => button(tree, 'Decline').props.onPress());
+    assert.deepEqual(declined, [['r1', false]]);
+    assert.deepEqual(setup.toasts, ['Request declined. @bob still follows you.']);
+    assert.deepEqual(titles(tree), ['Follow back'], 'no second Decline');
+  } finally { await unmount(tree); }
+  // The small one: a ✕.
+  const small = await draw(followButton(relation, { small: true }));
+  try { assert.deepEqual(titles(small), ['Follow back', '✕']); } finally { await unmount(small); }
+  // Without the old request: only Follow back.
+  const plain = await draw(followButton({ kind: 'follows_you' }));
+  try { assert.deepEqual(titles(plain), ['Follow back']); } finally { await unmount(plain); }
+});
+
+test('Followers | Following: no buttons until your own follows are loaded; an older load never replaces a newer one', async () => {
+  const entry = (who, youFollow = null) => ({ person: person(who), since: '2026-12-08T10:00:00.000Z', youFollow });
+  // Each load of your follows waits until the test lets it go.
+  const gates = [];
+  const older = { follows: true, links: [], rows: [], requests: [], waiting: [] };
+  const newer = { follows: true, links: [link('f1', ALICE, 'bob', 'accepted')], rows: [row('bob', ALICE), row(ALICE, 'bob')], requests: [], waiting: [] };
+  const screen = loadScreen('src/app/(app)/follows/[id].tsx', {
+    'expo-router': { router: { push() {} }, useLocalSearchParams: () => ({ id: ALICE, list: 'followers' }), useFocusEffect: (effect) => React.useEffect(() => effect(), [effect]) },
+    '@/components/Bouncy': { Bouncy: (props) => React.createElement('Bouncy', props, props.children) },
+    '@/components/PersonRow': { PersonRow: (props) => React.createElement('PersonRow', props, props.right) },
+    '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions() {} }) },
+    '@/lib/follows': {
+      ...followsLib(),
+      fetchFollowList: async (_who, which) => ({ people: [entry('bob', which === 'following' ? 'following' : null)], next: null }),
+      fetchFollowState: () => new Promise((resolve) => gates.push(resolve)),
+      removeFollower: async () => {},
+    },
+    '@/lib/profiles': { fetchProfile: async (who) => person(who) },
+    '@/lib/plus': { usePlusFor() {} },
+  });
+  const tree = await openList({ screen });
+  const more = () => tree.root.findAll((node) => node.type === 'Pressable' && /remove follower$/.test(node.props.accessibilityLabel ?? ''));
+  try {
+    assert.deepEqual(listed(tree), ['bob']);
+    assert.equal(tree.root.findAllByType('FollowButton').length, 0, 'no button before your follows are known');
+    assert.equal(more().length, 0, 'no Remove either (it must know whether it ends a friendship)');
+    // The Following tab: a second load of your follows starts while the first is still out.
+    await act(() => tree.root.findAllByType('Bouncy')[1].props.onPress());
+    await flush();
+    assert.equal(gates.length, 2);
+    // The newer one comes back first, then the older one, late.
+    await act(async () => { gates[1](newer); await new Promise((resolve) => setImmediate(resolve)); });
+    await act(async () => { gates[0](older); await new Promise((resolve) => setImmediate(resolve)); });
+    assert.deepEqual(tree.root.findAllByType('FollowButton').map((node) => node.props.relation.kind), ['friends'], 'the newer load stays');
+  } finally { await unmount(tree); }
+});
+
+test('the story viewer only offers reactions on a friend\'s story (they land in your chat, and only friends can chat)', () => {
+  const source = readSource('src/app/(app)/stories/[user].tsx');
+  assert.match(source, /fetchFriendIds\(userId\)/);
+  assert.match(source, /const canReact = friendOf\?\.user === user && friendOf\.friend;/);
+  assert.match(source, /\) : canReact \? \(\s+<SafeEdge edge="bottom" style=\{styles\.bottom\} pointerEvents="box-none">\s+<View style=\{styles\.reactions\}>/);
+});
+
+test('/friends and the Inbox list people who follow you and sent an old friend request with the follow requests', () => {
+  for (const file of ['src/app/(app)/friends.tsx', 'src/app/(app)/inbox.tsx', 'src/components/home/FriendsPage.tsx']) {
+    assert.match(readSource(file), /friendAsksIn\(follow, userId\)/, file);
+  }
+});
+
+test('Settings: the Private account words match followers (new followers need your OK; existing ones stay)', () => {
+  const source = readSource('src/app/(app)/settings.tsx');
+  assert.match(source, /subtitle="New followers need your OK\. Only your friends and followers see your posts and stories\. People who already follow you stay – you can remove them under Followers on your profile\."/);
+  assert.doesNotMatch(source, /Only friends see your posts/);
+  assert.match(source, /title="Follow requests and new followers" right=\{notifySwitch\('friend_requests'\)\}/);
+});
+
+test('the request number counts people asking to follow you and people who follow you with an old friend request – each once', async () => {
+  const server = followsServer({
+    tables: {
+      follows: [{ follower_id: 'eve' }, { follower_id: 'sam' }],
+      friendships: [{ requester_id: 'sam' }, { requester_id: 'tom' }],
+    },
+  });
+  const friends = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: server }, './moments': loadPure('src/lib/moments.ts') });
+  assert.equal(await friends.countIncomingRequests(ALICE), 3);
+  for (const [, steps] of server.queries) assert.ok(steps.some(([name, value]) => name === 'limit' && value === 100));
+  // A server without follows: the friend requests waiting (counted by the server).
+  const old = noFollowsServer();
+  const oldFriends = loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: old }, './moments': loadPure('src/lib/moments.ts') });
+  assert.equal(await oldFriends.countIncomingRequests(ALICE), 0);
 });

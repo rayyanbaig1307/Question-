@@ -180,14 +180,22 @@ export function noFollowsHere(error: { code?: string } | null | undefined, statu
   return status === 404 || NO_FOLLOWS_YET.has(error.code ?? '');
 }
 
-// The people asking to follow you. A server without follows yet: the friend requests waiting for you.
+// The people asking to follow you, and people who follow you and sent an old friend request (an older app's Add –
+// "Follow back" makes you friends): each person once, up to 100. A server without follows yet: the friend requests
+// waiting for you.
 export async function countIncomingRequests(me: string): Promise<number> {
-  const follows = await supabase
-    .from('follows')
-    .select('follower_id', { count: 'exact', head: true })
-    .eq('followee_id', me)
-    .eq('status', 'pending');
-  if (!follows.error) return follows.count ?? 0;
+  const [follows, asks] = await Promise.all([
+    supabase.from('follows').select('follower_id').eq('followee_id', me).eq('status', 'pending').limit(100),
+    supabase.from('friendships').select('requester_id').eq('addressee_id', me).eq('status', 'pending').limit(100),
+  ]);
+  if (!follows.error) {
+    if (asks.error) throw asks.error;
+    const people = new Set([
+      ...((follows.data ?? []) as { follower_id: string }[]).map((row) => row.follower_id),
+      ...((asks.data ?? []) as { requester_id: string }[]).map((row) => row.requester_id),
+    ]);
+    return Math.min(people.size, 100);
+  }
   if (!noFollowsHere(follows.error, follows.status)) throw follows.error;
   const { count, error } = await supabase
     .from('friendships')
