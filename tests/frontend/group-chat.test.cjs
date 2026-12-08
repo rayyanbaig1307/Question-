@@ -1052,8 +1052,12 @@ test('a refused guess loads the Guess Whos again at once: one that is gone leave
   } finally { await unmount(tree); }
 });
 
+// A Guess Who that ends a moment after the test starts. Long enough for a slow computer to draw the chat first
+// (300 ms was too short on busy machines, and the card had already ended before the first check).
+const ENDS_SOON_MS = 1500;
+
 test('a Guess Who that ended is hidden at once after a refused guess, even if loading again fails', async () => {
-  let answer = feed(guessPost({ expires_at: new Date(Date.now() + 300).toISOString() }));
+  let answer = feed(guessPost({ expires_at: new Date(Date.now() + ENDS_SOON_MS).toISOString() }));
   const { screen } = fixture({ messages: [], card: loadGuessCard(), fetchGuesses: () => { if (answer instanceof Error) throw answer; return answer; },
     guessAnswer: async () => { throw new Error('This Guess Who is gone'); } });
   const warn = console.warn;
@@ -1061,7 +1065,7 @@ test('a Guess Who that ended is hidden at once after a refused guess, even if lo
   const tree = await renderScreen(screen);
   try {
     assert.equal(tree.root.findAllByType('Bouncy').length, 3);
-    await new Promise(resolve => setTimeout(resolve, 400));
+    await new Promise(resolve => setTimeout(resolve, ENDS_SOON_MS + 100));
     answer = new Error('Network request failed');
     await act(async () => { await tree.root.findAllByType('Bouncy')[0].props.onPress(); await flush(); });
     assert.equal(tree.root.findAllByType('Bouncy').length, 0, 'the ended card is gone, not left with "1m left"');
@@ -1069,14 +1073,14 @@ test('a Guess Who that ended is hidden at once after a refused guess, even if lo
 });
 
 test('coming back to the chat hides Guess Whos that ended while you were away, even if loading again fails', async () => {
-  let answer = feed(guessPost({ expires_at: new Date(Date.now() + 300).toISOString() }));
+  let answer = feed(guessPost({ expires_at: new Date(Date.now() + ENDS_SOON_MS).toISOString() }));
   const { screen, calls } = fixture({ card: loadGuessCard(), fetchGuesses: () => { if (answer instanceof Error) throw answer; return answer; } });
   const warn = console.warn;
   console.warn = () => {};
   const tree = await renderScreen(screen);
   try {
     assert.ok(texts(tree).includes('🕵️ Who sent this?'));
-    await new Promise(resolve => setTimeout(resolve, 400));
+    await new Promise(resolve => setTimeout(resolve, ENDS_SOON_MS + 100));
     answer = new Error('Network request failed');
     await act(async () => { calls.refocus(); await flush(); });
     assert.ok(!texts(tree).includes('🕵️ Who sent this?'), 'ended while you were away');
