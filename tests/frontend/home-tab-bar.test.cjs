@@ -5,15 +5,16 @@ const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readS
 // The bar at the bottom of the home screen (src/components/home/HomeTabBar.tsx), the new look of 7 Dec 2026:
 // Home · Friends · (round camera button) · Chat · Me.
 const { HOME, FRIENDS, CAMERA, CHAT, ME } = loadPure('src/lib/homeTabs.ts');
-const COLORS = { text: 'TEXT', textMuted: 'MUTED', white: 'WHITE', pink: 'PINK', bg: '#0B0B10', border: 'BORDER' };
-const PILL = { bg: 'PILL_BG', text: 'PILL_TEXT' };
+const COLORS = { text: 'TEXT', textMuted: 'MUTED', white: 'WHITE', pink: 'PINK', accent: 'ACCENT', bg: '#0B0B10', border: 'BORDER' };
+// Peekaboo's pink → purple (the round camera button).
+const GRADIENTS = { brand: ['PINK', 'PURPLE'] };
 
 function loadBar({ bottom = 0, themeScene = null } = {}) {
   return loadScreen('src/components/home/HomeTabBar.tsx', {
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom, left: 0, right: 0 }) },
     'expo-linear-gradient': { LinearGradient: host('LinearGradient') },
     '@/components/Bouncy': { Bouncy: host('Bouncy') },
-    '@/theme': { colors: COLORS, pill: PILL, themeScene },
+    '@/theme': { colors: COLORS, gradients: GRADIENTS, themeScene },
   });
 }
 
@@ -83,26 +84,29 @@ test('the tab you are on is marked as selected, with a filled icon in the text c
         const icon = bar.tab(label).findByType('Ionicons').props;
         const word = flat(bar.tab(label).findAllByType('Text').find((node) => textOf(node) === label).props.style);
         assert.equal(icon.name, label === name ? on : off, `${label} icon on ${name}`);
-        assert.equal(icon.color, label === name ? COLORS.text : COLORS.textMuted);
-        assert.equal(word.color, label === name ? COLORS.text : COLORS.textMuted);
+        // The page you're on is in Peekaboo pink (the owner, 8 Dec); the others are grey.
+        assert.equal(icon.color, label === name ? COLORS.accent : COLORS.textMuted);
+        assert.equal(word.color, label === name ? COLORS.accent : COLORS.textMuted);
       }
     } finally { await unmount(bar.tree); }
   }
 });
 
-test('the round camera button: a 52-wide circle in the main-button color, fully inside the bar', async () => {
+test('the round camera button: a 52-wide circle in Peekaboo pink → purple with a white camera, fully inside the bar', async () => {
   const screen = loadBar();
   const bar = await draw(screen, {});
   try {
     const camera = bar.tab('Camera');
-    const circle = flat(camera.findByType('View').props.style);
+    const gradient = camera.findByType('LinearGradient');
+    assert.deepEqual(gradient.props.colors, GRADIENTS.brand);
+    const circle = flat(gradient.props.style);
     assert.equal(circle.width, 52);
     assert.equal(circle.height, 52);
     assert.equal(circle.borderRadius, 26);
-    assert.equal(circle.backgroundColor, PILL.bg);
+    assert.equal(circle.overflow, 'hidden');
     const icon = camera.findByType('Ionicons').props;
     assert.equal(icon.name, 'camera');
-    assert.equal(icon.color, PILL.text);
+    assert.equal(icon.color, COLORS.white);
     // It does not stick up: the circle is smaller than the bar, and nothing lifts it.
     assert.equal(screen.exports.TAB_BAR_HEIGHT, 64);
     assert.ok(circle.height <= screen.exports.TAB_BAR_HEIGHT);
@@ -213,7 +217,9 @@ test('away from the camera there is no dark fade and no shadow: the bar has its 
   for (const page of [HOME, FRIENDS, CHAT, ME]) {
     const bar = await draw(loadBar(), { page });
     try {
-      assert.equal(bar.tree.root.findAllByType('LinearGradient').length, 0, `page ${page}`);
+      // The only gradient is the round camera button's own pink → purple.
+      const gradients = bar.tree.root.findAllByType('LinearGradient');
+      assert.deepEqual(gradients.map((node) => node.props.colors), [GRADIENTS.brand], `page ${page}`);
       for (const node of [...bar.tree.root.findAllByType('Ionicons'), ...bar.tree.root.findAllByType('Text')]) {
         assert.equal(flat(node.props.style).textShadowRadius, undefined, `page ${page}`);
       }

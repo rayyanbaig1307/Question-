@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bouncy } from '@/components/Bouncy';
 import { CAMERA, CHAT, FRIENDS, HOME, ME } from '@/lib/homeTabs';
-import { colors, pill, themeScene } from '@/theme';
+import { colors, gradients, themeScene } from '@/theme';
 
 // Height of the tab bar, not counting the phone's home-bar area below it.
 export const TAB_BAR_HEIGHT = 64;
@@ -97,9 +97,10 @@ export function HomeTabBar({ page, onSelect, unread, requests, homeDot }: {
           accessibilityState={{ selected: false }}
           aria-selected={false}
           accessibilityLabel="Camera">
-          <View style={styles.cameraButton}>
-            <Ionicons name="camera" size={26} color={pill.text} />
-          </View>
+          {/* Peekaboo's pink → purple, like the logo, with a white camera on it. */}
+          <LinearGradient style={styles.cameraButton} colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+            <Ionicons name="camera" size={26} color={colors.white} />
+          </LinearGradient>
         </Bouncy>
       )}
       {tab(CHAT_TAB, unread, false, unread > 0 ? `Chat, ${unread} unread` : 'Chat')}
@@ -119,8 +120,9 @@ function TabButton({ tab, active, overCamera, count, dot, spoken, onPress }: {
   spoken: string;
   onPress: () => void;
 }) {
-  // Over the camera everything is white. Elsewhere the page you're on is in the text color, the rest is grey.
-  const color = overCamera ? colors.white : active ? colors.text : colors.textMuted;
+  // Over the camera everything is white. Elsewhere the page you're on is in Peekaboo pink (the owner, 8 Dec), the
+  // rest is grey.
+  const color = overCamera ? colors.white : active ? colors.accent : colors.textMuted;
 
   return (
     <Bouncy
@@ -181,7 +183,7 @@ const styles = StyleSheet.create({
     borderRadius: CAMERA_BUTTON / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: pill.bg,
+    overflow: 'hidden',
   },
   label: {
     fontSize: 11,
@@ -210,6 +212,9 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     paddingHorizontal: 4,
     backgroundColor: colors.pink,
+    // A thin ring in the bar's color keeps the pink number apart from a pink (chosen) icon.
+    borderWidth: 2,
+    borderColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -226,5 +231,7 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     backgroundColor: colors.pink,
+    borderWidth: 2,
+    borderColor: colors.bg,
   },
 });
