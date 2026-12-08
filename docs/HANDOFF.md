@@ -61,6 +61,15 @@ and the owner's standing preferences.
   - Tests: `tests/database/kept-posts.test.mjs`, `tests/frontend/likes-and-keeps.test.cjs`, new checks in
     `comment-count.test.cjs` and `home-page.test.cjs`; harness gives `@/lib/useKeepPost` and `@/lib/keeps` stand-ins.
     Phone steps: `docs/TESTING.md` Step 110.
+  - **LIVE (8 Dec, the owner: "Send the new live update now please").** Database: `kept_posts` applied with the
+    Supabase tool (recorded as `kept_posts`; RLS on, the 3 rules there, no update/anon rights – checked). App from
+    commit `4761adf`: `testing` update group `491a5db8-bc4e-4eee-a9f2-3a3045deb7eb` (iOS
+    `01a254ff-e45f-7c73-a258-2b0d680a0896`), then **`production`** update group
+    `aedd8116-cd5a-4fd4-8656-757a35340cb4` (iOS `01a25503-0adc-7af3-85bd-871a13865692`, Android
+    `01a25503-0adc-711e-87da-4eb834a84263`). Both bundles have the project URL and `kept_posts`, iOS has `appl_`.
+    **This also put the whole 8 Dec batch on the App Store app** (new look, Quick Add, Chat list, group photos,
+    profile link…) – `production` and `testing` run the same code again. Whether Apple had anything in review was
+    not checked from here. Nothing was tried on a phone.
 
 - **8 DEC BATCH – on `testing` only (latest: update group `d572fc1d-6e7a-453b-8d72-f555f9e6e576`, iOS
   `01a2548b-8687-76d3-89ba-49bd88764223`, Android `01a2548b-8687-73e4-b293-d46ce99c932f`, commit `52f7faa` – adds the
