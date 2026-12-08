@@ -1,5 +1,5 @@
 import { serverFailure } from './errors';
-import { fetchFriendIds } from './friends';
+import { fetchCircleIds } from './follows';
 import { supabase } from './supabase';
 import type { PostWithAuthor, Profile } from './types';
 
@@ -47,10 +47,14 @@ async function withLikes(me: string, rows: PostRow[]): Promise<FeedPost[]> {
   }));
 }
 
-// Where Discover is up to: first your friends' posts (and yours), then everyone else's public posts. `circle` is you
-// and your friends (found once for the first page and kept for "load more").
-export type DiscoverCursor = { phase: 'friends' | 'everyone'; before?: string; circle?: string[] };
-export type DiscoverPost = FeedPost & { fromEveryone: boolean };
+// Where Discover is up to: first the posts of your friends, the people you follow, and yours – then everyone else's
+// public posts. `circle` is you, your friends and the people you follow (at most CIRCLE_MOST in lib/follows.ts: the
+// ids go into each request's address); `friends` is just your friends (both found once for the first page and kept
+// for "load more").
+export type DiscoverCursor = { phase: 'friends' | 'everyone'; before?: string; circle?: string[]; friends?: string[] };
+// `fromEveryone`: not someone in your circle. `followOnly`: someone you follow who isn't your friend (they don't
+// follow you back) – friends-only things (rating a dare, daring back) aren't offered on their posts.
+export type DiscoverPost = FeedPost & { fromEveryone: boolean; followOnly?: boolean };
 
 const POST_FIELDS = '*, group_hold, peek_stats, dare_hype, author:profiles!posts_user_id_fkey(*), likes(count), comments(count)';
 // The same, plus your own like on each post (`my_like`, filtered to just you), so the likes don't need a request
@@ -99,6 +103,13 @@ async function postsPage(me: string, circle: string[], everyone: boolean, before
   return rows.map((post) => ({ ...post, fromEveryone: everyone }));
 }
 
+// Marks the posts of people you follow who aren't your friends (or you).
+function markFollowOnly(me: string, posts: DiscoverPost[], friends: readonly string[] | undefined): DiscoverPost[] {
+  if (!friends) return posts;
+  const friendly = new Set([me, ...friends]);
+  return posts.map((post) => (post.fromEveryone || friendly.has(post.user_id) ? post : { ...post, followOnly: true }));
+}
+
 // The newest posts of a few people since `since` (your besties' – lib/besties.ts – so their newest post can be put
 // first on Home even when it isn't among the first 20). The server only gives posts you may see.
 export async function fetchNewestPostsOf(me: string, people: readonly string[], since: string): Promise<DiscoverPost[]> {
@@ -120,17 +131,20 @@ export async function fetchNewestPostsOf(me: string, people: readonly string[], 
 // posts, it doesn't (no wasted download).
 let shortLastTime: { me: string; short: boolean } | null = null;
 
-// Discover, Instagram-style: your friends' posts and yours, newest first – and when those run out,
-// everyone else on Peekaboo. (The database leaves out private accounts you're not friends with, and anyone
-// blocked.) Returns the next cursor, or null when there's nothing more.
+// Discover, Instagram-style: the posts of your friends, the people you follow, and yours, newest first – and when
+// those run out, everyone else on Peekaboo. (The database decides what you may see: a private account you don't
+// follow shows nothing, someone who isn't your friend only their "Everyone" posts, and nobody blocked.) Returns
+// the next cursor, or null when there's nothing more.
 export async function fetchDiscover(
   me: string,
   cursor: DiscoverCursor = { phase: 'friends' },
 ): Promise<{ posts: DiscoverPost[]; next: DiscoverCursor | null }> {
-  // Just the ids of your friends (a small request), once per first page.
-  const circle = cursor.circle ?? [me, ...(await fetchFriendIds(me))];
+  // Just the ids of your friends and the people you follow (small requests), once per first page.
+  const found = cursor.circle ? null : await fetchCircleIds(me);
+  const circle = cursor.circle ?? found?.circle ?? [me];
+  const friends = cursor.circle ? cursor.friends : found?.friends;
   const nextAfter = (posts: DiscoverPost[], phase: DiscoverCursor['phase']): DiscoverCursor | null =>
-    posts.length === FEED_PAGE_SIZE ? { phase, before: posts[posts.length - 1].created_at, circle } : null;
+    posts.length === FEED_PAGE_SIZE ? { phase, before: posts[posts.length - 1].created_at, circle, friends } : null;
 
   if (cursor.phase === 'everyone') {
     const posts = await postsPage(me, circle, true, cursor.before);
@@ -142,7 +156,7 @@ export async function fetchDiscover(
   const everyoneNow = askEveryoneNow ? postsPage(me, circle, true) : null;
   // (If it isn't needed after all, a failure there is no problem.)
   everyoneNow?.catch(() => {});
-  const friendsPosts = await postsPage(me, circle, false, cursor.before);
+  const friendsPosts = markFollowOnly(me, await postsPage(me, circle, false, cursor.before), friends);
   if (firstPage) shortLastTime = { me, short: friendsPosts.length < FEED_PAGE_SIZE };
   if (friendsPosts.length === FEED_PAGE_SIZE) return { posts: friendsPosts, next: nextAfter(friendsPosts, 'friends') };
   // Your friends' posts ran out: carry straight on with everyone else's.

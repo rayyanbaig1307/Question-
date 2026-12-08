@@ -4,20 +4,20 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { FriendButton } from '@/components/FriendButton';
+import { FollowButton } from '@/components/FollowButton';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { useMe } from '@/lib/auth';
+import { fetchFollowState, followedCount, relationIn, type FollowState } from '@/lib/follows';
 import {
   ADD_FRIENDS_GOAL,
-  addedCount,
   fetchFriendSuggestions,
   progressWords,
   suggestionWhy,
   type Suggestion,
 } from '@/lib/friendSuggestions';
-import { fetchMyFriendLinks, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
+import { friendsChanged, searchUsers } from '@/lib/friends';
 import { withoutHidden } from '@/lib/hiddenSuggestions';
 import { inviteFriends } from '@/lib/invite';
 import { usePlusFor } from '@/lib/plus';
@@ -30,15 +30,16 @@ let addFriendsListener = 0;
 
 // Add your friends 👯 (the owner, 2 Dec 2026): Peekaboo only works with friends in it, so a new account lands here
 // once, right after the birthday step (`first=1`), and the "Find your friends" card on Home opens it too.
-// On it: search by username ("Who invited you?"), people who already added you, Quick Add (friends of your friends,
-// then everyone your age you haven't added yet – lib/friendSuggestions.ts), and a big Invite friends button. It
-// can always be skipped.
+// On it: search by username ("Who invited you?"), people asking to follow you, Quick Add (friends of your friends,
+// then everyone your age you don't follow yet – lib/friendSuggestions.ts), and a big Invite friends button. It
+// can always be skipped. Following each other makes you friends (lib/follows.ts).
 export default function AddFriends() {
   const { userId, profile } = useMe();
   const insets = useSafeAreaInsets();
   const { first } = useLocalSearchParams<{ first?: string }>();
   const firstTime = first === '1';
-  const [links, setLinks] = useState<FriendLink[] | null>(null);
+  // Your follows, friends and requests both ways (lib/follows.ts). null until the server has answered once.
+  const [follow, setFollow] = useState<FollowState | null>(null);
   // Quick Add: null while loading, [] when there are none (or this server has no suggestions yet).
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [query, setQuery] = useState('');
@@ -49,20 +50,20 @@ export default function AddFriends() {
   const shown = useRef(0);
   const loadLinks = useCallback(() => {
     const ticket = ++asked.current;
-    fetchMyFriendLinks(userId)
-      .then((list) => {
+    fetchFollowState(userId)
+      .then((state) => {
         if (ticket < shown.current) return;
         shown.current = ticket;
-        setLinks(list);
+        setFollow(state);
       })
       .catch((error) => {
         console.warn('Could not load friends', error);
-        setLinks((current) => current ?? []);
+        setFollow((current) => current ?? { follows: false, links: [], rows: [], requests: [], waiting: [] });
       });
   }, [userId]);
 
-  // Loaded when the screen opens (and again when you come back to it). The list is kept while you tap Add, so a
-  // person you just added stays where they were and shows "Requested" or "Friends ✓".
+  // Loaded when the screen opens (and again when you come back to it). The list is kept while you tap Follow, so a
+  // person you just followed stays where they were and shows "Following", "Requested" or "Friends".
   useFocusEffect(
     useCallback(() => {
       let current = true;
@@ -77,16 +78,24 @@ export default function AddFriends() {
           console.warn('Could not load Quick Add', error);
           if (current) setSuggestions((before) => before ?? []);
         });
+      const reload = () => {
+        friendsChanged();
+        loadLinks();
+      };
+      // Follows have a channel of their own, so a server without them yet can't stop the friend updates.
+      const number = ++addFriendsListener;
       const channel = supabase
-        .channel(`add-friends-${userId}-${++addFriendsListener}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => {
-          friendsChanged();
-          loadLinks();
-        })
+        .channel(`add-friends-${userId}-${number}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, reload)
+        .subscribe();
+      const followsChannel = supabase
+        .channel(`add-friends-follows-${userId}-${number}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'follows' }, reload)
         .subscribe();
       return () => {
         current = false;
         supabase.removeChannel(channel);
+        supabase.removeChannel(followsChannel);
       };
     }, [loadLinks, userId]),
   );
@@ -112,26 +121,25 @@ export default function AddFriends() {
     };
   }, [trimmed, userId]);
 
-  const all = links ?? [];
-  const received = all.filter((link) => link.status === 'pending' && link.addressee_id === userId && link.requester);
-  const added = addedCount(all, userId);
+  // People asking to follow you.
+  const received = follow?.requests ?? [];
+  const added = followedCount(follow, userId);
   const done = added >= ADD_FRIENDS_GOAL;
-  const relationWith = (personId: string) =>
-    relationFrom(all.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, userId);
-  // People who already asked you are in "They added you", not also under "Quick Add".
-  const askedMe = new Set(received.map((link) => link.requester_id));
+  const relationWith = (personId: string) => relationIn(follow, userId, personId);
+  // People who already asked you are in "Follow requests", not also under "Quick Add".
+  const askedMe = new Set(received.map((request) => request.person.id));
   const mayKnow = (suggestions ?? []).filter((suggestion) => !askedMe.has(suggestion.person.id));
 
   const searchResults = results && results.query === trimmed ? results.people : null;
   // ⭐ Who has Peekaboo+ among everyone on this screen: one question for all of them (lib/plus.ts).
   usePlusFor([
-    ...received.map((link) => link.requester_id),
+    ...askedMe,
     ...(searchResults ?? []).map((person) => person.id),
     ...mayKnow.map((suggestion) => suggestion.person.id),
   ]);
   const invite = () => inviteFriends(profile?.username);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  const loading = links === null || suggestions === null;
+  const loading = follow === null || suggestions === null;
 
   return (
     <View style={styles.fill}>
@@ -140,7 +148,7 @@ export default function AddFriends() {
         <View style={styles.intro}>
           <Text style={styles.title}>Peekaboo is better with friends 👯</Text>
           <Text style={styles.subtitle}>
-            Add {ADD_FRIENDS_GOAL} or more to get started. Your peeks, dares and stories are for them.
+            Follow {ADD_FRIENDS_GOAL} or more to get started. When they follow you back, you&apos;re friends!
           </Text>
           <Progress added={added} />
         </View>
@@ -171,7 +179,7 @@ export default function AddFriends() {
                 <PersonRow
                   key={person.id}
                   person={person}
-                  right={<FriendButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />}
+                  right={<FollowButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />}
                 />
               ))}
             </Section>
@@ -181,17 +189,15 @@ export default function AddFriends() {
         ) : (
           <>
             {received.length > 0 ? (
-              <Section title={`They added you (${received.length})`}>
-                {received.map((link) => {
-                  const person = otherPerson(link, userId);
-                  return person ? (
-                    <PersonRow
-                      key={link.id}
-                      person={person}
-                      right={<FriendButton person={person} relation={relationFrom(link, userId)} onChanged={loadLinks} small />}
-                    />
-                  ) : null;
-                })}
+              <Section title={`Follow requests (${received.length})`}>
+                {received.map(({ person }) => (
+                  <PersonRow
+                    key={person.id}
+                    person={person}
+                    note="Wants to follow you"
+                    right={<FollowButton person={person} relation={relationWith(person.id)} onChanged={loadLinks} small />}
+                  />
+                ))}
               </Section>
             ) : null}
             {mayKnow.length > 0 ? (
@@ -202,7 +208,7 @@ export default function AddFriends() {
                     person={suggestion.person}
                     note={suggestionWhy(suggestion)}
                     right={
-                      <FriendButton
+                      <FollowButton
                         person={suggestion.person}
                         relation={relationWith(suggestion.person.id)}
                         onChanged={loadLinks}
@@ -216,7 +222,7 @@ export default function AddFriends() {
             {received.length === 0 && mayKnow.length === 0 ? (
               <View style={styles.note}>
                 <Text style={styles.noteText}>
-                  Know someone on Peekaboo? Type their username above. Or send your friends an invite – they add you
+                  Know someone on Peekaboo? Type their username above. Or send your friends an invite – they find you
                   with your username{profile?.username ? ` @${profile.username}` : ''}.
                 </Text>
               </View>
@@ -243,7 +249,7 @@ export default function AddFriends() {
   );
 }
 
-// "2 of 3 added" with a dot for each one.
+// "2 of 3 followed" with a dot for each one.
 function Progress({ added }: { added: number }) {
   const filled = Math.min(added, ADD_FRIENDS_GOAL);
   return (

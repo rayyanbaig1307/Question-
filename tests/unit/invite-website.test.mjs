@@ -122,14 +122,14 @@ describe('the Privacy Policy and invite links', () => {
   it('says what the invite page and the app show, and that a link is never easier than adding by username', () => {
     expect(privacy).toContain('- **Invites:** when you invite someone to Peekaboo, the app shares only your username and the App Store link');
     expect(privacy).toContain('The invite web page only shows the invite code – never your name or photo.');
-    expect(privacy).toContain('straight away only if your account is public and you are 18 or over, otherwise with a friend request.');
+    expect(privacy).toContain('can follow you, but never more easily than by your username: straight away only if your account is public and you are 18 or over, otherwise with a request.');
     // There is no invite page in the app any more (28 Nov), so an old link is turned off by asking us.
     expect(privacy).toContain("To stop your old link working, email us (see Contact below) and we'll turn it off.");
     expect(privacy).not.toContain('Got a code from a friend');
     expect(privacy).not.toContain('Turn off my old invite link');
     expect(privacy).toContain('your invite code, and whose invite links you used and when (to stop misuse)');
-    // The old sentence about adding friends is still there, word for word.
-    expect(privacy).toContain("If you are under 18 (or haven't saved your birthday), or your account is private, people send a request that you can accept or decline.");
+    // The sentence about who can follow you straight away (since followers, 8 Dec 2026), word for word.
+    expect(privacy).toContain("If you are under 18 (or haven't saved your birthday), or your account is private, people send a follow request that you can accept or decline – nobody follows you until you say yes.");
   });
 
   it('says what is kept about removed friendships and invite uses, and for how long', () => {

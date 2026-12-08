@@ -170,14 +170,80 @@ export async function removeFriendLink(linkId: string): Promise<void> {
   if (error) throw error;
 }
 
-async function countIncomingRequests(me: string): Promise<number> {
+// An app update can arrive before the database change for followers (supabase/migrations/20270202000000_follows.sql):
+// then the follow functions and the follows table aren't there yet (HTTP 404, PGRST202 / PGRST205 / 42883 / 42P01),
+// or the owner switched them off (42501). lib/follows.ts then does the old friend thing instead.
+const NO_FOLLOWS_YET = new Set(['PGRST202', 'PGRST205', '42883', '42P01', '42501']);
+
+export function noFollowsHere(error: { code?: string } | null | undefined, status?: number): boolean {
+  if (!error) return false;
+  return status === 404 || NO_FOLLOWS_YET.has(error.code ?? '');
+}
+
+// The people asking to follow you, and people who follow you and sent an old friend request (an older app's Add –
+// "Follow back" makes you friends): each person once, up to 100. The same people the Inbox and the Friends tab show
+// (the follow requests, and friendAsksIn in lib/follows.ts). A server without follows yet: the friend requests
+// waiting for you.
+export async function countIncomingRequests(me: string): Promise<number> {
+  return (await loadIncomingRequests(me)).count;
+}
+
+// The same number, and the ids of the follows it looked at (so a live "removed" can be matched to them).
+async function loadIncomingRequests(me: string): Promise<{ count: number; followIds: string[] }> {
+  const [follows, asks] = await Promise.all([
+    supabase.from('follows').select('id, follower_id').eq('followee_id', me).eq('status', 'pending').limit(100),
+    supabase.from('friendships').select('requester_id').eq('addressee_id', me).eq('status', 'pending').limit(100),
+  ]);
+  if (!follows.error) {
+    if (asks.error) throw asks.error;
+    const rows = (follows.data ?? []) as { id?: string; follower_id: string }[];
+    const asking = new Set(rows.map((row) => row.follower_id));
+    const followIds = rows.map((row) => row.id);
+    // An old friend request from someone who isn't asking to follow you counts only when the Inbox shows it: they
+    // follow you and you don't follow them (yet). (Not when you follow each other: then you're friends.)
+    const others = [
+      ...new Set(((asks.data ?? []) as { requester_id: string }[]).map((row) => row.requester_id)),
+    ].filter((id) => !asking.has(id));
+    let wanting = 0;
+    if (others.length > 0) {
+      const [theirs, mine] = await Promise.all([
+        supabase.from('follows').select('id, follower_id').eq('followee_id', me).eq('status', 'accepted').in('follower_id', others),
+        supabase.from('follows').select('id, followee_id').eq('follower_id', me).eq('status', 'accepted').in('followee_id', others),
+      ]);
+      if (theirs.error) throw theirs.error;
+      if (mine.error) throw mine.error;
+      const theyFollow = (theirs.data ?? []) as { id?: string; follower_id: string }[];
+      const youFollow = (mine.data ?? []) as { id?: string; followee_id: string }[];
+      const followed = new Set(youFollow.map((row) => row.followee_id));
+      wanting = new Set(theyFollow.filter((row) => !followed.has(row.follower_id)).map((row) => row.follower_id)).size;
+      followIds.push(...theyFollow.map((row) => row.id), ...youFollow.map((row) => row.id));
+    }
+    return {
+      count: Math.min(asking.size + wanting, 100),
+      followIds: followIds.filter((id): id is string => typeof id === 'string'),
+    };
+  }
+  if (!noFollowsHere(follows.error, follows.status)) throw follows.error;
   const { count, error } = await supabase
     .from('friendships')
     .select('id', { count: 'exact', head: true })
     .eq('addressee_id', me)
     .eq('status', 'pending');
   if (error) throw error;
-  return count ?? 0;
+  return { count: count ?? 0, followIds: [] };
+}
+
+// Does a live change to the follows matter for you? A new or changed follow only reaches you when you are in it (the
+// server checks). A REMOVED follow reaches every phone listening, with only its random id (the server can't check
+// who may see a row that is gone), so it matters only when it is one of the follows you loaded (`known`). (One removed
+// while a load is on its way is checked against that load's answer: see useIncomingRequestCount.)
+export function followsChangeConcernsYou(
+  payload: { eventType?: string; old?: { id?: unknown } | null } | null | undefined,
+  known: ReadonlySet<string>,
+): boolean {
+  if (payload?.eventType !== 'DELETE') return true;
+  const id = payload.old?.id;
+  return typeof id !== 'string' || known.has(id);
 }
 
 // Each place that listens gets its own channel name. Two listeners on the same name share one channel, and
@@ -185,24 +251,67 @@ async function countIncomingRequests(me: string): Promise<number> {
 // app on launch once, when the Camera and the Chat tab both listened as `friend-requests-<me>`).
 let listenerNumber = 0;
 
-// Live number of friend requests waiting for you (updates instantly when someone adds you).
+// Live number of follow requests waiting for you (updates instantly when someone asks to follow you).
+// Two channels: one for friendships and one for follows, so a server without the follows table yet can't stop the
+// friend updates.
 export function useIncomingRequestCount(me: string, active: boolean): number {
   const [count, setCount] = useState(0);
   const [channelName] = useState(() => `friend-requests-${me}-${++listenerNumber}`);
 
   useEffect(() => {
     if (!active) return;
-    const refresh = () =>
-      countIncomingRequests(me)
-        .then(setCount)
-        .catch(() => {});
+    // The follow requests counted last time: a removed follow anywhere else in the app is not a reason to ask again
+    // (Home is open on every phone, so that would be every phone asking at once).
+    let known: ReadonlySet<string> = new Set();
+    // Each load gets a number. Answers can come back out of order: one older than the answer shown is left out.
+    let started = 0;
+    let shown = 0;
+    let onTheWay = 0;
+    let stopped = false;
+    // Removed follows we didn't know about, seen while a load was on its way. The load may have read one of them
+    // just before it was removed: if its answer still holds one, ask again. (Other people's removed follows reach
+    // every phone too, so they must never start a load on their own.)
+    let goneMeanwhile = new Set<string>();
+    const refresh = () => {
+      const ticket = ++started;
+      onTheWay += 1;
+      loadIncomingRequests(me)
+        .then((found) => {
+          if (stopped || ticket < shown) return;
+          shown = ticket;
+          known = new Set(found.followIds);
+          setCount(found.count);
+          if (found.followIds.some((id) => goneMeanwhile.has(id))) {
+            goneMeanwhile = new Set();
+            refresh();
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          onTheWay -= 1;
+          if (onTheWay === 0) goneMeanwhile = new Set();
+        });
+    };
     refresh();
     const channel = supabase
       .channel(channelName)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, refresh)
       .subscribe();
+    const followsChannel = supabase
+      .channel(`${channelName}-follows`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'follows' }, (payload: { eventType?: string; old?: { id?: unknown } | null }) => {
+        if (followsChangeConcernsYou(payload, known)) {
+          refresh();
+          return;
+        }
+        const id = payload?.old?.id;
+        if (onTheWay > 0 && typeof id === 'string') goneMeanwhile.add(id);
+      })
+      .subscribe();
     return () => {
+      stopped = true;
       supabase.removeChannel(channel);
+      supabase.removeChannel(followsChannel);
     };
   }, [me, active, channelName]);
 

@@ -292,13 +292,15 @@ test('Auth throttle reservations allow only the configured count', async () => {
   assert.equal(allowed,8);
 });
 
-test('Adding a public user immediately creates exactly one friendship', async () => {
-  // Only an adult's public account makes friends at once (20261220000000_launch_safety.sql).
+test('Adding a public user creates exactly one friendship', async () => {
+  // An adult's public account: you follow them at once and they get a friend request (20270202000000_follows.sql);
+  // adding back makes friends.
   await birthday(1);
-  assert.equal((await rpc(0,'select send_friend_request($1) as state',[users[1]])).rows[0].state,'accepted');
+  assert.equal((await rpc(0,'select send_friend_request($1) as state',[users[1]])).rows[0].state,'pending');
   await rpc(0,'select send_friend_request($1)',[users[1]]);
-  await rpc(1,'select send_friend_request($1)',[users[0]]);
+  assert.equal((await rpc(1,'select send_friend_request($1) as state',[users[0]])).rows[0].state,'accepted');
   assert.equal((await db.query('select * from friendships')).rows.length,1);
+  assert.equal((await db.query('select status from friendships')).rows[0].status,'accepted');
 });
 test('Private accounts require recipient acceptance; strangers cannot accept', async () => {
   await rpc(1,'update profiles set is_private=true where id=$1',[users[1]]);

@@ -87,7 +87,7 @@ export function HitUpButton({ person, onConnected }: {
         onPress={() =>
           Alert.alert(
             `${name} can't get hit ups yet`,
-            "They haven't added their birthday – hit ups are only for people 18 and over. They can add it in Settings → Birthday. You can still add them as a friend.",
+            "They haven't added their birthday – hit ups are only for people 18 and over. They can add it in Settings → Birthday. You can still follow them.",
           )
         }
       />

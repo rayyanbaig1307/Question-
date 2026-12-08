@@ -6,7 +6,7 @@ import { colors, pill, radius, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
 // The two pills under Home's logo: Friends | Besties.
-//   Friends – the usual feed (your friends' posts and yours, then everyone else's).
+//   Friends – the usual feed (the posts of your friends, the people you follow and yours, then everyone else's).
 //   Besties – only posts by the friends you pinned as besties 💗.
 // The one you're on is filled in like the main button (white in Dark mode, dark in Light mode); the other one
 // is a quiet card color. Home only shows these when this server has besties.

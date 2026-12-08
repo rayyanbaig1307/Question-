@@ -6,7 +6,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useOverlays } from '@/components/Overlays';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { removeFriendLink } from '@/lib/friends';
+import { UNFOLLOW_FRIEND_WORDS, unfollowPerson } from '@/lib/follows';
 import { usePullUps } from '@/lib/pullUp';
 import { colors, font, radius, space } from '@/theme';
 
@@ -20,10 +20,11 @@ import { colors, font, radius, space } from '@/theme';
 //
 // `bestie`: undefined = the server has no besties yet (no button); true / false = pinned or not.
 // `onBestie`: pin or unpin (the profile screen does it, and says what happened).
-// `onChanged`: after unfriending, so the profile loads again.
+// `onChanged`: after unfollowing, so the profile loads again.
+// `linkId`: the old friend row, only on a server without followers yet (lib/follows.ts).
 export function FriendActions({ person, linkId, bestie, onBestie, onChanged }: {
   person: { id: string; username: string; display_name?: string | null };
-  linkId: string;
+  linkId?: string;
   bestie: boolean | undefined;
   onBestie: () => void;
   onChanged: () => void;
@@ -34,19 +35,21 @@ export function FriendActions({ person, linkId, bestie, onBestie, onChanged }: {
   const [busy, setBusy] = useState(false);
   const name = person.display_name?.trim() || `@${person.username}`;
 
-  // Friends ✓: the only thing behind it is Unfriend, and it asks first.
+  // Friends ✓ (you follow each other): the only thing behind it is Unfollow, which ends the friendship. It says so
+  // first.
   const friendMenu = () =>
     showOptions({
       title: `@${person.username}`,
+      message: UNFOLLOW_FRIEND_WORDS,
       options: [
         {
-          label: 'Unfriend',
+          label: 'Unfollow',
           destructive: true,
           onPress: async () => {
             setBusy(true);
             try {
-              await removeFriendLink(linkId);
-              showToast(`Unfriended @${person.username}`);
+              await unfollowPerson(userId, person.id, { kind: 'friends', linkId });
+              showToast(`Unfollowed @${person.username}. You're not friends any more.`);
               onChanged();
             } catch (error) {
               Alert.alert('Oops', friendlyError(error));

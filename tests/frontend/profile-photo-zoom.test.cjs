@@ -10,7 +10,7 @@ function screen({ story = null } = {}) {
   return loadProfileScreen({
     'expo-router': { router: { push() {} }, useFocusEffect: callback => require('./harness.cjs').React.useEffect(callback, [callback]), useLocalSearchParams: () => ({ id: 'bob' }) },
     '@/components/FriendActions': { FriendActions: host('FriendActions') },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/HitUpButton': { HitUpButton: host('HitUpButton') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions() {}, showToast() {} }) },
     '@/components/PlusBadge': { PlusBadge: host('PlusBadge') },

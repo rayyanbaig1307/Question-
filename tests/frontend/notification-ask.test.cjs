@@ -51,14 +51,14 @@ test('nothing is shown when the app opens – only after you send something', as
   } finally { await unmount(ask.tree); }
 });
 
-test('after a friend request: "Want to know when they add you back?" – Yes shows the phone\'s popup and says they are on', async () => {
+test('after a friend request: "Want to know when they follow you back?" – Yes shows the phone\'s popup and says they are on', async () => {
   const ask = await renderAsk();
   try {
     await act(() => ask.moments.noteMoment('friend_request'));
     assert.equal(ask.shown(), false, 'not at once: the "sent" toast goes first');
     await ask.wait();
     assert.equal(ask.shown(), true);
-    assert.match(ask.words(), /Want to know when they add you back\? 👀/);
+    assert.match(ask.words(), /Want to know when they follow you back\? 👀/);
     assert.deepEqual(ask.calls.noted, [ME], 'showing it counts as an ask');
     await act(() => button(ask.tree, 'Yes, tell me').props.onPress());
     await flush();

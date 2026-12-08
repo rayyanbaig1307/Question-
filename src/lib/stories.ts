@@ -59,7 +59,8 @@ export async function deleteStory(story: Story): Promise<void> {
   await deleteMedia(mediaFiles(story)).catch((cleanupError) => console.warn('Story removed; its files could not be cleaned up yet', cleanupError));
 }
 
-// Stories that haven't expired yet. The privacy rules only return yours and your friends'.
+// Stories that haven't expired yet. The privacy rules only return yours, your friends' and those of people you
+// follow (theirs only when they are for "Everyone").
 async function fetchVisibleStories(onlyUser?: string): Promise<StoryWithAuthor[]> {
   let query = supabase
     .from('stories')

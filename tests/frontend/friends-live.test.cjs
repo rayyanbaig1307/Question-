@@ -49,7 +49,7 @@ function inbox() {
   const noop = () => {};
   const screen = loadScreen('src/app/(app)/inbox.tsx', {
     'expo-router': { router: { push: noop }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showToast: noop, showOptions: noop }) },
     '@/lib/activity': { useActivity: () => ({ items: [], seenAt: null, markSeen: noop, clear: noop, reload: noop }), describeActivity: () => '' },
@@ -98,7 +98,7 @@ function friendsScreen() {
   const server = fakeSupabase();
   const screen = loadScreen('src/app/(app)/friends.tsx', {
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/lib/friends': realFriends(server.supabase),
     '@/lib/invite': { inviteFriends() {} },

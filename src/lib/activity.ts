@@ -7,8 +7,8 @@ import { supabase } from './supabase';
 
 // ---------------------------------------------------------------------------
 // Activity 🔔: what happened to you in the last 30 days, at the top of Chat.
-// Likes and comments on your posts, replies to your comments, likes on your comments, people who added you,
-// accepted your friend request, or hit you back. Worked out by the database
+// Likes and comments on your posts, replies to your comments, likes on your comments, people who became your friend
+// (you follow each other now), or hit you back. Worked out by the database
 // (supabase/migrations/20261205000000_activity.sql) – nothing extra is saved.
 // "New" means newer than the last time you looked at your Inbox (remembered on this phone).
 // ---------------------------------------------------------------------------
@@ -44,10 +44,11 @@ export function describeActivity(item: ActivityItem): string {
       return `replied to your comment${quote}`;
     case 'comment_like':
       return `liked your comment${quote}`;
+    // Friends = people who follow each other (lib/follows.ts).
     case 'added_you':
-      return 'added you as a friend 🎉';
+      return 'is now your friend 🎉';
     case 'accepted':
-      return 'accepted your friend request 🎉';
+      return "followed you back – you're friends now 🎉";
     case 'hit_back':
       return 'hit you back 👋';
     default:
@@ -109,7 +110,7 @@ export function useActivity(me: string, active: boolean) {
     const app = AppState.addEventListener('change', (state) => {
       if (state === 'active') reload();
     });
-    const stops = ['post', 'comments', 'friends', 'message'].map((type) => onNotificationArrived(type, reload));
+    const stops = ['post', 'comments', 'friends', 'follows', 'message'].map((type) => onNotificationArrived(type, reload));
     return () => {
       cancelReload();
       app.remove();

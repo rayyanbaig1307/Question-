@@ -60,6 +60,93 @@ function realFilterPeople() {
   return filterPeopleCache;
 }
 
+// 👥 Followers (src/lib/follows.ts, 8 Dec 2026): the real file, run in this test's own world (so what it gives back
+// compares like any other object). `friends`: the '@/lib/friends' it talks to (the test's own stand-in, with
+// do-nothing defaults). `supabase`: the pretend server – by default one WITHOUT follows yet (every follow table and
+// function answers "not there"), so the file does the old friend things through `friends`, as the app does on a
+// server from before followers. A test about follows passes a server that has them.
+let followsCompiled;
+let followsHelpers;
+function noFollowsServer() {
+  const missing = { data: null, error: { code: 'PGRST205', message: 'not there yet' }, status: 404, count: null };
+  // Only the follows table is missing; the older tables answer with nothing (an old friend row deleted by its pair).
+  const fine = { data: [], error: null, status: 200, count: 0 };
+  const query = (table) => {
+    const answer = table === 'follows' ? missing : fine;
+    const chain = new Proxy(function () {}, {
+      get: (_target, name) => (name === 'then' ? (ok, fail) => Promise.resolve(answer).then(ok, fail) : () => chain),
+    });
+    return chain;
+  };
+  return {
+    from: query,
+    rpc: async () => ({ data: null, error: { code: 'PGRST202', message: 'not there yet' }, status: 404 }),
+    channel() { const channel = { on: () => channel, subscribe: () => channel }; return channel; },
+    removeChannel() {},
+  };
+}
+// A server that has follows. `rpcs` maps a function name to (args) => its { data, error } answer; `tables` maps a
+// table name to its rows, or to (steps) => rows, where `steps` is the query as [method, ...args] (e.g.
+// ['eq', 'follower_id', 'alice']). `calls` keeps each rpc as [name, args]; `queries` each table query as
+// [table, steps].
+function followsServer({ rpcs = {}, tables = {} } = {}) {
+  const calls = [];
+  const queries = [];
+  const query = (table) => {
+    const steps = [];
+    queries.push([table, steps]);
+    const chain = new Proxy(function () {}, {
+      get: (_target, name) => {
+        if (name !== 'then') return (...args) => { steps.push([name, ...JSON.parse(JSON.stringify(args))]); return chain; };
+        const rows = typeof tables[table] === 'function' ? tables[table](steps) : (tables[table] ?? []);
+        const answer = { data: rows, error: null, status: 200, count: rows.length };
+        return (ok, fail) => Promise.resolve(answer).then(ok, fail);
+      },
+    });
+    return chain;
+  };
+  return {
+    calls,
+    queries,
+    from: query,
+    rpc: async (name, args) => {
+      calls.push([name, JSON.parse(JSON.stringify(args ?? {}))]);
+      return name in rpcs ? { error: null, status: 200, ...(await rpcs[name](args)) } : { data: null, error: null, status: 200 };
+    },
+    channel() { const channel = { on: () => channel, subscribe: () => channel }; return channel; },
+    removeChannel() {},
+  };
+}
+function followsLib(friends = {}, supabase = noFollowsServer()) {
+  if (followsCompiled === undefined) {
+    let source;
+    try { source = readSource('src/lib/follows.ts'); } catch { source = null; }
+    followsCompiled = source && ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+  }
+  if (!followsCompiled) return {};
+  followsHelpers ??= loadPure('src/lib/friends.ts', { react: React, './supabase': { supabase: {} }, './moments': loadPure('src/lib/moments.ts') });
+  const helpers = followsHelpers;
+  const defaults = {
+    fetchMyFriendLinks: async () => [], fetchFriendIds: async () => [], fetchFriendsOf: async () => [],
+    fetchRelation: async () => ({ kind: 'none' }), friendsChanged() {}, sendFriendRequest: async () => 'pending',
+    respondToRequest: async () => {}, removeFriendLink: async () => {},
+    noFollowsHere: helpers.noFollowsHere ?? (() => true),
+  };
+  const imports = {
+    // Read from the test's friends stand-in each time, so a test that swaps one of its functions later is heard.
+    './friends': new Proxy({}, { get: (_target, name) => (friends && friends[name] !== undefined ? friends[name] : defaults[name]) }),
+    './moments': { noteMoment() {} },
+    './supabase': { supabase },
+  };
+  const module = { exports: {} };
+  // eslint-disable-next-line no-new-func
+  new Function('module', 'exports', 'require', followsCompiled)(module, module.exports, (id) => {
+    if (id in imports) return imports[id];
+    throw new Error(`lib/follows.ts must not import ${id}`);
+  });
+  return module.exports;
+}
+
 // A stand-in for src/lib/frameAccess.ts. `available`: this download has the 4 stretchy filters. `broken`: they
 // already switched themselves off on this phone. `framesBroken()` and `markFramesBroken()` work like the real ones
 // (the screens re-render when the filters switch themselves off).
@@ -357,6 +444,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/keeps': { isPostKept: async () => false },
     '@/lib/cleanWords': { checkClean: () => null },
     '@/lib/friends': { fetchFriends: async () => [], cachedFriends: () => null, warmFriends() {} },
+    // 👥 The Follow button (components/FollowButton.tsx): a stand-in that keeps what it was given.
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/lib/media': { resizePhoto: async uri => uri, videoTooBig: () => false },
     '@/lib/dares': { todayDareDay: () => '2026-11-04', useDare: () => ({ text: 'QA dare' }) },
     '@/lib/drop': { lateLabel: () => ({ onTime: true, text: 'On time' }), useMyDropPosts: () => 0, dropStatus: () => ({ kind: 'late', at: new Date(0), now: 0 }), dropNotYetAt: () => null },
@@ -800,6 +889,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
   if (modules['@/lib/friends'] && !modules['@/lib/friends'].filterPeople) {
     modules['@/lib/friends'] = { ...modules['@/lib/friends'], filterPeople: realFilterPeople() };
   }
+  // 👥 Followers: unless a test brings its own, the real lib/follows.ts on a server without follows yet, talking to
+  // this test's '@/lib/friends' (see followsLib).
+  if (!('@/lib/follows' in overrides)) modules['@/lib/follows'] = followsLib(modules['@/lib/friends']);
   const source = readSource(relative);
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const module = { exports: {} };
@@ -830,5 +922,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, loadScreen, loadPure, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

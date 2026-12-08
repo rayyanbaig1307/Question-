@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View, useWindowD
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { FriendActions } from '@/components/FriendActions';
-import { FriendButton } from '@/components/FriendButton';
+import { FollowButton } from '@/components/FollowButton';
 import { HitUpButton } from '@/components/HitUpButton';
 import { useOverlays } from '@/components/Overlays';
 import { PlusBadge } from '@/components/PlusBadge';
@@ -18,12 +18,22 @@ import { StoryAvatar } from '@/components/StoryAvatar';
 import { useMe } from '@/lib/auth';
 import { pinBestie, TOO_MANY_BESTIES, unpinBestie, useBesties } from '@/lib/besties';
 import { friendlyError } from '@/lib/errors';
-import { fetchRelation, type Relation } from '@/lib/friends';
+import {
+  fetchFollowCounts,
+  fetchFollowRelation,
+  fetchProfileAbout,
+  followersWord,
+  youAskedThem,
+  youFollowThem,
+  type FollowCounts,
+  type FollowRelation,
+  type ProfileAbout,
+} from '@/lib/follows';
 import { recordProfileView } from '@/lib/insights';
 import { fetchUserPosts } from '@/lib/posts';
 import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
 import { fetchSocials, socialPills, type ProfileSocials } from '@/lib/socials';
-import { profileSong } from '@/lib/songs';
+import { profileSong, songOf } from '@/lib/songs';
 import { fetchStoryRing } from '@/lib/stories';
 import type { StoryBadge } from '@/lib/storyRings';
 import type { Post, Profile } from '@/lib/types';
@@ -43,7 +53,11 @@ type Loaded = {
   profile: Profile | null;
   stats: ProfileStats;
   posts: Post[];
-  relation: Relation;
+  relation: FollowRelation;
+  // Followers and Following (null = this server has no followers yet: both show the number of friends).
+  counts: FollowCounts | null;
+  // The bio and song from the server's privacy rule (undefined = this server can't say yet: the profile's own).
+  about: ProfileAbout | null | undefined;
   // Their story up right now that you can see (tap their picture to watch it); null if none.
   story: StoryBadge | null;
   // The first load failed (no signal?): there is nothing to show yet, so "Try again" is offered.
@@ -51,14 +65,17 @@ type Loaded = {
 };
 
 // ---------------------------------------------------------------------------
-// A profile: the picture (with the story ring), the Posts and Friends numbers, the name, @username, bio, social
-// links, song, and a grid of posts.
+// A profile: the picture (with the story ring), the Posts, Followers and Following numbers, the name, @username, bio,
+// social links, song, and a grid of posts.
+// A PRIVATE account you don't follow (the owner, 8 Dec 2026): only the picture, name, @username, the Followers and
+// Following numbers and the Follow / Requested button, with "This account is private". The server hides the rest
+// too (posts, stories, link, and the bio and song through profile_about).
 // It is used in two places, so they always look the same:
 //   • someone's profile screen (app/(app)/profile/[id].tsx) – also your own when it's opened from somewhere else;
 //   • the Me tab of the home screen (components/home/MePage.tsx) – your own, like the old app's profile.
 // On your own profile: "Share profile" (right under your Snapchat / Instagram / TikTok), your song, Edit profile /
-// Friends / Keeps, and 👀 Profile views. On someone else's: Add friend and Hit up, or the row of small buttons for a
-// friend, and the ••• menu.
+// Friends / Keeps, and 👀 Profile views. On someone else's: Follow and Hit up, or the row of small buttons for a
+// friend (you follow each other), and the ••• menu.
 // `active`: it is on screen right now. It loads each time this turns on (e.g. back from Edit profile, or after
 // posting), and nothing is loaded before that.
 // `tab`: it is the Me tab, not a screen of its own. Then there is no back button, the grid leaves `bottomSpace` at
@@ -107,10 +124,19 @@ export function ProfilePage({ id, active, tab }: {
       fetchProfile(id),
       fetchProfileStats(id),
       fetchUserPosts(id),
-      isMe ? Promise.resolve<Relation>({ kind: 'none' }) : fetchRelation(userId, id),
+      isMe ? Promise.resolve<FollowRelation>({ kind: 'none' }) : fetchFollowRelation(userId, id),
       fetchStoryRing(userId, id).catch(() => null),
+      // The numbers and the bio are extras: if they fail, the rest still shows.
+      fetchFollowCounts(id).catch((error) => {
+        console.warn('Could not load their followers', error);
+        return null;
+      }),
+      fetchProfileAbout(id).catch((error) => {
+        console.warn('Could not load their bio', error);
+        return undefined;
+      }),
     ]).then(
-      ([profile, stats, posts, relation, story]) => {
+      ([profile, stats, posts, relation, story, counts, about]) => {
         if (ticket !== asked.current) return;
         setLoaded({
           id,
@@ -118,6 +144,8 @@ export function ProfilePage({ id, active, tab }: {
           stats,
           posts,
           relation,
+          counts,
+          about,
           story: story && story.stories.length > 0 ? { allSeen: story.allSeen, closeFriends: story.closeFriends } : null,
         });
       },
@@ -128,7 +156,17 @@ export function ProfilePage({ id, active, tab }: {
         setLoaded((previous) =>
           previous?.id === id
             ? previous
-            : { id, profile: null, stats: { posts: 0, friends: 0 }, posts: [], relation: { kind: 'none' }, story: null, failed: true },
+            : {
+                id,
+                profile: null,
+                stats: { posts: 0, friends: 0 },
+                posts: [],
+                relation: { kind: 'none' },
+                counts: null,
+                about: undefined,
+                story: null,
+                failed: true,
+              },
         );
       },
     );
@@ -164,11 +202,22 @@ export function ProfilePage({ id, active, tab }: {
   // Only what was loaded for the person shown right now (never someone else's from a moment ago).
   const data = loaded?.id === id ? loaded : null;
   const profile = data?.profile ?? null;
-  const song = profileSong(profile);
+  const isFriend = data?.relation.kind === 'friends';
+  // 🔒 A private account you don't follow (accepted) shows almost nothing (see the top of this file). The server's
+  // answer (profile_about's "hidden") counts when it has one; else: private, and you don't follow them. (You may
+  // follow them while they ask to follow you too – then it is open.)
+  const about = data?.about;
+  const locked =
+    !!profile &&
+    !isMe &&
+    (about ? about.hidden : profile.is_private && !(data && youFollowThem(data.relation)));
+  // The bio and song: from the server's rule when it has one, else from the profile. Nothing when locked.
+  const bio = locked ? '' : about ? about.bio : (profile?.bio ?? '');
+  const song = locked ? null : about ? songOf(about.song) : profileSong(profile);
   // 💗 Your pinned besties (only you see them; not needed on your own profile).
   const besties = useBesties(userId, active && !isMe);
   // 🔗 Only for the person shown right now (never someone else's from a moment ago).
-  const socials = socialsFor?.id === id ? socialsFor.socials : null;
+  const socials = socialsFor?.id === id && !locked ? socialsFor.socials : null;
 
   // 💗 Pin or unpin them as a bestie (friends only; private – they are never told). From the small "Bestie" button
   // and from the ••• menu.
@@ -258,9 +307,13 @@ export function ProfilePage({ id, active, tab }: {
     );
   }
 
-  const isFriend = data.relation.kind === 'friends';
-  const locked = !isMe && profile.is_private && !isFriend;
-  const friendsCount = data.stats.friends;
+  // A server without followers yet: friends follow each other, so both numbers are the number of friends.
+  const counts = data.counts ?? { followers: data.stats.friends, following: data.stats.friends };
+  // The lists open for yourself and your friends (the server's rule; others would get nothing).
+  const canOpenLists = isMe || isFriend;
+  const whose = isMe ? 'My' : `${profile.username}'s`;
+  const openList = (list: 'followers' | 'following') =>
+    router.push({ pathname: '/follows/[id]', params: { id: profile.id, list } });
   // Edit profile / Friends / Keeps: each at least this wide (wider with big text), sharing the row evenly.
   const actionStyle = [styles.action, { minWidth: ACTION_MIN_WIDTH * fontScale }];
 
@@ -272,20 +325,32 @@ export function ProfilePage({ id, active, tab }: {
         <StoryAvatar
           person={profile}
           size={92}
-          badge={data.story}
+          badge={locked ? null : data.story}
           onPress={openPhoto}
           onLongPress={openPhoto}
           label={`See ${isMe ? 'your' : `${profile.username}'s`} profile picture`}
         />
         <View style={styles.stats}>
-          <Stat number={data.stats.posts} label={data.stats.posts === 1 ? 'Post' : 'Posts'} />
+          {locked ? null : (
+            <View style={styles.statButton}>
+              <Stat number={data.stats.posts} label={data.stats.posts === 1 ? 'Post' : 'Posts'} />
+            </View>
+          )}
           <Pressable
-            disabled={!isMe && !isFriend}
-            onPress={() => router.push(isMe ? '/friends' : `/friends-of/${profile.id}`)}
-            accessibilityRole="button"
-            accessibilityLabel={`${isMe ? 'My' : `${profile.username}'s`} friends: ${friendsCount}`}
+            disabled={!canOpenLists}
+            onPress={() => openList('followers')}
+            accessibilityRole={canOpenLists ? 'button' : undefined}
+            accessibilityLabel={`${whose} followers: ${counts.followers}`}
             style={styles.statButton}>
-            <Stat number={friendsCount} label={friendsCount === 1 ? 'Friend' : 'Friends'} />
+            <Stat number={counts.followers} label={followersWord(counts.followers)} />
+          </Pressable>
+          <Pressable
+            disabled={!canOpenLists}
+            onPress={() => openList('following')}
+            accessibilityRole={canOpenLists ? 'button' : undefined}
+            accessibilityLabel={`${isMe ? 'People I follow' : `People ${profile.username} follows`}: ${counts.following}`}
+            style={styles.statButton}>
+            <Stat number={counts.following} label="Following" />
           </Pressable>
         </View>
       </View>
@@ -308,11 +373,15 @@ export function ProfilePage({ id, active, tab }: {
             <Text style={[styles.badge, styles.friendBadge]} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
               👯 Friends
             </Text>
+          ) : data.relation.kind === 'follows_you' ? (
+            <Text style={styles.badge} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+              Follows you
+            </Text>
           ) : null}
         </View>
-        {profile.bio ? (
+        {bio ? (
           <Text style={styles.bio} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
-            {profile.bio}
+            {bio}
           </Text>
         ) : null}
         {/* 🔗 Their other apps (friends only) and their one link (public, like the bio). */}
@@ -380,7 +449,7 @@ export function ProfilePage({ id, active, tab }: {
       {isMe ? (
         <Button title="👀 Profile views" variant="secondary" small onPress={() => router.push('/profile-views')} />
       ) : data.relation.kind === 'friends' ? (
-        // A friend: one tidy row of small buttons – Message, Bestie, Pull up, Friends.
+        // A friend (you follow each other): one tidy row of small buttons – Message, Bestie, Pull up, Friends.
         <FriendActions
           person={profile}
           linkId={data.relation.linkId}
@@ -389,10 +458,10 @@ export function ProfilePage({ id, active, tab }: {
           onChanged={load}
         />
       ) : (
-        // Not a friend (yet): add them, or hit up 👋.
+        // Not a friend (yet): follow them, or hit up 👋 (not on a private account you can't see yet).
         <View style={styles.personActions}>
-          <FriendButton person={profile} relation={data.relation} onChanged={load} />
-          <HitUpButton person={profile} onConnected={load} />
+          <FollowButton person={profile} relation={data.relation} onChanged={load} />
+          {locked ? null : <HitUpButton person={profile} onConnected={load} />}
         </View>
       )}
     </View>
@@ -402,7 +471,11 @@ export function ProfilePage({ id, active, tab }: {
     <EmptyState
       emoji="🔒"
       title="This account is private"
-      message={`Become friends with @${profile.username} to see their photos.`}
+      message={
+        youAskedThem(data.relation)
+          ? `Your follow request is waiting. Once @${profile.username} accepts, you'll see their posts and stories.`
+          : 'Follow to see their posts and stories.'
+      }
     />
   ) : isMe ? (
     <EmptyState
@@ -470,18 +543,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.xl,
   },
-  // The numbers share the room beside the picture (also on a 320-wide phone with big text).
+  // The numbers share the room beside the picture evenly, with a little space between them (also on a 320-wide
+  // phone with big text: each one shrinks its words to fit its own share).
   stats: {
     flex: 1,
     minWidth: 0,
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    gap: space.sm,
   },
   stat: {
     alignItems: 'center',
   },
   statButton: {
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   statNumber: {
     ...font.heading,

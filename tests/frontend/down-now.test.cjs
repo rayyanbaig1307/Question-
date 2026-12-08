@@ -60,7 +60,7 @@ function friendsScreen(down) {
   const component = realDownNow(down);
   const screen = loadScreen('src/app/(app)/friends.tsx', {
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/DownNow': component.exports,
     '@/lib/friends': {
@@ -112,7 +112,7 @@ test('Friends: with no friends yet (only requests), there is no Down now row –
   const component = realDownNow(downNowMock());
   const screen = loadScreen('src/app/(app)/friends.tsx', {
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/DownNow': component.exports,
     '@/lib/friends': {

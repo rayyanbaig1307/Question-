@@ -133,7 +133,7 @@ function addFriendsScreen({ links = [], suggestions = [], found = [], first = '1
       useFocusEffect: (callback) => React.useEffect(callback, [callback]),
       useLocalSearchParams: () => (first ? { first } : {}),
     },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/lib/friends': {
       ...realFriends(),
@@ -151,24 +151,25 @@ const rows = (tree) => tree.root.findAllByType('PersonRow').map((row) => [row.pr
 const titles = (tree) => tree.root.findAllByType('Button').map((node) => node.props.title);
 const said = (tree) => tree.root.findAllByType('Text').map(textOf).join(' | ');
 
-test('a brand-new account: people who added you, people you may know, "0 of 3 added", a big Invite button and a small Skip', async () => {
+test('a brand-new account: people asking to follow you, people you may know, "0 of 3 followed", a big Invite button and a small Skip', async () => {
   const setup = addFriendsScreen({
     links: [link('l1', 'eve', ALICE, 'pending')],
-    // Eve asked you already: she is under "They added you", not twice.
+    // Eve asked you already: she is under "Follow requests", not twice.
     suggestions: [suggestion('bob', 3), suggestion('eve', 1), suggestion('cara', 1), suggestion('dan', 0, 'invite')],
   });
   const tree = await renderScreen(setup.screen);
   try {
     await flush();
     assert.deepEqual(rows(tree), [
-      ['eve', null, 'received'],
+      ['eve', 'Wants to follow you', 'asked_you'],
       ['bob', '3 friends in common', 'none'],
       ['cara', '1 friend in common', 'none'],
       ['dan', 'From an invite link', 'none'],
     ]);
-    assert.match(said(tree), /They added you \(1\)/);
+    assert.match(said(tree), /Follow requests \(1\)/);
     assert.match(said(tree), /Quick Add/);
-    assert.match(said(tree), /0 of 3 added/);
+    assert.match(said(tree), /0 of 3 followed/);
+    assert.match(said(tree), /Follow 3 or more to get started\. When they follow you back, you're friends!/);
     // The first time there is no back arrow: the way out is the small button at the bottom.
     assert.equal(tree.root.findByType('ScreenHeader').props.showBack, false);
     assert.deepEqual(titles(tree), ['Invite friends', 'Skip for now']);
@@ -181,28 +182,28 @@ test('a brand-new account: people who added you, people you may know, "0 of 3 ad
   } finally { await unmount(tree); }
 });
 
-test('adding counts up: a request you sent counts too, and at 3 the button becomes "Let\'s go 🎉"', async () => {
+test('following counts up: a request you sent counts too, and at 3 the button becomes "Let\'s go 🎉"', async () => {
   const setup = addFriendsScreen({ links: [], suggestions: [suggestion('bob', 2), suggestion('cara', 1), suggestion('dan', 1)] });
   const tree = await renderScreen(setup.screen);
   try {
     await flush();
-    assert.match(said(tree), /0 of 3 added/);
+    assert.match(said(tree), /0 of 3 followed/);
     // Bob accepted at once (a public adult), Cara got a request: 2 added. Both stay in the list where they were.
     setup.state.links = [link('l1', ALICE, 'bob', 'accepted'), link('l2', ALICE, 'cara', 'pending')];
     await act(() => tree.root.findAllByType('PersonRow')[0].props.right.props.onChanged());
     await flush();
-    assert.deepEqual(rows(tree), [['bob', '2 friends in common', 'friends'], ['cara', '1 friend in common', 'sent'], ['dan', '1 friend in common', 'none']]);
-    assert.match(said(tree), /2 of 3 added/);
+    assert.deepEqual(rows(tree), [['bob', '2 friends in common', 'friends'], ['cara', '1 friend in common', 'requested'], ['dan', '1 friend in common', 'none']]);
+    assert.match(said(tree), /2 of 3 followed/);
     assert.deepEqual(titles(tree), ['Invite friends', 'Continue']);
     // A request someone sent YOU doesn't count until you accept it.
     setup.state.links = [...setup.state.links, link('l3', 'eve', ALICE, 'pending')];
     await act(() => tree.root.findAllByType('PersonRow')[0].props.right.props.onChanged());
     await flush();
-    assert.match(said(tree), /2 of 3 added/);
+    assert.match(said(tree), /2 of 3 followed/);
     setup.state.links = [link('l1', ALICE, 'bob', 'accepted'), link('l2', ALICE, 'cara', 'pending'), link('l3', 'eve', ALICE, 'accepted')];
     await act(() => tree.root.findAllByType('PersonRow')[0].props.right.props.onChanged());
     await flush();
-    assert.match(said(tree), /3 added 🎉/);
+    assert.match(said(tree), /3 followed 🎉/);
     assert.deepEqual(titles(tree), ["Let's go 🎉", 'Invite more friends']);
     await act(() => button(tree, "Let's go 🎉").props.onPress());
     assert.deepEqual(setup.calls.routes, ['back']);
@@ -268,7 +269,7 @@ async function renderCard({ links = [], suggestions = [], hidden = false, watch 
   const state = { links, hidden };
   const screen = loadScreen('src/components/home/FriendSuggestionsCard.tsx', {
     'expo-router': { router: { push: (to) => calls.pushed.push(to) } },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/lib/friends': { ...realFriends(), fetchMyFriendLinks: async () => state.links },
     '@/lib/friendSuggestions': suggestionsLib({
@@ -284,7 +285,7 @@ async function renderCard({ links = [], suggestions = [], hidden = false, watch 
   return { tree, calls, state };
 }
 
-test('Home: with fewer than 3 friends the card shows up to 3 people you may know, and "Add friends" opens the screen', async () => {
+test('Home: with fewer than 3 friends the card shows up to 3 people you may know, and "Find friends" opens the screen', async () => {
   const card = await renderCard({
     links: [link('l1', ALICE, 'zoe', 'accepted')],
     suggestions: [suggestion('bob', 3), suggestion('cara', 2), suggestion('dan', 1), suggestion('eve', 1)],
@@ -295,16 +296,16 @@ test('Home: with fewer than 3 friends the card shows up to 3 people you may know
     assert.deepEqual(rows(card.tree), [['bob', '3 friends in common', 'none'], ['cara', '2 friends in common', 'none'], ['dan', '1 friend in common', 'none']]);
     // It asks for 20 more than it shows, in case some were hidden with ✕ on the Friends tab.
     assert.deepEqual(card.calls.asked, [[ALICE, 23]]);
-    await act(() => button(card.tree, 'Add friends').props.onPress());
+    await act(() => button(card.tree, 'Find friends').props.onPress());
     assert.deepEqual(card.calls.pushed, ['/add-friends']);
   } finally { await unmount(card.tree); }
 
-  // Nobody added yet and nobody to suggest: the card is still there, with its button.
+  // No friends yet and nobody to suggest: the card is still there, with its button.
   const empty = await renderCard();
   try {
-    assert.match(said(empty.tree), /You haven't added anyone yet/);
+    assert.match(said(empty.tree), /No friends here yet\. Follow people you know – when they follow you back, you're friends!/);
     assert.equal(empty.tree.root.findAllByType('PersonRow').length, 0);
-    assert.ok(button(empty.tree, 'Add friends'));
+    assert.ok(button(empty.tree, 'Find friends'));
   } finally { await unmount(empty.tree); }
 });
 
@@ -363,7 +364,7 @@ test('Home: "Not now" hides the card for 3 days; a hidden card asks the server n
 test('Friends: "Quick Add" shows under your requests, and never someone you are already linked with', async () => {
   const screen = loadScreen('src/app/(app)/friends.tsx', {
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]) },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/lib/friends': {
       ...realFriends(),
@@ -389,7 +390,7 @@ test('Friends: "Quick Add" shows under your requests, and never someone you are 
 });
 
 // ---------------------------------------------------------------------------
-// 5. The "friend requests waiting" banner at the top of Home
+// 5. The "follow requests waiting" banner at the top of Home
 // ---------------------------------------------------------------------------
 async function renderBanner({ count = 0, watch = true, startupDone = true } = {}) {
   const calls = { pushed: [], watching: [] };
@@ -403,18 +404,18 @@ async function renderBanner({ count = 0, watch = true, startupDone = true } = {}
   return { tree, calls };
 }
 
-test('Home: friend requests waiting show as a banner that opens Friends; none waiting, no banner', async () => {
+test('Home: follow requests waiting show as a banner that opens Friends; none waiting, no banner', async () => {
   const banner = await renderBanner({ count: 3 });
   try {
-    assert.match(said(banner.tree), /3 friend requests waiting/);
+    assert.match(said(banner.tree), /3 follow requests waiting/);
     const pressable = banner.tree.root.findByType('Pressable');
-    assert.equal(pressable.props.accessibilityLabel, '3 friend requests waiting. Open Friends to answer');
+    assert.equal(pressable.props.accessibilityLabel, '3 follow requests waiting. Open Friends to answer');
     await act(() => pressable.props.onPress());
     assert.deepEqual(banner.calls.pushed, ['/friends']);
   } finally { await unmount(banner.tree); }
 
   const single = await renderBanner({ count: 1 });
-  try { assert.match(said(single.tree), /1 friend request waiting/); } finally { await unmount(single.tree); }
+  try { assert.match(said(single.tree), /1 follow request waiting/); } finally { await unmount(single.tree); }
 
   const none = await renderBanner({ count: 0 });
   try { assert.equal(none.tree.toJSON(), null); } finally { await unmount(none.tree); }

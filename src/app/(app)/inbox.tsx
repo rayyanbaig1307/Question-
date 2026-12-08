@@ -6,7 +6,7 @@ import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
-import { FriendButton } from '@/components/FriendButton';
+import { FollowButton } from '@/components/FollowButton';
 import { useOverlays } from '@/components/Overlays';
 import { PersonRow } from '@/components/PersonRow';
 import { PullUpCard } from '@/components/PullUp';
@@ -14,21 +14,22 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { describeActivity, useActivity, type ActivityItem } from '@/lib/activity';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { fetchIncomingRequests, friendsChanged, relationFrom, type FriendLink } from '@/lib/friends';
+import { fetchFollowState, friendAsksIn, relationIn, type FollowState } from '@/lib/follows';
+import { friendsChanged } from '@/lib/friends';
 import { respondToHitUp, useHitUps, type HitUp } from '@/lib/hitups';
 import { clearDeliveredNotifications } from '@/lib/notifications';
 import { listenForPullUps, myAnswer, refreshPullUps, usePullUps } from '@/lib/pullUp';
 import { supabase } from '@/lib/supabase';
 import { timeAgo } from '@/lib/time';
-import type { PullUp } from '@/lib/types';
+import type { Profile, PullUp } from '@/lib/types';
 import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, radius, space } from '@/theme';
 
 let inboxListener = 0;
 
 // Your Inbox 🔔 (the bell at the top of Chat), like Instagram's notifications page:
-// pull ups 📍 (yours, and friends' invites – the ones you haven't answered first), hit ups and friend requests
-// waiting for an answer, then your activity – who liked, commented, added you…
+// pull ups 📍 (yours, and friends' invites – the ones you haven't answered first), hit ups and follow requests
+// waiting for an answer, then your activity – who liked, commented, became your friend…
 // It updates live while open; pull down to refresh too. "Clear" empties the activity list. Leaving marks
 // everything as seen.
 export default function Inbox() {
@@ -39,7 +40,11 @@ export default function Inbox() {
   // Pull ups 📍 (nothing at all until the server has them).
   const pull = usePullUps(userId, focused);
   const { markSeen, reload: reloadActivity } = activity;
-  const [requests, setRequests] = useState<FriendLink[] | null>(null);
+  // Your follows, with the people asking to follow you (lib/follows.ts). null until the server has answered once.
+  const [follow, setFollow] = useState<FollowState | null>(null);
+  const requests = follow?.requests ?? null;
+  // People whose follow request you answered on this visit: they stay, so you can follow them back right there.
+  const [answered, setAnswered] = useState<ReadonlyMap<string, Profile>>(() => new Map());
   const [refreshing, setRefreshing] = useState(false);
   // Pull ups you answered on this visit stay where they are (otherwise the card would jump down the moment you tap,
   // and the next invite's buttons would slide under your finger). The next visit sorts them as usual.
@@ -51,23 +56,24 @@ export default function Inbox() {
   const shown = useRef(0);
   const loadRequests = useCallback(() => {
     const ticket = ++asked.current;
-    return fetchIncomingRequests(userId)
-      .then((list) => {
+    return fetchFollowState(userId)
+      .then((state) => {
         if (ticket < shown.current) return;
         shown.current = ticket;
-        setRequests(list);
+        setFollow(state);
       })
-      .catch(() => setRequests((current) => current ?? []));
+      .catch(() => setFollow((current) => current ?? { follows: false, links: [], rows: [], requests: [], waiting: [] }));
   }, [userId]);
 
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
       setKeepPlace(new Set());
+      setAnswered(new Map());
       loadRequests();
       // Opening the Inbox clears Peekaboo's notifications off your lock screen and the number on the app icon.
       clearDeliveredNotifications();
-      // Live while it's open: a like, comment, hit up or friend request shows up straight away.
+      // Live while it's open: a like, comment, hit up or follow request shows up straight away.
       // (Several changes close together → one reload.) Each visit gets its own channel name – two listeners
       // on the same name crash the realtime library (see docs/HANDOFF.md).
       let timer: ReturnType<typeof setTimeout> | null = null;
@@ -83,19 +89,28 @@ export default function Inbox() {
       for (const table of ['likes', 'comments', 'comment_likes', 'hit_ups']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, soon);
       }
-      // A friend request came in or changed: a load of your friends that started before it may not have it, so the
-      // reload asks the server again (it never reuses that older load).
+      // A friend or follow request came in or changed: a load of your friends that started before it may not have it,
+      // so the reload asks the server again (it never reuses that older load).
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => {
         friendsChanged();
         soon();
       });
       channel.subscribe();
+      // Follows on a channel of their own (so a server without them yet can't stop the updates above).
+      const followsChannel = supabase
+        .channel(`inbox-follows-${userId}-${inboxListener}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'follows' }, () => {
+          friendsChanged();
+          soon();
+        })
+        .subscribe();
       // Pull ups listen on a channel of their own (so a server without them can't stop the updates above).
       const stopPullUps = listenForPullUps(userId);
       return () => {
         if (timer) clearTimeout(timer);
         stopPullUps();
         supabase.removeChannel(channel);
+        supabase.removeChannel(followsChannel);
         setFocused(false);
         markSeen();
       };
@@ -114,7 +129,22 @@ export default function Inbox() {
   const owed = (pullUp: PullUp) =>
     keepPlace.has(pullUp.id) || (pullUp.sender_id !== userId && myAnswer(pullUp, userId) === 'waiting') ? 0 : 1;
   const pullUps = [...pull.list].sort((a, b) => owed(a) - owed(b) || Date.parse(a.starts_at) - Date.parse(b.starts_at));
-  const nothing = pullUps.length === 0 && hitUps.length === 0 && (requests ?? []).length === 0 && activity.items.length === 0;
+  // Follow requests waiting for you, then people who follow you and sent an old friend request ("Follow back" makes
+  // you friends), then the ones you answered on this visit ("Follow back" if you don't follow them yet).
+  const friendAsks = friendAsksIn(follow, userId);
+  const waitingIds = new Set([...(requests ?? []), ...friendAsks].map((request) => request.person.id));
+  const requestRows = [
+    ...(requests ?? []).map((request) => ({ person: request.person, note: 'Wants to follow you' })),
+    ...friendAsks.map((ask) => ({ person: ask.person, note: 'Follows you · wants to be friends' })),
+    ...[...answered.values()].flatMap((person) => {
+      if (waitingIds.has(person.id)) return [];
+      const kind = relationIn(follow, userId, person.id).kind;
+      if (kind === 'follows_you') return [{ person, note: 'Follows you now' }];
+      if (kind === 'friends') return [{ person, note: "You're friends now" }];
+      return [];
+    }),
+  ];
+  const nothing = pullUps.length === 0 && hitUps.length === 0 && requestRows.length === 0 && activity.items.length === 0;
 
   return (
     <View style={styles.fill}>
@@ -128,8 +158,8 @@ export default function Inbox() {
             title="All caught up!"
             message={
               pull.available
-                ? 'Likes, comments, friend requests, hit ups and pull ups show up here.'
-                : 'Likes, comments, friend requests and hit ups show up here.'
+                ? 'Likes, comments, follow requests, hit ups and pull ups show up here.'
+                : 'Likes, comments, follow requests and hit ups show up here.'
             }
           />
         ) : null}
@@ -155,18 +185,27 @@ export default function Inbox() {
           </Section>
         ) : null}
 
-        {(requests ?? []).length > 0 ? (
-          <Section title="Friend requests 💌">
-            {(requests ?? []).map((link) =>
-              link.requester ? (
-                <View key={link.id} style={styles.request}>
-                  <PersonRow
-                    person={link.requester}
-                    right={<FriendButton person={link.requester} relation={relationFrom(link, userId)} onChanged={loadRequests} small />}
-                  />
-                </View>
-              ) : null,
-            )}
+        {requestRows.length > 0 ? (
+          <Section title="Follow requests 💌">
+            {requestRows.map(({ person, note }) => (
+              <View key={person.id} style={styles.request}>
+                <PersonRow
+                  person={person}
+                  note={note}
+                  right={
+                    <FollowButton
+                      person={person}
+                      relation={relationIn(follow, userId, person.id)}
+                      onChanged={() => {
+                        setAnswered((current) => new Map(current).set(person.id, person));
+                        void loadRequests();
+                      }}
+                      small
+                    />
+                  }
+                />
+              </View>
+            ))}
           </Section>
         ) : null}
 

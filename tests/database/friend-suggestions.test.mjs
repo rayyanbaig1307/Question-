@@ -264,8 +264,9 @@ test('Adding someone from the list still follows the normal rules (a teen gets a
   // Someone new who is under 18: a request too, even with a public account.
   assert.equal(await add(0, 6), 'pending');
   assert.deepEqual(await suggestions(0), [], 'and they leave the list once asked');
-  // An adult adding a new adult with a public account: friends at once, as always.
-  assert.equal(await add(7, 8), 'accepted');
+  // An adult adding a new adult with a public account: since followers and following (20270202000000_follows.sql)
+  // that is a follow plus a friend request; friends once 8 follows back or accepts.
+  assert.equal(await add(7, 8), 'pending');
   assert.ok(!(await suggestions(7)).some((row) => row.id === users[8]));
 });
 

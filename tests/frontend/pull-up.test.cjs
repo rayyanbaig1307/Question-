@@ -1616,7 +1616,7 @@ function inboxScreen(lib, { focus = {}, components } = {}) {
       return () => cleanup?.();
     }, [callback]) },
     ...(components ? { '@/components/PullUp': components } : {}),
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showToast: noop, showOptions: noop }) },
     '@/lib/activity': { useActivity: () => ({ items: [], seenAt: null, markSeen: noop, clear: noop, reload: noop }), describeActivity: () => '' },
     '@/lib/friends': { fetchIncomingRequests: async () => [], relationFrom: () => ({ kind: 'received' }), friendsChanged: noop },
@@ -1697,11 +1697,11 @@ test('the Inbox: a card you answer keeps its place, so the next invite never sli
 test('the Inbox: with nothing there, the empty text mentions pull ups only when the server has them', async () => {
   let tree = await renderScreen(inboxScreen(pullUpLib()));
   await act(async () => {});
-  assert.equal(tree.root.findByType('EmptyState').props.message, 'Likes, comments, friend requests, hit ups and pull ups show up here.');
+  assert.equal(tree.root.findByType('EmptyState').props.message, 'Likes, comments, follow requests, hit ups and pull ups show up here.');
   await unmount(tree);
   tree = await renderScreen(inboxScreen(pullUpLib(HIDDEN)));
   await act(async () => {});
-  assert.equal(tree.root.findByType('EmptyState').props.message, 'Likes, comments, friend requests and hit ups show up here.');
+  assert.equal(tree.root.findByType('EmptyState').props.message, 'Likes, comments, follow requests and hit ups show up here.');
   assert.equal(tree.root.findAllByType('PullUpCard').length, 0);
   await unmount(tree);
 });

@@ -252,6 +252,14 @@ it('while hosting, tapping a notification (hit ups, the drop alert) asks first �
   }
 });
 
+it('a follow notification opens that person\'s profile (or your friends when it names nobody)', () => {
+  const phone = loadNotifications();
+  phone.lib.openFor({ type: 'follows', from: 'sam' });
+  phone.lib.openFor({ type: 'follows' });
+  phone.lib.openFor({ type: 'follows', from: 42 });
+  expect(phone.routes).toEqual([['push', '/profile/sam'], ['push', '/friends'], ['push', '/friends']]);
+});
+
 it('on stage the question is "Leave the stage…"; just watching, the tap opens straight away', async () => {
   let phone = loadNotifications();
   phone.live.setLiveNow('cohost');
@@ -294,10 +302,12 @@ it('after registering for pushes, the phone tells the server whether it can open
   let phone = loadNotifications();
   await phone.lib.registerForPush();
   await flush();
-  expect(phone.rpcs.map(([name]) => name)).toEqual(['register_push_token', 'set_push_capability', 'set_plans_push_ok']);
+  expect(phone.rpcs.map(([name]) => name)).toEqual(['register_push_token', 'set_push_capability', 'set_plans_push_ok', 'set_follows_push_ok']);
   expect(phone.rpcs[1][1]).toEqual({ push_token: 'ExponentPushToken[phone]', live_ok: true });
   // Plans 📋: this app update can open a plan, so the server may send this phone "… posted a plan".
   expect(phone.rpcs[2][1]).toEqual({ push_token: 'ExponentPushToken[phone]', plans_ok: true });
+  // Followers 👋: this app update can open "… started following you", so the server may send those too.
+  expect(phone.rpcs[3][1]).toEqual({ push_token: 'ExponentPushToken[phone]', follows_ok: true });
 
   // An older download says "no", so the server never sends it "… is live".
   phone = loadNotifications({ version: '1.1.0' });

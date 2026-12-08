@@ -3075,3 +3075,52 @@ isn't there – that is expected.
 8. Android: the same, and Invite opens the phone's text message app.
 9. Nothing about your contacts is sent to Peekaboo: your friends can't see who is in your contacts, and nobody is
    told you have their number.
+
+## Step 112 – Followers and Following (8 Dec)
+
+You need 2 phones with TestFlight: **A** (your account) and **B** (a second account, 18 or over, NOT friends with A
+yet). Open the app, close it fully and open it again so the update loads. Check B's Settings → Privacy & safety:
+**Private account** off for steps 1–6.
+
+**Follow a public adult**
+1. **A**: search B's username, open B's profile. Under the picture: **Posts**, **Followers** and **Following** numbers
+   (no Friends number any more). The button says **Follow**.
+2. Tap **Follow**: it turns into **Following**, toast "You're following @B". B's Followers number goes up by 1.
+3. **B** gets "A started following you". On A's profile B sees **Follows you** and a **Follow back** button.
+4. **B** posts a photo shared with **Everyone**, and one with **Close friends**. **A** sees only the Everyone one (on
+   Home and on B's profile). A can like and comment on it. A can NOT chat with B, send B a peek or see B on the map.
+5. **B** taps **Follow back**: toast "You and @A are friends now! 🎉". Now it works exactly like friends before: chat,
+   peeks, map. Both see each other's numbers go up.
+6. **A**: on B's profile tap **Friends** → **Unfollow**: it warns "you stop being friends". Tap it: not friends any
+   more; B still follows A (A's Followers number stays).
+
+**Private account**
+7. **B**: Settings → Privacy & safety → turn **Private account** on. **A** (after unfollowing in step 6): open B's
+   profile – only the picture, name, @username, 🔒 Private and the two numbers. No posts, bio, song or link. It says
+   "This account is private".
+8. **A** taps **Follow**: it says **Requested**. B gets "A wants to follow you". **B**: Friends tab (or the 🔔 Inbox)
+   → **Follow requests** → **Accept**. Now A sees B's Everyone posts and stories. (Or **Decline**: A can't ask again
+   for 7 days – the button still says Requested.)
+
+**Under 18**
+9. With a test account under 18 (public): following it is always a **request** – nothing shows until they accept.
+
+**Lists and removing**
+10. **A**: Me → tap your **Followers** number: the **Followers | Following** screen opens. Tap **•••** on someone →
+    **Remove follower**: they're gone (they aren't told). The words say what really happens: on a public adult
+    account they can follow you again (block them to stop that); on a private account, or under 18, you get no new
+    request from them for 7 days, and then only with your yes.
+11. On a friend's profile the numbers open their lists too. On someone who isn't your friend, the numbers can't be
+    tapped.
+
+**Every page**
+12. Try profiles, the lists and Follow requests in **Light and Dark mode**, with **big text** and on the smallest phone.
+    With VoiceOver the button says "Follow @B", the numbers say "B's followers: 3". On the smallest phone, a row
+    with two buttons (**Accept** + **Decline**, or **Follow back** + **Decline**) shows them on their own line under
+    the name, with nothing cut off.
+13. **App Store app (third phone, if you have one)**: still works. **Add** on a public adult now says **Requested**
+    until they follow back (or accept) – friends are still friends, and chat, map and peeks are unchanged.
+14. **App Store app + new app**: B (new app) asks to follow A (private, App Store app); then A taps **Add** on B.
+    B taps **Accept** on A's request: they are friends at once (A gets "accepted your friend request"). Another time,
+    B taps **Accept**, then **✕** on "wants to be friends": A doesn't follow B any more (B's Followers number goes
+    down), and the bell's number matches what the Inbox shows.

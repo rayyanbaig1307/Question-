@@ -283,9 +283,10 @@ test('adding people has a speed limit (100 an hour, 250 a day) – the server is
   assert.deepEqual(await as('a', 'select send_friend_request($1) as j', [N.V], { keep: true }), [{ j: 'pending' }]);
   assert.match(await as('a', 'select send_friend_request($1) as j', [N.P]), /Slow down/);
   // someone else is not affected, and saying yes to a request is never limited
-  assert.deepEqual(await as('k', 'select send_friend_request($1) as j', [N.P]), [{ j: 'accepted' }]);
+  // (an adult's public account: a follow plus a friend request since 20270202000000_follows.sql)
+  assert.deepEqual(await as('k', 'select send_friend_request($1) as j', [N.P]), [{ j: 'pending' }]);
   assert.notEqual(typeof await as('v', 'select respond_to_friend_request((select id from friendships where requester_id = $1 and addressee_id = $2), true)', [N.A, N.V]), 'string');
   // a day later the count starts again
   await db.query("update friendships set created_at = created_at - interval '2 hours' where requester_id = $1", [N.A]);
-  assert.deepEqual(await as('a', 'select send_friend_request($1) as j', [N.P]), [{ j: 'accepted' }]);
+  assert.deepEqual(await as('a', 'select send_friend_request($1) as j', [N.P]), [{ j: 'pending' }]);
 });

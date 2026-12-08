@@ -208,6 +208,9 @@ export async function registerForPush(): Promise<void> {
     // error, which is fine – nothing to say then. (src/lib/plans.ts isn't loaded here, so the two files never need
     // each other in a loop.)
     supabase.rpc('set_plans_push_ok', { push_token: token, plans_ok: true }).then(() => {}, () => {});
+    // Followers 👋: this phone can open "… started following you" and "… wants to follow you" (phones without this
+    // app update never say so, and get none of those). A server from before followers answers with an error: fine.
+    supabase.rpc('set_follows_push_ok', { push_token: token, follows_ok: true }).then(() => {}, () => {});
   } catch (error) {
     // Expected in Expo Go on Android, and in Android builds until Firebase is set up – everything else still works.
     console.warn('Push notifications are not available on this phone yet', error);
@@ -314,6 +317,12 @@ function openScreenFor(data: Record<string, unknown> | undefined) {
       break;
     case 'friends':
       router.push('/friends');
+      break;
+    case 'follows':
+      // "👋 Sam started following you", "Sam wants to follow you" (Accept / Decline are on their profile) and
+      // "Sam accepted your follow request": open their profile.
+      if (typeof data.from === 'string') router.push(`/profile/${data.from}`);
+      else router.push('/friends');
       break;
     case 'post':
       if (typeof data.post === 'string') router.push(`/post/${data.post}`);

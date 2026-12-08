@@ -11,7 +11,11 @@ import { asUser, createLocalDatabase, friend, seedUsers, FIRST_FIX_MIGRATION } f
 // change must use only a handful of entries there, however many files it
 // touches (the tables and indexes it opens need some). A small server has room
 // for about 64 entries per connection, shared by everyone.
-const MAX_LOCK_ENTRIES = 400;
+// The count comes from the tables and indexes a delete opens, not from how many
+// files there are: an account with 3 peeks and 2 posts used the same 403 as
+// this heavy one (8 Dec 2026, with Save to Keeps and Followers both added).
+// Each new table adds a few entries, so the limit has a little room for them.
+const MAX_LOCK_ENTRIES = 440;
 
 const one = async (db, sql, args = []) => (await db.query(sql, args)).rows[0];
 const outcome = (run) => Promise.resolve().then(run).then(() => 'ok', (error) => `error: ${error.message}`);

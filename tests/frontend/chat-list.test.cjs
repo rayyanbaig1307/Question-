@@ -6,7 +6,7 @@ test('an old native Clear chat confirmation cannot clear the next account’s ch
   let cleared = 0;
   const menus = [], noop = () => {};
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: noop }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['bob']), subscribeToMyMessages: () => noop, clearChat: async () => { cleared++; } },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'bob', username: 'bob', display_name: 'Bob' }] },
@@ -71,7 +71,7 @@ function pinsSetup({ plus, file = null }) {
   });
   const menus = [], noop = () => {};
   const screen = loadChatPage({
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: (...args) => screen.calls.toasts.push(args) }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['bob', 'carol', 'dave', 'erin']), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => ['bob', 'carol', 'dave', 'erin'].map(id => ({ id, username: id, display_name: id.toUpperCase() })) },
@@ -151,7 +151,7 @@ test('a vote on a group dare proof (a message UPDATE) does not reload the Chat l
   let loads = 0, onChange = null;
   const noop = () => {};
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [] },
@@ -177,7 +177,7 @@ test('a vote on a group dare proof (a message UPDATE) does not reload the Chat l
 test('each friend\'s picture in the Chat list is a story picture: tap = their story (or the chat), hold = the menu; rings are checked when Chat opens', async () => {
   const menus = [], refreshed = [], noop = () => {};
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: noop }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['bob']), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'bob', username: 'bob', display_name: 'Bob', avatar_path: 'bob/a.jpg' }] },
@@ -214,7 +214,7 @@ test('a group Guess Who posted or deleted in any of your groups reloads the grou
   let loads = 0;
   const listeners = [], stopped = [], noop = () => {};
   const screen = loadChatPage({
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['carol']), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [{ id: 'carol', username: 'carol', display_name: 'Carol' }] },
@@ -252,7 +252,7 @@ async function rowLabels(messages) {
   const noop = () => {};
   const isChatPhoto = m => m.kind === 'snap' && !!m.saved_at && m.saved_by === m.sender_id && m.saved_at === m.created_at;
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
     // You never wrote to Bob: his new peek or photo shows under NEW (its words are the same as under CHATS).
     '@/lib/chat': { fetchRecentMessages: async () => messages, fetchChatPartners: async () => new Set(), subscribeToMyMessages: () => noop, clearChat: async () => {}, isChatPhoto },
@@ -330,7 +330,7 @@ function newLook({ friends = ['bob', 'carol'], groups = [], unread = {}, message
   };
   const screen = loadChatPage({
     '@/theme': LOOK,
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: menu => menus.push(menu), showToast: message => world.toasts.push(message) }) },
     '@/lib/chat': {
       fetchRecentMessages: async () => world.messages,
@@ -427,7 +427,7 @@ test('tapping another tab while typing in the search box puts the keyboard away;
   const now = { onChatTab: true, onTop: true };
   const screen = loadScreen('src/components/home/ChatPage.tsx', {
     'expo-router': { router: { push: noop }, useIsFocused: () => now.onTop },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') }, '@/components/PersonRow': { PersonRow: host('PersonRow') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: noop, showToast: noop }) },
     '@/lib/chat': { fetchRecentMessages: async () => [], fetchChatPartners: async () => new Set(['bob']), subscribeToMyMessages: () => noop, clearChat: async () => {} },
     '@/lib/friends': { fetchFriends: async () => [named('bob')] },
@@ -595,7 +595,7 @@ test('group tiles: with no groups yet there is just "New group"; with no friends
   } finally { await unmount(tree); }
 });
 
-test('searching: the groups and the Inbox row step aside; matching chats under CHATS and new people under ADD FRIENDS', async () => {
+test('searching: the groups and the Inbox row step aside; matching chats under CHATS and new people under FIND PEOPLE', async () => {
   const { screen, world } = newLook({ groups: [WEEKEND], inboxCount: 2, found: ['bob', 'bonnie'] });
   const tree = await renderScreen(screen);
   try {
@@ -603,12 +603,12 @@ test('searching: the groups and the Inbox row step aside; matching chats under C
     await typeIn(tree, '@Bo');
     assert.equal(tree.root.findByType('SearchPill').props.value, '@Bo');
     // Straight away: only the chats whose name matches. The groups are not searched, so their row is hidden.
-    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label CHATS', 'row Bob', 'label ADD FRIENDS']);
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label CHATS', 'row Bob', 'label FIND PEOPLE']);
     assert.deepEqual(world.searched, [], 'it waits a moment before asking the server');
     // A moment later the server is asked (without the @): people who are not friends yet get an Add button.
     await act(async () => { screen.calls.timers.at(-1)(); });
     assert.deepEqual(world.searched, [['Bo', 'alice']]);
-    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label CHATS', 'row Bob', 'label ADD FRIENDS', 'person bonnie']);
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label CHATS', 'row Bob', 'label FIND PEOPLE', 'person bonnie']);
     const person = tree.root.findByType('PersonRow');
     assert.equal(person.props.right.props.person.username, 'bonnie');
     assert.equal(person.props.right.props.small, true);
@@ -616,7 +616,7 @@ test('searching: the groups and the Inbox row step aside; matching chats under C
     world.found = [];
     await typeIn(tree, 'zzz');
     await act(async () => { screen.calls.timers.at(-1)(); });
-    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label ADD FRIENDS']);
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label FIND PEOPLE']);
     assert.ok(tree.root.findAllByType('Text').some(text => textOf(text) === 'Nobody new called @zzz. Check the spelling, or invite them!'));
     // Emptying the box (the ✕) brings everything back.
     await typeIn(tree, '');
@@ -839,7 +839,7 @@ test('a pinned chat (Peekaboo+) always stays, even with nobody you wrote to', as
   } finally { await unmount(tree); }
 });
 
-test('the search finds ANY friend (also one not in your chats), so you can start a chat; ADD FRIENDS is unchanged', async () => {
+test('the search finds ANY friend (also one not in your chats), so you can start a chat; FIND PEOPLE is unchanged', async () => {
   const { screen, world } = newLook({ friends: ['bob', 'carol'], partners: ['carol'], found: ['bob', 'bonnie'] });
   const tree = await renderScreen(screen);
   try {
@@ -854,7 +854,7 @@ test('the search finds ANY friend (also one not in your chats), so you can start
     assert.deepEqual(world.searched, [['bo', 'alice']]);
     // Bob is your friend but not in your chats: the search still finds him (tap = start a chat). Bonnie is not a
     // friend yet: an Add button, as before.
-    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label CHATS', 'row Bob', 'label ADD FRIENDS', 'person bonnie']);
+    assert.deepEqual(drawn(tree), ['TabHeader', 'SearchPill', 'label CHATS', 'row Bob', 'label FIND PEOPLE', 'person bonnie']);
     const [bob] = chatRows(tree);
     assert.ok(bob.findAllByType('Text').map(textOf).includes('Tap to chat'));
     await act(() => bob.props.onPress());

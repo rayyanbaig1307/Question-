@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { React, renderer, loadScreen, loadPure, realProfileLink, act, textOf, unmount, host, readSource } = require('./harness.cjs');
+const { React, renderer, loadScreen, loadPure, realProfileLink, act, textOf, unmount, host, readSource, followsLib, followsServer } = require('./harness.cjs');
 const { loadProfileScreen } = require('./profile-helpers.cjs');
 
 // 🙋 The Me tab goes back to the old app's profile layout (the owner, 8 Dec 2026: "go back to how the layout for the
@@ -59,7 +59,8 @@ function later() {
 
 // A pretend server and phone. `state` can be changed by a test while a page is open (what the server has, what fails,
 // what waits); `calls` notes what the pages asked for and where they went.
-function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats = { posts: 21, friends: 134 }, posts = [post('p1'), post('p2')], relation = { kind: 'none' }, socials = SNAP, story = null, tabSpace = 80, fontScale } = {}) {
+// `server`: a pretend server WITH follows (harness followsServer). Without it, the server has no follows yet.
+function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats = { posts: 21, friends: 134 }, posts = [post('p1'), post('p2')], relation = { kind: 'none' }, socials = SNAP, story = null, tabSpace = 80, fontScale, server } = {}) {
   const calls = { routes: [], profile: [], stats: [], posts: [], relation: [], story: [], socials: [], viewed: [], bestiesWatch: [], sheets: [], songCards: [] };
   const state = { profiles, stats, posts, relation, socials, story, focused: true, id: 'bob', fail: new Set(), wait: {} };
   // Each server call: waits when the test asks it to, fails when the test says so, else gives what `state` has.
@@ -98,7 +99,7 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: (sheet) => calls.sheets.push(sheet), showToast() {} }) },
     '@/components/FriendActions': { FriendActions: host('FriendActions') },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/HitUpButton': { HitUpButton: host('HitUpButton') },
     '@/components/PlusBadge': { PlusBadge: host('PlusBadge') },
     // The grid draws the profile on top, then a square per post – or the empty message when there are none.
@@ -125,6 +126,7 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
     },
     '@/components/ProfilePhotoZoom': { ProfilePhotoZoom: host('ProfilePhotoZoom'), zoomBuzz() {} },
   };
+  if (server) mocks['@/lib/follows'] = followsLib(mocks['@/lib/friends'], server);
   if (fontScale) {
     const base = loadScreen('src/components/profile/ProfilePage.tsx', mocks).modules['react-native'];
     mocks['react-native'] = { ...base, useWindowDimensions: () => ({ width: 320, height: 568, fontScale }) };
@@ -183,7 +185,7 @@ function outline(tree) {
     if (type === 'Button') return [`button:${props.title}`];
     if (type === 'SongCard') return [`song:${props.song.title}`];
     if (type === 'FriendActions') return ['friend buttons'];
-    if (type === 'FriendButton') return ['add friend'];
+    if (type === 'FollowButton') return ['follow'];
     if (type === 'HitUpButton') return ['hit up'];
     if (type === 'PostTile') return [`post:${props.item.id}`];
     if (type === 'EmptyState') return [`empty:${props.title}`];
@@ -210,7 +212,9 @@ function upToView(node) {
 const MY_PROFILE = [
   'picture',
   'number:21 Posts',
-  'tap:My friends: 134', 'number:134 Friends',
+  // A server without follows yet: both numbers are your friends (lib/follows.ts fetchFollowCounts → null).
+  'tap:My followers: 134', 'number:134 Followers',
+  'tap:People I follow: 134', 'number:134 Following',
   'name:Alice A',
   'text:@alice', 'plus',
   'text:Founder of Peekaboo',
@@ -264,7 +268,7 @@ test('Me tab: no back button, the settings gear on the right, and room for the t
     assert.equal(tree.root.findByType('PostGrid').props.bottomSpace, 80 + 16);
     // No ••• menu, no Add friend or Hit up on your own profile.
     assert.equal(tree.root.findAllByType('RoundIconButton').length, 0);
-    assert.equal(tree.root.findAllByType('FriendButton').length, 0);
+    assert.equal(tree.root.findAllByType('FollowButton').length, 0);
     assert.equal(tree.root.findAllByType('HitUpButton').length, 0);
     assert.equal(tree.root.findAllByType('FriendActions').length, 0);
   } finally { await unmount(tree); }
@@ -280,9 +284,12 @@ test('Me tab: Share profile opens your QR invite card; every other button goes w
     assert.deepEqual(await goes(setup, button(tree, 'Friends')), [['push', '/friends']]);
     assert.deepEqual(await goes(setup, button(tree, 'Keeps')), [['push', '/keeps']]);
     assert.deepEqual(await goes(setup, button(tree, '👀 Profile views')), [['push', '/profile-views']]);
-    const friends = tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'My friends: 134')[0];
-    assert.equal(friends.props.accessibilityRole, 'button');
-    assert.deepEqual(await goes(setup, friends), [['push', '/friends']]);
+    // The two numbers open your Followers and Following lists (follows/[id].tsx).
+    const followers = tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'My followers: 134')[0];
+    assert.equal(followers.props.accessibilityRole, 'button');
+    assert.deepEqual(await goes(setup, followers), [['push', { pathname: '/follows/[id]', params: { id: ALICE, list: 'followers' } }]]);
+    const following = tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'People I follow: 134')[0];
+    assert.deepEqual(await goes(setup, following), [['push', { pathname: '/follows/[id]', params: { id: ALICE, list: 'following' } }]]);
     assert.equal(button(tree, 'Change').props.accessibilityLabel, 'Change your profile song');
   } finally { await unmount(tree); }
 });
@@ -476,7 +483,7 @@ test('your own profile opened from elsewhere is the same page – with a back bu
   } finally { await unmount(tree); }
 });
 
-test('someone else\'s profile: no Share profile and none of your own buttons; Add friend and Hit up as before', async () => {
+test('someone else\'s profile: no Share profile and none of your own buttons; Follow and Hit up as before', async () => {
   const setup = world({ profiles: { [ALICE]: alice(SONG), bob: person('bob', { bio: 'hi', ...SONG }) }, posts: [post('b1', 'bob')], socials: null });
   const tree = await setup.profile('bob');
   try {
@@ -484,13 +491,14 @@ test('someone else\'s profile: no Share profile and none of your own buttons; Ad
       'top:@bob', 'more:More',
       'picture',
       'number:21 Posts',
-      'tap:bob\'s friends: 134', 'number:134 Friends',
+      'tap:bob\'s followers: 134', 'number:134 Followers',
+      'tap:People bob follows: 134', 'number:134 Following',
       'name:Bob A',
       'text:@bob', 'plus',
       'text:hi',
       'socials',
       'song:Tessa',
-      'add friend', 'hit up',
+      'follow', 'hit up',
       'post:b1',
     ]);
     for (const mine of ['Share profile', 'Change', 'Edit profile', 'Friends', 'Keeps', '👀 Profile views', 'Add a profile song 🎵']) {
@@ -501,9 +509,11 @@ test('someone else\'s profile: no Share profile and none of your own buttons; Ad
     assert.deepEqual(setup.calls.viewed, ['bob']);
     assert.deepEqual(setup.calls.relation, [[ALICE, 'bob']]);
     assert.ok(setup.calls.bestiesWatch.includes(true));
-    // Not your friend: their friends list can't be opened.
-    const friends = tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'bob\'s friends: 134')[0];
-    assert.equal(friends.props.disabled, true);
+    // Not your friend: their lists can't be opened.
+    for (const label of ['bob\'s followers: 134', 'People bob follows: 134']) {
+      const number = tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === label)[0];
+      assert.equal(number.props.disabled, true, label);
+    }
     // The ••• menu: Report and Block.
     await press(tree.root.findByType('RoundIconButton'));
     assert.deepEqual([...setup.calls.sheets.at(-1).options].map((option) => option.label), ['Report', 'Block']);
@@ -521,8 +531,9 @@ test('a friend\'s profile: the 👯 Friends badge, the row of small buttons, the
     assert.equal(tree.root.findByType('FriendActions').props.linkId, 'link-1');
     await press(tree.root.findByType('RoundIconButton'));
     assert.equal(setup.calls.sheets.at(-1).options[0].label, '💗 Pin as bestie');
-    // Their friends list opens.
-    assert.deepEqual(await goes(setup, tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'bob\'s friends: 134')[0]), [['push', '/friends-of/bob']]);
+    // Their lists open.
+    assert.deepEqual(await goes(setup, tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'bob\'s followers: 134')[0]), [['push', { pathname: '/follows/[id]', params: { id: 'bob', list: 'followers' } }]]);
+    assert.deepEqual(await goes(setup, tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'People bob follows: 134')[0]), [['push', { pathname: '/follows/[id]', params: { id: 'bob', list: 'following' } }]]);
   } finally { await unmount(tree); }
 });
 
@@ -649,5 +660,136 @@ test('PostGrid: its squares, badges and tap are as before; the room at the botto
     assert.equal(flat(tree.root.findByType('FlatList').props.contentContainerStyle).paddingBottom, 48);
     await act(async () => { tree.update(React.createElement(PostGrid, { posts, header: null, refreshing: false, onRefresh() {}, bottomSpace: 96 })); });
     assert.equal(flat(tree.root.findByType('FlatList').props.contentContainerStyle).paddingBottom, 96);
+  } finally { await unmount(tree); }
+});
+
+// ---------------------------------------------------------------------------
+// 5. Followers and Following (8 Dec 2026), on a server that has them
+// ---------------------------------------------------------------------------
+
+// A server with follows: the two numbers, the bio and song by the server's rule, and your follow rows with Bob.
+function followWorld({ counts = { followers: 1, following: 12 }, about, rows = [], ...rest } = {}) {
+  const server = followsServer({
+    rpcs: { follow_counts: async () => ({ data: counts }), profile_about: async () => ({ data: about ?? null }) },
+    tables: { follows: rows.map(([follower, followee, status = 'accepted']) => ({ follower_id: follower, followee_id: followee, status, created_at: '2026-12-08T10:00:00Z' })) },
+  });
+  return world({ server, ...rest });
+}
+const ABOUT_BOB = { bio: 'from the server', song: { title: 'Tessa', artist: 'Steve Jablonsky', artwork_url: SONG.song_artwork_url, preview_url: SONG.song_preview_url, link_url: SONG.song_link_url }, hidden: false };
+
+test('followers and following: the server\'s two numbers – "1 Follower", never "1 Followers"', async () => {
+  const setup = followWorld({ about: ABOUT_BOB });
+  const tree = await setup.profile('bob');
+  try {
+    const order = outline(tree);
+    assert.ok(order.includes('number:1 Follower'));
+    assert.ok(order.includes('number:12 Following'));
+    assert.ok(order.includes("tap:bob's followers: 1"));
+    assert.ok(order.includes('tap:People bob follows: 12'));
+    // The bio and song come from the server's rule (profile_about), not the profile row.
+    assert.ok(order.includes('text:from the server'));
+    assert.ok(order.includes('song:Tessa'));
+    assert.ok(order.includes('follow'));
+  } finally { await unmount(tree); }
+});
+
+test('a private account you don\'t follow: only the picture, name, @username, the two numbers and Follow', async () => {
+  const bob = person('bob', { is_private: true, bio: 'secret bio', ...SONG });
+  const setup = followWorld({ profiles: { [ALICE]: alice(), bob }, posts: [post('b1', 'bob')], socials: SNAP, story: { stories: [{ id: 's1' }], allSeen: false, closeFriends: false }, about: { bio: null, song: null, hidden: true } });
+  const tree = await setup.profile('bob');
+  try {
+    assert.deepEqual(outline(tree), [
+      'top:@bob', 'more:More',
+      'picture',
+      "tap:bob's followers: 1", 'number:1 Follower',
+      'tap:People bob follows: 12', 'number:12 Following',
+      'name:Bob A',
+      'text:@bob', 'plus', 'text:🔒 Private',
+      'socials',
+      'follow',
+      'empty:This account is private',
+    ]);
+    // No posts count, bio, song, links, story ring, grid or Hit up.
+    assert.equal(tree.root.findByType('SocialPills').props.socials, null);
+    assert.equal(tree.root.findByType('StoryAvatar').props.badge, null);
+    assert.equal(tree.root.findByType('PostGrid').props.posts.length, 0);
+    assert.equal(tree.root.findAllByType('HitUpButton').length, 0);
+    assert.equal(tree.root.findByType('EmptyState').props.message, 'Follow to see their posts and stories.');
+    assert.doesNotMatch(JSON.stringify(outline(tree)), /secret bio|Tessa/);
+  } finally { await unmount(tree); }
+});
+
+test('a private account you asked to follow: "Requested", and the lock says your request is waiting', async () => {
+  const setup = followWorld({ profiles: { [ALICE]: alice(), bob: person('bob', { is_private: true }) }, rows: [[ALICE, 'bob', 'pending']], about: { bio: null, song: null, hidden: true } });
+  const tree = await setup.profile('bob');
+  try {
+    assert.equal(tree.root.findByType('FollowButton').props.relation.kind, 'requested');
+    assert.equal(tree.root.findByType('EmptyState').props.message, "Your follow request is waiting. Once @bob accepts, you'll see their posts and stories.");
+  } finally { await unmount(tree); }
+});
+
+test('a private account you follow: everything shows, with Following on the button; someone who follows you says so', async () => {
+  const setup = followWorld({ profiles: { [ALICE]: alice(), bob: person('bob', { is_private: true }) }, posts: [post('b1', 'bob')], rows: [[ALICE, 'bob']], about: ABOUT_BOB });
+  const tree = await setup.profile('bob');
+  try {
+    assert.equal(tree.root.findByType('FollowButton').props.relation.kind, 'following');
+    assert.ok(outline(tree).includes('text:from the server'));
+    assert.ok(outline(tree).includes('number:21 Posts'));
+    assert.deepEqual(tree.root.findByType('PostGrid').props.posts.map((item) => item.id), ['b1']);
+    assert.equal(tree.root.findAllByType('HitUpButton').length, 1);
+  } finally { await unmount(tree); }
+
+  const back = followWorld({ rows: [['bob', ALICE]], about: ABOUT_BOB });
+  const second = await back.profile('bob');
+  try {
+    assert.ok(outline(second).includes('text:Follows you'));
+    assert.equal(second.root.findByType('FollowButton').props.relation.kind, 'follows_you');
+  } finally { await unmount(second); }
+});
+
+test('a private account you follow that also asked to follow you: open (Accept / Decline), not the lock', async () => {
+  for (const about of [ABOUT_BOB, null]) {
+    // With the server's answer (not hidden), and without one (an older server, or it couldn't say): the same.
+    const setup = followWorld({ profiles: { [ALICE]: alice(), bob: person('bob', { is_private: true, bio: 'bio on the row' }) }, posts: [post('b1', 'bob')], rows: [[ALICE, 'bob'], ['bob', ALICE, 'pending']], about });
+    const tree = await setup.profile('bob');
+    try {
+      assert.deepEqual(JSON.parse(JSON.stringify(tree.root.findByType('FollowButton').props.relation)), { kind: 'asked_you', youFollow: 'following' });
+      assert.ok(outline(tree).includes('number:21 Posts'), String(about));
+      assert.deepEqual(tree.root.findByType('PostGrid').props.posts.map((item) => item.id), ['b1']);
+      assert.equal(tree.root.findAllByType('HitUpButton').length, 1);
+    } finally { await unmount(tree); }
+  }
+});
+
+test('a private account you asked to follow, that also asked to follow you: the lock says your request is waiting', async () => {
+  const setup = followWorld({ profiles: { [ALICE]: alice(), bob: person('bob', { is_private: true }) }, rows: [[ALICE, 'bob', 'pending'], ['bob', ALICE, 'pending']], about: { bio: null, song: null, hidden: true } });
+  const tree = await setup.profile('bob');
+  try {
+    assert.equal(tree.root.findByType('EmptyState').props.message, "Your follow request is waiting. Once @bob accepts, you'll see their posts and stories.");
+  } finally { await unmount(tree); }
+});
+
+test('the server says a profile is hidden: locked, even when the app thinks otherwise', async () => {
+  const setup = followWorld({ profiles: { [ALICE]: alice(), bob: person('bob', { is_private: false }) }, posts: [post('b1', 'bob')], about: { bio: null, song: null, hidden: true } });
+  const tree = await setup.profile('bob');
+  try {
+    assert.equal(tree.root.findByType('EmptyState').props.title, 'This account is private');
+    assert.equal(tree.root.findByType('PostGrid').props.posts.length, 0);
+  } finally { await unmount(tree); }
+});
+
+test('the three numbers share the room evenly, with a gap, so they never run into each other on a small phone', async () => {
+  const setup = followWorld({ fontScale: 1.4, about: ABOUT_BOB });
+  const tree = await setup.profile('bob');
+  try {
+    const stats = tree.root.findAll((node) => node.type === 'View' && flat(node.props.style).flexDirection === 'row' && flat(node.props.style).gap > 0 && node.findAll((child) => child.props.accessibilityLabel === '21 Posts').length > 0);
+    assert.ok(stats.length > 0, 'a row with a gap');
+    const row = stats.at(-1);
+    const shares = row.children.filter((child) => typeof child !== 'string');
+    assert.equal(shares.length, 3);
+    for (const share of shares) {
+      assert.equal(flat(share.props.style).flex, 1);
+      assert.equal(flat(share.props.style).minWidth, 0);
+    }
   } finally { await unmount(tree); }
 });

@@ -55,7 +55,7 @@ describe('what goes on the post', () => {
 describe('the words', () => {
   const { lib } = setup();
   it('the picker row says what is chosen', () => {
-    expect(lib.choiceLabel({ kind: 'everyone' }, names)).toBe('All friends');
+    expect(lib.choiceLabel({ kind: 'everyone' }, names)).toBe('Friends and followers');
     expect(lib.choiceLabel({ kind: 'everyone' }, names, true)).toBe('Everyone');
     expect(lib.choiceLabel({ kind: 'close_friends' }, names)).toBe('⭐ Close friends');
     expect(lib.choiceLabel({ kind: 'people', people: ['sam'] }, names)).toBe('🔒 Sam');

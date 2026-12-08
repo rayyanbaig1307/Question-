@@ -70,7 +70,7 @@ function profileScreen({ id = 'bob', me = 'alice', sent = null, fails = false } 
   const mocks = {
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]), useLocalSearchParams: () => ({ id }) },
     '@/components/FriendActions': { FriendActions: host('FriendActions') },
-    '@/components/FriendButton': { FriendButton: host('FriendButton') },
+    '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/components/HitUpButton': { HitUpButton: host('HitUpButton') },
     '@/components/Overlays': { useOverlays: () => ({ showOptions() {}, showToast() {} }) },
     '@/components/PlusBadge': { PlusBadge: host('PlusBadge') },

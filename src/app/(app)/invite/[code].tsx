@@ -32,7 +32,7 @@ type Shown =
   | { kind: 'own' }
   | { kind: 'ready'; person: InvitePerson };
 
-// Someone's invite link opened in the app: who it's from, and "Add <name>". Nothing happens until you tap.
+// Someone's invite link opened in the app: who it's from, and "Follow <name>". Nothing happens until you tap.
 export default function OpenInvite() {
   const params = useLocalSearchParams<{ code?: string | string[] }>();
   const code = normalizeInviteCode(Array.isArray(params.code) ? params.code[0] : params.code);
@@ -52,7 +52,7 @@ export default function OpenInvite() {
 
   // Someone who is logged in has the invite open now, so the saved copy has done its job: forget it straight
   // away. Then it can never open by itself later for someone else on this phone. (If the app closes before
-  // you tap Add, just tap the link again.)
+  // you tap Follow, just tap the link again.)
   useEffect(() => {
     done();
   }, [done]);
@@ -176,7 +176,7 @@ export default function OpenInvite() {
           <Button title="OK" variant="secondary" onPress={leave} />
         </EmptyState>
       ) : shown.kind === 'own' ? (
-        <EmptyState emoji="😄" title="That's your own invite 😄" message="Send it to your friends so they can add you.">
+        <EmptyState emoji="😄" title="That's your own invite 😄" message="Send it to your friends so they can follow you.">
           <Button title="OK" variant="secondary" onPress={leave} />
         </EmptyState>
       ) : person ? (
@@ -187,9 +187,9 @@ export default function OpenInvite() {
             <Text style={styles.username}>@{person.username}</Text>
           </View>
           <Text style={styles.invited}>{name} invited you to Peekaboo 👀</Text>
-          <Text style={styles.careful}>Only add people you know in real life.</Text>
+          <Text style={styles.careful}>Only follow people you know in real life.</Text>
           <View style={styles.buttons}>
-            <Button title={`Add ${name}`} icon="person-add" loading={adding} onPress={() => add(person)} />
+            <Button title={`Follow ${name}`} icon="person-add" loading={adding} onPress={() => add(person)} />
             <Button title="Not now" variant="plain" disabled={adding} onPress={notNow} />
           </View>
         </ScrollView>
@@ -210,7 +210,7 @@ function resultText(result: InviteResult, person: InvitePerson): string {
       // The link was used a lot today: nothing was added (the same words the server uses).
       return 'This invite link is busy – try again tomorrow';
     default:
-      return 'Friend request sent 💌';
+      return 'Follow request sent 💌';
   }
 }
 

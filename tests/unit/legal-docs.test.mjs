@@ -144,15 +144,19 @@ describe('legal documents', () => {
   });
 
   it('the Privacy Policy says who can add you as a friend the way the database does it', () => {
-    // The database: friends at once only with an adult's public account; otherwise a request
-    // (supabase/migrations/20261220000000_launch_safety.sql).
+    // The database: friends at once only with an adult's public account that already follows you; otherwise a
+    // request (supabase/migrations/20261220000000_launch_safety.sql, then 20270202000000_follows.sql).
     const addFriend = newestFunction('public.send_friend_request');
-    expect(addFriend).toMatch(/they_are_private or private\.age_group\(target\) is distinct from 'adult'/);
+    expect(addFriend).toMatch(/if not they_are_private and private\.age_group\(target\) = 'adult' and private\.follows\(target, me\) then/);
+    expect(addFriend).toMatch(/insert into public\.friendships \(requester_id, addressee_id\) values \(me, target\);\s+return 'pending';\s+end;\s*$/);
+    // Following (supabase/migrations/20270202000000_follows.sql): the same rule – a request for a private account,
+    // anyone under 18 and anyone with no birthday.
+    expect(newestFunction('public.follow')).toMatch(/private|age_group/);
     expect(privacy).toContain(
-      'if your account is public and you are 18 or over, anyone can add you as a friend straight away. If you are under 18 (or haven\'t saved your birthday), or your account is private, people send a request that you can accept or decline.',
+      'If your account is public and you are 18 or over, anyone can follow you straight away. If you are under 18 (or haven\'t saved your birthday), or your account is private, people send a follow request that you can accept or decline – nobody follows you until you say yes.',
     );
-    expect(privacy).not.toMatch(/if your account is public, anyone can add you as a friend straight away/);
-    expect(privacy).toContain('Nobody can add someone under 18 as a friend straight away');
+    expect(privacy).not.toMatch(/if your account is public, anyone can (add|follow) you/i);
+    expect(privacy).toContain('Nobody can follow or add someone under 18 straight away');
     // The Terms never promise the opposite.
     expect(terms).not.toMatch(/add (you|anyone|a public account) as a friend straight away/i);
   });
@@ -753,7 +757,7 @@ describe('legal documents', () => {
     expect(sql).toContain('or private.is_blocked(me, person) then');
     expect(effectiveDate(privacy)).toBe('2026-12-08');
     expect(checklist).toContain('And **8 December 2026**: **one link on your profile**');
-    expect(readme).toContain('and 8 December 2026 (Privacy Policy: one link on your profile');
+    expect(readme).toContain('plus one link on your profile 🔗');
     expect(file('website/privacy.html')).toContain('Your profile link');
     expect(file('website/terms.html')).toContain('Your profile link');
     expect(file('website/guidelines.html')).toContain('Keep your profile link clean');

@@ -24,7 +24,7 @@ export async function saveAudienceList(me: string, list: string, people: string[
 }
 
 // Just before a post or story is saved: if it is for specific people, make sure its list is on the server.
-// Does nothing for All friends and Close friends.
+// Does nothing for Friends and followers (or Everyone) and Close friends.
 export async function prepareAudience(me: string, audience: string | null | undefined, people: string[] | undefined): Promise<void> {
   const list = audienceList(audience);
   if (list && people && people.length > 0) await saveAudienceList(me, list, people);
