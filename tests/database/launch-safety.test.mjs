@@ -70,21 +70,26 @@ test('Adding a public under-18 sends a request they must accept, and the adder s
   assert.equal(await add(0, 1), 'accepted');
 });
 
-test('No birthday saved counts as under 18; an adult with a public account is still friends at once', async () => {
+test('No birthday saved counts as under 18; an adult with a public account is followed at once', async () => {
   await birthday(0, 30);
   await birthday(2, 18);                          // exactly 18 today: an adult
   await birthday(3, 17);
   assert.equal(await add(0, 1), 'pending');       // no birthday
-  assert.equal(await add(0, 2), 'accepted');      // adult, public
+  // Adult, public: since followers and following (20270201000000_follows.sql) Add follows them at once and sends a
+  // friend request; friends once they follow back (here: add back).
+  assert.equal(await add(0, 2), 'pending');
+  assert.equal((await db.query('select status from follows where follower_id = $1 and followee_id = $2', [users[0], users[2]])).rows[0].status, 'accepted');
   assert.equal(await add(0, 3), 'pending');       // 17
+  assert.equal(await add(2, 0), 'accepted');
   assert.equal((await link(0, 2))[0].status, 'accepted');
   // Private adults still get a request.
   await birthday(4, 40);
   await rpc(4, 'update profiles set is_private=true where id=$1', [users[4]]);
   assert.equal(await add(0, 4), 'pending');
-  // An adult's public account doesn't depend on the adder's age: a teen adding an adult is friends at once
-  // (the teen chose it), like before.
-  assert.equal(await add(3, 2), 'accepted');
+  // An adult's public account doesn't depend on the adder's age: a teen adding an adult follows them at once
+  // (the teen chose it), and the adult gets a friend request.
+  assert.equal(await add(3, 2), 'pending');
+  assert.equal((await db.query('select status from follows where follower_id = $1 and followee_id = $2', [users[3], users[2]])).rows[0].status, 'accepted');
 });
 
 test('A teen saying yes works every way: accepting, or adding back the person who asked them', async () => {

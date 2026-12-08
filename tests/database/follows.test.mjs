@@ -22,7 +22,8 @@ beforeEach(async () => {
   // Everyone is an adult with a public account and a phone for pushes, unless a test says otherwise.
   for (let i = 0; i < users.length; i += 1) {
     await birthday(i, 30);
-    await db.query('insert into push_tokens(token, user_id, platform) values ($1, $2, $3)', [`ExponentPushToken[qa-follow-${i}]`, users[i], 'ios']);
+    // Every phone has the new app (it can open follow notifications), unless a test says otherwise.
+    await db.query('insert into push_tokens(token, user_id, platform, can_follows) values ($1, $2, $3, true)', [`ExponentPushToken[qa-follow-${i}]`, users[i], 'ios']);
   }
 });
 
@@ -127,8 +128,16 @@ test('Declining a request deletes it; following back a request does NOT accept i
   assert.equal(await state(2, 0), 'accepted', 'their own follow stays');
   assert.equal(await answer(2, 0, false), 'declined', 'declining again is fine');
   assert.match(await outcome(answer(2, 0, true)), /That request is gone/);
-  // Then accepting a new request makes them friends at once.
+  // After a no, 0 can't ask again for 7 days: 'requested', but nothing is saved and 2 gets nothing.
+  await clearPushes();
+  assert.equal(await follow(0, 2), 'requested');
+  assert.equal(await state(0, 2), null);
+  assert.equal((await pushes()).length, 0);
+  assert.match(await outcome(answer(2, 0, true)), /That request is gone/);
+  // 8 days later: a new request, and accepting it makes them friends at once.
+  await db.query("update private.follow_marks set said_no_at = now() - interval '8 days', last_try_at = now() - interval '8 days'");
   await follow(0, 2);
+  assert.equal(await state(0, 2), 'pending');
   assert.equal(await answer(2, 0, true), 'friends');
   assert.equal(await areFriends(0, 2), true);
   const titles = (await pushes()).map((p) => p.title);
@@ -217,13 +226,18 @@ test('Two teens with an old friend request from the App Store app: the follow-up
   assert.equal(await follow(4, 3), 'requested');
   assert.equal((await as(3, 'select send_friend_request($1) as r', [users[4]])).rows[0].r, 'pending');
   assert.equal(await state(3, 4), 'pending');
-  assert.equal(await answer(4, 3, true), 'accepted');
+  // 3 says yes to 4's follow request: 4 didn't ask to be friends, so it is only a follow.
+  assert.equal(await answer(3, 4, true), 'accepted');
   assert.equal((await friendship(3, 4)).status, 'pending', 'accepting a follow is not accepting the friendship');
   assert.equal((await friendship(3, 4)).requester_id, users[3]);
-  assert.equal(await answer(3, 4, true), 'friends');
+  // 4 says yes to 3's follow request: 3 also asked to be friends in the old app, so that is a yes to it too.
+  await clearPushes();
+  assert.equal(await answer(4, 3, true), 'friends');
   const row = await friendship(3, 4);
   assert.equal(row.status, 'accepted');
-  assert.equal(row.addressee_id, users[3]);
+  assert.equal(row.addressee_id, users[4], 'the teen who said yes is the one accepting');
+  assert.equal(await state(4, 3), 'accepted');
+  assert.deepEqual((await pushes()).map((p) => [p.to, p.title]), [[users[3], 'You have a new friend 🎉']], 'only the friendship push');
   // Following back an old friend request says yes to it (like Add did): 5 asked 6 in the old app.
   await birthday(5, 15);
   await birthday(6, 15);
@@ -524,11 +538,24 @@ test('Quick Add leaves out people you follow or asked to follow (and nothing els
 // 3. The App Store app (friendships) keeps the follows in step
 // ---------------------------------------------------------------------------
 
-test('Old app: Add on a public adult makes both follows; Accept, Remove friend, Decline and taking back keep them in step', async () => {
-  // Add on a public adult: friends at once, both follow each other.
-  assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'accepted');
+test('Old app: Add on a public adult is a follow plus a friend request; Accept, Remove friend, Decline and taking back keep them in step', async () => {
+  // Add on a public adult who doesn't follow you: you follow them at once, and they get a friend request.
+  // Nobody is made to follow back (follow back = friends).
+  assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'pending');
   assert.equal(await state(0, 1), 'accepted');
+  assert.equal(await state(1, 0), null);
+  assert.equal((await friendship(0, 1)).status, 'pending');
+  assert.equal(await areFriends(0, 1), false);
+  assert.equal((await as(0, 'select send_friend_request($1) as r', [users[1]])).rows[0].r, 'pending', 'again: nothing new');
+  // They follow back: that says yes to the friend request.
+  assert.equal(await follow(1, 0), 'friends');
   assert.equal(await state(1, 0), 'accepted');
+  assert.equal(await areFriends(0, 1), true);
+  // Add on a public adult who already follows you: a follow back, friends at once.
+  await follow(8, 9);
+  assert.equal((await as(9, 'select send_friend_request($1) as r', [users[8]])).rows[0].r, 'accepted');
+  assert.equal(await state(9, 8), 'accepted');
+  assert.equal(await areFriends(8, 9), true);
   // A request to a private account: a follow request from the one asking; Accept makes both accepted.
   await makePrivate(2);
   await as(0, 'select send_friend_request($1)', [users[2]]);
@@ -578,11 +605,16 @@ test('Old app: a friend request never turns an accepted follow back into a reque
   await as(3, 'select respond_to_friend_request($1, true)', [teenRequest]);
   assert.equal(await state(0, 3), 'accepted');
   assert.equal(await state(3, 0), 'accepted');
-  // A teen adding an adult's public account in the old app: friends at once, both follows accepted.
+  // A teen adding an adult's public account in the old app: the teen follows them, and they get a friend request.
+  // The adult saying yes (Accept in the old app) makes both follows accepted.
   await birthday(4, 15);
-  assert.equal((await as(4, 'select send_friend_request($1) as r', [users[5]])).rows[0].r, 'accepted');
+  assert.equal((await as(4, 'select send_friend_request($1) as r', [users[5]])).rows[0].r, 'pending');
   assert.equal(await state(4, 5), 'accepted');
+  assert.equal(await state(5, 4), null);
+  const teenAsks = (await db.query('select id from friendships where requester_id = $1 and addressee_id = $2', [users[4], users[5]])).rows[0].id;
+  await as(5, 'select respond_to_friend_request($1, true)', [teenAsks]);
   assert.equal(await state(5, 4), 'accepted');
+  assert.equal(await areFriends(4, 5), true);
 });
 
 test('An under-18 unfollowing an older one-tap friend they never said yes to also removes that person\'s follow', async () => {
@@ -592,10 +624,12 @@ test('An under-18 unfollowing an older one-tap friend they never said yes to als
   await unfollow(3, 0);
   assert.equal(await state(3, 0), null);
   assert.equal(await state(0, 3), null);
-  // An ordinary friend keeps their follow.
+  // An ordinary friend keeps their follow, but as a request again: the teen said yes to a friendship, not to a
+  // one-way follow.
   await friend(db, users[1], users[3]);
   await unfollow(3, 1);
-  assert.equal(await state(1, 3), 'accepted');
+  assert.equal(await state(1, 3), 'pending');
+  assert.equal(await answer(3, 1, true), 'accepted', 'the teen can say yes to it');
 });
 
 test('Follow pushes respect the "Friend requests" notification setting', async () => {
@@ -662,7 +696,7 @@ test('The file: one transaction with a lock timeout, no backslash; RLS on; the a
   // The new functions: logged-in people only, and they run as the server (they check everything themselves).
   for (const fn of ['public.follow(uuid, uuid)', 'public.answer_follow_request(uuid, boolean, uuid)', 'public.unfollow(uuid, uuid)',
     'public.remove_follower(uuid, uuid)', 'public.follow_counts(uuid)', 'public.followers_of(uuid, integer, timestamptz, uuid)',
-    'public.following_of(uuid, integer, timestamptz, uuid)']) {
+    'public.following_of(uuid, integer, timestamptz, uuid)', 'public.profile_about(uuid)', 'public.set_follows_push_ok(text, boolean)']) {
     const { rows: r } = await db.query(`select has_function_privilege('anon', $1, 'execute') as anon,
       has_function_privilege('authenticated', $1, 'execute') as authed,
       (select prosecdef from pg_proc where oid = $1::regprocedure) as definer`, [fn]);
@@ -670,4 +704,269 @@ test('The file: one transaction with a lock timeout, no backslash; RLS on; the a
   }
   // Live updates for the app.
   assert.equal((await db.query("select count(*)::int as n from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'follows'")).rows[0].n, 1);
+});
+
+// ---------------------------------------------------------------------------
+// 5. Review fixes (8 Dec 2026)
+// ---------------------------------------------------------------------------
+
+test('Live updates: a removed follow only carries a random id, never the two people', async () => {
+  const { rows } = await db.query(`select a.attname from pg_index i
+      join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+     where i.indrelid = 'public.follows'::regclass and i.indisprimary`);
+  assert.deepEqual(rows.map((r) => r.attname), ['id']);
+  assert.equal((await db.query("select relreplident from pg_class where oid = 'public.follows'::regclass")).rows[0].relreplident, 'd');
+  // No other table sent as live updates may have a person in its key either (a removed row sends its key to
+  // everyone listening). These older tables already do; they are listed so a NEW one can't slip in.
+  const older = ['comment_likes', 'group_message_reactions', 'likes', 'locations', 'message_reactions'];
+  const { rows: keyed } = await db.query(`select distinct c.relname
+      from pg_publication_tables t
+      join pg_class c on c.relname = t.tablename and c.relnamespace = 'public'::regnamespace
+      join pg_index i on i.indrelid = c.oid and i.indisprimary
+      join pg_constraint k on k.conrelid = c.oid and k.contype = 'f' and k.conkey <@ i.indkey::int2[]
+     where t.pubname = 'supabase_realtime' and k.confrelid in ('public.profiles'::regclass, 'auth.users'::regclass)
+     order by 1`);
+  assert.deepEqual(keyed.map((r) => r.relname).filter((n) => !older.includes(n)), []);
+  // The two people are still one row at most.
+  await follow(0, 1);
+  assert.match(await outcome(db.query("insert into follows(follower_id, followee_id, status) values ($1, $2, 'pending')", [users[0], users[1]])), /duplicate key|follows_pair/);
+});
+
+test('Follow, unfollow, follow again in a loop: one push a day, and the speed limit counts people tried, also taken back', async () => {
+  await birthday(3, 15);
+  for (let n = 0; n < 50; n += 1) {
+    assert.equal(await follow(0, 1), 'following');
+    await unfollow(0, 1);
+    assert.equal(await follow(0, 3), 'requested');
+    await unfollow(0, 3);
+  }
+  const sent = await pushes();
+  assert.deepEqual(sent.map((p) => [p.to, p.title]), [[users[1], 'New follower 👋'], [users[3], 'New follow request 👋']]);
+  // The next day the push comes again.
+  await db.query("update private.follow_marks set last_try_at = now() - interval '25 hours'");
+  await clearPushes();
+  assert.equal(await follow(0, 1), 'following');
+  assert.equal((await pushes()).length, 1);
+  // Following and unfollowing 100 people (none is still followed) reaches the limit.
+  const many = [];
+  for (let i = 10; i < 111; i += 1) {
+    const id = `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`;
+    await db.query('insert into auth.users(id, email, raw_user_meta_data) values ($1, $2, $3)', [id, `qa${i}@example.invalid`, { username: `qa_user_${i}` }]);
+    await db.query("insert into age_checks(user_id, birthday, blocked) values ($1, current_date - interval '30 years', false)", [id]);
+    many.push(id);
+  }
+  await db.query("update private.follow_marks set last_try_at = now() - interval '25 hours'");
+  for (const id of many.slice(0, 100)) {
+    await as(0, 'select follow($1, $2)', [id, users[0]]);
+    await as(0, 'select unfollow($1, $2)', [id, users[0]]);
+  }
+  assert.equal((await db.query('select count(*)::int as n from follows where follower_id = $1 and followee_id = any($2::uuid[])', [users[0], many])).rows[0].n, 0);
+  assert.match(await outcome(as(0, 'select follow($1, $2)', [many[100], users[0]])), /Slow down/);
+  // Old lines are cleared (only the last 2 days are kept).
+  await db.query("update private.follow_marks set last_try_at = now() - interval '3 days'");
+  await follow(0, 2);
+  assert.equal((await db.query('select count(*)::int as n from private.follow_marks')).rows[0].n, 1);
+});
+
+test('After a no (declined, or removed as a follower) they can\'t ask again for 7 days; it ends early if you follow them', async () => {
+  await birthday(3, 15);
+  await follow(0, 3);
+  await clearPushes();
+  for (let n = 0; n < 5; n += 1) {
+    assert.equal(await answer(3, 0, false), 'declined');
+    assert.equal(await follow(0, 3), 'requested');
+    assert.equal(await state(0, 3), null, 'nothing saved');
+  }
+  assert.equal((await pushes()).length, 0, 'no pushes');
+  // Removing a waiting request with remove_follower is a no too.
+  await makePrivate(4);
+  await follow(1, 4);
+  await removeFollower(4, 1);
+  assert.equal(await follow(1, 4), 'requested');
+  assert.equal(await state(1, 4), null);
+  // The teen follows the adult: the adult may ask again at once.
+  await follow(3, 0);
+  assert.equal(await follow(0, 3), 'requested');
+  assert.equal(await state(0, 3), 'pending');
+  // A public adult who removed a follower: a follow there counts at once (anyone may follow a public adult).
+  await follow(5, 6);
+  await removeFollower(6, 5);
+  assert.equal(await follow(5, 6), 'following');
+  // The App Store app can't get round it: its Add saves nothing either, and its Decline is a no too.
+  assert.equal((await as(1, 'select send_friend_request($1) as r', [users[4]])).rows[0].r, 'pending');
+  assert.equal(await friendship(1, 4), null);
+  await birthday(9, 15);
+  await as(2, 'select send_friend_request($1)', [users[9]]);
+  const asked = (await db.query('select id from friendships where requester_id = $1 and addressee_id = $2', [users[2], users[9]])).rows[0].id;
+  await as(9, 'select respond_to_friend_request($1, false)', [asked]);
+  await clearPushes();
+  assert.equal(await follow(2, 9), 'requested');
+  assert.equal(await state(2, 9), null);
+  assert.equal((await as(2, 'select send_friend_request($1) as r', [users[9]])).rows[0].r, 'pending');
+  assert.equal(await friendship(2, 9), null);
+  assert.equal((await pushes()).length, 0);
+  // Removing someone who doesn't follow you changes nothing for them.
+  await makePrivate(8);
+  await removeFollower(8, 7);
+  assert.equal(await follow(7, 8), 'requested');
+  assert.equal(await state(7, 8), 'pending');
+});
+
+test('Accepting many friend requests doesn\'t use up your follow limit; a follow back doesn\'t use up their Add limit', async () => {
+  await makePrivate(0);
+  for (let i = 1; i < 10; i += 1) await as(i, 'select send_friend_request($1)', [users[0]]);
+  const requests = (await db.query('select id from friendships where addressee_id = $1', [users[0]])).rows;
+  for (const r of requests) await as(0, 'select respond_to_friend_request($1, true)', [r.id]);
+  assert.equal((await db.query('select count(*)::int as n from private.follow_marks where follower_id = $1', [users[0]])).rows[0].n, 0);
+  assert.equal(await follow(0, 9), 'friends', 'and the next follow works');
+  // 8 followed 9 three days ago; 9 follows back now: the friendship is dated when 8 asked.
+  await db.query('delete from friendships where $1 in (requester_id, addressee_id)', [users[9]]);
+  await follow(8, 9);
+  await db.query("update follows set created_at = now() - interval '3 days' where follower_id = $1 and followee_id = $2", [users[8], users[9]]);
+  assert.equal(await follow(9, 8), 'friends');
+  const made = (await db.query('select created_at < now() - interval \'2 days\' as old from friendships where requester_id = $1 and addressee_id = $2', [users[8], users[9]])).rows[0];
+  assert.equal(made.old, true);
+});
+
+test('Ending a friendship with a teen or a private account: the follow that stays becomes a request again', async () => {
+  // An adult removes a teen friend as a follower: the adult's own follow of the teen needs the teen's yes again.
+  await birthday(3, 15);
+  await follow(0, 3);
+  await answer(3, 0, true);
+  await follow(3, 0);
+  assert.equal(await areFriends(0, 3), true);
+  const story = await share(3, 'everyone', { story: true });
+  await removeFollower(0, 3);
+  assert.equal(await friendship(0, 3), null);
+  assert.equal(await state(0, 3), 'pending');
+  assert.equal(await sees(0, story.id, 'stories'), false);
+  // The same with a private adult, through the private account's own unfollow.
+  await makePrivate(4);
+  await friend(db, users[1], users[4]);
+  const post = await share(4, 'everyone');
+  await unfollow(4, 1);
+  assert.equal(await state(1, 4), 'pending');
+  assert.equal(await sees(1, post.id), false);
+  // And through the friend removing them.
+  await friend(db, users[2], users[4]);
+  await removeFollower(2, 4);
+  assert.equal(await state(2, 4), 'pending');
+  // A public adult: the follow stays as it is.
+  await friend(db, users[5], users[6]);
+  await removeFollower(5, 6);
+  assert.equal(await state(5, 6), 'accepted');
+  // Not friends before (a one-way follow the teen accepted themselves): nothing changes.
+  await follow(7, 3);
+  await answer(3, 7, true);
+  await unfollow(3, 7);
+  assert.equal(await state(7, 3), 'accepted');
+});
+
+test('An older one-tap friend who removes the under-18 as a follower stops following them too', async () => {
+  await birthday(3, 15);
+  await friend(db, users[0], users[3]);
+  await db.query('insert into private.live_unconfirmed_friends(teen, other) values ($1, $2)', [users[3], users[0]]);
+  const story = await share(3, 'everyone', { story: true });
+  await removeFollower(0, 3);
+  assert.equal(await state(3, 0), null);
+  assert.equal(await state(0, 3), null);
+  assert.equal(await sees(0, story.id, 'stories'), false);
+});
+
+test('A birthday changed to under 18: followers who aren\'t friends become requests; friends stay', async () => {
+  await follow(0, 4);
+  await friend(db, users[1], users[4]);
+  const story = await share(4, 'everyone', { story: true });
+  assert.equal(await sees(0, story.id, 'stories'), true);
+  const teenDay = (await db.query("select (current_date - interval '15 years')::date as d")).rows[0].d;
+  await as(4, 'select change_birthday($1, $2)', [teenDay, users[4]]);
+  assert.equal(await state(0, 4), 'pending');
+  assert.equal(await sees(0, story.id, 'stories'), false);
+  assert.equal(await state(1, 4), 'accepted');
+  assert.equal(await areFriends(1, 4), true);
+  assert.equal(await follow(2, 4), 'requested');
+  // Under 18 to 18+ (or a change that stays under 18) changes nothing.
+  await answer(4, 0, true);
+  await as(4, 'select change_birthday($1, $2)', [(await db.query("select (current_date - interval '16 years')::date as d")).rows[0].d, users[4]]);
+  assert.equal(await state(0, 4), 'accepted');
+});
+
+test('Saying yes to a follow request from someone who also sent an old friend request: friends, nothing left waiting', async () => {
+  await makePrivate(0);
+  assert.equal((await as(1, 'select send_friend_request($1) as r', [users[0]])).rows[0].r, 'pending');
+  await clearPushes();
+  assert.equal(await answer(0, 1, true), 'friends');
+  assert.equal((await friendship(0, 1)).status, 'accepted');
+  assert.equal(await state(1, 0), 'accepted');
+  assert.equal(await state(0, 1), 'accepted');
+  assert.equal((await db.query("select count(*)::int as n from friendships where status = 'pending'")).rows[0].n, 0);
+  assert.deepEqual((await pushes()).map((p) => [p.to, p.title, p.data.type]), [[users[1], 'You have a new friend 🎉', 'friends']]);
+  // Declining instead takes the old friend request away too.
+  await as(2, 'select send_friend_request($1)', [users[0]]);
+  assert.equal(await answer(0, 2, false), 'declined');
+  assert.equal(await friendship(0, 2), null);
+});
+
+test('The old app\'s Add can\'t make someone follow back: after an unfollow it is only a friend request', async () => {
+  await follow(0, 1);
+  await follow(1, 0);
+  await unfollow(0, 1);
+  assert.equal((await as(1, 'select send_friend_request($1) as r', [users[0]])).rows[0].r, 'pending');
+  assert.equal(await state(0, 1), null);
+  assert.equal(await state(1, 0), 'accepted');
+  assert.equal(await areFriends(0, 1), false);
+  // 0 decides: following back makes them friends.
+  assert.equal(await follow(0, 1), 'friends');
+});
+
+test('Follow pushes only go to phones that can open them; "friends now" goes to every phone', async () => {
+  await db.query('update push_tokens set can_follows = false');
+  await follow(0, 1);
+  await makePrivate(2);
+  await follow(0, 2);
+  assert.equal((await pushes()).length, 0);
+  await follow(1, 0);
+  assert.deepEqual((await pushes()).map((p) => [p.to, p.data.type]), [[users[0], 'friends']]);
+  // The new app turns it on for its own phone only.
+  await as(3, 'select set_follows_push_ok($1, true)', ['ExponentPushToken[qa-follow-4]']);
+  await as(4, 'select set_follows_push_ok($1, true)', ['ExponentPushToken[qa-follow-4]']);
+  assert.deepEqual((await db.query('select user_id from push_tokens where can_follows')).rows.map((r) => users.indexOf(r.user_id)), [4]);
+  await clearPushes();
+  await follow(5, 4);
+  assert.deepEqual((await pushes()).map((p) => [p.to, p.title]), [[users[4], 'New follower 👋']]);
+});
+
+test('Paging works when the app turns "since" into a JavaScript date and back', async () => {
+  for (const i of [1, 2, 3, 4, 5]) await follow(i, 0);
+  // All five at the same millisecond, with different microseconds.
+  await db.query("update follows set accepted_at = timestamptz '2026-12-01 10:00:00.123000+00' + (random() * interval '900 microseconds') where followee_id = $1", [users[0]]);
+  const seen = [];
+  let page = await list(0, 0, 'followers', 2);
+  while (page.length) {
+    seen.push(...page.map((r) => r.id));
+    const last = page[page.length - 1];
+    page = await list(0, 0, 'followers', 2, new Date(last.since).toISOString(), last.id);
+  }
+  assert.deepEqual(ids(seen.map((id) => ({ id }))), [1, 2, 3, 4, 5]);
+  assert.equal(new Set(seen).size, 5);
+});
+
+test('The bio and song through profile_about: a private account\'s only for itself, friends and accepted followers', async () => {
+  await db.query("update profiles set bio = 'hello', song_title = 'Song', song_artist = 'Band', song_artwork_url = 'https://is1-ssl.mzstatic.com/a.jpg', song_preview_url = 'https://audio-ssl.itunes.apple.com/p.m4a', song_link_url = 'https://music.apple.com/x' where id = $1", [users[0]]);
+  const about = async (i) => (await as(i, 'select profile_about($1) as r', [users[0]])).rows[0].r;
+  assert.equal((await about(5)).bio, 'hello', 'public: anyone');
+  assert.equal((await about(5)).song.title, 'Song');
+  await makePrivate(0);
+  assert.deepEqual(await about(5), { bio: null, song: null, hidden: true });
+  await follow(5, 0);
+  assert.equal((await about(5)).hidden, true, 'a request still waiting');
+  await answer(0, 5, true);
+  assert.equal((await about(5)).bio, 'hello', 'an accepted follower');
+  await friend(db, users[0], users[1]);
+  assert.equal((await about(1)).song.artist, 'Band', 'a friend');
+  assert.equal((await about(0)).bio, 'hello', 'yourself');
+  await as(0, 'select block_user($1, $2)', [users[6], users[0]]);
+  assert.equal(await about(6), null);
+  assert.equal((await db.query('select profile_about($1) as r', [users[0]])).rows[0].r, null, 'no login');
+  assert.match(await outcome(as(2, 'select profile_about($1)', [users[0]], 'anon')), /permission denied/);
 });

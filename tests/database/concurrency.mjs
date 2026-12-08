@@ -45,7 +45,8 @@ try {
       catch(error){await client.query('rollback');throw error;}finally{client.release();}
     }};
     await initializeDatabase(db,{includeFixes});const users=await seedUsers(db,50);
-    const check=async(label,fn)=>{try{const detail=await fn();reports.push({environment:name,test:label,passed:true,detail});console.log(`PASS ${name}: ${label} ${JSON.stringify(detail)}`);}catch(error){reports.push({environment:name,test:label,passed:false,error:error.message});console.log(`FAIL ${name}: ${label} ${error.message}`);}};
+    // QA_ONLY=<words>: run only the checks whose name has those words (the database is still built in full).
+    const check=async(label,fn)=>{if(process.env.QA_ONLY&&!label.includes(process.env.QA_ONLY))return;try{const detail=await fn();reports.push({environment:name,test:label,passed:true,detail});console.log(`PASS ${name}: ${label} ${JSON.stringify(detail)}`);}catch(error){reports.push({environment:name,test:label,passed:false,error:error.message});console.log(`FAIL ${name}: ${label} ${error.message}`);}};
     const own=(i,sql,params=[])=>asUser(db,users[i],tx=>tx.query(sql,params));
     await db.exec(`create function private.qa_pause_insert() returns trigger language plpgsql as $$ begin perform pg_sleep(0.1); return new; end; $$;`);
     const pause=async(table,on)=>db.exec(on?`create trigger zz_qa_pause before insert on ${table} for each row execute function private.qa_pause_insert()`:`drop trigger zz_qa_pause on ${table}`);
@@ -1347,6 +1348,67 @@ try {
         assert.deepEqual(errors,[]);
         return {rounds};
       });
+    }
+    // Followers and following (20270201000000_follows.sql): the App Store app (friendships) and the new follow
+    // functions lock the same two people in the same order (pair lock, then their friendship row, then their
+    // follows), so nobody waits for somebody who waits for them. Short pauses widen the moments that used to
+    // deadlock. Afterwards: friends exactly when both follow each other.
+    if(includeFixes){
+      let made=0;
+      const people=async(n)=>{const out=[];for(let i=0;i<n;i++){made++;const id=(await db.query("insert into auth.users(email,raw_user_meta_data) values($1,$2) returning id",[`qa-follow-${made}@example.invalid`,{username:`qa_follow_${made}`,display_name:`QA F${made}`}])).rows[0].id;
+        await db.query("insert into age_checks(user_id,birthday,blocked) values($1,current_date-interval '30 years',false) on conflict (user_id) do update set birthday=excluded.birthday,blocked=false",[id]);out.push(id);}return out;};
+      const as=(id,sql,args=[])=>asUser(db,id,tx=>tx.query(sql,args));
+      const later=(ms,fn)=>new Promise(r=>setTimeout(r,ms)).then(fn);
+      const settle=async(jobs)=>(await Promise.allSettled(jobs)).filter(x=>x.status==='rejected').map(x=>x.reason.message);
+      await db.exec(`create or replace function private.qa_follow_pause() returns trigger language plpgsql as $$ begin perform pg_sleep(0.2); return coalesce(new,old); end; $$;`);
+      const withPause=async(when,table,fn)=>{await db.exec(`create trigger a_qa_follow_pause ${when} on ${table} for each row execute function private.qa_follow_pause()`);try{return await fn();}finally{await db.exec(`drop trigger a_qa_follow_pause on ${table}`);}};
+      const outOfStep=async(ids)=>(await db.query(`select
+          (select count(*)::int from friendships f where f.status='accepted' and f.requester_id=any($1::uuid[])
+            and not (private.follows(f.requester_id,f.addressee_id) and private.follows(f.addressee_id,f.requester_id))) +
+          (select count(*)::int from follows a join follows b on a.follower_id=b.followee_id and a.followee_id=b.follower_id
+            where a.status='accepted' and b.status='accepted' and a.follower_id=any($1::uuid[]) and not private.are_friends(a.follower_id,a.followee_id)) as n`,[ids])).rows[0].n;
+      await check('Follows: an App Store app Accept racing an unfollow never deadlocks',async()=>{
+        const ids=await people(16);const pairs=[];for(let i=0;i<16;i+=2)pairs.push([ids[i],ids[i+1]]);
+        for(const [a,b] of pairs){await db.query('update profiles set is_private=true where id=$1',[b]);await as(a,'select send_friend_request($1)',[b]);}
+        const errors=await withPause('after update','friendships',()=>settle(pairs.flatMap(([a,b])=>[
+          as(b,"select respond_to_friend_request((select id from friendships where requester_id=$1 and addressee_id=$2),true)",[a,b]),
+          later(50,()=>as(a,'select unfollow($1,$2)',[b,a]))])));
+        assert.deepEqual(errors,[]);assert.equal(await outOfStep(ids),0);
+        const left=(await db.query("select count(*)::int as n from follows where follower_id=any($1::uuid[]) and status='accepted'",[ids])).rows[0].n;
+        return {pairs:pairs.length,acceptedFollowsLeft:left};
+      });
+      await check('Follows: an App Store app Add racing a follow back never deadlocks and makes friends once',async()=>{
+        const ids=await people(20);const pairs=[];for(let i=0;i<20;i+=2)pairs.push([ids[i],ids[i+1]]);
+        for(const [c,d] of pairs)await as(d,'select follow($1,$2)',[c,d]);
+        const errors=await withPause('before insert','follows',()=>settle(pairs.flatMap(([c,d])=>[
+          as(d,'select send_friend_request($1)',[c]),as(c,'select follow($1,$2)',[d,c])])));
+        assert.deepEqual(errors,[]);
+        for(const [c,d] of pairs)assert.equal((await db.query('select private.are_friends($1,$2) as r',[c,d])).rows[0].r,true);
+        assert.equal((await db.query('select count(*)::int as n from friendships where requester_id=any($1::uuid[])',[ids])).rows[0].n,pairs.length);
+        assert.equal(await outOfStep(ids),0);return {pairs:pairs.length};
+      });
+      await check('Follows: an App Store app Remove friend racing an unfollow never deadlocks',async()=>{
+        const ids=await people(16);const pairs=[];for(let i=0;i<16;i+=2)pairs.push([ids[i],ids[i+1]]);
+        for(const [a,b] of pairs){await as(a,'select follow($1,$2)',[b,a]);await as(b,'select follow($1,$2)',[a,b]);}
+        const errors=await withPause('after delete','follows',()=>settle(pairs.flatMap(([a,b])=>[
+          as(a,'select unfollow($1,$2)',[b,a]),
+          later(50,()=>as(b,'delete from friendships where (requester_id=$1 and addressee_id=$2) or (requester_id=$2 and addressee_id=$1)',[a,b]))])));
+        assert.deepEqual(errors,[]);assert.equal(await outOfStep(ids),0);
+        assert.equal((await db.query('select count(*)::int as n from friendships where requester_id=any($1::uuid[])',[ids])).rows[0].n,0);
+        return {pairs:pairs.length};
+      });
+      await check('Follows: a block racing a follow or a follow request never leaves a follow behind',async()=>{
+        const ids=await people(24);const pairs=[];for(let i=0;i<24;i+=2)pairs.push([ids[i],ids[i+1]]);
+        // Half the people blocking have a private account (the follow is a request), half a public one.
+        for(const [x] of pairs.slice(0,6))await db.query('update profiles set is_private=true where id=$1',[x]);
+        const errors=await withPause('before insert','follows',()=>settle(pairs.flatMap(([x,y],i)=>[
+          later(i%2?0:60,()=>as(y,'select follow($1,$2)',[x,y])),
+          later(i%2?60:0,()=>as(x,'select block_user($1,$2)',[y,x]))])));
+        assert.deepEqual(errors.filter(e=>!/You cannot follow this user/.test(e)),[]);
+        const left=(await db.query('select count(*)::int as n from follows where follower_id=any($1::uuid[]) or followee_id=any($1::uuid[])',[ids])).rows[0].n;
+        assert.equal(left,0);return {pairs:pairs.length,refused:errors.length};
+      });
+      await db.exec('drop function private.qa_follow_pause()');
     }
     await pool.end();pools=pools.filter(p=>p!==pool);
   }
