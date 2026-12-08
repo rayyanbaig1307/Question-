@@ -12,7 +12,7 @@ import { colors, font, space } from '@/theme';
 // How much the words in a row may grow with the phone's big-text setting.
 const BIG_TEXT_LIMIT = 1.4;
 
-// One person under "People you may know" on the Friends tab: picture, name, a short grey line under it
+// One person under "Quick Add" on the Friends tab: picture, name, a short grey line under it
 // ("Added you", "3 friends in common") and the buttons on the right (`right`).
 // Tapping the person opens their profile. The picture shows their story ring (tap → their story).
 // On a small phone the name gets shorter first ("Bentley Gr…"): the buttons are never cut off.

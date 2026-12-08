@@ -24,19 +24,23 @@ import { InviteFriendsCard } from './friends/InviteFriendsCard';
 import { PersonLine } from './friends/PersonLine';
 import { useTabBarSpace } from './HomeTabBar';
 
-// How many people the server is asked for under "People you may know" (it never gives more than 30), and how
-// many are shown at most. More are asked for than shown, so hiding a few still leaves a full list.
-const MAY_KNOW_ASKED = 30;
-const MAY_KNOW_SHOWN = 20;
+// ➕ Quick Add (the owner, 8 Dec 2026: "allow me to see users that I have not added yet"): how many people the
+// server is asked for (it never gives more than 100; a server without Quick Add yet: 30), and how many are shown
+// at most. The server doesn't know who you hid with ✕ (that is kept on this phone), so it is asked for more than
+// are shown: hiding people lets the next ones move up instead of leaving the list short. The people who already
+// added you are shown once, as a request.
+const QUICK_ADD_ASKED = 100;
+const QUICK_ADD_SHOWN = 50;
 // How much the page's own words may grow with the phone's big-text setting.
 const BIG_TEXT_LIMIT = 1.4;
 
 // Each visit gets its own channel name – two listeners on the same name break the realtime library (docs/HANDOFF.md).
 let friendsListener = 0;
 
-// The Friends tab: search for people, invite friends, answer the people who added you, and add people you may
-// know. (No "My friends" or "Besties" rows here since 8 Dec – the owner. Your friends list opens from the Friends
-// button on the Me tab; besties from Home's Besties pill and Settings.)
+// The Friends tab: search for people, invite friends, answer the people who added you, and add people with one
+// tap (Quick Add: friends of your friends first, then everyone your age you haven't added yet – the server picks
+// them, lib/friendSuggestions.ts). No "My friends" or "Besties" rows here since 8 Dec (the owner): your friends
+// list opens from the Friends button on the Me tab; besties from Home's Besties pill and Settings.
 // `visible`: the home screen is showing and this is the page you're on. Nothing is loaded or listened to
 // while it isn't.
 export function FriendsPage({ visible }: { visible: boolean }) {
@@ -44,12 +48,12 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   const tabSpace = useTabBarSpace();
   // Every friend, request you sent and request you got. null until the server has answered once.
   const [links, setLinks] = useState<FriendLink[] | null>(null);
-  // 👯 People you may know (from the server – lib/friendSuggestions.ts), and the ones you hid with ✕ on this phone.
+  // ➕ Quick Add (from the server – lib/friendSuggestions.ts), and the ones you hid with ✕ on this phone.
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   // The first try for each is over (it worked or it failed): the spinner goes away.
   const [linksTried, setLinksTried] = useState(false);
-  const [mayKnowTried, setMayKnowTried] = useState(false);
+  const [quickAddTried, setQuickAddTried] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   // The search box, and what the server found for it.
   const [query, setQuery] = useState('');
@@ -75,27 +79,27 @@ export function FriendsPage({ visible }: { visible: boolean }) {
       .finally(() => setLinksTried(true));
   }, [userId]);
 
-  // People you may know, and who you hid. Only the newest ask counts. The list is kept while you tap Add, so a
-  // person you just added stays put (with "Requested" on their button) until the next time it is loaded.
-  const askedMayKnow = useRef(0);
-  // The number of the "People you may know" list on screen (see `answered` below).
-  const [mayKnowNumber, setMayKnowNumber] = useState(0);
-  const loadMayKnow = useCallback(() => {
-    const ticket = ++askedMayKnow.current;
-    return Promise.all([fetchFriendSuggestions(userId, MAY_KNOW_ASKED), hiddenSuggestionIds(userId)])
+  // Quick Add, and who you hid. Only the newest ask counts. The list is kept while you tap Add, so a person you
+  // just added stays put (with "Requested" on their button) until the next time it is loaded.
+  const askedQuickAdd = useRef(0);
+  // The number of the Quick Add list on screen (see `answered` below).
+  const [quickAddNumber, setQuickAddNumber] = useState(0);
+  const loadQuickAdd = useCallback(() => {
+    const ticket = ++askedQuickAdd.current;
+    return Promise.all([fetchFriendSuggestions(userId, QUICK_ADD_ASKED), hiddenSuggestionIds(userId)])
       .then(([list, saved]) => {
-        if (ticket !== askedMayKnow.current) return;
+        if (ticket !== askedQuickAdd.current) return;
         // null = this server has no suggestions (yet): nobody to show, and nothing is wrong.
         setSuggestions(list ?? []);
-        setMayKnowNumber(ticket);
+        setQuickAddNumber(ticket);
         setHidden((current) => new Set([...current, ...saved]));
       })
-      .catch((error) => console.warn('Could not load people you may know', error))
-      .finally(() => setMayKnowTried(true));
+      .catch((error) => console.warn('Could not load Quick Add', error))
+      .finally(() => setQuickAddTried(true));
   }, [userId]);
 
-  // People who added you and got your answer on this page (yes or no), with the number of the newest "People you
-  // may know" ask at that moment. The list on screen may be from before your answer and still have them in it:
+  // People who added you and got your answer on this page (yes or no), with the number of the newest Quick Add
+  // ask at that moment. The list on screen may be from before your answer and still have them in it:
   // they stay out of it until a list asked for after your answer comes in (then the server decides again).
   const [answered, setAnswered] = useState<ReadonlyMap<string, number>>(new Map());
 
@@ -113,7 +117,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   useEffect(() => {
     if (!visible) return;
     void loadLinks();
-    void loadMayKnow();
+    void loadQuickAdd();
     const channel = supabase
       .channel(`friends-page-${userId}-${++friendsListener}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, changed)
@@ -121,7 +125,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [visible, userId, loadLinks, loadMayKnow, changed]);
+  }, [visible, userId, loadLinks, loadQuickAdd, changed]);
 
   // Search a moment after you stop typing.
   const trimmed = query.trim().replace(/^@/, '');
@@ -147,7 +151,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   const pullToRefresh = async () => {
     setRefreshing(true);
     friendsChanged();
-    await Promise.all([loadLinks(), loadMayKnow()]);
+    await Promise.all([loadLinks(), loadQuickAdd()]);
     setRefreshing(false);
   };
 
@@ -163,29 +167,30 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   const relationWith = (personId: string) =>
     relationFrom(all.find((link) => link.requester_id === personId || link.addressee_id === personId) ?? null, userId);
   // After a change with a person on this page (from their row or a search result): your friends load again. If
-  // they had added you, your answer is in, so they don't pop back up under "People you may know" right away.
+  // they had added you, your answer is in, so they don't pop back up under Quick Add right away.
   const changedWith = (personId: string) => {
     const theyAddedYou = relationWith(personId).kind === 'received';
     return () => {
-      if (theyAddedYou) setAnswered((current) => new Map(current).set(personId, askedMayKnow.current));
+      if (theyAddedYou) setAnswered((current) => new Map(current).set(personId, askedQuickAdd.current));
       return changed();
     };
   };
   const answeredHere = (personId: string) => {
     const at = answered.get(personId);
-    return at !== undefined && mayKnowNumber <= at;
+    return at !== undefined && quickAddNumber <= at;
   };
   // The people who added you and are waiting for your answer.
   const received = all.filter((link) => link.status === 'pending' && link.addressee_id === userId && link.requester);
-  // Someone who added you is shown once, as a request – not a second time as a suggestion.
-  const mayKnow = suggestions
+  // Everyone the server gave, minus the ones you hid. Someone who added you is shown once, as a request – not a
+  // second time under Quick Add.
+  const quickAdd = suggestions
     .filter(
       (suggestion) =>
         !hidden.has(suggestion.person.id) &&
         !received.some((link) => link.requester_id === suggestion.person.id) &&
         !answeredHere(suggestion.person.id),
     )
-    .slice(0, MAY_KNOW_SHOWN);
+    .slice(0, QUICK_ADD_SHOWN);
 
   // The search: your own friends that match (by name or username) come first, then other people on Peekaboo
   // whose username starts with what you typed.
@@ -202,7 +207,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   // ⭐ Who has Peekaboo+ among everyone on this page: one question for all of them (lib/plus.ts).
   usePlusFor([
     ...received.map((link) => link.requester_id),
-    ...mayKnow.map((suggestion) => suggestion.person.id),
+    ...quickAdd.map((suggestion) => suggestion.person.id),
     ...searchRows.map((person) => person.id),
   ]);
 
@@ -256,9 +261,9 @@ export function FriendsPage({ visible }: { visible: boolean }) {
             {/* No Down now, Pull up or Plans rows here (the owner, 28 Nov: "there's already a place for it"), and no
                 My friends or Besties rows (the owner, 8 Dec). */}
 
-            {!linksTried || !mayKnowTried ? (
+            {!linksTried || !quickAddTried ? (
               <ActivityIndicator color={colors.accent} style={styles.loading} />
-            ) : received.length === 0 && mayKnow.length === 0 ? (
+            ) : received.length === 0 && quickAdd.length === 0 ? (
               <View style={styles.nobody}>
                 <Text style={styles.nobodyText} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
                   Nobody new to add right now. Search for a username above, or invite your friends.
@@ -267,8 +272,9 @@ export function FriendsPage({ visible }: { visible: boolean }) {
               </View>
             ) : (
               <View style={styles.rows}>
-                <SectionLabel title="People you may know" />
-                {/* First the people who added you, then the people the server thinks you may know. */}
+                <SectionLabel title="Quick Add" />
+                {/* First the people who added you, then the people the server picked: friends of your friends,
+                    then everyone your age you haven't added yet ("On Peekaboo"). */}
                 {received.map((link) =>
                   link.requester ? (
                     <PersonLine
@@ -286,7 +292,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
                     />
                   ) : null,
                 )}
-                {mayKnow.map((suggestion) => (
+                {quickAdd.map((suggestion) => (
                   <PersonLine
                     key={suggestion.person.id}
                     person={suggestion.person}
