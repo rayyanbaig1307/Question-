@@ -39,6 +39,20 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **8 DEC, NIGHT – the owner: "Push the delete account following and followers to app and than redo so the
+  Instagram style song is back on".**
+  - **Song + type-to-delete are LIVE on `production`:** the exact `testing` update `27daec54-…` (commit `e4cab2b`)
+    was copied with `eas update:republish --group 27daec54-f205-4a9d-b6cc-c7ff26006696 --destination-branch
+    production` → `production` update group `488e66a7-89e5-4abf-a04d-4b3b86cd69a8` (iOS
+    `01a2579b-6aec-7dc8-a293-7916d7fa6632`, Android `01a2579b-6aec-7144-91d5-522e820f0cd8`). Import contacts is in
+    it but hidden (no native module in the store build). Whether Apple had anything in review was not checked.
+  - **Followers and Following joined into this branch** (commit `e1c5202`, from `claude/dare-vote-group-chats-7tc910`
+    at `9a3f1d8`). Its database file is now **`20270202000000_follows.sql`** (was `20270201000000_follows.sql`, the
+    same stamp as `kept_posts`, so here it ran BEFORE Keeps while live it runs AFTER; renamed so the tests use the
+    live order – all pass). Anyone merging the other branch: keep only the new name. Test steps: Followers is
+    **Step 112** (110 = who liked / Keeps, 111 = contacts). The big-account delete check now allows 440 lock
+    entries (it counts tables opened, not files: a tiny account uses the same 403 as a heavy one).
+
 - **WHO LIKED ❤️ + SAVE TO KEEPS 📦 + LAST "UNLOCKS" WORDS GONE (8 Dec, the owner: "Remove the feature give a peek
   to get a peek … From the live app" and "Also add the option to see who liked posts and options to save posts to
   keeps") – branch `claude/keen-gates-qq7dhq` (on top of `claude/dare-vote-group-chats-7tc910`).**
