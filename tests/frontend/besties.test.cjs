@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, unmount, host } = require('./harness.cjs');
+const { loadProfileScreen } = require('./profile-helpers.cjs');
 
 // 💗 Pin a bestie (the owner, 6 Dec 2026): Home puts each bestie's newest post first with a "💗 Bestie" label, the
 // profile's ••• menu pins and unpins, and Settings → Besties manages the list. Private: only you see it.
@@ -108,7 +109,7 @@ test('Home: no besties – the feed is exactly as before, no labels, and nothing
 // ---------------------------------------------------------------------------
 function profileScreen({ besties = [], available = true, relation = 'friends', pinFails = null } = {}) {
   const calls = { pinned: [], unpinned: [], sheets: [], toasts: [], pushed: [] };
-  const screen = loadScreen('src/app/(app)/profile/[id].tsx', {
+  const screen = loadProfileScreen({
     'expo-router': { router: { push: (to) => calls.pushed.push(to) }, useFocusEffect: (callback) => React.useEffect(callback, [callback]), useLocalSearchParams: () => ({ id: 'bob' }) },
     '@/components/FriendActions': { FriendActions: host('FriendActions') },
     '@/components/FriendButton': { FriendButton: host('FriendButton') },

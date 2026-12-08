@@ -1,0 +1,544 @@
+import { router } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+
+import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
+import { FriendActions } from '@/components/FriendActions';
+import { FriendButton } from '@/components/FriendButton';
+import { HitUpButton } from '@/components/HitUpButton';
+import { useOverlays } from '@/components/Overlays';
+import { PlusBadge } from '@/components/PlusBadge';
+import { PostGrid } from '@/components/PostGrid';
+import { ProfilePhotoZoom, zoomBuzz } from '@/components/ProfilePhotoZoom';
+import { BrandIconButton, RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
+import { SocialPills } from '@/components/SocialPills';
+import { SongCard } from '@/components/SongCard';
+import { StoryAvatar } from '@/components/StoryAvatar';
+import { useMe } from '@/lib/auth';
+import { pinBestie, TOO_MANY_BESTIES, unpinBestie, useBesties } from '@/lib/besties';
+import { friendlyError } from '@/lib/errors';
+import { fetchRelation, type Relation } from '@/lib/friends';
+import { recordProfileView } from '@/lib/insights';
+import { fetchUserPosts } from '@/lib/posts';
+import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
+import { fetchSocials, socialPills, type ProfileSocials } from '@/lib/socials';
+import { profileSong } from '@/lib/songs';
+import { fetchStoryRing } from '@/lib/stories';
+import type { StoryBadge } from '@/lib/storyRings';
+import type { Post, Profile } from '@/lib/types';
+import { useSafetyActions } from '@/lib/useSafetyActions';
+import { colors, font, radius, space } from '@/theme';
+
+// How much the words may grow with the phone's big-text setting (the numbers and your name a little less).
+const BIG_TEXT_LIMIT = 1.4;
+const NUMBER_TEXT_LIMIT = 1.3;
+// The narrowest an Edit profile / Friends / Keeps button may get (at normal text size). On a small phone, or with
+// big text, the three don't fit side by side any more: then they go onto two lines instead of being cut off.
+const ACTION_MIN_WIDTH = 100;
+
+type Loaded = {
+  // Whose profile this is (so a profile from a moment ago is never shown for someone else).
+  id: string;
+  profile: Profile | null;
+  stats: ProfileStats;
+  posts: Post[];
+  relation: Relation;
+  // Their story up right now that you can see (tap their picture to watch it); null if none.
+  story: StoryBadge | null;
+  // The first load failed (no signal?): there is nothing to show yet, so "Try again" is offered.
+  failed?: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// A profile: the picture (with the story ring), the Posts and Friends numbers, the name, @username, bio, social
+// links, song, and a grid of posts.
+// It is used in two places, so they always look the same:
+//   • someone's profile screen (app/(app)/profile/[id].tsx) – also your own when it's opened from somewhere else;
+//   • the Me tab of the home screen (components/home/MePage.tsx) – your own, like the old app's profile.
+// On your own profile: "Share profile" (right under your Snapchat / Instagram / TikTok), your song, Edit profile /
+// Friends / Keeps, and 👀 Profile views. On someone else's: Add friend and Hit up, or the row of small buttons for a
+// friend, and the ••• menu.
+// `active`: it is on screen right now. It loads each time this turns on (e.g. back from Edit profile, or after
+// posting), and nothing is loaded before that.
+// `tab`: it is the Me tab, not a screen of its own. Then there is no back button, the grid leaves `bottomSpace` at
+// the bottom for the tab bar, "Take a photo" goes to the camera tab (`onCamera`), and the song stops when you leave.
+// ---------------------------------------------------------------------------
+export function ProfilePage({ id, active, tab }: {
+  id: string;
+  active: boolean;
+  tab?: { bottomSpace: number; onCamera: () => void };
+}) {
+  const { userId, profile: myProfile } = useMe();
+  const isMe = id === userId;
+  const { showOptions, showToast } = useOverlays();
+  const { report, confirmBlock } = useSafetyActions();
+  const fontScale = useWindowDimensions().fontScale || 1;
+
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  // 🔍 The profile picture shown big (tap or press and hold it).
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const openPhoto = () => {
+    zoomBuzz();
+    setPhotoOpen(true);
+  };
+
+  // 🎵 On the Me tab: no sound from a hidden tab. Each time you leave it (another tab, or a screen opens on top),
+  // the song card is swapped for a fresh copy of itself: the old one lets go of its player, so a playing preview
+  // stops. The card stays in its place. `songTake` is the copy's number; `wasActive` is what `active` was last time.
+  const [songTake, setSongTake] = useState(0);
+  const [wasActive, setWasActive] = useState(active);
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (!active && tab) setSongTake((take) => take + 1);
+  }
+
+  // 👀 Profile views: opening someone else's profile counts as a visit (the server keeps at most one an hour).
+  useEffect(() => {
+    if (!isMe && id) recordProfileView(id);
+  }, [id, isMe]);
+
+  // Each load gets a number: an answer that comes in after a newer load started is left out.
+  const asked = useRef(0);
+  const load = useCallback(() => {
+    const ticket = ++asked.current;
+    return Promise.all([
+      fetchProfile(id),
+      fetchProfileStats(id),
+      fetchUserPosts(id),
+      isMe ? Promise.resolve<Relation>({ kind: 'none' }) : fetchRelation(userId, id),
+      fetchStoryRing(userId, id).catch(() => null),
+    ]).then(
+      ([profile, stats, posts, relation, story]) => {
+        if (ticket !== asked.current) return;
+        setLoaded({
+          id,
+          profile,
+          stats,
+          posts,
+          relation,
+          story: story && story.stories.length > 0 ? { allSeen: story.allSeen, closeFriends: story.closeFriends } : null,
+        });
+      },
+      (error) => {
+        console.warn('Could not load profile', error);
+        if (ticket !== asked.current) return;
+        // What is already on screen stays. With nothing yet, "Try again" is offered.
+        setLoaded((previous) =>
+          previous?.id === id
+            ? previous
+            : { id, profile: null, stats: { posts: 0, friends: 0 }, posts: [], relation: { kind: 'none' }, story: null, failed: true },
+        );
+      },
+    );
+  }, [id, isMe, userId]);
+
+  // Load each time it comes into view (e.g. after posting or editing).
+  useEffect(() => {
+    if (active) void load();
+  }, [active, load]);
+
+  // 🔗 Their social links (Snapchat, Instagram, TikTok). The server only sends them to their friends – and to
+  // themselves – so for everyone else this stays empty. Loaded on its own, so it never holds the profile up.
+  const [socialsFor, setSocialsFor] = useState<{ id: string; socials: ProfileSocials | null } | null>(null);
+  useEffect(() => {
+    if (!active || !id) return;
+    let live = true;
+    fetchSocials(id)
+      .then((found) => {
+        if (live) setSocialsFor({ id, socials: found });
+      })
+      .catch((error) => console.warn('Could not load their social links', error));
+    return () => {
+      live = false;
+    };
+  }, [active, id]);
+
+  async function refresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
+  // Only what was loaded for the person shown right now (never someone else's from a moment ago).
+  const data = loaded?.id === id ? loaded : null;
+  const profile = data?.profile ?? null;
+  const song = profileSong(profile);
+  // 💗 Your pinned besties (only you see them; not needed on your own profile).
+  const besties = useBesties(userId, active && !isMe);
+  // 🔗 Only for the person shown right now (never someone else's from a moment ago).
+  const socials = socialsFor?.id === id ? socialsFor.socials : null;
+
+  // 💗 Pin or unpin them as a bestie (friends only; private – they are never told). From the small "Bestie" button
+  // and from the ••• menu.
+  const isBestie = !!profile && besties.ids.includes(profile.id);
+  async function toggleBestie() {
+    if (!profile) return;
+    try {
+      if (isBestie) {
+        await unpinBestie(userId, profile.id);
+        showToast('Unpinned');
+      } else {
+        await pinBestie(userId, profile.id);
+        showToast('💗 Pinned – their newest post shows first on Home. Only you can see this.');
+      }
+    } catch (error) {
+      const words = friendlyError(error);
+      if (words.includes(TOO_MANY_BESTIES)) {
+        Alert.alert('3 besties is the most', 'Unpin one first, then pin someone new.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'My besties', onPress: () => router.push('/besties') },
+        ]);
+      } else {
+        Alert.alert('Could not update', words);
+      }
+    }
+  }
+
+  function openMenu() {
+    if (!profile) return;
+    // Nothing about besties until the server has them.
+    const bestieOption =
+      besties.available && data?.relation.kind === 'friends'
+        ? [{ label: isBestie ? '💔 Unpin bestie' : '💗 Pin as bestie', onPress: toggleBestie }]
+        : [];
+    showOptions({
+      title: `@${profile.username}`,
+      options: [
+        ...bestieOption,
+        {
+          label: 'Report',
+          onPress: () => report({ user: profile, contentType: 'user', contentId: profile.id }),
+        },
+        { label: 'Block', destructive: true, onPress: () => confirmBlock(profile) },
+      ],
+    });
+  }
+
+  // Top bar: back (not on the Me tab), @username, and – only on your own profile – the settings gear.
+  // Your own @username shows straight away, before the rest has loaded.
+  const username = profile?.username ?? (isMe ? myProfile?.username : undefined);
+  const header = (
+    <ScreenHeader
+      title={username ? `@${username}` : ''}
+      showBack={!tab}
+      right={
+        isMe ? (
+          <BrandIconButton icon="settings-sharp" label="Settings" onPress={() => router.push('/settings')} />
+        ) : profile ? (
+          <RoundIconButton icon="ellipsis-horizontal" label="More" onPress={openMenu} />
+        ) : null
+      }
+    />
+  );
+
+  if (!data) {
+    return (
+      <View style={styles.fill}>
+        {header}
+        <ActivityIndicator color={colors.accent} size="large" style={styles.loading} accessibilityLabel="Loading profile" />
+      </View>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <View style={styles.fill}>
+        {header}
+        {data.failed ? (
+          <EmptyState emoji="📶" title="Couldn't load this profile" message="Check your connection and try again.">
+            <Button title="Try again" icon="refresh" loading={refreshing} onPress={refresh} />
+          </EmptyState>
+        ) : (
+          <EmptyState emoji="🤷" title="This account isn't available" message="It may have been deleted." />
+        )}
+      </View>
+    );
+  }
+
+  const isFriend = data.relation.kind === 'friends';
+  const locked = !isMe && profile.is_private && !isFriend;
+  const friendsCount = data.stats.friends;
+  // Edit profile / Friends / Keeps: each at least this wide (wider with big text), sharing the row evenly.
+  const actionStyle = [styles.action, { minWidth: ACTION_MIN_WIDTH * fontScale }];
+
+  const profileHeader = (
+    <View style={styles.header}>
+      <View style={styles.topRow}>
+        {/* A glowing ring = they have a story up: tap to watch it (on your own, you can delete from there).
+            No story: tap the picture to see it big. Press and hold always shows it big. */}
+        <StoryAvatar
+          person={profile}
+          size={92}
+          badge={data.story}
+          onPress={openPhoto}
+          onLongPress={openPhoto}
+          label={`See ${isMe ? 'your' : `${profile.username}'s`} profile picture`}
+        />
+        <View style={styles.stats}>
+          <Stat number={data.stats.posts} label={data.stats.posts === 1 ? 'Post' : 'Posts'} />
+          <Pressable
+            disabled={!isMe && !isFriend}
+            onPress={() => router.push(isMe ? '/friends' : `/friends-of/${profile.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`${isMe ? 'My' : `${profile.username}'s`} friends: ${friendsCount}`}
+            style={styles.statButton}>
+            <Stat number={friendsCount} label={friendsCount === 1 ? 'Friend' : 'Friends'} />
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.names}>
+        <Text style={styles.displayName} maxFontSizeMultiplier={NUMBER_TEXT_LIMIT} accessibilityRole="header">
+          {profile.display_name || profile.username}
+        </Text>
+        <View style={styles.badges}>
+          <Text style={styles.username} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+            @{profile.username}
+          </Text>
+          <PlusBadge userId={profile.id} />
+          {profile.is_private ? (
+            <Text style={styles.badge} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+              🔒 Private
+            </Text>
+          ) : null}
+          {isFriend ? (
+            <Text style={[styles.badge, styles.friendBadge]} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+              👯 Friends
+            </Text>
+          ) : null}
+        </View>
+        {profile.bio ? (
+          <Text style={styles.bio} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+            {profile.bio}
+          </Text>
+        ) : null}
+        {/* 🔗 Their other apps – only sent to their friends (and to themselves). */}
+        <SocialPills socials={socials} />
+        {isMe && socials && !socials.shown && socialPills(socials).length > 0 ? (
+          <Text style={styles.socialsHidden} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+            🙈 Hidden from your friends (Settings → Privacy &amp; safety)
+          </Text>
+        ) : null}
+        {/* 💌 Your own profile: your QR invite card and ways to send it – right under your Snapchat / Instagram /
+            TikTok (the owner, 8 Dec 2026). */}
+        {isMe ? (
+          <Button
+            title="Share profile"
+            icon="qr-code-outline"
+            variant="secondary"
+            small
+            style={styles.share}
+            accessibilityLabel="Share profile: your Peekaboo code and ways to send it"
+            onPress={() => router.push('/invite-friends')}
+          />
+        ) : null}
+        {song ? (
+          <SongCard
+            key={songTake}
+            song={song}
+            right={
+              isMe ? (
+                <Button
+                  title="Change"
+                  variant="secondary"
+                  small
+                  accessibilityLabel="Change your profile song"
+                  onPress={() => router.push('/song')}
+                />
+              ) : undefined
+            }
+          />
+        ) : isMe ? (
+          <Button title="Add a profile song 🎵" variant="secondary" small onPress={() => router.push('/song')} />
+        ) : null}
+      </View>
+
+      {isMe ? (
+        <View style={styles.actions}>
+          <Button
+            title="Edit profile"
+            icon="create-outline"
+            variant="secondary"
+            small
+            style={actionStyle}
+            onPress={() => router.push('/edit-profile')}
+          />
+          <Button
+            title="Friends"
+            icon="people"
+            variant="secondary"
+            small
+            style={actionStyle}
+            onPress={() => router.push('/friends')}
+          />
+          <Button title="Keeps" icon="albums" variant="secondary" small style={actionStyle} onPress={() => router.push('/keeps')} />
+        </View>
+      ) : null}
+      {isMe ? (
+        <Button title="👀 Profile views" variant="secondary" small onPress={() => router.push('/profile-views')} />
+      ) : data.relation.kind === 'friends' ? (
+        // A friend: one tidy row of small buttons – Message, Bestie, Pull up, Friends.
+        <FriendActions
+          person={profile}
+          linkId={data.relation.linkId}
+          bestie={besties.available ? isBestie : undefined}
+          onBestie={toggleBestie}
+          onChanged={load}
+        />
+      ) : (
+        // Not a friend (yet): add them, or hit up 👋.
+        <View style={styles.personActions}>
+          <FriendButton person={profile} relation={data.relation} onChanged={load} />
+          <HitUpButton person={profile} onConnected={load} />
+        </View>
+      )}
+    </View>
+  );
+
+  const empty = locked ? (
+    <EmptyState
+      emoji="🔒"
+      title="This account is private"
+      message={`Become friends with @${profile.username} to see their photos.`}
+    />
+  ) : isMe ? (
+    <EmptyState
+      emoji="🌵"
+      title="Your grid is looking a little lonely"
+      message={'Take a pic, then pick "Post to my profile" to fill it up.'}>
+      <Button
+        title="Take a photo"
+        icon="camera"
+        onPress={tab ? tab.onCamera : () => router.dismissTo({ pathname: '/', params: { page: 'camera' } })}
+      />
+    </EmptyState>
+  ) : (
+    <EmptyState emoji="🦥" title="Nothing here yet" message={`@${profile.username} hasn't posted anything. Poke them!`} />
+  );
+
+  return (
+    <View style={styles.fill}>
+      {header}
+      <PostGrid
+        posts={locked ? [] : data.posts}
+        header={profileHeader}
+        empty={empty}
+        refreshing={refreshing}
+        onRefresh={refresh}
+        bottomSpace={tab?.bottomSpace}
+      />
+      <ProfilePhotoZoom person={profile} visible={photoOpen} onClose={() => setPhotoOpen(false)} />
+    </View>
+  );
+}
+
+// One number with its word under it ("21" / "Posts"). A screen reader says it as one: "21 Posts".
+function Stat({ number, label }: { number: number; label: string }) {
+  return (
+    <View style={styles.stat} accessible accessibilityLabel={`${number} ${label}`}>
+      <Text style={styles.statNumber} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={NUMBER_TEXT_LIMIT}>
+        {number}
+      </Text>
+      <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
+  loading: {
+    marginTop: space.xxl,
+  },
+  header: {
+    padding: space.lg,
+    gap: space.lg,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xl,
+  },
+  // The numbers share the room beside the picture (also on a 320-wide phone with big text).
+  stats: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  stat: {
+    alignItems: 'center',
+  },
+  statButton: {
+    flexShrink: 1,
+  },
+  statNumber: {
+    ...font.heading,
+    fontSize: 22,
+  },
+  statLabel: {
+    ...font.small,
+  },
+  names: {
+    gap: space.xs,
+  },
+  displayName: {
+    ...font.heading,
+  },
+  badges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: space.sm,
+  },
+  username: {
+    ...font.body,
+    color: colors.textMuted,
+    fontWeight: '700',
+  },
+  badge: {
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '800',
+    paddingHorizontal: space.sm,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  friendBadge: {
+    backgroundColor: colors.purple,
+  },
+  bio: {
+    ...font.body,
+    lineHeight: 22,
+    marginTop: space.xs,
+  },
+  socialsHidden: {
+    ...font.small,
+  },
+  // A little room between your social links and the button under them.
+  share: {
+    marginTop: space.xs,
+  },
+  // Edit profile / Friends / Keeps: one row, or two when they don't fit (see ACTION_MIN_WIDTH).
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.sm,
+  },
+  action: {
+    flexGrow: 1,
+    flexBasis: 0,
+    paddingHorizontal: space.sm,
+  },
+  personActions: {
+    gap: space.sm,
+  },
+});

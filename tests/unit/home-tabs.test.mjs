@@ -35,7 +35,7 @@ it('the screens that send you back to a page still use names the home screen kno
   // keeps, a profile, "Send to…", leaving a group and a tapped notification all do
   // router.dismissTo({ pathname: '/', params: { page: '…' } }).
   const senders = [
-    'src/app/(app)/keeps/index.tsx', 'src/app/(app)/profile/[id].tsx', 'src/app/(app)/share.tsx',
+    'src/app/(app)/keeps/index.tsx', 'src/components/profile/ProfilePage.tsx', 'src/app/(app)/share.tsx',
     'src/components/groups/leaveOrDelete.ts', 'src/lib/notifications.ts',
   ];
   let found = 0;

@@ -1806,7 +1806,7 @@ test('Settings: "Pull up invites 📍" only once the server has Pull up; every s
 test('the other ways in: a friend\'s profile has a small Pull up button (not the friends list any more); the Chat menu opens it too', () => {
   const { readSource } = require('./harness.cjs');
   // A friend's profile: the row of small buttons has "Pull up" (strangers get Add friend and Hit up instead).
-  const profile = readSource('src/app/(app)/profile/[id].tsx');
+  const profile = readSource('src/components/profile/ProfilePage.tsx');
   assert.match(profile, /data\.relation\.kind === 'friends' \? \(\s+\/\/[^\n]*\n\s+<FriendActions/);
   assert.match(profile, /<HitUpButton person=\{profile\} onConnected=\{load\} \/>/);
   assert.doesNotMatch(profile, /PullUpButton/);

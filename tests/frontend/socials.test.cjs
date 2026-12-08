@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, button, unmount, host } = require('./harness.cjs');
+const { loadProfileScreen } = require('./profile-helpers.cjs');
 
 // 🔗 Social links on your profile (the owner, 6 Dec 2026): Snapchat, Instagram and TikTok usernames you type in Edit
 // profile, shown as little buttons under your bio – to your friends only (the server decides who gets them; a
@@ -63,7 +64,7 @@ test('pills: nothing filled in, or nothing sent by the server (a stranger): noth
 const bob = { id: 'bob', username: 'bob', display_name: 'Bob', bio: 'hi there', avatar_path: null, is_private: false };
 function profileScreen({ id = 'bob', me = 'alice', sent = null, fails = false } = {}) {
   const asked = [];
-  const screen = loadScreen('src/app/(app)/profile/[id].tsx', {
+  const screen = loadProfileScreen({
     'expo-router': { router: { push() {} }, useFocusEffect: (callback) => React.useEffect(callback, [callback]), useLocalSearchParams: () => ({ id }) },
     '@/components/FriendActions': { FriendActions: host('FriendActions') },
     '@/components/FriendButton': { FriendButton: host('FriendButton') },
