@@ -11,8 +11,7 @@ import { SearchPill } from '@/components/ui/SearchPill';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { TabHeader } from '@/components/ui/TabHeader';
 import { useMe } from '@/lib/auth';
-import { refreshBesties, useBesties } from '@/lib/besties';
-import { fetchFriendSuggestions, friendCount, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
+import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
 import { fetchMyFriendLinks, filterPeople, friendsChanged, otherPerson, relationFrom, searchUsers, type FriendLink } from '@/lib/friends';
 import { hiddenSuggestionIds, hideSuggestion } from '@/lib/hiddenSuggestions';
 import { inviteFriends } from '@/lib/invite';
@@ -22,7 +21,6 @@ import type { Profile } from '@/lib/types';
 import { colors, font, pageBackground, space } from '@/theme';
 import { FriendPill } from './friends/FriendPill';
 import { InviteFriendsCard } from './friends/InviteFriendsCard';
-import { LinkRow } from './friends/LinkRow';
 import { PersonLine } from './friends/PersonLine';
 import { useTabBarSpace } from './HomeTabBar';
 
@@ -36,15 +34,14 @@ const BIG_TEXT_LIMIT = 1.4;
 // Each visit gets its own channel name – two listeners on the same name break the realtime library (docs/HANDOFF.md).
 let friendsListener = 0;
 
-// The Friends tab: search for people, invite friends, open your friends list and your besties, answer the
-// people who added you, and add people you may know.
+// The Friends tab: search for people, invite friends, answer the people who added you, and add people you may
+// know. (No "My friends" or "Besties" rows here since 8 Dec – the owner. Your friends list opens from the Friends
+// button on the Me tab; besties from Home's Besties pill and Settings.)
 // `visible`: the home screen is showing and this is the page you're on. Nothing is loaded or listened to
 // while it isn't.
 export function FriendsPage({ visible }: { visible: boolean }) {
   const { userId, profile } = useMe();
   const tabSpace = useTabBarSpace();
-  // 💗 Besties: the row only shows once the server has besties.
-  const besties = useBesties(userId, visible);
   // Every friend, request you sent and request you got. null until the server has answered once.
   const [links, setLinks] = useState<FriendLink[] | null>(null);
   // 👯 People you may know (from the server – lib/friendSuggestions.ts), and the ones you hid with ✕ on this phone.
@@ -150,7 +147,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   const pullToRefresh = async () => {
     setRefreshing(true);
     friendsChanged();
-    await Promise.all([loadLinks(), loadMayKnow(), refreshBesties(userId, true)]);
+    await Promise.all([loadLinks(), loadMayKnow()]);
     setRefreshing(false);
   };
 
@@ -256,17 +253,8 @@ export function FriendsPage({ visible }: { visible: boolean }) {
           <>
             {/* Invite friends: opens the share sheet straight away (your username + the App Store link). */}
             <InviteFriendsCard profile={profile} onPress={invite} />
-            {/* No Down now, Pull up or Plans rows here (the owner, 28 Nov: "there's already a place for it"). */}
-            <LinkRow
-              icon="people"
-              title="My friends"
-              count={links === null ? undefined : friendCount(links)}
-              label={links === null ? 'My friends' : `My friends, ${friendsInWords(friendCount(links))}`}
-              onPress={() => router.push('/friends')}
-            />
-            {besties.available ? (
-              <LinkRow icon="heart" title="Besties 💗" label="Besties" onPress={() => router.push('/besties')} />
-            ) : null}
+            {/* No Down now, Pull up or Plans rows here (the owner, 28 Nov: "there's already a place for it"), and no
+                My friends or Besties rows (the owner, 8 Dec). */}
 
             {!linksTried || !mayKnowTried ? (
               <ActivityIndicator color={colors.accent} style={styles.loading} />
@@ -321,11 +309,6 @@ export function FriendsPage({ visible }: { visible: boolean }) {
       </ScrollView>
     </View>
   );
-}
-
-// "1 friend", "12 friends" – for screen readers.
-function friendsInWords(count: number): string {
-  return `${count} ${count === 1 ? 'friend' : 'friends'}`;
 }
 
 const styles = StyleSheet.create({
