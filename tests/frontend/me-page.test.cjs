@@ -570,18 +570,24 @@ test('Me song: your song with Change, or "Add a profile song 🎵" when there is
   } finally { await unmount(tree); }
 });
 
-test('Me song: the card (and its preview sound) goes away while the page is hidden, keeping its place the same size', async () => {
+test('Me song: when the page is hidden the card stays in its place but starts afresh, so a playing preview stops', async () => {
   const page = loadPage({ profile: me(SONG) });
   const tree = await page.render();
   try {
-    const card = tree.root.findByType('SongCard');
-    await act(async () => { upToView(card).props.onLayout({ nativeEvent: { layout: { height: 72 } } }); });
+    assert.deepEqual(page.calls.songCards, ['on']);
+    // Another screen opens on top (or another tab is tapped): the old card goes (its sound stops), a new one is there.
     await page.show(tree, false);
-    assert.equal(tree.root.findAllByType('SongCard').length, 0, 'no song plays on a hidden page');
-    const spot = tree.root.findAll((node) => node.type === 'View' && flat(node.props.style).height === 72);
-    assert.equal(spot.length, 1);
+    assert.deepEqual(page.calls.songCards, ['on', 'off', 'on'], 'no song plays on a hidden page');
+    assert.equal(tree.root.findAllByType('SongCard').length, 1, 'the card is still there (no empty box)');
+    assert.equal(tree.root.findByType('SongCard').props.song.title, 'Tessa');
+    assert.ok(pill(tree, 'Change'));
+    // Back on the page: the same fresh card, nothing swapped again.
     await page.show(tree, true);
+    assert.deepEqual(page.calls.songCards, ['on', 'off', 'on']);
     assert.equal(tree.root.findAllByType('SongCard').length, 1);
+    // Every time you leave, it starts afresh again.
+    await page.show(tree, false);
+    assert.deepEqual(page.calls.songCards, ['on', 'off', 'on', 'off', 'on']);
   } finally { await unmount(tree); }
 });
 
