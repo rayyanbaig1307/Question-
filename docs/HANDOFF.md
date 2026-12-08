@@ -52,6 +52,22 @@ and the owner's standing preferences.
     live order – all pass). Anyone merging the other branch: keep only the new name. Test steps: Followers is
     **Step 112** (110 = who liked / Keeps, 111 = contacts). The big-account delete check now allows 440 lock
     entries (it counts tables opened, not files: a tiny account uses the same 403 as a heavy one).
+  - **Review before going live** (4 reviewers + 2 skeptics each; the live database was only read): the follows file
+    applies cleanly to live (the 7 functions it replaces match the repo; 869 follows would be made from 377 accepted
+    friendships + 115 requests; no row breaks a rule). Fixed after it (commit `ac493cc`): an old "no" is cleared
+    when the one who said it Adds the other or they become friends (new test); sign-up says "Your contacts never
+    leave your phone"; My Story says "Your friends and followers see it for 24 hours"; TESTING 110.8 and 112.9.
+    Known, only while a phone still runs the older JS (it updates itself on the next open): a public adult on it can
+    get a follower they can't see; its story viewer shows reactions on a followed non-friend's story that fail; its
+    Decline adds a hidden 7-day wait.
+  - **App with Followers is LIVE, database part NOT yet:** `testing` group `b0e17ad4-e13e-4483-9a12-69b4f2977789`
+    (iOS `01a257d1-168f-7d2b-8d0f-ba746ff67442`, Android `01a257d1-168f-7e5d-8400-b34126e393b0`, commit `ac493cc`),
+    copied to `production` → group `2bba1570-fc8c-440e-8874-29596ea4752b` (iOS `01a257d1-6ba7-7918-b9a6-b9191350ce31`,
+    Android `01a257d1-6ba7-7867-af4d-eedc0ecad892`). Bundle has the project URL. Without the database part the app
+    uses the old friend calls (`noFollowsHere`): Follow sends a friend request, the two numbers show the friend count.
+    **Applying `20270202000000_follows.sql` to live was refused by this session's safety check – it waits for the
+    owner's yes.** Apply it as `follows` (the whole file, one call), then compare every function's `md5(prosrc)`
+    with a local build. Not tried on a phone. Whether Apple had anything in review was not checked.
 
 - **WHO LIKED ❤️ + SAVE TO KEEPS 📦 + LAST "UNLOCKS" WORDS GONE (8 Dec, the owner: "Remove the feature give a peek
   to get a peek … From the live app" and "Also add the option to see who liked posts and options to save posts to
