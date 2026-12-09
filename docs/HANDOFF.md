@@ -57,6 +57,20 @@ and the owner's standing preferences.
   - All remote branches are merged into `claude/festive-dirac-6bcgh2`.
   - The owner's own Plus is still the ended test purchase (not active); lifetime row only if they say so.
 
+- **WEBSITE UPLOADS ITSELF NOW (9 Dec, the owner: "can i connect you to cloudflare so you can auto update it").**
+  `.github/workflows/website.yml`: on a push to `claude/festive-dirac-6bcgh2` that changes `website/**` (or the
+  workflow), GitHub runs `wrangler@4.172.1 pages deploy website --project-name peekaboo --branch main` (`main` = the
+  project's production branch). Key: GitHub secret `CLOUDFLARE_API_TOKEN` (the owner's token "Peekaboo website",
+  only Cloudflare Pages Read + Edit, no expiry). Cloudflare account id `93ae0012056e1772f994e19661b771c9` (not a
+  secret) is in the workflow. First run: commit `1859f50` → deployment `8ded9949` (production, 9 Dec 01:58 UTC);
+  the live /privacy now says 8 Dec 2026 with Followers, Keeps and contacts. The one before was 9 Nov (`b44fe740`).
+  - This session also has a network secret for `api.cloudflare.com` (same kind of token) on the environment
+    "Question- Peekaboo" – this session was moved there from Default (network only). It is good for READING the
+    Cloudflare API (`Authorization: Bearer proxy-injected`), but wrangler can't upload from here: the proxy puts
+    the token in place of the one-time upload JWT on `/pages/assets/*` (error 8000013). So uploads go through
+    GitHub. That environment doesn't allow `peekaboo-4gz.pages.dev` (checked the live page with a web fetch).
+  - If a GitHub-built upload fails: GitHub → Actions → Website, or upload by hand in Cloudflare as before.
+
 - **8 DEC, NIGHT – the owner: "Push the delete account following and followers to app and than redo so the
   Instagram style song is back on".**
   - **Song + type-to-delete are LIVE on `production`:** the exact `testing` update `27daec54-…` (commit `e4cab2b`)
