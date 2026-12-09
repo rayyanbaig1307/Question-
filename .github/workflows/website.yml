@@ -10,7 +10,8 @@ name: Website
 on:
   push:
     branches: [claude/festive-dirac-6bcgh2]
-    paths: ['website/**']
+    # Also when this file changes, so a change to the upload itself is tried at once.
+    paths: ['website/**', '.github/workflows/website.yml']
 
 # One upload at a time, the newest last.
 concurrency:
