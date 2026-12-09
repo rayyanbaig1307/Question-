@@ -9,8 +9,10 @@ Peekaboo: a camera-first social app for close friends (stories, disappearing "pe
 ## Start here
 
 Read `docs/HANDOFF.md` first. It covers the current status, open items, the owner's preferences (plain words,
-post links after every publish, never ask for keys in chat) and the launch-crash lesson. Work on branch
-`claude/mobile-social-app-expo-h090jm`.
+post links after every publish, never ask for keys in chat) and the launch-crash lesson. Everything is together
+on branch `claude/festive-dirac-6bcgh2` (every other branch is merged into it; `claude/mobile-social-app-expo-h090jm`
+is far behind). Publish only from it, or from a branch that has merged it – publishing from an older branch has
+taken live features off the phones before.
 
 ## Commands
 

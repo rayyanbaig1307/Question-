@@ -12,8 +12,10 @@ and the owner's standing preferences.
   - `https://expo.dev/accounts/rbaig18s-team/projects/peekaboo/updates/<update group id>`
 - The app updates itself on launch (`src/lib/appUpdates.ts`). Tell the owner to open it once, or close and
   reopen it.
-- Work on branch `claude/mobile-social-app-expo-h090jm` and push with `git push -u origin <branch>`. Don't
-  open pull requests unless asked. `main` is only the initial commit.
+- Work from branch `claude/festive-dirac-6bcgh2` (everything is merged into it since 9 Dec; the old
+  `claude/mobile-social-app-expo-h090jm` is 145 commits behind) and push with `git push -u origin <branch>`. Publish
+  only from it or a branch that has merged it. Don't open pull requests unless asked. `main` is only the initial
+  commit.
 - Never commit `.env` or any key. Never ask the owner to paste keys or tokens into chat.
 - Don't put model names in commits or files.
 - Supabase changes: test the migration first (see "Database changes" below). Then apply it with the Supabase
@@ -38,6 +40,22 @@ and the owner's standing preferences.
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
+
+- **9 DEC STATUS CHECK (the owner: "what is on TestFlight … what hasn't been pushed").** Checked from EAS, git and
+  the live database (read-only), then a cross-check of these notes (4 readers + skeptics + a completeness critic):
+  - `testing` (TestFlight) and `production` (App Store app) run the SAME update (`b0e17ad4` = `2bba1570`, commit
+    `ac493cc`). The only TestFlight-only feature is **lives** (channel `testing` + app 1.2.0 = build 13 only), plus
+    the FULL/LITE test pill in Main Character.
+  - Native builds: newest iOS = TestFlight build 13 (1.2.0, 20 Nov) – TestFlight builds stop working 90 days after
+    upload, so ~18 Feb 2027. App Store build 12 (1.1.0) exists, but no note says 1.1 was ever submitted/released;
+    App Store phones may still be on 1.0.0 (10) – Settings' bottom line shows it. No native build since 20 Nov, so
+    waiting for the next one: Import contacts (`expo-contacts`), lives for the App Store app (1.2.0 store build +
+    `LIVE_FOR_EVERYONE`), the 30 Nov location permission words, `expo-clipboard` (Copy works without it).
+  - Android: APK 16 listens on `preview`, whose last update is `c63740e4` (5 Nov) – Android has nothing since then.
+    `push_tokens` has 0 Android phones (82 iPhones), so probably nobody uses it.
+  - Database: everything live except the optional `20261231000000_main_character.sql`.
+  - All remote branches are merged into `claude/festive-dirac-6bcgh2`.
+  - The owner's own Plus is still the ended test purchase (not active); lifetime row only if they say so.
 
 - **8 DEC, NIGHT – the owner: "Push the delete account following and followers to app and than redo so the
   Instagram style song is back on".**
