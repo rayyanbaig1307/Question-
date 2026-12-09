@@ -5,8 +5,9 @@
 //
 //   node scripts/build-website.mjs
 //
-// Run it after changing anything in legal/ (together with scripts/sync-legal.mjs), then upload the website/
-// folder again (Cloudflare → Workers & Pages → peekaboo → Create deployment → upload the folder).
+// Run it after changing anything in legal/ (together with scripts/sync-legal.mjs), then push: GitHub uploads the
+// website/ folder to Cloudflare Pages by itself (.github/workflows/website.yml). By hand only if that fails
+// (Cloudflare → Workers & Pages → peekaboo → Create deployment → upload the folder).
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

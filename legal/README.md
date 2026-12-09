@@ -35,7 +35,10 @@ Apple and Google need the Privacy Policy (and a Support page) at a public web ad
 
 - `node scripts/build-website.mjs` turns these files into the `website/` folder (home, support, privacy, terms, guidelines, dare safety).
 - It is hosted on **Cloudflare Pages**: project `peekaboo`, live at https://peekaboo-4gz.pages.dev (`/privacy`, `/support`, `/terms`, `/guidelines`, `/dare-safety`).
-- After every change: run the script, then upload the `website/` folder again (Cloudflare → Workers & Pages → peekaboo → Create deployment → upload the folder).
+- After every change: run the script and push. GitHub then uploads the `website/` folder by itself
+  (`.github/workflows/website.yml`, on branch `claude/festive-dirac-6bcgh2`, with the `CLOUDFLARE_API_TOKEN` secret in
+  GitHub – a token that can only do "Cloudflare Pages: Edit"). By hand only if that fails: Cloudflare → Workers & Pages
+  → peekaboo → Create deployment → upload the folder.
 - These addresses go in App Store Connect (Privacy Policy URL, Support URL, Marketing URL) and in the App Store description.
 
 ## Inside the app

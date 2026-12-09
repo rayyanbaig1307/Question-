@@ -23,7 +23,7 @@ npm run typecheck            # tsc --noEmit
 npm run lint                 # expo lint (eslint-config-expo)
 npx expo install --check     # native package versions must match the SDK – see "Native builds"
 node scripts/sync-legal.mjs  # after editing anything in legal/ (regenerates src/lib/legalDocs.ts)
-node scripts/build-website.mjs  # also after legal/ changes (regenerates the public website/ folder)
+node scripts/build-website.mjs  # also after legal/ changes (regenerates the public website/ folder; on push GitHub uploads it to Cloudflare Pages – .github/workflows/website.yml)
 ```
 
 Run `npm test`, typecheck and lint for the local regression suite. See `tests/README.md` for real HTTP/JWT, concurrent PostgreSQL and browser tests, their setup and their limits. `docs/TESTING.md` remains the manual phone checklist. Automated tests use invented users and local services only; do not point them at a real project.
