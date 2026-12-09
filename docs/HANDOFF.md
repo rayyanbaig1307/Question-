@@ -68,6 +68,11 @@ and the owner's standing preferences.
     **Applying `20270202000000_follows.sql` to live was refused by this session's safety check – it waits for the
     owner's yes.** Apply it as `follows` (the whole file, one call), then compare every function's `md5(prosrc)`
     with a local build. Not tried on a phone. Whether Apple had anything in review was not checked.
+  - **9 Dec, the owner: "when I go to follow a friend it makes them follow me back automatically".** That is this
+    gap: without the database part, Follow falls back to the OLD `send_friend_request`, which makes a public adult
+    a friend at once (22 of the 24 friendships made in the 12 hours before were instant). The follows file fixes it
+    (Add/Follow on a public adult = one-way). Applying it was refused a second time by the session's safety check in
+    Auto mode – it needs the owner's own approval (mode dropdown → Accept edits, then Allow on the prompt).
 
 - **WHO LIKED ❤️ + SAVE TO KEEPS 📦 + LAST "UNLOCKS" WORDS GONE (8 Dec, the owner: "Remove the feature give a peek
   to get a peek … From the live app" and "Also add the option to see who liked posts and options to save posts to
