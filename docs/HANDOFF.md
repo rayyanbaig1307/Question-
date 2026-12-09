@@ -46,6 +46,7 @@ and the owner's standing preferences.
   - `testing` (TestFlight) and `production` (App Store app) run the SAME update (`b0e17ad4` = `2bba1570`, commit
     `ac493cc`). The only TestFlight-only feature is **lives** (channel `testing` + app 1.2.0 = build 13 only), plus
     the FULL/LITE test pill in Main Character.
+  - (Later the same day: TestFlight build 14 with Import contacts is up – see "TESTFLIGHT BUILD 14" below.)
   - Native builds: newest iOS = TestFlight build 13 (1.2.0, 20 Nov) – TestFlight builds stop working 90 days after
     upload, so ~18 Feb 2027. App Store build 12 (1.1.0) exists, but no note says 1.1 was ever submitted/released;
     App Store phones may still be on 1.0.0 (10) – Settings' bottom line shows it. No native build since 20 Nov, so
@@ -70,6 +71,20 @@ and the owner's standing preferences.
     the token in place of the one-time upload JWT on `/pages/assets/*` (error 8000013). So uploads go through
     GitHub. That environment doesn't allow `peekaboo-4gz.pages.dev` (checked the live page with a web fetch).
   - If a GitHub-built upload fails: GitHub → Actions → Website, or upload by hand in Cloudflare as before.
+
+- **TESTFLIGHT BUILD 14 – IMPORT CONTACTS (9 Dec, the owner: "make a new testflight build with import contacts").**
+  - Build 14 (1.2.0) = EAS build `1fbbc0d6-322e-4e2a-bd83-3ad72c868587`, profile `testflight-testing` (channel
+    `testing`), commit `c6d2c11`. Sent with EAS submission `bc153840-0e1c-449d-866c-941083b13229`; Apple build
+    `42a0b569-f353-4506-8578-a72256d4332f` is VALID and IN_BETA_TESTING (internal group) since 9 Dec 06:56 UTC.
+    It works until about 9 Mar 2027 (90 days). Build 13 is still there too.
+  - `expo-contacts` is pinned to exactly `58.0.10` (commit `c6d2c11`, see CLAUDE.md "Native builds"): 58.0.12 came
+    after the app's core and could crash at launch; 58.0.10 is from the same batch as expo-video/image/camera.
+  - How it was sent (for next time): `eas submit` reads the Apple key from the submit profile in `eas.json`, not from
+    the background values. The key file is local only (`.eas/.env/EXPO_ASC_API_KEY_PATH`, gitignored – never print
+    or commit it). A small script run under `eas env:exec production` copied `eas.json`, added `ascApiKeyPath`,
+    `ascApiKeyId`, `ascApiKeyIssuerId` and `appleTeamId` from the EAS values for that one send, then put `eas.json`
+    back (nothing committed). The environment "Question- Peekaboo" now also allows `api.appstoreconnect.apple.com`
+    (the owner tapped Allow on 9 Dec); before that Apple answered "403".
 
 - **8 DEC, NIGHT – the owner: "Push the delete account following and followers to app and than redo so the
   Instagram style song is back on".**
