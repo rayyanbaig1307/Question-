@@ -60,19 +60,22 @@ and the owner's standing preferences.
     Known, only while a phone still runs the older JS (it updates itself on the next open): a public adult on it can
     get a follower they can't see; its story viewer shows reactions on a followed non-friend's story that fail; its
     Decline adds a hidden 7-day wait.
-  - **App with Followers is LIVE, database part NOT yet:** `testing` group `b0e17ad4-e13e-4483-9a12-69b4f2977789`
+  - **App with Followers is LIVE:** `testing` group `b0e17ad4-e13e-4483-9a12-69b4f2977789`
     (iOS `01a257d1-168f-7d2b-8d0f-ba746ff67442`, Android `01a257d1-168f-7e5d-8400-b34126e393b0`, commit `ac493cc`),
     copied to `production` → group `2bba1570-fc8c-440e-8874-29596ea4752b` (iOS `01a257d1-6ba7-7918-b9a6-b9191350ce31`,
-    Android `01a257d1-6ba7-7867-af4d-eedc0ecad892`). Bundle has the project URL. Without the database part the app
-    uses the old friend calls (`noFollowsHere`): Follow sends a friend request, the two numbers show the friend count.
-    **Applying `20270202000000_follows.sql` to live was refused by this session's safety check – it waits for the
-    owner's yes.** Apply it as `follows` (the whole file, one call), then compare every function's `md5(prosrc)`
-    with a local build. Not tried on a phone. Whether Apple had anything in review was not checked.
-  - **9 Dec, the owner: "when I go to follow a friend it makes them follow me back automatically".** That is this
-    gap: without the database part, Follow falls back to the OLD `send_friend_request`, which makes a public adult
-    a friend at once (22 of the 24 friendships made in the 12 hours before were instant). The follows file fixes it
-    (Add/Follow on a public adult = one-way). Applying it was refused a second time by the session's safety check in
-    Auto mode – it needs the owner's own approval (mode dropdown → Accept edits, then Allow on the prompt).
+    Android `01a257d1-6ba7-7867-af4d-eedc0ecad892`). Bundle has the project URL. No new app update was needed for
+    the database part: the same app switches from the old friend calls (`noFollowsHere`) to real follows by itself.
+  - **9 Dec, the owner: "when I go to follow a friend it makes them follow me back automatically".** Cause: the
+    database part wasn't live yet, so Follow fell back to the OLD `send_friend_request`, which made a public adult
+    a friend at once (22 of the 24 friendships made in the 12 hours before were instant). Applying the file was
+    refused twice by the session's safety check in Auto mode; the owner switched the mode to Accept edits.
+  - **Database part is LIVE (9 Dec):** `20270202000000_follows.sql` applied whole, recorded as `follows`
+    (`20261209011342`, right after `kept_posts`). Checked after, read-only: all 55 parts (33 functions incl. the new
+    `send_friend_request`, 6 triggers, the policy, columns, indexes) match a local build exactly (md5); 379
+    friendships → 758 accepted follows, 114 friend requests → 114 waiting follows; row rules on for both tables;
+    logged-in people can run the follow functions, logged-out can't, nobody can write `follows` directly. Now
+    Follow on a public adult is one-way; friends only when they follow back. Not tried on a phone yet (TESTING
+    Step 112). Whether Apple had anything in review was not checked (no app update was published for this step).
 
 - **WHO LIKED ❤️ + SAVE TO KEEPS 📦 + LAST "UNLOCKS" WORDS GONE (8 Dec, the owner: "Remove the feature give a peek
   to get a peek … From the live app" and "Also add the option to see who liked posts and options to save posts to
