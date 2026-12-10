@@ -175,22 +175,22 @@ test('A friend you blocked does not bring their friends in (they are only new pe
 // The age wall
 // ---------------------------------------------------------------------------
 
-test('Under-18s are only suggested under-18s, adults only adults, and no birthday means no suggestions either way', async () => {
+test('Under-18s are suggested under-18s and adults (since 10 Dec), adults only ever adults, and no birthday means no suggestions either way', async () => {
   // 0, 2 and 6 are teens; 1, 3, 5, 7 and 8 are adults; 4 has no birthday. 0 to 4 are all friends of 5.
   const teens = [0, 2, 6];
   await birthdays(teens);
   await db.query('delete from age_checks where user_id = $1', [users[4]]);
   for (const other of [0, 1, 2, 3, 4]) await befriend(5, other);
-  assert.deepEqual(short(await suggestions(0)), ['2:1:mutual', '6:0:new'], 'a teen only sees the other teens');
-  assert.deepEqual(short(await suggestions(6)), ['2:0:new', '0:0:new'], 'a teen with no friends only sees teens too');
+  // Since 20270205000000_quick_add_teens_see_adults.sql (10 Dec, the owner) under-18s also see adults.
+  assert.deepEqual(short(await suggestions(0)), ['3:1:mutual', '2:1:mutual', '1:1:mutual', '8:0:new', '7:0:new', '6:0:new'], 'a teen sees teens and adults');
+  assert.deepEqual(who(await suggestions(6)), [8, 7, 5, 3, 2, 1, 0], 'a teen with no friends sees teens and adults too');
   assert.deepEqual(short(await suggestions(1)), ['3:1:mutual', '8:0:new', '7:0:new'], 'an adult only sees the other adults');
   assert.deepEqual(short(await suggestions(8)), ['7:0:new', '5:0:new', '3:0:new', '1:0:new'], 'an adult with no friends only sees adults too');
-  // Both ways, for everyone: never anyone from the other age group.
+  // An adult is never shown an under-18.
   for (let i = 0; i < users.length; i++) {
-    if (i === 4) continue;
+    if (i === 4 || teens.includes(i)) continue;
     const list = who(await suggestions(i, 50));
-    const mine = teens.includes(i);
-    assert.ok(list.every((other) => teens.includes(other) === mine), `${i} only sees their own age group: ${list}`);
+    assert.ok(list.every((other) => !teens.includes(other)), `${i} (an adult) sees no under-18s: ${list}`);
   }
   assert.deepEqual(await suggestions(4), [], 'no birthday saved: nothing');
   for (const other of [0, 1, 2, 3, 5, 6, 7, 8]) {
@@ -200,7 +200,7 @@ test('Under-18s are only suggested under-18s, adults only adults, and no birthda
 
 test('A birthday that changes moves you to the other list straight away', async () => {
   await birthdays([0]);
-  assert.deepEqual(who(await suggestions(0)), [], 'the only teen has nobody to see');
+  assert.deepEqual(who(await suggestions(0)), [8, 7, 6, 5, 4, 3, 2, 1], 'the only teen sees the adults (since 10 Dec)');
   assert.ok(!(await suggestions(1)).some((row) => row.id === users[0]));
   // 0 turns out to be an adult (the birthday was typed wrong).
   await db.query('update age_checks set birthday = $2::date, blocked = false where user_id = $1', [users[0], await yearsAgo(30)]);
@@ -220,8 +220,8 @@ test('A birthday changed across 18 (either way) never gets strangers and is neve
   // …and is not shown to the real teens as someone new.
   assert.ok(!(await suggestions(0)).some((row) => row.id === users[4]));
   assert.ok(!(await suggestions(1)).some((row) => row.id === users[4]));
-  // The real teens still see each other.
-  assert.deepEqual(who(await suggestions(0)), [1]);
+  // The real teens still see each other (and, since 10 Dec, the adults).
+  assert.deepEqual(who(await suggestions(0)), [8, 7, 6, 5, 3, 2, 1]);
   // A friend of a friend still works for them (it isn't a stranger): 4 and 1 share a friend, 0.
   await befriend(0, 4);
   await befriend(0, 1);
@@ -263,7 +263,7 @@ test('Adding someone from the list still follows the normal rules (a teen gets a
   assert.equal(await add(0, 2), 'pending');
   // Someone new who is under 18: a request too, even with a public account.
   assert.equal(await add(0, 6), 'pending');
-  assert.deepEqual(await suggestions(0), [], 'and they leave the list once asked');
+  assert.ok(!(await suggestions(0, 50)).some((row) => [users[2], users[6]].includes(row.id)), 'and they leave the list once asked');
   // An adult adding a new adult with a public account: since followers and following (20270202000000_follows.sql)
   // that is a follow plus a friend request; friends once 8 follows back or accepts.
   assert.equal(await add(7, 8), 'pending');
