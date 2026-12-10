@@ -181,8 +181,9 @@ test('Under-18s are only suggested under-18s, adults only adults, and no birthda
   await birthdays(teens);
   await db.query('delete from age_checks where user_id = $1', [users[4]]);
   for (const other of [0, 1, 2, 3, 4]) await befriend(5, other);
-  assert.deepEqual(short(await suggestions(0)), ['2:1:mutual', '6:0:new'], 'a teen only sees the other teens');
-  assert.deepEqual(short(await suggestions(6)), ['2:0:new', '0:0:new'], 'a teen with no friends only sees teens too');
+  // Since 20270203000000_safety_fixes.sql (10 Dec) under-18s get no "new" strangers at all – only friends of friends.
+  assert.deepEqual(short(await suggestions(0)), ['2:1:mutual'], 'a teen only sees the other teens');
+  assert.deepEqual(short(await suggestions(6)), [], 'a teen with no friends gets no strangers');
   assert.deepEqual(short(await suggestions(1)), ['3:1:mutual', '8:0:new', '7:0:new'], 'an adult only sees the other adults');
   assert.deepEqual(short(await suggestions(8)), ['7:0:new', '5:0:new', '3:0:new', '1:0:new'], 'an adult with no friends only sees adults too');
   // Both ways, for everyone: never anyone from the other age group.
@@ -220,8 +221,8 @@ test('A birthday changed across 18 (either way) never gets strangers and is neve
   // …and is not shown to the real teens as someone new.
   assert.ok(!(await suggestions(0)).some((row) => row.id === users[4]));
   assert.ok(!(await suggestions(1)).some((row) => row.id === users[4]));
-  // The real teens still see each other.
-  assert.deepEqual(who(await suggestions(0)), [1]);
+  // The real teens get no strangers either since 20270203000000_safety_fixes.sql.
+  assert.deepEqual(who(await suggestions(0)), []);
   // A friend of a friend still works for them (it isn't a stranger): 4 and 1 share a friend, 0.
   await befriend(0, 4);
   await befriend(0, 1);
@@ -322,4 +323,17 @@ test('The file only reads, keeps the old answer, and is closed to logged-out cal
   // It says how to switch it off, and how to go back.
   assert.ok(sql.includes('revoke execute on function public.friend_suggestions(uuid, integer) from authenticated;'));
   assert.ok(sql.includes('run 20270117000000_friend_suggestions.sql again'));
+});
+
+test('Safety fix (10 Dec): a brand-new account that types a teen birthday is not handed the list of under-18s', async () => {
+  // A test above puts back an older copy of the function: load the newest one first.
+  await applyMigrationFile(db, '20270203000000_safety_fixes.sql');
+  // 0 to 5 are real teens. 8 is a new account (the newest) that just typed a teen birthday.
+  await birthdays([0, 1, 2, 3, 4, 5, 8]);
+  assert.deepEqual(await suggestions(8, 100), [], 'no strangers for an under-18');
+  // A friend of a friend still shows up (it isn't a stranger).
+  await befriend(8, 0); await befriend(0, 1);
+  assert.deepEqual(short(await suggestions(8)), ['1:1:mutual']);
+  // Adults still get the "new" list (only other adults).
+  assert.deepEqual(who(await suggestions(6)), [7]);
 });

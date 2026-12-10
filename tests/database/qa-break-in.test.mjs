@@ -277,7 +277,10 @@ test('adding people has a speed limit (100 an hour, 250 a day) – the server is
     await db.query("insert into auth.users (id, email) values ($1, $2)", [other, `bulk${i}@example.invalid`]);
     await db.query("insert into profiles (id, username, display_name) values ($1, $2, 'Bulk') on conflict do nothing", [other, `bulk_${i}`]);
     await db.query('insert into friendships (requester_id, addressee_id) values ($1, $2)', [N.A, other]);
+    // Since 20270203000000_safety_fixes.sql the limit counts every request sent (also ones taken back) in its own list.
+    await db.query('insert into private.friend_request_tries (requester_id, addressee_id, tried_at) values ($1, $2, clock_timestamp())', [N.A, other]);
   }
+  await db.query('insert into private.friend_request_tries (requester_id, addressee_id, tried_at) values ($1, $2, clock_timestamp())', [N.A, N.H]);
   await db.exec('set session_replication_role = origin');
   // the 100th goes through, the 101st is told to slow down
   assert.deepEqual(await as('a', 'select send_friend_request($1) as j', [N.V], { keep: true }), [{ j: 'pending' }]);
@@ -287,6 +290,6 @@ test('adding people has a speed limit (100 an hour, 250 a day) – the server is
   assert.deepEqual(await as('k', 'select send_friend_request($1) as j', [N.P]), [{ j: 'pending' }]);
   assert.notEqual(typeof await as('v', 'select respond_to_friend_request((select id from friendships where requester_id = $1 and addressee_id = $2), true)', [N.A, N.V]), 'string');
   // a day later the count starts again
-  await db.query("update friendships set created_at = created_at - interval '2 hours' where requester_id = $1", [N.A]);
+  await db.query("update private.friend_request_tries set tried_at = tried_at - interval '2 hours' where requester_id = $1", [N.A]);
   assert.deepEqual(await as('a', 'select send_friend_request($1) as j', [N.P]), [{ j: 'pending' }]);
 });

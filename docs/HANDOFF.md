@@ -72,6 +72,19 @@ and the owner's standing preferences.
     GitHub. That environment doesn't allow `peekaboo-4gz.pages.dev` (checked the live page with a web fetch).
   - If a GitHub-built upload fails: GitHub → Actions → Website, or upload by hand in Cloudflare as before.
 
+- **SAFETY FIXES (10 Dec, the owner: "Fix High 1, 2, 3, 4, 6, 8" from the 9 Dec QA report).** Server only, no app
+  change: `supabase/migrations/20270203000000_safety_fixes.sql` (tests: `tests/database/safety-fixes.test.mjs`,
+  plus `friend-suggestions` and `qa-break-in`). (1) a block stops replies to / likes on each other's comments
+  (`check_comment_reply`, trigger `comment_likes_check_block`), nudges and forfeits; (2) comment, reply and
+  comment-like pushes only go between friends, follows or the same age group (`private.may_push_comment`) – the
+  comment itself still shows; (3) "New friend request" push at most once a day per pair
+  (`private.friend_request_pushes`) and the add speed limit counts every try, also taken-back ones
+  (`private.friend_request_tries`); (4) Quick Add's "new" strangers list is adults only – under-18s get invite
+  people and friends of friends only; (8) comments: 10 a minute, 300 a day per person (`private.comment_speed`,
+  trigger `comments_speed_limit`), `created_at` is always the server's time. (6) can't be fixed in SQL: the owner
+  must switch on the "Before User Created" hook `public.hook_only_apple_or_google_sign_ups` (it exists on live) and
+  "Confirm email" + "Secure email change" in Supabase → Authentication. The undo steps are at the top of the file.
+  Not done (not asked): #5 reports wiped by account deletion, #7 photo location data.
 - **TESTFLIGHT BUILD 14 – IMPORT CONTACTS (9 Dec, the owner: "make a new testflight build with import contacts").**
   - Build 14 (1.2.0) = EAS build `1fbbc0d6-322e-4e2a-bd83-3ad72c868587`, profile `testflight-testing` (channel
     `testing`), commit `c6d2c11`. Sent with EAS submission `bc153840-0e1c-449d-866c-941083b13229`; Apple build
