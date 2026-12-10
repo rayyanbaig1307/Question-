@@ -72,7 +72,7 @@ and the owner's standing preferences.
     GitHub. That environment doesn't allow `peekaboo-4gz.pages.dev` (checked the live page with a web fetch).
   - If a GitHub-built upload fails: GitHub → Actions → Website, or upload by hand in Cloudflare as before.
 
-- **SAFETY FIXES (10 Dec, the owner: "Fix High 1, 2, 3, 4, 6, 8" from the 9 Dec QA report).** Server only, no app
+- **SAFETY FIXES (10 Dec, the owner: "Fix High 1, 2, 3, 4, 6, 8" from the 9 Dec QA report) – LIVE 10 Dec.** Server only, no app
   change: `supabase/migrations/20270203000000_safety_fixes.sql` (tests: `tests/database/safety-fixes.test.mjs`,
   plus `friend-suggestions` and `qa-break-in`). (1) a block stops replies to / likes on each other's comments
   (`check_comment_reply`, trigger `comment_likes_check_block`), nudges and forfeits; (2) comment, reply and
