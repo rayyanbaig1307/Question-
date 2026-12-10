@@ -80,7 +80,8 @@ and the owner's standing preferences.
   comment itself still shows; (3) "New friend request" push at most once a day per pair
   (`private.friend_request_pushes`) and the add speed limit counts every try, also taken-back ones
   (`private.friend_request_tries`); (4) Quick Add's "new" strangers list is adults only – under-18s get invite
-  people and friends of friends only; (8) comments: 10 a minute, 300 a day per person (`private.comment_speed`,
+  people and friends of friends only – UNDONE the same day at the owner's ask (`20270204000000_quick_add_teens_back.sql`:
+  under-18s see other under-18s again, adults see adults; the owner asked for no age wall at all, which was not done); (8) comments: 10 a minute, 300 a day per person (`private.comment_speed`,
   trigger `comments_speed_limit`), `created_at` is always the server's time. (6) can't be fixed in SQL: the owner
   must switch on the "Before User Created" hook `public.hook_only_apple_or_google_sign_ups` (it exists on live) and
   "Confirm email" + "Secure email change" in Supabase → Authentication. The undo steps are at the top of the file.
