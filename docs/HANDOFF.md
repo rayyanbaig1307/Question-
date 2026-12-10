@@ -72,6 +72,15 @@ and the owner's standing preferences.
     GitHub. That environment doesn't allow `peekaboo-4gz.pages.dev` (checked the live page with a web fetch).
   - If a GitHub-built upload fails: GitHub → Actions → Website, or upload by hand in Cloudflare as before.
 
+- **APP STORE 1.2.0 (build 15) – IMPORT CONTACTS – IN APPLE REVIEW (10 Dec, the owner: "Push contacts to the live App
+  Store").** EAS build `1ed27c8e-1fa3-4dc1-a453-d339df56d81b` (profile `production`, channel `production`, commit
+  `c447b6a` – the app code is the same as the live production update `ac493cc`; only `expo-contacts` 58.0.10 is new).
+  EAS submission `04e84ad6-0d50-4cb3-bac4-66b352e5e6b8`; Apple build `0518b171-0d8d-409e-a418-421ba06678c2` VALID.
+  App Store version 1.2.0 = `e84c6a47-7632-4e3b-bb6f-6e3b36cf6b79` (release AFTER_APPROVAL, What's New = Invite
+  contacts), review submission `6102b355-e55a-4205-a0c1-6443389cb08b` WAITING_FOR_REVIEW since 10 Dec 10:10 UTC.
+  **No `production` OTA while it is in review.** Lives stay off on it (`LIVE_FOR_EVERYONE = false`). Sent the same way
+  as build 14 (key added to the `production` submit profile for one send, eas.json put back). Apple steps were done
+  with the App Store Connect API (create version, What's New, attach build, reviewSubmissions + item + submitted).
 - **SAFETY FIXES (10 Dec, the owner: "Fix High 1, 2, 3, 4, 6, 8" from the 9 Dec QA report) – LIVE 10 Dec.** Server only, no app
   change: `supabase/migrations/20270203000000_safety_fixes.sql` (tests: `tests/database/safety-fixes.test.mjs`,
   plus `friend-suggestions` and `qa-break-in`). (1) a block stops replies to / likes on each other's comments
