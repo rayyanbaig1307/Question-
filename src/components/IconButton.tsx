@@ -1,14 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef } from 'react';
-import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Bouncy } from '@/components/Bouncy';
+import { thinIcon } from '@/lib/thinIcon';
 import { colors } from '@/theme';
 
 type Props = {
-  // The picture on the button: an icon, or an emoji (🌍, 🖼️). Give one of the two.
+  // The picture on the button: an icon, a drawn glyph ('sticker', 'roll'), or an emoji. Give one of them.
   icon?: keyof typeof Ionicons.glyphMap;
+  glyph?: Glyph;
   emoji?: string;
   onPress: () => void;
   size?: number;
@@ -20,6 +23,11 @@ type Props = {
   // Holding it down keeps pressing it (about 8 times a second) until you let go, like the − and + of a time picker.
   repeat?: boolean;
 };
+
+// Thin line pictures that Ionicons doesn't have:
+// - 'sticker': a square sticker with its corner peeling up (like Instagram's and Snapchat's sticker button).
+// - 'roll': the camera roll – a thin rounded frame with a little picture in it (like Instagram's and Snapchat's).
+export type Glyph = 'sticker' | 'roll';
 
 // How often a held-down button presses again.
 export const REPEAT_MS = 120;
@@ -33,6 +41,7 @@ function stopHolding(holding: Holding) {
 // A round button with just an icon or an emoji (used over the camera and photos).
 export function IconButton({
   icon,
+  glyph,
   emoji,
   onPress,
   size = 44,
@@ -88,13 +97,23 @@ export function IconButton({
       }
       onPressOut={repeat ? () => stopHolding(holding) : undefined}
       style={[styles.base, { width: size, height: size, borderRadius: size / 2, backgroundColor: background }, style]}>
-      {emoji ? (
+      {glyph === 'sticker' ? (
+        <MaterialCommunityIcons name="sticker-outline" size={size * 0.52} color={iconColor} />
+      ) : glyph === 'roll' ? (
+        <View
+          style={[
+            styles.roll,
+            { width: size * 0.56, height: size * 0.56, borderRadius: size * 0.16, borderColor: iconColor },
+          ]}>
+          <Ionicons name="image-outline" size={size * 0.34} color={iconColor} />
+        </View>
+      ) : emoji ? (
         // The emoji keeps its size with big text (the button stays the same size too).
         <Text style={{ fontSize: size * 0.55 }} allowFontScaling={false}>
           {emoji}
         </Text>
       ) : (
-        <Ionicons name={icon ?? 'ellipse'} size={size * 0.5} color={iconColor} />
+        <Ionicons name={thinIcon(icon ?? 'ellipse')} size={size * 0.5} color={iconColor} />
       )}
     </Bouncy>
   );
@@ -102,6 +121,11 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   base: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roll: {
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },

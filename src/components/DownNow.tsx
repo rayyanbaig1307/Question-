@@ -219,6 +219,6 @@ const styles = StyleSheet.create({
   timeBadgeText: {
     color: colors.black,
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

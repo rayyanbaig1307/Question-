@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.black,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   // The same dark as the name, a little see-through, so it reads as grey on the white card.
   username: {

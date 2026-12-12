@@ -10,7 +10,7 @@ import { leftOutWords, pickedWords, PICK_AT_ONCE, sortPicked } from '@/lib/picke
 import { checkPickedVideo, FREE_VIDEO_SECONDS, maxVideoSeconds, PLUS_VIDEO_SECONDS, TOO_BIG_VIDEO } from '@/lib/videoLimits';
 import { colors } from '@/theme';
 
-// 🖼️ The camera roll button next to the message box in a 1-on-1 chat (the owner, 30 Nov: "put it right beside the
+// The camera roll button next to the message box in a 1-on-1 chat (the owner, 30 Nov: "put it right beside the
 // chat bar"). It opens the phone's Photos; what you pick goes to this chat as normal photos (they stay in the chat –
 // they're not view-once peeks).
 // - One picked: it opens in the editor first (add words or stickers), and Send puts it in the chat.
@@ -95,5 +95,5 @@ export function RollButton({ me, friendId, plus }: { me: string; friendId: strin
     });
   }
 
-  return <IconButton emoji="🖼️" label="Send photos from your camera roll" background={colors.card} onPress={() => void pick()} />;
+  return <IconButton glyph="roll" label="Send photos from your camera roll" background={colors.card} onPress={() => void pick()} />;
 }

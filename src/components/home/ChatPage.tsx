@@ -756,7 +756,7 @@ function ChatRowView({ row, me, pinned, muted, presence, birthday, streak, onMen
         </View>
         <View style={styles.status}>
           <Ionicons name={status.icon} size={14} color={status.color} />
-          <Text style={[styles.statusText, status.bold && { color: status.color, fontWeight: '900' }]}>
+          <Text style={[styles.statusText, status.bold && { color: status.color, fontWeight: '700' }]}>
             {statusLine}
           </Text>
         </View>

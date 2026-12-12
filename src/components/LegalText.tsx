@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   },
   h3: {
     ...font.body,
-    fontWeight: '900',
+    fontWeight: '700',
     marginTop: space.sm,
   },
   body: {
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   },
   tableFirst: {
     ...font.body,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   tableLabel: {
     fontWeight: '800',

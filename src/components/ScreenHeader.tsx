@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bouncy } from '@/components/Bouncy';
 import { colors, font, gradients, space } from '@/theme';
+import { thinIcon } from '@/lib/thinIcon';
 
 // The bar at the top of a screen: a round back button, a title, and an optional button on the right.
 // It is drawn by the app itself (not the phone), so it always matches the app's colors.
@@ -62,7 +63,7 @@ export function RoundIconButton({ icon, label, onPress }: {
         onPress();
       }}
       style={[styles.round, styles.back]}>
-      <Ionicons name={icon} size={icon === 'chevron-back' ? 24 : 20} color={colors.text} />
+      <Ionicons name={thinIcon(icon)} size={icon === 'chevron-back' ? 24 : 20} color={colors.text} />
     </Bouncy>
   );
 }
@@ -85,7 +86,7 @@ export function BrandIconButton({ icon, label, onPress }: {
       }}
       style={styles.round}>
       <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradient}>
-        <Ionicons name={icon} size={20} color={colors.white} />
+        <Ionicons name={thinIcon(icon)} size={20} color={colors.onAccent} />
       </LinearGradient>
     </Bouncy>
   );

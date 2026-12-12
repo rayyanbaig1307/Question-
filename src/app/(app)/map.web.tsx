@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   // The pill is always dark, so its words are always white (also in Light).
   title: {
     ...font.body,
-    fontWeight: '900',
+    fontWeight: '700',
     color: colors.white,
   },
   subtitleRow: {

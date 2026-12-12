@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Bouncy } from '@/components/Bouncy';
 import { colors, pill } from '@/theme';
+import { thinIcon } from '@/lib/thinIcon';
 
 // ---------------------------------------------------------------------------
 // A round button with just an icon: the bell, the pencil, the gear, add a friend, scan, share.
@@ -63,7 +64,7 @@ export function CircleButton({ icon, label, onPress, dot = false, count = 0, siz
         { width: size, height: size, borderRadius: size / 2, backgroundColor: backgrounds[tone] },
         disabled && styles.inactive,
       ]}>
-      <Ionicons name={icon} size={Math.round(size * 0.5)} color={iconColors[tone]} />
+      <Ionicons name={thinIcon(icon)} size={Math.round(size * 0.5)} color={iconColors[tone]} />
       {showCount ? (
         <View style={styles.count} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text style={styles.countText} maxFontSizeMultiplier={1.2}>
@@ -114,6 +115,6 @@ const styles = StyleSheet.create({
   countText: {
     color: colors.white,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

@@ -43,9 +43,9 @@ test('pill: the main button is the text color with words in the background color
     // The words on the button are always easy to read.
     assert.ok(contrast(theme.pill.bg, theme.pill.text) >= 7, `${saved}: ${theme.pill.bg} on ${theme.pill.text}`);
   }
-  // Dark: white with near-black words. Light: near-black with cream words (the mockups' button, flipped).
-  assert.deepEqual({ ...loadTheme('dark').pill }, { bg: '#FFFFFF', text: '#0B0B10' });
-  assert.deepEqual({ ...loadTheme('light').pill }, { bg: '#1B1428', text: '#FFF8FC' });
+  // Dark: off-white with black words. Light: near-black with white words (like X).
+  assert.deepEqual({ ...loadTheme('dark').pill }, { bg: '#E7E9EA', text: '#000000' });
+  assert.deepEqual({ ...loadTheme('light').pill }, { bg: '#0F1419', text: '#FFFFFF' });
 });
 
 test('avatarTint: the same name always gets the same color, whatever the theme', () => {

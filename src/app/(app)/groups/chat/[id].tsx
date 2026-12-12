@@ -1405,7 +1405,7 @@ export default function GroupChat() {
                     {pollsReady ? (
                       <IconButton icon="stats-chart" label="Make a poll" size={compact ? 30 : 34} background="transparent" color={colors.purple} onPress={() => setPollOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
                     ) : null}
-                    <IconButton icon="happy" label="Send a sticker" size={compact ? 30 : 34} background="transparent" color={colors.yellow} onPress={() => setStickersOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
+                    <IconButton glyph="sticker" label="Send a sticker" size={compact ? 30 : 34} background="transparent" color={colors.text} onPress={() => setStickersOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
                   </>
                 )}
               </View>
@@ -1501,7 +1501,7 @@ const styles = StyleSheet.create({
   },
   headerName: {
     ...font.body,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   headerSub: {
     ...font.small,
@@ -1643,7 +1643,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   bubbleMine: {
-    backgroundColor: colors.purple,
+    backgroundColor: colors.accent,
     borderBottomRightRadius: 6,
   },
   bubbleTheirs: {
@@ -1655,7 +1655,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   bubbleTextMine: {
-    color: colors.white,
+    color: colors.onAccent,
   },
   media: {
     width: 220,
@@ -1667,7 +1667,7 @@ const styles = StyleSheet.create({
   savedTagBase: {
     ...font.small,
     color: colors.green,
-    fontWeight: '900',
+    fontWeight: '700',
     marginBottom: 4,
   },
   // 👀 A snap pill (like a peek in a one-on-one chat), and the tag on a saved snap.
@@ -1689,7 +1689,7 @@ const styles = StyleSheet.create({
     color: colors.accent,
   },
   snapTextNew: {
-    color: colors.white,
+    color: colors.onAccent,
   },
   savedTag: {
     color: colors.purple,

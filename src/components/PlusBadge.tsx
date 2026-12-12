@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
   text: {
     color: '#3A2300',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   smallText: {
     fontSize: 10,

@@ -36,8 +36,8 @@ const qrLib = loadPure('src/lib/qr.ts', { 'qrcode-generator': qrcode });
 const profileCode = loadPure('src/lib/profileCode.ts');
 const flat = (style) => [style].flat(Infinity).reduce((all, part) => ({ ...all, ...(part || {}) }), {});
 
-// The brand blends behind the logo: Dark and Light (pink → purple), and two of the Peekaboo+ themes – gold is the
-// lightest, midnight a light blue. (src/theme.ts, gradients.brand.)
+// Blends behind the logo: the logo's own pink → purple (src/theme.ts, gradients.logo), and – to be sure a code
+// still reads on lighter blends – two of the Peekaboo+ blends: gold is the lightest, midnight a light blue.
 const BLENDS = {
   pinkPurple: ['#FF4F9A', '#9B5CFF'],
   gold: ['#FFF0B8', '#E9B44C', '#A8741A'],
@@ -53,7 +53,7 @@ function loadCode({ pixelRatio, blend }) {
     'expo-image': { Image: host('Image') },
     'expo-linear-gradient': { LinearGradient: host('LinearGradient') },
     '../../assets/images/logo-eyes.png': 'the-peekaboo-eyes.png',
-    '@/theme': { gradients: { brand: blend }, radius: { sm: 10, md: 16, lg: 24, pill: 999 } },
+    '@/theme': { gradients: { brand: blend, logo: blend }, radius: { sm: 10, md: 16, lg: 24, pill: 999 } },
     '@/lib/qr': qrLib,
   });
 }

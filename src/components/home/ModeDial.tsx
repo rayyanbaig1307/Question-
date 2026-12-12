@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
   label: {
     color: 'transparent',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     textShadowColor: 'rgba(0,0,0,0.7)',
     textShadowRadius: 4,
   },

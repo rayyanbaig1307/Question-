@@ -465,7 +465,7 @@ export default function Editor() {
                   setComposer({ editingId: null, draft: { content: '', color: TEXT_COLORS[0], look: 'shadow' } })
                 }
               />
-              <IconButton icon="happy-outline" label="Add sticker" onPress={() => setStickersOpen(true)} />
+              <IconButton glyph="sticker" label="Add sticker" onPress={() => setStickersOpen(true)} />
               {/* One tap: a pair of googly eyes to drag onto someone's eyes (pinch to resize) */}
               <IconButton
                 icon="eye-outline"
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
   filterNameText: {
     color: colors.white,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   dots: {
     flexDirection: 'row',
@@ -766,7 +766,7 @@ const styles = StyleSheet.create({
   },
   sendText: {
     color: colors.onAccent,
-    fontWeight: '900',
+    fontWeight: '700',
     fontSize: 17,
   },
   trash: {

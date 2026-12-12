@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   letters: {
     color: colors.white,
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     paddingHorizontal: 4,
   },
   // Something new in this group: a pink dot on the top right corner, with a thin edge in the page color.

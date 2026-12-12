@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.pink,
     color: colors.white,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     overflow: 'hidden',
   },
   closeTag: {
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.green,
     color: colors.black,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     overflow: 'hidden',
   },
   // The "18 peeked" pill at the right end of the row under the picture (marginLeft: 'auto' pushes it there).
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
   lockedTitle: {
     color: colors.white,
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     textAlign: 'center',
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowRadius: 6,

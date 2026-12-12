@@ -18,7 +18,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 const theme = {
   colors: new Proxy({}, { get: (_target, name) => String(name) }),
   font: { title: { fontSize: 28 }, body: { fontSize: 16 }, small: { fontSize: 13 } },
-  gradients: { brand: ['BRAND-1', 'BRAND-2'] },
+  gradients: { brand: ['ACCENT', 'ACCENT'], logo: ['BRAND-1', 'BRAND-2'] },
   radius: { sm: 10, md: 16, lg: 24, pill: 999 },
   space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 },
 };

@@ -56,7 +56,7 @@ export function QrCode({ text, size, logo = true, label = 'Your Peekaboo code' }
     const tileAt = hole ? (hole.start + 0.5) * cell : 0;
     const middle = hole ? (
       <LinearGradient
-        colors={gradients.brand}
+        colors={gradients.logo}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[styles.tile, { top: tileAt, left: tileAt, width: tile, height: tile, borderRadius: tile * 0.28 }]}>

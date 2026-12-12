@@ -743,7 +743,7 @@ export default function ChatScreen() {
                   />
                   {/* While you type they step aside, so the words have the whole box. */}
                   {text.trim() ? null : (
-                    <IconButton icon="happy" label="Send a sticker" size={34} background="transparent" color={colors.yellow} onPress={() => setStickersOpen(true)} style={styles.fieldButton} />
+                    <IconButton glyph="sticker" label="Send a sticker" size={34} background="transparent" color={colors.text} onPress={() => setStickersOpen(true)} style={styles.fieldButton} />
                   )}
                 </View>
                 {/* 🖼️ Photos from your camera roll, right next to the message box. (It steps aside while you type.) */}
@@ -941,7 +941,7 @@ function MessageView({ message, me, friendName, showStatus, photoUrl, onLongPres
             isNew && styles.snapNew,
             pressed && tappable && styles.snapPressed,
           ]}>
-          <Ionicons name={look.icon} size={16} color={isNew ? colors.white : tint} />
+          <Ionicons name={look.icon} size={16} color={isNew ? colors.onAccent : tint} />
           <Text style={[styles.snapText, { color: tint }, isNew && styles.snapTextNew]} numberOfLines={1}>
             {look.text}
           </Text>
@@ -1255,7 +1255,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   bubbleMine: {
-    backgroundColor: colors.purple,
+    backgroundColor: colors.accent,
     borderBottomRightRadius: 6,
   },
   bubbleTheirs: {
@@ -1267,7 +1267,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   bubbleTextMine: {
-    color: colors.white,
+    color: colors.onAccent,
   },
   reaction: {
     flexDirection: 'row',
@@ -1352,7 +1352,7 @@ const styles = StyleSheet.create({
     color: colors.accent,
   },
   snapTextNew: {
-    color: colors.white,
+    color: colors.onAccent,
   },
   inputBar: {
     backgroundColor: colors.bg,

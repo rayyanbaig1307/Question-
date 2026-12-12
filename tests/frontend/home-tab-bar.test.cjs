@@ -5,9 +5,9 @@ const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readS
 // The bar at the bottom of the home screen (src/components/home/HomeTabBar.tsx), the new look of 7 Dec 2026:
 // Home · Friends · (round camera button) · Chat · Me.
 const { HOME, FRIENDS, CAMERA, CHAT, ME } = loadPure('src/lib/homeTabs.ts');
-const COLORS = { text: 'TEXT', textMuted: 'MUTED', white: 'WHITE', pink: 'PINK', accent: 'ACCENT', bg: '#0B0B10', border: 'BORDER' };
-// Peekaboo's pink → purple (the round camera button).
-const GRADIENTS = { brand: ['PINK', 'PURPLE'] };
+const COLORS = { text: 'TEXT', textMuted: 'MUTED', white: 'WHITE', pink: 'PINK', blue: 'BLUE', accent: 'ACCENT', onAccent: 'ON_ACCENT', bg: '#000000', border: 'BORDER' };
+// The main color as a blend of one color (the round camera button: plain white, black in Light).
+const GRADIENTS = { brand: ['ACCENT', 'ACCENT'] };
 
 function loadBar({ bottom = 0, themeScene = null } = {}) {
   return loadScreen('src/components/home/HomeTabBar.tsx', {
@@ -92,7 +92,7 @@ test('the tab you are on is marked as selected, with a filled icon in the text c
   }
 });
 
-test('the round camera button: a 52-wide circle in Peekaboo pink → purple with a white camera, fully inside the bar', async () => {
+test('the round camera button: a 52-wide circle in the main color with a thin camera, fully inside the bar', async () => {
   const screen = loadBar();
   const bar = await draw(screen, {});
   try {
@@ -105,8 +105,8 @@ test('the round camera button: a 52-wide circle in Peekaboo pink → purple with
     assert.equal(circle.borderRadius, 26);
     assert.equal(circle.overflow, 'hidden');
     const icon = camera.findByType('Ionicons').props;
-    assert.equal(icon.name, 'camera');
-    assert.equal(icon.color, COLORS.white);
+    assert.equal(icon.name, 'camera-outline');
+    assert.equal(icon.color, COLORS.onAccent);
     // It does not stick up: the circle is smaller than the bar, and nothing lifts it.
     assert.equal(screen.exports.TAB_BAR_HEIGHT, 64);
     assert.ok(circle.height <= screen.exports.TAB_BAR_HEIGHT);
@@ -240,8 +240,8 @@ test('away from the camera the bar is solid with a thin line on top; a little se
   } finally { await unmount(bar.tree); }
 });
 
-test('pink marks: unread chats on Chat, friend requests on Friends (9+ above 9), a small dot on Home', async () => {
-  const pink = (node) => node.findAllByType('View').map((view) => flat(view.props.style)).filter((style) => style.backgroundColor === COLORS.pink);
+test('blue marks: unread chats on Chat, friend requests on Friends (9+ above 9), a small dot on Home', async () => {
+  const pink = (node) => node.findAllByType('View').map((view) => flat(view.props.style)).filter((style) => style.backgroundColor === COLORS.blue);
   let bar = await draw(loadBar(), {});
   try {
     for (const name of ['Home', 'Friends', 'Chat', 'Me']) {
@@ -310,7 +310,7 @@ test('big text: the words in the bar grow only a little and stay on one line, so
       assert.ok(24 + 2 + Math.ceil(style.fontSize * 1.2 * 1.25) <= 64);
     }
     // A number that grows makes its pink pill taller instead of being clipped.
-    const pill = bar.tab('Chat').findAllByType('View').map((view) => flat(view.props.style)).find((style) => style.backgroundColor === COLORS.pink);
+    const pill = bar.tab('Chat').findAllByType('View').map((view) => flat(view.props.style)).find((style) => style.backgroundColor === COLORS.blue);
     assert.equal(pill.minHeight, 18);
     assert.equal('height' in pill, false);
   } finally { await unmount(bar.tree); }

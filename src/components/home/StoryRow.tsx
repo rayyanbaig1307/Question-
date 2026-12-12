@@ -178,9 +178,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   plusText: {
-    color: colors.white,
+    color: colors.onAccent,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   name: {
     ...font.small,
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   badgeText: {
     color: colors.white,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   // A friend who's live: a solid live-pink ring, a LIVE tag at the bottom, and the co-host's face in the corner.
   liveRing: {
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   livePillText: {
     color: colors.white,
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
   cohost: {
@@ -258,6 +258,6 @@ const styles = StyleSheet.create({
   inviteText: {
     color: colors.accent,
     fontSize: 28,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

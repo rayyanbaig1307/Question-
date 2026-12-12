@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, Text, type StyleProp, type ViewStyle } f
 
 import { Bouncy } from '@/components/Bouncy';
 import { colors, gradients, radius, space } from '@/theme';
+import { thinIcon } from '@/lib/thinIcon';
 
 type Variant = 'primary' | 'secondary' | 'pink' | 'danger' | 'plain';
 
@@ -27,7 +28,7 @@ type Props = {
 const backgrounds: Record<Variant, string> = {
   primary: colors.accent,
   secondary: colors.card,
-  pink: colors.pink,
+  pink: colors.accent,
   danger: colors.red,
   plain: 'transparent',
 };
@@ -35,7 +36,7 @@ const backgrounds: Record<Variant, string> = {
 const textColors: Record<Variant, string> = {
   primary: colors.onAccent,
   secondary: colors.text,
-  pink: colors.white,
+  pink: colors.onAccent,
   danger: colors.white,
   plain: colors.textMuted,
 };
@@ -75,7 +76,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
         <ActivityIndicator color={textColor} />
       ) : (
         <>
-          {icon ? <Ionicons name={icon} size={small ? 16 : 20} color={textColor} /> : null}
+          {icon ? <Ionicons name={thinIcon(icon)} size={small ? 16 : 20} color={textColor} /> : null}
           <Text
             style={[styles.text, small && styles.smallText, fit && styles.fitText, { color: textColor }]}
             numberOfLines={fit ? 1 : undefined}

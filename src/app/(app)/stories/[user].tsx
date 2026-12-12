@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.green,
     color: colors.black,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     overflow: 'hidden',
   },
   myButtons: {

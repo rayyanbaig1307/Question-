@@ -41,7 +41,7 @@ import {
 } from '@/lib/groups';
 import { useMediaUrls } from '@/lib/media';
 import type { Post } from '@/lib/types';
-import { colors, font, gradients, radius, space } from '@/theme';
+import { colors, font, radius, space } from '@/theme';
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
@@ -243,7 +243,7 @@ export default function GroupScreen() {
           size={72}
         />
         {/* Today's status: who we're waiting on, and how far along the group is. */}
-        <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.status}>
+        <LinearGradient colors={[colors.card, colors.card]} style={styles.status}>
           <Text style={styles.statusTitle}>{waitingText(group, userId)}</Text>
           <View style={styles.progress}>
             <View style={[styles.progressFill, { width: `${(posted / Math.max(1, members.length)) * 100}%` }]} />
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
   },
   chatButtonText: {
     ...font.body,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   fill: {
     flex: 1,
@@ -407,26 +407,26 @@ const styles = StyleSheet.create({
   },
   statusTitle: {
     ...font.heading,
-    color: colors.white,
+    color: colors.text,
   },
   progress: {
     height: 10,
     borderRadius: 5,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: colors.border,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     borderRadius: 5,
-    backgroundColor: colors.white,
+    backgroundColor: colors.text,
   },
   statusText: {
-    color: 'rgba(255,255,255,0.9)',
+    color: colors.textMuted,
     fontSize: 14,
     fontWeight: '600',
   },
   statusHint: {
-    color: colors.white,
+    color: colors.text,
     fontWeight: '800',
   },
   sectionTitle: {

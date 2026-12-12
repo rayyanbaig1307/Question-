@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   pillText: {
     color: colors.white,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
   clock: {

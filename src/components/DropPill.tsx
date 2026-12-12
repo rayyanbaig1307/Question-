@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   pillText: {
     color: colors.white,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   timer: {
     alignSelf: 'stretch',
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   timerBig: {
     color: colors.white,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   timerSmall: {
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   badgeText: {
     color: colors.textMuted,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   badgeTextOnTime: {
     color: colors.black,

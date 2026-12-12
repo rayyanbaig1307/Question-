@@ -97,9 +97,9 @@ export function HomeTabBar({ page, onSelect, unread, requests, homeDot }: {
           accessibilityState={{ selected: false }}
           aria-selected={false}
           accessibilityLabel="Camera">
-          {/* Peekaboo's pink → purple, like the logo, with a white camera on it. */}
+          {/* A plain round button in the main color (white, black in Light) with a thin camera on it. */}
           <LinearGradient style={styles.cameraButton} colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
-            <Ionicons name="camera" size={26} color={colors.white} />
+            <Ionicons name="camera-outline" size={26} color={colors.onAccent} />
           </LinearGradient>
         </Bouncy>
       )}
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     minHeight: 18,
     borderRadius: 9,
     paddingHorizontal: 4,
-    backgroundColor: colors.pink,
+    backgroundColor: colors.blue,
     // A thin ring in the bar's color keeps the pink number apart from a pink (chosen) icon.
     borderWidth: 2,
     borderColor: colors.bg,
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   badgeText: {
     color: colors.white,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   dot: {
     position: 'absolute',
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colors.pink,
+    backgroundColor: colors.blue,
     borderWidth: 2,
     borderColor: colors.bg,
   },

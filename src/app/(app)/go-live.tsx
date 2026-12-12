@@ -1021,7 +1021,7 @@ const styles = StyleSheet.create({
   askingCancel: {
     color: colors.live,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   bottomArea: {
     position: 'absolute',
@@ -1050,6 +1050,6 @@ const styles = StyleSheet.create({
   countdownText: {
     color: colors.white,
     fontSize: 120,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

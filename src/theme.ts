@@ -52,56 +52,59 @@ try {
 }
 
 // One place for all the app's colors and sizes.
+// The look (Dec 2026, the owner: "like X"): true black, white words, grey for the quiet things and thin grey lines.
+// The main color is plain white (black in Light) – buttons are white pills with black words. The fun colors
+// (pink, green, red…) are kept only for small signals: a like, "Online now", a mistake.
 const dark = {
-  bg: '#0B0B10',
-  surface: '#15151E',
-  card: '#1E1E2A',
-  cardPressed: '#272736',
-  border: '#2E2E40',
-  text: '#FFFFFF',
-  textMuted: '#A6A6BD',
-  textFaint: '#6E6E86',
-  // Main brand color (buttons, highlights) – pink, with white text on top.
-  accent: '#FF4F9A',
-  onAccent: '#FFFFFF',
-  yellow: '#FFE14D',
-  pink: '#FF4F9A',
-  purple: '#9B5CFF',
-  blue: '#38B6FF',
-  green: '#3DDC97',
-  // Green for words (like "🟢 Down now · 45m left"): darker in Light, so it's easy to read on the pale cards.
-  greenText: '#3DDC97',
-  orange: '#FF8A3D',
-  red: '#FF4D5E',
+  bg: '#000000',
+  surface: '#000000',
+  card: '#16181C',
+  cardPressed: '#1D1F23',
+  border: '#2F3336',
+  text: '#E7E9EA',
+  textMuted: '#71767B',
+  textFaint: '#536471',
+  // Main color (buttons, highlights) – white, with black words on top.
+  accent: '#FFFFFF',
+  onAccent: '#000000',
+  yellow: '#FFD400',
+  pink: '#F91880',
+  purple: '#7856FF',
+  blue: '#1D9BF0',
+  green: '#00BA7C',
+  // Green for words (like "Online now"): darker in Light, so it's easy to read on white.
+  greenText: '#00BA7C',
+  orange: '#FF7A00',
+  red: '#F4212E',
   // Lives 🔴: the live pink (rings, the LIVE pill, the Go live bubble). Red stays for recording.
-  live: '#FF3D7F',
+  live: '#F91880',
   black: '#000000',
   white: '#FFFFFF',
-  overlay: 'rgba(0,0,0,0.35)',
-  overlayStrong: 'rgba(0,0,0,0.7)',
+  overlay: 'rgba(0,0,0,0.4)',
+  overlayStrong: 'rgba(0,0,0,0.75)',
 };
 
-// The same pink/purple style on a soft, light background.
+// The same look the other way round: white, black words, light grey lines.
 const light: typeof dark = {
-  bg: '#FFF8FC',
+  bg: '#FFFFFF',
   surface: '#FFFFFF',
-  card: '#F4ECF8',
-  cardPressed: '#E9DDF2',
-  border: '#E2D4EE',
-  text: '#1B1428',
-  textMuted: '#625878',
-  textFaint: '#9A90AC',
-  accent: '#FF3D8E',
+  card: '#F7F9F9',
+  cardPressed: '#EFF3F4',
+  border: '#E1E8ED',
+  text: '#0F1419',
+  textMuted: '#536471',
+  textFaint: '#8B98A5',
+  accent: '#0F1419',
   onAccent: '#FFFFFF',
-  yellow: '#F5C400',
-  pink: '#FF3D8E',
-  purple: '#8A4DFF',
-  blue: '#1E9BEA',
-  green: '#1DB97F',
-  greenText: '#0B7A53',
-  orange: '#FF7A1F',
-  red: '#F0384A',
-  live: '#FF3D7F',
+  yellow: '#E6B800',
+  pink: '#F91880',
+  purple: '#7856FF',
+  blue: '#1D9BF0',
+  green: '#00BA7C',
+  greenText: '#00875A',
+  orange: '#F06400',
+  red: '#F4212E',
+  live: '#F91880',
   black: '#000000',
   white: '#FFFFFF',
   overlay: 'rgba(0,0,0,0.3)',
@@ -187,8 +190,9 @@ export const keyboardAppearance: 'dark' | 'light' = isDark ? 'dark' : 'light';
 // screens, for each theme.
 type Blend = readonly [string, string, ...string[]];
 const brandBlend: Record<typeof activeTheme, Blend> = {
-  dark: [colors.pink, colors.purple],
-  light: [colors.pink, colors.purple],
+  // Plain white (black in Light): big buttons and story rings are one clean color now.
+  dark: [colors.accent, colors.accent],
+  light: [colors.accent, colors.accent],
   // Polished gold: light catching the edge, then deeper gold.
   gold: ['#FFF0B8', '#E9B44C', '#A8741A'],
   midnight: ['#9BE7FF', '#38B6FF', '#7B5CFF'],
@@ -196,15 +200,16 @@ const brandBlend: Record<typeof activeTheme, Blend> = {
 };
 // The letter pictures for people without a photo.
 const avatarBlend: Record<typeof activeTheme, Blend> = {
-  dark: [colors.blue, colors.purple],
-  light: [colors.blue, colors.purple],
+  // A quiet grey, with the white letter on top.
+  dark: ['#333639', '#333639'],
+  light: ['#8B98A5', '#8B98A5'],
   gold: ['#3A2B12', '#1A1309'],
   midnight: ['#2B3FA8', '#6C4DFF'],
   sunset: ['#FF8A3D', '#B05CFF'],
 };
 const glowTop: Record<typeof activeTheme, string> = {
-  dark: '#1B1030',
-  light: '#FBE3F1',
+  dark: '#000000',
+  light: '#FFFFFF',
   gold: '#2A1D0E',
   midnight: '#1E3A8A',
   sunset: '#8A4DFF',
@@ -225,6 +230,8 @@ export const pageBackground = themeScene ? 'transparent' : colors.bg;
 
 export const gradients = {
   brand: brandBlend[activeTheme],
+  // The logo's own pink → purple, for the logo only (the middle of the QR code). Never for buttons.
+  logo: ['#FF4F9A', '#9B5CFF'] as const,
   sunny: [colors.yellow, colors.orange] as const,
   ocean: avatarBlend[activeTheme],
   night: [glowTop[activeTheme], colors.bg] as const,
@@ -247,12 +254,13 @@ export const space = {
 } as const;
 
 export const font = {
-  hero: { fontSize: 44, fontWeight: '900', color: colors.text, letterSpacing: -1 },
-  title: { fontSize: 28, fontWeight: '900', color: colors.text },
-  heading: { fontSize: 20, fontWeight: '800', color: colors.text },
-  body: { fontSize: 16, fontWeight: '500', color: colors.text },
-  label: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
-  small: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
+  // Bold where it matters (titles), plain everywhere else – calm, grown-up words.
+  hero: { fontSize: 40, fontWeight: '800', color: colors.text, letterSpacing: -0.8 },
+  title: { fontSize: 26, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
+  heading: { fontSize: 19, fontWeight: '700', color: colors.text },
+  body: { fontSize: 15, fontWeight: '400', color: colors.text },
+  label: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+  small: { fontSize: 13, fontWeight: '400', color: colors.textMuted },
 } as const;
 
 // Colors for the top bars and screen backgrounds that the navigator draws.
@@ -265,6 +273,6 @@ export const navigationTheme: Theme = {
     card: colors.bg,
     text: colors.text,
     border: colors.border,
-    notification: colors.pink,
+    notification: colors.blue,
   },
 };

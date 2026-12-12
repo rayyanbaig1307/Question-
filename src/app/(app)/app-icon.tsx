@@ -70,7 +70,7 @@ export default function AppIconScreen() {
                   <Image source={icon.preview} style={styles.picture} />
                   {on ? (
                     <View style={styles.tick}>
-                      <Ionicons name="checkmark" size={14} color={colors.white} />
+                      <Ionicons name="checkmark" size={14} color={colors.onAccent} />
                     </View>
                   ) : null}
                   {icon.plus ? <Text style={styles.star}>⭐</Text> : null}

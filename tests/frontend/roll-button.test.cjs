@@ -34,11 +34,12 @@ async function renderButton({ picked = null, plus = false, fails = false } = {})
 }
 const photo = n => ({ uri: `file:///qa-roll-${n}.jpg`, type: 'image' });
 
-test('the button is a 🖼️ with a clear name, and opens Photos for up to 10 photos or videos (videos are made smaller)', async () => {
+test('the button is a thin camera roll icon with a clear name, and opens Photos for up to 10 photos or videos (videos are made smaller)', async () => {
   const button = await renderButton();
   try {
     const shown = button.tree.root.findByType('IconButton').props;
-    assert.equal(shown.emoji, '🖼️');
+    assert.equal(shown.glyph, 'roll');
+    assert.equal(shown.emoji, undefined);
     assert.equal(shown.label, 'Send photos from your camera roll');
     await button.press();
     const [asked] = button.calls.pickers;

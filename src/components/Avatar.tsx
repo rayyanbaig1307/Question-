@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   },
   letter: {
     color: colors.white,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   ring: {
     alignItems: 'center',

@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   },
   change: {
     ...font.label,
-    fontWeight: '900',
+    fontWeight: '700',
     color: colors.accent,
   },
   changeDark: {

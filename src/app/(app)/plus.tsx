@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   plusSign: {
     color: '#FFE14D',
     fontSize: 44,
-    fontWeight: '900',
+    fontWeight: '700',
     lineHeight: 48,
     textShadowColor: 'rgba(0,0,0,0.2)',
     textShadowOffset: { width: 0, height: 3 },
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   title: {
     color: '#FFFFFF',
     fontSize: 30,
-    fontWeight: '900',
+    fontWeight: '700',
     textAlign: 'center',
     letterSpacing: -0.5,
     marginTop: space.sm,
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     color: NAVY,
     backgroundColor: 'rgba(255,255,255,0.85)',
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     paddingHorizontal: space.sm,
     paddingVertical: 2,
     borderRadius: radius.pill,
@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
   bigButtonText: {
     color: NAVY,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
     textAlign: 'center',
   },
   soonBox: {
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
   soonTitle: {
     color: '#FFFFFF',
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     textAlign: 'center',
   },
   soonText: {
