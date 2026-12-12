@@ -805,3 +805,21 @@ test('the word "unblur" is nowhere on Home (drops are open to everyone)', () => 
     assert.doesNotMatch(readSource(file), /unblur/i, file);
   }
 });
+
+// 👥 Friends | Communities at the top of Home (the owner, 12 Dec 2026).
+test('Friends | Communities: Home opens on Friends; Communities is only built when first opened, and the feed stays loaded underneath', async () => {
+  const setup = loadHome({ posts: [feedPost('p1', 'ann', 1)] });
+  const { tree } = await renderHome(setup);
+  try {
+    const flip = (view) => act(async () => { tree.root.findByType('HomeSwitch').props.onChange(view); });
+    assert.equal(tree.root.findByType('HomeSwitch').props.value, 'friends');
+    assert.equal(tree.root.findAllByType('CommunitiesPage').length, 0, 'not built before it is opened');
+    await flip('communities');
+    const page = tree.root.findByType('CommunitiesPage');
+    assert.equal(page.props.visible, true);
+    assert.equal(page.props.me, 'alice');
+    assert.deepEqual(cards(tree), ['p1'], 'the feed is still there, only hidden');
+    await flip('friends');
+    assert.equal(tree.root.findByType('CommunitiesPage').props.visible, false, 'kept, but told it is not on screen');
+  } finally { await unmount(tree); }
+});

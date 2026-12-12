@@ -424,6 +424,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     './HomeTabBar': { HomeTabBar: host('HomeTabBar'), TAB_BAR_HEIGHT: 64, useTabBarSpace: () => 0 },
     '@/components/home/FriendsPage': { FriendsPage: host('FriendsPage') },
     '@/components/home/MePage': { MePage: host('MePage') },
+    '@/components/communities/CommunitiesPage': { CommunitiesPage: host('CommunitiesPage') },
+    // Home's Friends | Communities switch (components/home/HomeSwitch.tsx): a stand-in that keeps what it was given.
+    './HomeSwitch': { HomeSwitch: host('HomeSwitch') },
     // 🎨 The new look's shared parts (src/components/ui): stand-ins that keep what they were given, like Button
     // above – find one by its type and call its onPress / onChangeText. TabHeader also draws its `right` buttons,
     // so a test can find and press them. Their own test is ui-kit.test.cjs.

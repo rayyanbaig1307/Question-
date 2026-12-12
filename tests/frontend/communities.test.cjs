@@ -1,0 +1,166 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { React, renderer, loadScreen, act, unmount, host, textOf } = require('./harness.cjs');
+
+// 👥 Communities (the owner, 12 Dec 2026): Home → Communities (components/communities/CommunitiesPage.tsx) and
+// writing a post (app/(app)/communities/compose.tsx). The server keeps the rules; these check what people see.
+
+const TOPICS = [{ key: 'gaming', label: 'Gaming' }, { key: 'crypto', label: 'Crypto' }];
+const souls = { id: 'c1', handle: 'dark_souls', name: 'Dark Souls', description: '', topic: 'gaming', member_count: 12 };
+const ads = { id: 'c2', handle: 'making_ads', name: 'Making ads', description: '', topic: 'creators', member_count: 3 };
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const words = (tree) => tree.root.findAllByType('Text').map(textOf);
+
+async function renderPage({ mine = [], found = [souls, ads], here = true, fails = false } = {}) {
+  const asked = [];
+  const screen = loadScreen('src/components/communities/CommunitiesPage.tsx', {
+    '@/components/communities/CommunityRow': { CommunityRow: host('CommunityRow') },
+    '@/lib/communities': {
+      COMMUNITY_TOPICS: TOPICS,
+      fetchMyCommunities: async () => (here ? mine : null),
+      fetchCommunities: async (options) => {
+        asked.push(options);
+        if (fails) throw new Error('No signal');
+        return here ? found : null;
+      },
+    },
+  }, { timers: 'real' });
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(screen.exports.CommunitiesPage, { me: 'alice', visible: true })); });
+  await act(() => wait(5));
+  return { tree, asked, calls: screen.calls };
+}
+
+test('shows your communities, then the biggest ones to discover; tapping one opens it', async () => {
+  const page = await renderPage({ mine: [{ community: ads, role: 'owner' }] });
+  try {
+    const shown = words(page.tree);
+    assert.ok(shown.includes('Your communities'));
+    assert.ok(shown.includes('Discover'));
+    const rows = page.tree.root.findAllByType('CommunityRow');
+    assert.deepEqual(rows.map((row) => row.props.community.id), ['c2', 'c1', 'c2']);
+    assert.equal(rows[0].props.role, 'owner');
+    assert.equal(rows[2].props.role, 'owner', 'a community you are in shows your role in Discover too');
+    await act(() => rows[1].props.onPress());
+    assert.deepEqual(page.calls.routes.at(-1), ['push', '/communities/c1']);
+  } finally { await unmount(page.tree); }
+});
+
+test('picking a topic asks the server for that topic and hides "Your communities"', async () => {
+  const page = await renderPage({ mine: [{ community: ads, role: 'member' }] });
+  try {
+    const gaming = page.tree.root.findAllByType('Pressable').find((node) => node.props.accessibilityLabel === 'Gaming');
+    await act(() => gaming.props.onPress());
+    await act(() => wait(5));
+    assert.deepEqual(plain(page.asked.at(-1)), { topic: 'gaming', search: '' });
+    const shown = words(page.tree);
+    assert.ok(!shown.includes('Your communities'));
+    assert.ok(shown.includes('Results'));
+  } finally { await unmount(page.tree); }
+});
+
+test('searching waits for you to stop typing, then asks once', async () => {
+  const page = await renderPage();
+  try {
+    const before = page.asked.length;
+    const box = page.tree.root.findByType('SearchPill');
+    await act(() => box.props.onChangeText('d'));
+    await act(() => page.tree.root.findByType('SearchPill').props.onChangeText('dark'));
+    await act(() => wait(100));
+    assert.equal(page.asked.length, before, 'nothing is sent while typing');
+    await act(() => wait(350));
+    assert.deepEqual(plain(page.asked.slice(before)), [{ topic: null, search: 'dark' }]);
+  } finally { await unmount(page.tree); }
+});
+
+test('nothing found, and a server without communities yet, both say so in plain words', async () => {
+  const empty = await renderPage({ found: [] });
+  try {
+    assert.ok(words(empty.tree).includes('No communities yet. Be the first to make one!'));
+  } finally { await unmount(empty.tree); }
+  const notYet = await renderPage({ here: false });
+  try {
+    assert.equal(notYet.tree.root.findByType('EmptyState').props.title, 'Communities are coming soon');
+  } finally { await unmount(notYet.tree); }
+});
+
+test('the round + makes a new community', async () => {
+  const page = await renderPage();
+  try {
+    const plus = page.tree.root.findAllByType('Pressable').find((node) => node.props.accessibilityLabel === 'Make a community');
+    await act(() => plus.props.onPress());
+    assert.deepEqual(page.calls.routes.at(-1), ['push', '/communities/new']);
+  } finally { await unmount(page.tree); }
+});
+
+// ✍️ Writing a post.
+async function renderCompose({ params = { community: 'c1' }, problem = null, fails = false } = {}) {
+  const sent = [];
+  const screen = loadScreen('src/app/(app)/communities/compose.tsx', {
+    'expo-router': {
+      router: { back: () => sent.push(['back']), push() {}, replace() {} },
+      useLocalSearchParams: () => params,
+    },
+    '@/lib/communities': {
+      POST_MAX: 280,
+      checkCommunityText: () => problem,
+      postInCommunity: async (...args) => {
+        if (fails) throw new Error('Slow down a little');
+        sent.push(['post', ...args]);
+        return 'p1';
+      },
+    },
+    '@/theme': { colors: {}, font: {}, space: {}, keyboardAppearance: 'dark' },
+  });
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(screen.exports.default)); });
+  const type = (text) => act(() => tree.root.findByType('TextInput').props.onChangeText(text));
+  // The Post button is drawn in the header's `right` (the header here is a stand-in that keeps what it was given).
+  const button = () => tree.root.findByType('ScreenHeader').props.right.props;
+  const post = () => act(async () => { await button().onPress(); });
+  return { tree, sent, type, post, button, calls: screen.calls };
+}
+
+test('Post is off until you write something, then posts and goes back', async () => {
+  const screen = await renderCompose();
+  try {
+    assert.equal(screen.button().disabled, true);
+    await screen.type('  Anyone beaten the last boss?  ');
+    assert.equal(screen.button().disabled, false);
+    await screen.post();
+    assert.deepEqual(screen.sent, [['post', 'alice', 'c1', '  Anyone beaten the last boss?  ', null], ['back']]);
+    assert.deepEqual(screen.calls.toasts.at(-1), ['Posted']);
+  } finally { await unmount(screen.tree); }
+});
+
+test('a reply goes under its post, and too long a post can’t be sent', async () => {
+  const screen = await renderCompose({ params: { community: 'c1', reply: 'p0' } });
+  try {
+    assert.equal(screen.tree.root.findByType('ScreenHeader').props.title, 'Reply');
+    await screen.type('x'.repeat(281));
+    assert.equal(screen.button().disabled, true);
+    assert.ok(words(screen.tree).includes('-1'));
+    await screen.type('Same, took me ages');
+    await screen.post();
+    assert.deepEqual(screen.sent[0], ['post', 'alice', 'c1', 'Same, took me ages', 'p0']);
+  } finally { await unmount(screen.tree); }
+});
+
+test('words that aren’t allowed, or a refusal from the server, are shown and nothing is sent', async () => {
+  const blocked = await renderCompose({ problem: 'That isn’t allowed.' });
+  try {
+    await blocked.type('something bad');
+    await blocked.post();
+    assert.deepEqual(blocked.sent, []);
+    assert.ok(words(blocked.tree).includes('That isn’t allowed.'));
+  } finally { await unmount(blocked.tree); }
+  const refused = await renderCompose({ fails: true });
+  try {
+    await refused.type('hello');
+    await refused.post();
+    assert.deepEqual(refused.sent, []);
+    assert.ok(words(refused.tree).includes('Slow down a little'));
+    assert.equal(refused.button().loading, false, 'you can try again');
+  } finally { await unmount(refused.tree); }
+});
