@@ -387,6 +387,10 @@ test('Huge texts are not scanned by the word filter: the length limit refuses th
 test('Each public column is checked in the right place: only usernames block swearing', async () => {
   assert.deepEqual(await filteredColumns(), [
     { table: 'comments', column: 'body', place: 'content' },
+    { table: 'communities', column: 'name', place: 'name' },
+    { table: 'communities', column: 'handle', place: 'name' },
+    { table: 'communities', column: 'description', place: 'content' },
+    { table: 'community_posts', column: 'body', place: 'content' },
     { table: 'dare_ideas', column: 'text', place: 'content' },
     { table: 'hit_ups', column: 'message', place: 'content' },
     { table: 'mystery_posts', column: 'caption', place: 'content' },
@@ -404,7 +408,7 @@ test('Each public column is checked in the right place: only usernames block swe
 test('Every filtered column refuses text over 2000 characters, even padded with spaces', async () => {
   // The filter skips texts over 2000 characters, so each filtered column must refuse them by itself.
   const columns = await filteredColumns();
-  assert.equal(columns.length, 12, JSON.stringify(columns));
+  assert.equal(columns.length, 16, JSON.stringify(columns));
   await adult(0); await adult(1);
   const id = await post(0);
   const ids = {
@@ -421,7 +425,10 @@ test('Every filtered column refuses text over 2000 characters, even padded with 
     // A plan on the Plans board 📋.
     plans: (await rpc(0, "select post_plan($1, 'Gym at 6', null, $2)", [randomUUID(), users[0]]),
       (await db.query('select id from plans')).rows[0].id),
+    // A community 👥 and a post in it.
+    communities: (await rpc(0, "select create_community('Dark Souls fans', 'darksouls', 'Praise the sun', 'gaming', $1) as id", [users[0]])).rows[0].id,
   };
+  ids.community_posts = (await rpc(0, "select post_in_community($1, 'Hello', null, $2) as id", [ids.communities, users[0]])).rows[0].id;
   for (const { table, column } of columns) {
     assert.ok(ids[table], `no test row for ${table}`);
     for (const value of [`kike${' '.repeat(2001)}`, `${' '.repeat(2001)}kike`, `kike${'\t'.repeat(2001)}`, 'x'.repeat(2001)]) {
