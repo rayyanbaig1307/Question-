@@ -17,7 +17,7 @@ const startOptions = (): Option[] => [
 
 // 📊 The pop-up for making a poll in a group chat: a question, 2 to 4 options ("Add option" up to 4), and Send.
 // The server checks everything again (and makes the poll), so an old or changed app can't skip the rules.
-// If you close it without sending, what you typed stays for next time (like the dare box).
+// If you close it without sending, what you typed stays for next time.
 export function PollComposer({ visible, onClose, onSend }: {
   visible: boolean;
   onClose: () => void;

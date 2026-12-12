@@ -191,7 +191,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
         .then(setGroupChats)
         .catch(() => {});
     loadGroupChats();
-    // A vote on a group dare proof changes a message's totals ('UPDATE'), not the Chat list.
+    // A vote on a poll changes a message's totals ('UPDATE'), not the Chat list.
     const stopGroupChats = subscribeToGroupChat(null, (change) => {
       if (change.event !== 'UPDATE') loadGroupChats();
     });
@@ -624,15 +624,6 @@ function describe(row: ChatRow, me: string): {
       icon: 'happy',
       color: colors.pink,
       label: theyDidIt ? `Reacted ${last.body} to your story` : `You reacted ${last.body}`,
-      bold: theyDidIt && !last.opened_at,
-    };
-  }
-  if (last.kind === 'dare') {
-    const theyDidIt = last.sender_id !== me;
-    return {
-      icon: 'flag',
-      color: colors.pink,
-      label: theyDidIt ? 'Dared you 🎯' : 'You sent a dare',
       bold: theyDidIt && !last.opened_at,
     };
   }

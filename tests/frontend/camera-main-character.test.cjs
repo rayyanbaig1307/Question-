@@ -111,7 +111,7 @@ test('🌆 sits after Googly on the home camera; parking on it changes the ring 
   const camera = await renderCamera();
   try {
     // (The face filters follow it; this camera page itself is told there is no face tracking.)
-    assert.deepEqual(camera.bubbles().slice(0, 6), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode', 'Main Character mode', 'Soft Glow mode']);
+    assert.deepEqual(camera.bubbles().slice(0, 5), ['Plain camera', 'Guess Who mode', 'Googly mode', 'Main Character mode', 'Soft Glow mode']);
     assert.equal(camera.card(), null, 'no card on the plain camera');
     await camera.settleOn('Main Character mode');
     assert.deepEqual(camera.calls.routes, [], 'settling never opens a page');

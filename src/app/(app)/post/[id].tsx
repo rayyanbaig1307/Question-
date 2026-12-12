@@ -13,9 +13,6 @@ import { SongLine, SongSound } from '@/components/FeedSong';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { Bouncy, usePop } from '@/components/Bouncy';
-import { DareBackButton } from '@/components/DareBackButton';
-import { DareTag, ForfeitTag } from '@/components/DareBanner';
-import { HypeRating } from '@/components/HypeRating';
 import { DropBadge } from '@/components/DropPill';
 import { commentsLabel, DropLockAction, HEART_HIT_SLOP, LIKES_HIT_SLOP, likesLabel } from '@/components/FeedCard';
 import { EmptyState } from '@/components/EmptyState';
@@ -27,7 +24,6 @@ import { StoryAvatar } from '@/components/StoryAvatar';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { fetchPostStats, setLiked, type PostStats } from '@/lib/feed';
-import { fetchRelation } from '@/lib/friends';
 import { fetchPostScreenshots, useContentScreenshots } from '@/lib/insights';
 import { postMedia, useMyDrops } from '@/lib/drop';
 import { isPostKept } from '@/lib/keeps';
@@ -100,17 +96,6 @@ export default function PostViewer() {
         .catch(() => setPost(null));
     }, [id]),
   );
-
-  // Hype rating: only the poster's friends can rate a dare.
-  const [isFriend, setIsFriend] = useState(false);
-  const posterId = post?.user_id ?? null;
-  const hasVerdict = !!post?.dare_hype;
-  useEffect(() => {
-    if (!posterId || posterId === userId || !hasVerdict) return;
-    fetchRelation(userId, posterId)
-      .then((relation) => setIsFriend(relation.kind === 'friends'))
-      .catch(() => {});
-  }, [posterId, userId, hasVerdict]);
 
   // Likes and comment count – refreshed when you come back from the comments. While this screen is on top, a comment
   // you wrote that finished sending after you closed the comments (a slow signal) makes the 💬 number catch up too.
@@ -342,7 +327,7 @@ export default function PostViewer() {
         </Animated.View>
       </View>
 
-      {/* Under the photo, in its own panel: ❤️ and 💬, dare tags, then the caption (like Instagram). */}
+      {/* Under the photo, in its own panel: ❤️ and 💬, then the caption (like Instagram). */}
       {post ? (
         <SafeEdge edge="bottom" style={styles.panel}>
           {stats ? (
@@ -381,20 +366,6 @@ export default function PostViewer() {
                 <Text style={styles.count}>{stats.commentCount}</Text>
               </Pressable>
             </View>
-          ) : null}
-          {post.dare_day ? <DareTag day={post.dare_day} /> : null}
-          {post.dare_day && isFriend && post.user_id !== userId && post.author ? (
-            <DareBackButton person={{ id: post.user_id, name: post.author.display_name || post.author.username }} />
-          ) : null}
-          {post.forfeit_text ? <ForfeitTag text={post.forfeit_text} /> : null}
-          {post.dare_hype ? (
-            <HypeRating
-              key={`${isFriend}`}
-              postId={post.id}
-              hype={post.dare_hype}
-              canVote={isFriend && post.user_id !== userId}
-              onDark
-            />
           ) : null}
           {post.caption ? (
             <Text

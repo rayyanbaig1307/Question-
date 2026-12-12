@@ -108,7 +108,7 @@ const light: typeof dark = {
   overlayStrong: 'rgba(0,0,0,0.6)',
 };
 
-// ⭐ Peekaboo+ themes. The fun colors (pink for dares, green, yellow…) stay the same so nothing gets confusing;
+// ⭐ Peekaboo+ themes. The fun colors (pink, green, yellow…) stay the same so nothing gets confusing;
 // the background, cards, text, buttons and story rings change.
 
 // Black & Gold: true black with polished-gold text, gold-edged cards and sparkling gold dust behind the
@@ -183,7 +183,7 @@ export function avatarTint(name?: string | null): string {
 // Text boxes get a keyboard in the matching color.
 export const keyboardAppearance: 'dark' | 'light' = isDark ? 'dark' : 'light';
 
-// The main two-color blend (story rings, big buttons, the dare banner) and the soft glow behind some
+// The main two-color blend (story rings, big buttons) and the soft glow behind some
 // screens, for each theme.
 type Blend = readonly [string, string, ...string[]];
 const brandBlend: Record<typeof activeTheme, Blend> = {

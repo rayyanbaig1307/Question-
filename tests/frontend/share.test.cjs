@@ -21,7 +21,6 @@ test('Send to a friend closes Send to… at once while the network hangs', async
   try {
     await act(() => { button(tree, /^Send to/).props.onPress(); });
     assert.deepEqual(plain(routes), [['dismissTo', '/chat/ray']]);
-    assert.equal(button(tree, /^Send to/).props.loading, false);
     const shares = screen.calls.outbox.queueShare;
     assert.equal(shares.length, 1);
     assert.deepEqual(plain(shares[0][1].friendIds), ['ray']);
@@ -50,7 +49,7 @@ test('drop: the photo starts uploading when Send to… opens', async () => {
 
 test('each way in uploads early into the folder it most likely needs', async () => {
   const folders = {};
-  for (const [name, params] of [['story', {}], ['chat', { to: 'bob' }], ['pick', { pick: 'friends' }], ['dare', { dare: '1' }], ['forfeit', { forfeit: 'f1' }], ['guess', { guess: '1' }], ['video', { video: '1', overlay: 'file:///layer.png' }]]) {
+  for (const [name, params] of [['story', {}], ['chat', { to: 'bob' }], ['pick', { pick: 'friends' }], ['guess', { guess: '1' }], ['video', { video: '1', overlay: 'file:///layer.png' }]]) {
     const screen = loadScreen('src/app/(app)/share.tsx', {
       'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', ...params }) },
     });
@@ -62,65 +61,7 @@ test('each way in uploads early into the folder it most likely needs', async () 
       if (name === 'video') assert.deepEqual(plain(capture), { kind: 'video', uri: 'file:///qa-photo.jpg', overlayUri: 'file:///layer.png' });
     } finally { await unmount(tree); }
   }
-  assert.deepEqual(folders, { story: 'stories', chat: 'snaps', pick: 'snaps', dare: 'posts', forfeit: 'posts', guess: 'mystery', video: 'stories' });
-});
-
-// F3: the logs showed the "Before your first dare" sheet coming up at drop time for people who had agreed: the check
-// hadn't answered yet (null counted as "no").
-test('a drop sent while the rules check is still loading waits for it instead of showing the sheet', async () => {
-  let asked = 0;
-  const screen = loadScreen('src/app/(app)/share.tsx', {
-    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', drop: '1' }) },
-    '@/lib/legal': { useDareRulesAccepted: () => ({ accepted: null, accept: async () => {}, ensure: async () => { asked++; return true; } }) },
-  });
-  const tree = await renderScreen(screen);
-  try {
-    await act(() => button(tree, /^Send to/).props.onPress());
-    assert.equal(asked, 1);
-    assert.equal(tree.root.findByType('DareRulesSheet').props.visible, false);
-    const shares = screen.calls.outbox.queueShare;
-    assert.equal(shares.length, 1);
-    assert.equal(shares[0][1].post.drop, true);
-  } finally { await unmount(tree); }
-});
-
-// F4: agreeing used to only close the sheet, so the drop needed a second tap.
-test("after 'I understand' the drop goes out without a second tap", async () => {
-  let accepted = 0;
-  const screen = loadScreen('src/app/(app)/share.tsx', {
-    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', drop: '1' }) },
-    '@/lib/legal': { useDareRulesAccepted: () => ({ accepted: null, accept: async () => { accepted++; }, ensure: async () => false }) },
-  });
-  const tree = await renderScreen(screen);
-  try {
-    await act(() => button(tree, /^Send to/).props.onPress());
-    const sheet = () => tree.root.findByType('DareRulesSheet');
-    assert.equal(sheet().props.visible, true);
-    assert.equal(screen.calls.outbox.queueShare.length, 0);
-    await act(() => sheet().props.onAccept());
-    assert.equal(accepted, 1);
-    assert.equal(sheet().props.visible, false);
-    // Review R6: it waits for the rules sheet to slide away first (iPhones can't open the story preview or close
-    // the screen while a sheet is still closing).
-    assert.equal(screen.calls.outbox.queueShare.length, 0);
-    await act(() => screen.calls.timers.at(-1)());
-    assert.equal(screen.calls.outbox.queueShare.length, 1);
-    assert.equal(screen.calls.outbox.queueShare[0][1].post.drop, true);
-  } finally { await unmount(tree); }
-});
-
-test('someone this phone knows has agreed is never asked again (no check, no sheet)', async () => {
-  let asked = 0;
-  const screen = loadScreen('src/app/(app)/share.tsx', {
-    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', dare: '1' }) },
-    '@/lib/legal': { useDareRulesAccepted: () => ({ accepted: true, accept: async () => {}, ensure: async () => { asked++; return true; } }) },
-  });
-  const tree = await renderScreen(screen);
-  try {
-    await act(() => button(tree, /^Send to/).props.onPress());
-    assert.equal(asked, 0);
-    assert.equal(screen.calls.outbox.queueShare[0][1].post.dare, true);
-  } finally { await unmount(tree); }
+  assert.deepEqual(folders, { story: 'stories', chat: 'snaps', pick: 'snaps', guess: 'mystery', video: 'stories' });
 });
 
 // F5: leaving without sending throws the early upload away; sending hands it over (and never deletes it).
@@ -145,10 +86,10 @@ test('leaving without sending throws the early upload away; sending keeps it', a
   assert.equal(sent.calls.preupload.markUsed[0][0], handed);
 });
 
-test('close-friends choice also protects a dare, drop, or forfeit posted with a story', async t => {
-  for (const mode of ['dare', 'drop', 'forfeit']) await t.test(mode, async () => {
+test('close-friends choice also protects a drop posted with a story', async t => {
+  for (const mode of ['drop']) await t.test(mode, async () => {
     const screen = loadScreen('src/app/(app)/share.tsx', {
-      'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', [mode]: mode === 'forfeit' ? 'qa-forfeit' : '1' }) },
+      'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', [mode]: '1' }) },
     });
     const tree = await renderScreen(screen);
     try {
@@ -163,7 +104,6 @@ test('close-friends choice also protects a dare, drop, or forfeit posted with a 
       assert.equal(plan.story, true);
       assert.equal(plan.audience, 'close_friends', 'every copy of the photo must keep the audience selected on screen');
       assert.ok(plan.post);
-      if (mode === 'forfeit') assert.equal(plan.post.forfeit, 'qa-forfeit');
     } finally { await unmount(tree); }
   });
 });
@@ -180,12 +120,10 @@ test('rapid repeated send presses do not send the same peek twice', async () => 
   } finally { await unmount(tree); }
 });
 
-test('a drop goes home, a dare goes to the Dare page and then "dare your friends" (which waits for the post)', async () => {
+test('a drop goes home, Guess Who goes to Guess Who, the rest to Home', async () => {
   for (const [params, expected] of [
     [{ drop: '1' }, [['dismissTo', { pathname: '/', params: { page: 'home' } }]]],
-    [{ forfeit: 'f1' }, [['dismissTo', '/dare']]],
     [{ guess: '1' }, [['dismissTo', '/guess']]],
-    [{ dare: '1' }, [['dismissTo', '/dare'], ['push', { pathname: '/dare-chain', params: { post: 'post-1', job: 'job-post' } }]]],
     [{}, [['dismissTo', '/']]],
   ]) {
     const routes = [];
@@ -410,8 +348,8 @@ test('with no friends yet there is no search box, only the "No friends yet" note
 // Photos; this photo becomes the cover and the "New post" screen takes over.
 const addMore = (tree) => tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityHint === 'This one becomes the first of a post with several')[0];
 
-test('"Add more photos or videos" shows only once My Profile is ticked, and never for a dare, a drop, Guess Who or a chat', async () => {
-  for (const [params, offered] of [[{}, true], [{ dare: '1' }, false], [{ drop: '1' }, false], [{ guess: '1' }, false], [{ forfeit: 'f1' }, false], [{ to: 'bob' }, false]]) {
+test('"Add more photos or videos" shows only once My Profile is ticked, and never for a drop, Guess Who or a chat', async () => {
+  for (const [params, offered] of [[{}, true], [{ drop: '1' }, false], [{ guess: '1' }, false], [{ to: 'bob' }, false]]) {
     const screen = loadScreen('src/app/(app)/share.tsx', {
       'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', ...params }) },
     });
@@ -481,16 +419,12 @@ const SONG = {
   previewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/preview.m4a',
   linkUrl: 'https://music.apple.com/us/album/dancing-queen/1?i=2',
 };
-const dareRulesAgreed = { useDareRulesAccepted: () => ({ accepted: true, accept: async () => {}, ensure: async () => true }) };
-
-test('"Add a song" shows when a post is being made (profile, dare, drop, forfeit) – not for a story, a chat or Guess Who', async () => {
+test('"Add a song" shows when a post is being made (profile, drop) – not for a story, a chat or Guess Who', async () => {
   for (const [params, tick, offered] of [
     [{}, null, false],
     [{}, 'My Profile', true],
     [{}, 'My Story', false],
-    [{ dare: '1' }, null, true],
     [{ drop: '1' }, null, true],
-    [{ forfeit: 'f1' }, null, true],
     [{ guess: '1' }, null, false],
     [{ to: 'bob' }, null, false],
   ]) {
@@ -508,10 +442,9 @@ test('"Add a song" shows when a post is being made (profile, dare, drop, forfeit
   }
 });
 
-test('a dare post sent with a song: the song goes to the outbox with it, and is forgotten afterwards', async () => {
+test('a drop sent with a song: the song goes to the outbox with it, and is forgotten afterwards', async () => {
   const screen = loadScreen('src/app/(app)/share.tsx', {
-    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', dare: '1' }) },
-    '@/lib/legal': dareRulesAgreed,
+    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', drop: '1' }) },
   });
   const store = screen.modules['@/lib/postSong'];
   const tree = await renderScreen(screen);
@@ -520,15 +453,14 @@ test('a dare post sent with a song: the song goes to the outbox with it, and is 
     await act(() => button(tree, /^Send to/).props.onPress());
     const plan = screen.calls.outbox.queueShare[0][1];
     assert.deepEqual(plain(plan.song), SONG);
-    assert.equal(plan.post.dare, true);
+    assert.equal(plan.post.drop, true);
     assert.equal(store.getPostSong(), null);
   } finally { await unmount(tree); }
 });
 
 test('no song picked: the send says nothing about a song', async () => {
   const screen = loadScreen('src/app/(app)/share.tsx', {
-    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', dare: '1' }) },
-    '@/lib/legal': dareRulesAgreed,
+    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', drop: '1' }) },
   });
   const tree = await renderScreen(screen);
   try {
@@ -539,8 +471,7 @@ test('no song picked: the send says nothing about a song', async () => {
 
 test('a new "Send to…" starts without a song (one left over from a post you did not send is dropped)', async () => {
   const screen = loadScreen('src/app/(app)/share.tsx', {
-    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', dare: '1' }) },
-    '@/lib/legal': dareRulesAgreed,
+    'expo-router': { router: router([]), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', drop: '1' }) },
   });
   const store = screen.modules['@/lib/postSong'];
   store.setPostSong(SONG);

@@ -1,4 +1,4 @@
-import { PLUS_PACKS, isPlusSticker, plusStickerLabel } from '@/components/editor/PlusStickers';
+import { PLUS_PACKS, RETIRED_PACKS, isPlusSticker, plusStickerLabel } from '@/components/editor/PlusStickers';
 import { SPECIAL_STICKERS } from '@/components/editor/SpecialSticker';
 import { WORD_STICKERS } from '@/components/editor/stickers';
 
@@ -36,7 +36,7 @@ export function isKnownSticker(id: string): boolean {
   return (
     isOriginal(id) ||
     WORDS.has(id) ||
-    PLUS_PACKS.some((pack) => pack.stickers.some((s) => s.id === id))
+    [...PLUS_PACKS, ...RETIRED_PACKS].some((pack) => pack.stickers.some((s) => s.id === id))
   );
 }
 

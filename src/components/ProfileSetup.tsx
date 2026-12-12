@@ -239,13 +239,7 @@ export function ProfileSetup({ onDone }: { onDone: () => void }) {
           <Text style={styles.link} onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'terms' } })}>
             Terms of Service
           </Text>{' '}
-          (including the{' '}
-          <Text
-            style={styles.link}
-            onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'dare-rules' } })}>
-            Dare Safety Rules
-          </Text>
-          ) and the{' '}
+          and the{' '}
           <Text style={styles.link} onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'privacy' } })}>
             Privacy Policy
           </Text>

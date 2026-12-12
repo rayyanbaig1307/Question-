@@ -654,7 +654,7 @@ test('PostGrid: its squares, badges and tap are as before; the room at the botto
     assert.equal(tile.length, 1);
     assert.deepEqual(tree.root.findAllByType('Ionicons').map((node) => node.props.name), ['play']);
     assert.ok(textOf(tree.toJSON()).includes('👀'));
-    assert.ok(textOf(tree.toJSON()).includes('🎯'));
+    assert.ok(!textOf(tree.toJSON()).includes('🎯'), 'no dare badge any more');
     await act(async () => { tile[0].props.onPress(); });
     assert.deepEqual(screen.calls.routes, [['push', '/post/p1']]);
     assert.equal(flat(tree.root.findByType('FlatList').props.contentContainerStyle).paddingBottom, 48);

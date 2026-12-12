@@ -161,12 +161,11 @@ export function TermsGate() {
           <Text style={styles.emoji}>📜</Text>
           <Text style={styles.title}>Our Terms</Text>
           <Text style={styles.text}>
-            To keep using Peekaboo, please read and agree to our Terms of Service. They include the Dare Safety Rules
-            and the Privacy Policy. In short:
+            To keep using Peekaboo, please read and agree to our Terms of Service. They include the Privacy Policy. In
+            short:
           </Text>
           <View style={styles.card}>
             {[
-              '🎯 Dares are optional – you decide what you do, and it’s your responsibility.',
               '🙅 Nobody gets hurt, nothing illegal, everyone in your photos agrees.',
               '📸 Others can screenshot "disappearing" photos – never send what you’d regret.',
               '🚩 We remove content and accounts that break the rules.',
@@ -180,10 +179,6 @@ export function TermsGate() {
           <Text style={styles.links}>
             <Text style={styles.link} onPress={() => open('terms')}>
               Terms of Service
-            </Text>
-            {'  ·  '}
-            <Text style={styles.link} onPress={() => open('dare-rules')}>
-              Dare Safety Rules
             </Text>
             {'  ·  '}
             <Text style={styles.link} onPress={() => open('privacy')}>

@@ -46,7 +46,7 @@ export function PlusStar({ userId, name, tiny = false, inline = false, plain = f
       title: iHavePlus ? `⭐ ${who} has Peekaboo+ too` : `⭐ ${who} has Peekaboo+`,
       message: iHavePlus
         ? 'You both have the gold Plus badge next to your name.'
-        : 'Get the gold Plus badge next to your name too – plus who viewed your profile, app themes, 48 stickers and more.',
+        : 'Get the gold Plus badge next to your name too – plus who viewed your profile, app themes, 32 stickers and more.',
       options: [{ label: iHavePlus ? 'See my Peekaboo+' : 'Get Peekaboo+ ⭐', onPress: () => router.push('/plus') }],
     });
 

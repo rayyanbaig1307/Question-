@@ -7,7 +7,7 @@ export const REPORT_REASONS = [
   { code: 'spam', label: 'Spam 🗑️' },
   { code: 'bullying', label: 'Bullying 😢' },
   { code: 'nudity', label: 'Nudity 🔞' },
-  { code: 'dangerous_dare', label: 'Dangerous dare 🚑' },
+  { code: 'dangerous', label: 'Dangerous or harmful 🚑' },
   { code: 'self_harm', label: 'Self-harm' },
   { code: 'other', label: 'Something else 🤔' },
 ] as const;

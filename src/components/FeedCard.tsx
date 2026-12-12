@@ -17,9 +17,6 @@ import Animated, {
 
 import { Button } from '@/components/Button';
 import { Bouncy, usePop } from '@/components/Bouncy';
-import { DareBackButton } from '@/components/DareBackButton';
-import { DareTag, ForfeitTag } from '@/components/DareBanner';
-import { HypeRating } from '@/components/HypeRating';
 import { PostCarousel } from '@/components/PostCarousel';
 import { SongLine, SongSound } from '@/components/FeedSong';
 import { Audio } from '@/lib/voice';
@@ -54,8 +51,6 @@ export function FeedCard({
   lock = null,
   onLike,
   onMenu,
-  canVote = false,
-  canDareBack = false,
   bestie = false,
 }: {
   post: FeedPost;
@@ -73,10 +68,6 @@ export function FeedCard({
   lock?: DropLock;
   onLike: (like: boolean) => void;
   onMenu: () => void;
-  // Hype rating on a friend's dare: you can rate it (not your own, not strangers').
-  canVote?: boolean;
-  // A friend's dare post: show "Dare them back" (sends a dare to your chat with them).
-  canDareBack?: boolean;
   // 💗 This is the newest post of one of your pinned besties, put first on Home (lib/besties.ts).
   bestie?: boolean;
 }) {
@@ -365,20 +356,6 @@ export function FeedCard({
         ) : null}
       </View>
 
-      {post.dare_day ? <DareTag day={post.dare_day} /> : null}
-      {post.dare_day && canDareBack && post.author ? (
-        <DareBackButton person={{ id: post.user_id, name: post.author.display_name || post.author.username }} />
-      ) : null}
-      {post.forfeit_text ? <ForfeitTag text={post.forfeit_text} /> : null}
-      {post.dare_hype ? (
-        <HypeRating
-          // Fresh numbers from the server start it over.
-          key={`${post.dare_hype.iconic}-${post.dare_hype.mid}-${post.dare_hype.unhinged}-${post.dare_hype.mine}`}
-          postId={post.id}
-          hype={post.dare_hype}
-          canVote={canVote}
-        />
-      ) : null}
       {post.caption ? (
         <Text style={styles.caption}>
           <Text style={styles.captionName}>{name} </Text>

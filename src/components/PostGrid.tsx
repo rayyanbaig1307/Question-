@@ -14,12 +14,10 @@ import { colors } from '@/theme';
 const GAP = 2;
 
 // Instagram-style grid of photos: 3 per row, each cropped to a perfect square. Tap one to see it full screen.
-export function PostGrid({ posts, header, empty, refreshing, onRefresh, hideDareBadge = false, bottomSpace = 48 }: {
+export function PostGrid({ posts, header, empty, refreshing, onRefresh, bottomSpace = 48 }: {
   posts: Post[];
   header: ReactElement;
   empty?: ReactElement;
-  // Daily Dare photos get a little 🎯 in the corner (not needed on the Dare screen itself).
-  hideDareBadge?: boolean;
   refreshing: boolean;
   onRefresh: () => void;
   // Room under the last row. More on the Me tab, so the grid never hides behind the tab bar.
@@ -47,7 +45,7 @@ export function PostGrid({ posts, header, empty, refreshing, onRefresh, hideDare
       renderItem={({ item }) => {
         const locked = isDropLocked(item, userId, myDrops);
         const uri = urls[visiblePath(item, userId, myDrops) ?? ''];
-        return <PostTile item={item} size={size} uri={uri} locked={locked} hideDareBadge={hideDareBadge} />;
+        return <PostTile item={item} size={size} uri={uri} locked={locked} />;
       }}
     />
   );
@@ -55,12 +53,11 @@ export function PostGrid({ posts, header, empty, refreshing, onRefresh, hideDare
 
 // One square of the grid: the photo (or a video's still picture), with its little badges. Tap it to open the post.
 // `uri`: the photo's link once it has loaded. `locked`: a friend's drop you can't see yet (blurry, with 🙈).
-export function PostTile({ item, size, uri, locked, hideDareBadge = false }: {
+export function PostTile({ item, size, uri, locked }: {
   item: Post;
   size: number;
   uri: string | undefined;
   locked: boolean;
-  hideDareBadge?: boolean;
 }) {
   return (
     <Pressable
@@ -97,12 +94,7 @@ export function PostTile({ item, size, uri, locked, hideDareBadge = false }: {
       ) : null}
       {item.drop_day ? (
         <View style={styles.dropBadge}>
-          <Text style={styles.dareBadgeText}>👀</Text>
-        </View>
-      ) : null}
-      {item.dare_day && !hideDareBadge ? (
-        <View style={styles.dareBadge}>
-          <Text style={styles.dareBadgeText}>🎯</Text>
+          <Text style={styles.badgeText}>👀</Text>
         </View>
       ) : null}
     </Pressable>
@@ -122,17 +114,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
-  },
-  dareBadge: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   lockedTile: {
     ...StyleSheet.absoluteFill,
@@ -164,7 +145,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dareBadgeText: {
+  badgeText: {
     fontSize: 14,
   },
 });

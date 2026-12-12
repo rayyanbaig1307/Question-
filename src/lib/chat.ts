@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { serverFailure } from './errors';
 import { deleteMedia, mediaFiles, uploadCapture, type Capture } from './media';
-import type { MediaFields, Profile } from './types';
-import { noteMoment } from './moments';
+import type { MediaFields } from './types';
 import { supabase } from './supabase';
 
 // A "peek" is a photo sent in chat that disappears once opened (stored with kind 'snap').
@@ -14,7 +13,7 @@ export type Message = {
   recipient_id: string;
   // 'screenshot' = a notice that someone took a screenshot; body is 'chat' or 'peek'.
   // 'voice' = a voice note (media_path is the recording); 'reaction' = an emoji sent from your story.
-  // 'dare' = a dare you wrote yourself (body is the dare).
+  // 'dare' = an old dare (dares are gone since Dec 2026; shown as a normal message with its words).
   // 'sticker' = a sticker (`sticker` is its name, body a short text version – see lib/chatStickers.ts).
   kind: 'text' | 'snap' | 'screenshot' | 'voice' | 'reaction' | 'dare' | 'sticker';
   sticker?: string | null;
@@ -37,12 +36,8 @@ export type Message = {
   // Reactions: the story it was for (empty once the story is gone), and – in a chat – a little bit of it to show.
   story_id: string | null;
   story?: Pick<MediaFields, 'media_path' | 'media_type' | 'poster_path'> | null;
-  // Dares: null = not done yet · 'claimed' = they say they did it · 'done' = you confirmed ✅ ·
-  // 'nope' = you said it didn't count (they can try again).
-  dare_state?: 'claimed' | 'done' | 'nope' | null;
   // The earlier message in this chat that this one replies to.
   reply_to?: string | null;
-  dare_done_at?: string | null;
 };
 
 // The emojis you can send while watching a friend's story.
@@ -274,66 +269,6 @@ export async function sendSticker(me: string, friend: string, sticker: string, t
   return data as Message;
 }
 
-// A dare you wrote yourself, sent to a friend in your chat.
-export async function sendDare(me: string, friend: string, dare: string): Promise<Message> {
-  const { data, error } = await supabase
-    .from('messages')
-    .insert({ sender_id: me, recipient_id: friend, kind: 'dare', body: dare.trim() })
-    .select('*')
-    .single();
-  if (error) throw error;
-  return data as Message;
-}
-
-// "I did it": you did the dare a friend sent you (also done for you after you send the proof peek).
-export async function claimChatDare(dare: string): Promise<void> {
-  const { error } = await supabase.rpc('claim_chat_dare', { dare });
-  if (error) throw error;
-}
-
-// You sent the dare: confirm they did it (true) or say it doesn't count (false). Returns your dare streak.
-export async function confirmChatDare(dare: string, ok: boolean): Promise<number> {
-  const { data, error } = await supabase.rpc('confirm_chat_dare', { dare, ok });
-  if (error) throw error;
-  return (data as number) ?? 0;
-}
-
-// Your dare streak with a friend 🔥: dares you two completed in a row (no gap longer than 3 days).
-export async function fetchDareStreak(friend: string): Promise<number> {
-  const { data, error } = await supabase.rpc('chat_dare_streak', { friend });
-  if (error) throw error;
-  return (data as number) ?? 0;
-}
-
-// The same dare to several friends at once (each gets it in their chat with you).
-export async function sendDareTo(me: string, friends: string[], dare: string): Promise<void> {
-  if (friends.length === 0) return;
-  const { error } = await supabase
-    .from('messages')
-    .insert(friends.map((friend) => ({ sender_id: me, recipient_id: friend, kind: 'dare', body: dare.trim() })));
-  if (error) throw error;
-  // 🔔 You'll want to know when they answer (lib/notificationAsk.ts).
-  noteMoment('dare');
-}
-
-// Dares friends wrote for you in the last week, newest first, with who sent them.
-export type DareForMe = { id: string; body: string; created_at: string; from: Profile };
-export async function fetchDaresForMe(me: string): Promise<DareForMe[]> {
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await supabase
-    .from('messages')
-    .select('id, body, created_at, sender:profiles!messages_sender_id_fkey(*)')
-    .eq('recipient_id', me)
-    .eq('kind', 'dare')
-    .gte('created_at', since)
-    .order('created_at', { ascending: false })
-    .limit(20);
-  if (error) throw error;
-  return ((data ?? []) as unknown as { id: string; body: string; created_at: string; sender: Profile | null }[])
-    .filter((row) => row.sender)
-    .map((row) => ({ id: row.id, body: row.body, created_at: row.created_at, from: row.sender as Profile }));
-}
-
 // A reaction to a friend's story. It shows up in your chat with them.
 export async function sendReaction(me: string, friend: string, emoji: string, storyId: string): Promise<void> {
   const { error } = await supabase
@@ -420,11 +355,11 @@ export async function insertSnaps(
   return (data ?? []) as Message[];
 }
 
-// One text, sticker, dare or voice note, with the id given.
+// One text, sticker or voice note, with the id given.
 export type NewMessage = {
   id: string;
   friendId: string;
-  kind: 'text' | 'sticker' | 'dare' | 'voice';
+  kind: 'text' | 'sticker' | 'voice';
   body?: string | null;
   sticker?: string | null;
   replyTo?: string | null;
@@ -441,7 +376,7 @@ export async function insertMessage(me: string, row: NewMessage): Promise<Messag
       sender_id: me,
       recipient_id: row.friendId,
       kind: row.kind,
-      ...(row.body !== undefined ? { body: row.kind === 'text' || row.kind === 'dare' ? (row.body ?? '').trim() : row.body } : {}),
+      ...(row.body !== undefined ? { body: row.kind === 'text' ? (row.body ?? '').trim() : row.body } : {}),
       ...(row.sticker ? { sticker: row.sticker } : {}),
       ...(row.replyTo ? { reply_to: row.replyTo } : {}),
       ...(row.media_path ? { media_path: row.media_path } : {}),

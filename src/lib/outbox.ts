@@ -6,8 +6,7 @@ import { AppState } from 'react-native';
 
 import { prepareAudience } from './audienceList';
 import { runBeforeLogOut } from './auth';
-import { claimChatDare, findMessages, insertMessage, insertSnaps, setSnapSaved } from './chat';
-import { todayDareDay } from './dares';
+import { findMessages, insertMessage, insertSnaps, setSnapSaved } from './chat';
 import { localDay, noteMyDropPosted } from './drop';
 import { friendlyError, isClearRefusal } from './errors';
 import { findComment, insertComment } from './feed';
@@ -50,10 +49,10 @@ import { voiceLength } from './voice';
 // the missing ones. A second copy is impossible anyway: the server refuses a second row with the same id.
 //
 // Order and speed:
-// - Texts, stickers, dares and polls go one at a time per chat, in the order you tapped them. A text never waits
+// - Texts, stickers and polls go one at a time per chat, in the order you tapped them. A text never waits
 //   for a video to upload.
-// - At most 2 photo/video sends upload at once; posts (your drop, dare or forfeit) always go first.
-// - In "Send to…" the drop, dare or forfeit post is saved FIRST (the server stamps On time / Late when the post
+// - At most 2 photo/video sends upload at once; posts (your drop) always go first.
+// - In "Send to…" the drop post is saved FIRST (the server stamps On time / Late when the post
 //   is saved), and the rest waits for it.
 //
 // After the app was closed: each send's record (no pictures, just where they are on the phone, the chosen ids and
@@ -62,8 +61,8 @@ import { voiceLength } from './voice';
 // own (when you come back to the app, or when your login is back). A send that was still going when you left
 // the app, and is 10 minutes old or more when you come back, waits for a tap too (the phone stops sending while
 // the app is closed, so it could otherwise arrive hours late – a drop would be posted hours late as Late).
-// A drop or dare post is only ever posted on its own day: once that day is over it can only be deleted (the
-// server would file yesterday's photo under today's drop or dare).
+// A drop post is only ever posted on its own day: once that day is over it can only be deleted (the
+// server would file yesterday's photo under today's drop).
 //
 // No login for a moment (it's being renewed, maybe on a weak signal): that's never a "no". It counts as a try
 // with no answer, so after the same waits it says "No connection – tap to try again" instead of spinning forever.
@@ -75,32 +74,29 @@ import { voiceLength } from './voice';
 export type Scope = `friend:${string}` | `group:${string}` | `post:${string}` | 'me';
 
 export type What =
-  | { kind: 'peek'; friendIds: string[]; chatDare?: string; names?: Record<string, string> }
+  | { kind: 'peek'; friendIds: string[]; names?: Record<string, string> }
   | { kind: 'chatPhoto'; friendId: string }
-  | { kind: 'text' | 'sticker' | 'dare'; friendId: string; body: string; sticker?: string; replyTo?: string | null }
+  | { kind: 'text' | 'sticker'; friendId: string; body: string; sticker?: string; replyTo?: string | null }
   | { kind: 'voice'; friendId: string; uri: string; durationMs: number; waveform: number[] }
-  | { kind: 'groupText' | 'groupSticker' | 'groupDare'; groupId: string; body: string; sticker?: string; replyTo?: string | null }
-  | { kind: 'groupMedia'; groupId: string; snap: boolean; dareId?: string }
+  | { kind: 'groupText' | 'groupSticker'; groupId: string; body: string; sticker?: string; replyTo?: string | null }
+  | { kind: 'groupMedia'; groupId: string; snap: boolean }
   | { kind: 'groupVoice'; groupId: string; uri: string; durationMs: number; waveform: number[] }
   | { kind: 'groupGuess'; groupId: string }
   // 📊 A poll in a group chat (lib/groupPolls.ts): the server makes the message, with the id from the phone.
   | { kind: 'groupPoll'; groupId: string; question: string; options: string[] }
   // `people`: the friends ticked for a "Specific people" story or post (its audience is then `list:<id>`).
   | { kind: 'story'; audience: Audience; people?: string[] }
-  // `dropDay` / `dareDay`: the day a drop or dare post was made for (set when it's queued; see dayIsOver).
+  // `dropDay`: the day a drop post was made for (set when it's queued; see dayIsOver).
   | {
       kind: 'post';
       caption: string;
       audience: Audience;
       people?: string[];
-      dare?: boolean;
       drop?: boolean;
       rewind?: boolean;
-      forfeit?: string;
       // 🎵 The song picked for the post (lib/songs.ts).
       song?: Song;
       dropDay?: string;
-      dareDay?: string;
     }
   | { kind: 'guess'; caption: string }
   | { kind: 'comment'; postId: string; body: string; parentId: string | null };
@@ -133,7 +129,7 @@ export type Job = {
   attempts: number;
   createdAt: number;
   // Shown again after the app was closed: waits for a tap. Together with `final` it can't be sent any more (its
-  // picture is gone, or its drop or dare day is over): it can only be deleted, so "Try again" isn't offered.
+  // picture is gone, or its drop day is over): it can only be deleted, so "Try again" isn't offered.
   restored?: boolean;
   rows?: unknown[];
   result?: {
@@ -143,8 +139,6 @@ export type Job = {
     // A peek to several friends: the ones the server refused (the others got it).
     refused?: string[];
     refusedWhy?: string;
-    // A dare proof: the dare couldn't be marked as done (null = it was).
-    dareProblem?: 'gone' | string | null;
   };
   // The last failure was "no answer" (not a clear "no").
   noAnswer?: boolean;
@@ -172,7 +166,7 @@ export type SharePlan = {
   audiencePeople?: string[];
   // 🎵 The song for the post (only used when a post is made).
   song?: Song | null;
-  post: null | { dare: boolean; drop: boolean; rewind: boolean; forfeit?: string };
+  post: null | { drop: boolean; rewind: boolean };
 };
 
 // Waits before trying again after no answer. Then it says "No connection – tap to try again".
@@ -189,14 +183,13 @@ export const NOT_SENT = 'Not sent – tap to try again';
 export const NOT_SENT_GONE = 'Not sent – tap to remove';
 // whenSent for a send this phone doesn't know (any more).
 export const SEND_NOT_FOUND = "We couldn't find this send any more";
-// A drop or dare post that didn't go on its own day (see dayIsOver).
+// A drop post that didn't go on its own day (see dayIsOver).
 export const DROP_DAY_OVER = "This drop was for an earlier day – it can't be posted now";
-export const DARE_DAY_OVER = "This dare was for an earlier day – it can't be posted now";
 const DAY_OVER = 'DAY_OVER';
 // A retry timer that goes off this much later than planned: the phone was asleep (the app was closed).
 const ASLEEP_MS = 60 * 1000;
 
-const TEXT_KINDS = new Set<What['kind']>(['text', 'sticker', 'dare', 'groupText', 'groupSticker', 'groupDare', 'groupPoll', 'comment']);
+const TEXT_KINDS = new Set<What['kind']>(['text', 'sticker', 'groupText', 'groupSticker', 'groupPoll', 'comment']);
 const isText = (job: Job) => TEXT_KINDS.has(job.what.kind);
 const isPost = (job: Job) => job.what.kind === 'post';
 
@@ -339,14 +332,10 @@ function rowCount(what: What): number {
   return 1;
 }
 
-// A drop or dare post remembers the day it was made for: it's only ever posted on that day (see dayIsOver).
+// A drop post remembers the day it was made for: it's only ever posted on that day (see dayIsOver).
 function withDay(what: What): What {
   if (what.kind !== 'post') return what;
-  return {
-    ...what,
-    ...(what.drop && !what.dropDay ? { dropDay: localDay() } : {}),
-    ...(what.dare && !what.dareDay ? { dareDay: todayDareDay() } : {}),
-  };
+  return { ...what, ...(what.drop && !what.dropDay ? { dropDay: localDay() } : {}) };
 }
 
 function makeJob(owner: string, scope: Scope, what: What, extra: { capture?: Capture; prepared?: Prepared; group?: string; after?: string } = {}): Job {
@@ -393,8 +382,8 @@ export function sendLater(
   return job.key;
 }
 
-// Everything "Send to…" sends, from one early upload. A drop, dare or forfeit post goes first; the rest waits for
-// it. Gives back the group, the post's id (for "dare your friends") and the post's send key.
+// Everything "Send to…" sends, from one early upload. A drop post goes first; the rest waits for it. Gives back
+// the group, the post's id and the post's send key.
 export function queueShare(
   owner: string,
   plan: SharePlan,
@@ -681,7 +670,7 @@ async function failed(job: Job, error: unknown, stage: Stage) {
   job.final = true;
   job.noAnswer = false;
   job.error = friendlyError(error);
-  // Its drop or dare day is over: it can never go now, so only Delete is offered (no "Try again").
+  // Its drop day is over: it can never go now, so only Delete is offered (no "Try again").
   if (codeOf(error) === DAY_OVER) job.restored = true;
   // Its own uploaded files go (also ones only partly uploaded), but only if no try ever got lost on the way
   // (otherwise a row may use them). An early upload other sends may share is left to the leftovers clean-up
@@ -860,7 +849,6 @@ async function lookUp(job: Job): Promise<unknown[]> {
       return one(findComment);
     case 'groupText':
     case 'groupSticker':
-    case 'groupDare':
     case 'groupPoll':
     case 'groupMedia':
     case 'groupVoice':
@@ -883,7 +871,6 @@ async function insertRows(job: Job, ids: string[]): Promise<unknown[]> {
       return insertSnaps(owner, [{ id, friendId: what.friendId }], fields, { savedPhoto: true });
     case 'text':
     case 'sticker':
-    case 'dare':
       return [
         await insertMessage(owner, {
           id,
@@ -928,8 +915,6 @@ async function insertRows(job: Job, ids: string[]): Promise<unknown[]> {
           ...(what.replyTo ? { reply_to: what.replyTo } : {}),
         }),
       ];
-    case 'groupDare':
-      return [await insertGroupMessage({ id, sender_id: owner, group_id: what.groupId, kind: 'dare', body: what.body })];
     // 📊 Polls are made by the server (post_group_poll), never written straight into the chat. The same id again
     // gives back the same poll, so a retry never makes a second one.
     case 'groupPoll':
@@ -939,14 +924,7 @@ async function insertRows(job: Job, ids: string[]): Promise<unknown[]> {
         await insertGroupMessage(
           what.snap
             ? { id, sender_id: owner, group_id: what.groupId, kind: 'snap', ...plainFields(fields) }
-            : {
-                id,
-                sender_id: owner,
-                group_id: what.groupId,
-                kind: what.dareId ? 'proof' : fields.media_type,
-                dare_id: what.dareId ?? null,
-                ...plainFields(fields),
-              },
+            : { id, sender_id: owner, group_id: what.groupId, kind: fields.media_type, ...plainFields(fields) },
         ),
       ];
     case 'groupVoice':
@@ -978,10 +956,8 @@ async function insertRows(job: Job, ids: string[]): Promise<unknown[]> {
           blurPath: fields.blur_path ?? null,
           caption: what.caption,
           audience: what.audience,
-          dare: what.dare,
           drop: what.drop,
           rewind: what.rewind,
-          forfeit: what.forfeit,
           song: what.song,
         }),
       ];
@@ -996,16 +972,14 @@ function plainFields(fields: MediaFields & { blur_path?: string | null }): Media
 
 const codeOf = (error: unknown) => String((error as { code?: unknown } | null)?.code ?? '');
 
-// A drop or dare post only counts on its own day: the server files it under the day it's SAVED. So one that didn't
-// go on its day is never posted later (yesterday's photo would become today's drop, marked late, and use up
-// today's drop – or answer the wrong day's dare). Gives the reason in plain words, or null when it can still go.
-// Forfeits aren't tied to a day, so they can go any time. Older records don't have the day: the day the send
-// was made is used.
+// A drop post only counts on its own day: the server files it under the day it's SAVED. So one that didn't go on
+// its day is never posted later (yesterday's photo would become today's drop, marked late, and use up today's
+// drop). Gives the reason in plain words, or null when it can still go. Older records don't have the day: the day
+// the send was made is used.
 function dayIsOver(job: Pick<Job, 'what' | 'createdAt'>, now = Date.now()): string | null {
   const what = job.what;
   if (what.kind !== 'post') return null;
   if (what.drop && (what.dropDay ?? localDay(new Date(job.createdAt))) !== localDay(new Date(now))) return DROP_DAY_OVER;
-  if (what.dare && (what.dareDay ?? todayDareDay(job.createdAt)) !== todayDareDay(now)) return DARE_DAY_OVER;
   return null;
 }
 
@@ -1022,7 +996,7 @@ async function save(job: Job): Promise<unknown[]> {
   }
   // Still on the list (a login change takes the old person's sends off it), and still that person's send.
   if (!jobs.has(job.key) || job.owner !== currentOwner) throw new Error(NOT_SENT);
-  // A drop or dare post whose day is over is never saved now. (One that was saved on its day was found above and
+  // A drop post whose day is over is never saved now. (One that was saved on its day was found above and
   // counts as sent.)
   const over = dayIsOver(job);
   if (over) throw Object.assign(new Error(over), { code: DAY_OVER });
@@ -1070,16 +1044,6 @@ async function extras(job: Job, rows: unknown[]) {
   const { what, owner } = job;
   // A saved row uses these files now: they're no longer leftovers (lib/preupload.ts).
   await markFilesSaved(owner, jobFiles(job)).catch(() => {});
-  if (what.kind === 'peek' && what.chatDare) {
-    // The proof for a friend's dare: tell them you did it. The peek is sent either way.
-    try {
-      await claimChatDare(what.chatDare);
-      job.result = { ...job.result, dareProblem: null };
-    } catch (error) {
-      const gone = /This dare is gone/i.test(String((error as { message?: unknown } | null)?.message ?? ''));
-      job.result = { ...job.result, dareProblem: gone ? 'gone' : friendlyError(error) };
-    }
-  }
   if (what.kind === 'chatPhoto') {
     // An older server doesn't mark it as saved by itself: save it the normal way. Never sent twice.
     const row = rows[0] as { id?: string; saved_at?: string | null } | undefined;
@@ -1277,8 +1241,10 @@ export async function restoreOutbox(owner: string): Promise<void> {
     if (!record || typeof record !== 'object' || !record.key || jobs.has(record.key)) continue;
     const job: Job = { ...record, owner, rowIds: record.rowIds ?? [] };
     // A photo that was on its way to the public chat: the public chat is gone (the owner, 3 Dec 2026), so it can
-    // never be sent. Thrown away like a send that is too old.
-    const forClosedRoom = (record.what as { kind?: string } | undefined)?.kind === 'publicPhoto';
+    // never be sent. Dares are gone too (the owner, Dec 2026): a dare message waiting from an older version of the
+    // app is thrown away the same way. Thrown away like a send that is too old.
+    const oldKind = (record.what as { kind?: string } | undefined)?.kind;
+    const forClosedRoom = oldKind === 'publicPhoto' || oldKind === 'dare' || oldKind === 'groupDare';
     if (forClosedRoom || now - (record.createdAt ?? 0) >= RECORD_MAX_AGE_MS) {
       // Too old: thrown away, with every file it picked a name for (one at a time; the server refuses to delete a
       // photo or video a saved row uses).
@@ -1304,7 +1270,7 @@ export async function restoreOutbox(owner: string): Promise<void> {
       // Can't tell right now: shown as not sent, and a tap looks it up first.
       job.maybeSaved = true;
     }
-    // A drop or dare post whose day is over (and that we know wasn't saved): it can only be deleted now. (If we
+    // A drop post whose day is over (and that we know wasn't saved): it can only be deleted now. (If we
     // couldn't look, a tap looks first, and it's still never saved on a later day.)
     const dayOver = lookedUp ? dayIsOver(job, now) : null;
     const canSend =

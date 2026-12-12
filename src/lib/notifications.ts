@@ -341,7 +341,8 @@ function openScreenFor(data: Record<string, unknown> | undefined) {
       if (typeof data.group === 'string') router.push(`/groups/chat/${data.group}`);
       break;
     case 'dare':
-      router.push('/dare');
+      // Dares are gone from the app (Dec 2026). A dare alert from a friend on an older app just opens Home.
+      router.dismissTo({ pathname: '/', params: { page: 'home' } });
       break;
     case 'hitups':
       // Hit ups are at the top of Chat.

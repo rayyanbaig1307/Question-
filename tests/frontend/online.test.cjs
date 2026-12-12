@@ -330,7 +330,7 @@ test('Chat list: it only asks the server – and draws the times again as they c
 // ---------------------------------------------------------------------------
 // A one-on-one chat
 // ---------------------------------------------------------------------------
-function chatScreen(online, { relation = 'friends', streak = 0, typing = false } = {}) {
+function chatScreen(online, { relation = 'friends', typing = false } = {}) {
   const noop = () => {};
   return loadScreen('src/app/(app)/chat/[id].tsx', {
     '@/lib/outbox': outboxStore(),
@@ -345,7 +345,7 @@ function chatScreen(online, { relation = 'friends', streak = 0, typing = false }
     '@/components/VoiceNote': { MicButton: host('MicButton'), VoiceBubble: host('VoiceBubble') },
     '@/components/Overlays': { useOverlays: () => ({ showToast: noop, showOptions: noop }) },
     '@/lib/chat': {
-      fetchConversation: async () => [], fetchDareStreak: async () => streak, markChatRead: async () => {}, cleanUpOpenedSnaps() {}, subscribeToMyMessages: () => noop,
+      fetchConversation: async () => [], markChatRead: async () => {}, cleanUpOpenedSnaps() {}, subscribeToMyMessages: () => noop,
       cachedConversation: () => null, rememberConversation: noop, subscribeToChat: () => noop,
       hideMessage: async () => {}, deleteMessage: async () => {}, searchConversation: async () => [],
       isChatPhoto: () => false, canReplay: () => false, canSave: () => false,
@@ -400,79 +400,35 @@ test('Chat: "Active 5m ago", "Active 3h ago" or "Active 1d ago" (grey) when they
       assert.equal(text.props.accessibilityLabel, said);
     } finally { await unmount(tree); }
   }
-  // With the dare streak on the same line.
-  let tree = await renderScreen(chatScreen(onlineMock({ bob: DAY }), { streak: 3 }));
-  await act(async () => {});
-  try { assert.equal(headerText(tree), 'BobActive 1d ago· 🔥 3', 'just "· 🔥 3" next to it'); } finally { await unmount(tree); }
+  let tree;
   tree = await renderScreen(chatScreen(onlineMock({})));
   await act(async () => {});
   try { assert.equal(headerText(tree), 'Bob', 'nothing under the name'); } finally { await unmount(tree); }
 });
 
-test('Chat: the dare streak shares the line, and "typing…" still wins', async () => {
-  let tree = await renderScreen(chatScreen(onlineMock({ bob: ONLINE }), { streak: 3 }));
+test('Chat: "typing…" wins over "Online now"', async () => {
+  let tree = await renderScreen(chatScreen(onlineMock({ bob: ONLINE })));
   await act(async () => {});
-  try { assert.equal(headerText(tree), 'BobOnline now· 🔥 3'); } finally { await unmount(tree); }
-  tree = await renderScreen(chatScreen(onlineMock({ bob: ONLINE }), { streak: 3, typing: true }));
+  try { assert.equal(headerText(tree), 'BobOnline now'); } finally { await unmount(tree); }
+  tree = await renderScreen(chatScreen(onlineMock({ bob: ONLINE }), { typing: true }));
   await act(async () => {});
   try { assert.equal(headerText(tree), 'Bobtyping…'); } finally { await unmount(tree); }
-  tree = await renderScreen(chatScreen(onlineMock({}), { streak: 3 }));
-  await act(async () => {});
-  try { assert.equal(headerText(tree), 'Bob🔥 3 dare streak', 'as before'); } finally { await unmount(tree); }
 });
 
-test('Chat: on a small phone a long name or "Active 23h ago · 🔥 12" ends in "…" – never under the ••• button, and the streak\'s number is never cut', async () => {
-  const screen = chatScreen(onlineMock({ bob: AWAY }), { streak: 12 });
-  const tree = await renderScreen(screen);
+test('Chat: on a small phone a long name or "Active 23h ago" ends in "…" – never under the ••• button', async () => {
+  const tree = await renderScreen(chatScreen(onlineMock({ bob: AWAY })));
   await act(async () => {});
   try {
     const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
-    const styles = screen.getBinding('styles');
     const header = tree.root.findByType('ScreenHeader');
-    // The picture + words: never wider than the middle of the top bar, and it can get narrower.
     const title = header.findAllByType('Pressable')[0];
     assert.equal(flat(title.props.style).maxWidth, '100%');
     assert.equal(flat(title.props.style).flexShrink, 1);
-    // The name and the status line next to the picture can get narrower too (so the words are cut with "…")…
-    const words = title.findAll((node) => node.type === 'View' && textOf(node) === 'BobActive 5m ago· 🔥 12')[0];
-    assert.ok(words);
-    assert.equal(flat(words.props.style).flexShrink, 1);
-    assert.equal(flat(words.props.style).minWidth, 0);
-    // …and in the name's line, the name gives way (the 🎂 after it stays).
     const name = header.findAllByType('Text').find((text) => text.props.numberOfLines === 1 && textOf(text) === 'Bob');
     assert.equal(flat(name.props.style).flexShrink, 1);
-    // The status line: "· 🔥 12" never shrinks, so a cut can't make it look like "🔥 1" – when it doesn't fit (big text
-    // on a small phone) it moves to the next line, and only "Active 5m ago" on its own can end in "…". There are no
-    // words after it that a cut could turn into "🔥 12 d…" ("12 days"?).
-    const line = header.findAll((node) => node.type === 'View' && node.props.style === styles.headerStatus)[0];
-    assert.ok(line, 'the status line');
-    assert.equal(flat(line.props.style).flexDirection, 'row');
-    assert.equal(flat(line.props.style).flexWrap, 'wrap');
-    assert.equal(flat(line.props.style).minWidth, 0);
-    const [presence, number] = line.children;
-    assert.deepEqual(line.children.map(textOf), ['Active 5m ago', '· 🔥 12']);
-    assert.equal(flat(presence.props.style).flexShrink, 1);
-    assert.equal(flat(presence.props.style).minWidth, 0);
-    assert.equal(flat(number.props.style).flexShrink, 0, 'the number is never cut');
-    for (const text of [presence, number]) assert.equal(text.props.numberOfLines, 1);
-    // Screen readers hear what the 🔥 means.
-    assert.equal(number.props.accessibilityLabel, '12 dare streak');
-    // The cut "…" of "Active 5m ago" is grey like its words (not the streak's orange).
-    assert.equal(flat(presence.props.style).color, flat(styles.headerActive).color);
+    const status = header.findAllByType('Text').find((text) => textOf(text) === 'Active 5m ago');
+    assert.equal(status.props.numberOfLines, 1);
   } finally { await unmount(tree); }
-  // Without a streak, just the words.
-  const plain = await renderScreen(chatScreen(onlineMock({ bob: HOURS })));
-  await act(async () => {});
-  try {
-    assert.equal(headerText(plain), 'BobActive 3h ago');
-  } finally { await unmount(plain); }
-  // The streak on its own still says "dare streak" (and is cut with "…" too, as before).
-  const alone = await renderScreen(chatScreen(onlineMock({}), { streak: 12 }));
-  await act(async () => {});
-  try {
-    const streak = alone.root.findByType('ScreenHeader').findAllByType('Text').find((text) => textOf(text) === '🔥 12 dare streak');
-    assert.equal(streak.props.numberOfLines, 1);
-  } finally { await unmount(alone); }
 });
 
 test('Chat: not friends (any more) – nothing is shown and nothing is asked', async () => {

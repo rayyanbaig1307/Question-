@@ -95,7 +95,7 @@ it('(e) a drop and a friend: the post is saved first, then the copy to snaps/ an
     paths: { media: 'A/posts/early.jpg', poster: null, overlay: null }, done: Promise.resolve(fields),
     blur: Promise.resolve('A/blurs/early.jpg'), blurPath: 'A/blurs/early.jpg', state: 'used',
   };
-  const plan = { friendIds: ['B'], story: false, profile: false, guess: false, caption: 'now!', audience: 'everyone', post: { dare: false, drop: true, rewind: false } };
+  const plan = { friendIds: ['B'], story: false, profile: false, guess: false, caption: 'now!', audience: 'everyone', post: { drop: true, rewind: false } };
   const { postId, postJob } = outbox.queueShare('A', plan, prepared);
   const post = await outbox.whenSent(postJob);
   await vi.advanceTimersByTimeAsync(10);
@@ -277,15 +277,20 @@ it("(m) coming back to the app tries again only 'no answer' failures under 10 mi
   expect((await outbox.whenSent(old)).state).toBe('failed');
 });
 
-it('a chat dare proof: the dare is marked as done after the peek is saved; a gone dare still counts as sent', async () => {
+// Dares were taken out of the app in Dec 2026: a dare message still waiting from an older version is thrown away
+// at sign-in (never sent, never shown as "Not sent").
+it('(h0) a dare or group dare that was waiting to go is thrown away, not shown as "Not sent"', async () => {
   const { b, outbox } = await setup();
-  b.rules.rpc.claim_chat_dare = () => ({ data: null, error: { message: 'This dare is gone', code: 'P0001' } });
-  const key = outbox.sendLater('A', 'friend:B', { kind: 'peek', friendIds: ['B'], chatDare: 'dare-1' }, { capture: photo });
-  const job = await outbox.whenSent(key);
-  expect(job.state).toBe('sent');
-  expect(job.result.dareProblem).toBe('gone');
-  const order = b.log.map((entry) => entry[0] === 'rpc' ? `rpc:${entry[1]}` : `${entry[0]}:${entry[1]}`);
-  expect(order.indexOf('rpc:claim_chat_dare')).toBeGreaterThan(order.indexOf('insert:messages'));
+  const old = { rowIds: ['row-x'], maybeSaved: false, state: 'failed', attempts: 1, createdAt: Date.now() - 60_000, owner: 'A' };
+  b.store.set('outbox.v1.A', JSON.stringify({
+    'old-dare': { ...old, key: 'old-dare', scope: 'friend:B', what: { kind: 'dare', friendId: 'B', body: 'sing' } },
+    'old-group-dare': { ...old, key: 'old-group-dare', scope: 'group:G', what: { kind: 'groupDare', groupId: 'G', body: 'dance' } },
+    'old-text': { ...old, key: 'old-text', rowIds: ['row-old-text'], scope: 'friend:B', what: { kind: 'text', friendId: 'B', body: 'still here' } },
+  }));
+  await outbox.restoreOutbox('A');
+  await settle();
+  expect(Object.keys(JSON.parse(b.store.get('outbox.v1.A')))).toEqual(['old-text']);
+  expect(b.inserts()).toEqual([]);
 });
 
 it('a refused send deletes its files when no try was ever unclear', async () => {
@@ -607,25 +612,6 @@ it('DB-1: a drop that was saved on its day (only the answer got lost) still coun
   expect(b.inserts('posts')).toHaveLength(1);
 });
 
-it('DB-1: a dare post that missed its dare day is never filed under the next dare, even when it goes again by itself', async () => {
-  // 09:59 UTC: one minute before the new dare (10:00 UTC).
-  vi.setSystemTime(new Date(Date.UTC(2026, 10, 22, 9, 59)));
-  const { b, outbox } = await setup();
-  let online = false;
-  b.rules.insert = () => (online ? 'ok' : 'noanswer');
-  const key = outbox.sendLater('A', 'me', { kind: 'post', caption: '', audience: 'everyone', dare: true }, { capture: photo });
-  await vi.advanceTimersByTimeAsync(1000 + 3000 + 8000);
-  expect(await outbox.whenSent(key)).toMatchObject({ state: 'failed', error: 'No connection – tap to try again' });
-  expect(recordsOf(b)[key].what.dareDay).toBe('2026-11-21');
-  // 10:05 UTC, a new dare: back in the app with signal, sends under 10 minutes old go again by themselves.
-  vi.setSystemTime(new Date(Date.UTC(2026, 10, 22, 10, 5)));
-  online = true;
-  b.becomeActive();
-  const job = await outbox.whenSent(key);
-  expect(job).toMatchObject({ state: 'failed', final: true, error: outbox.DARE_DAY_OVER });
-  expect(b.db.posts).toHaveLength(0);
-});
-
 it("DB-1: at sign-in, a drop from an earlier day says why it can't go (no Try again); a forfeit still can go", async () => {
   vi.setSystemTime(new Date(2026, 10, 23, 15, 0));
   const { b, outbox } = await setup();
@@ -635,7 +621,8 @@ it("DB-1: at sign-in, a drop from an earlier day says why it can't go (no Try ag
     drop: { ...base, key: 'drop', rowIds: ['row-drop'], what: { ...drop, dropDay: '2026-11-22' } },
     // Saved by an older version of the app (no day kept): the day the send was made counts.
     older: { ...base, key: 'older', rowIds: ['row-older'], what: drop },
-    // Forfeits aren't tied to a day.
+    // A forfeit from an older version of the app (forfeits went with dares): not tied to a day, it goes as a
+    // normal post.
     forfeit: { ...base, key: 'forfeit', rowIds: ['row-forfeit'], what: { kind: 'post', caption: '', audience: 'everyone', forfeit: 'f1' } },
   }));
   await outbox.restoreOutbox('A');

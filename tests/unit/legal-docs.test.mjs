@@ -134,7 +134,7 @@ describe('legal documents', () => {
   });
 
   it('the Guidelines list the report reasons the app offers', () => {
-    expect(guidelines).toMatch(/dangerous dare/);
+    expect(guidelines).toMatch(/dangerous or harmful/);
     expect(guidelines).toMatch(/self-harm/);
     // Every reason in the app's report menu (src/lib/safety.ts), without its emoji.
     const reasons = file('src/lib/safety.ts').match(/REPORT_REASONS = \[([\s\S]*?)\] as const/)[1];

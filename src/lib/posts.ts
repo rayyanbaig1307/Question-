@@ -1,7 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 
 import { prepareAudience } from './audienceList';
-import { todayDareDay } from './dares';
 import { forgetMyDrop, timeZoneOffsetMinutes } from './drop';
 import { serverFailure } from './errors';
 import { deleteMedia, makeBlurPreview, mediaFiles, planCapturePaths, uploadCapture, uploadMedia, type Capture, type CapturePaths } from './media';
@@ -19,10 +18,8 @@ export type NewPost = {
   blurPath?: string | null;
   caption: string;
   audience?: Audience;
-  dare?: boolean;
   drop?: boolean;
   rewind?: boolean;
-  forfeit?: string;
   // 🎵 The song picked for this post (optional). Left out when there is none.
   song?: Song | null;
 };
@@ -34,10 +31,8 @@ function postRow(userId: string, post: NewPost) {
     ...(post.more && post.more.length > 0 ? { more: post.more } : {}),
     caption: post.caption.trim(),
     audience: post.audience ?? 'everyone',
-    ...(post.dare ? { dare_day: todayDareDay() } : {}),
     ...(post.drop ? { drop_offset_minutes: timeZoneOffsetMinutes(), blur_path: post.blurPath ?? null } : {}),
     ...(post.drop && post.rewind ? { drop_rewound: true } : {}),
-    ...(post.forfeit ? { forfeit_id: post.forfeit } : {}),
     ...(post.song ? songFields(post.song) : {}),
   };
 }
@@ -60,7 +55,6 @@ export async function findPost(postId: string): Promise<Post | null> {
   return (data as Post | null) ?? null;
 }
 
-// `dare: true` tags the post as your answer to today's Daily Dare.
 // `drop: true` makes it your Peekaboo drop for today (the database works out if it was on time).
 export async function createPost(
   userId: string,
@@ -68,7 +62,7 @@ export async function createPost(
   caption: string,
   // `rewind`: ⏰ Peekaboo+ drop rewind – ask the server to post this late drop without the "late" label
   // (it checks Plus and the weekly allowance itself; see post.drop_rewound for the answer).
-  options: { dare?: boolean; drop?: boolean; rewind?: boolean; forfeit?: string; audience?: Audience } = {},
+  options: { drop?: boolean; rewind?: boolean; audience?: Audience } = {},
 ): Promise<Post> {
   const { fields, stillUri } = await uploadCapture(userId, 'posts', capture);
   let blurPath: string | null = null;
@@ -156,7 +150,7 @@ export async function fetchUserPosts(userId: string): Promise<Post[]> {
 export async function fetchPost(postId: string): Promise<PostWithAuthor | null> {
   const { data, error } = await supabase
     .from('posts')
-    .select('*, group_hold, peek_stats, dare_hype, author:profiles!posts_user_id_fkey(*)')
+    .select('*, group_hold, peek_stats, author:profiles!posts_user_id_fkey(*)')
     .eq('id', postId)
     .maybeSingle();
   if (error) throw error;

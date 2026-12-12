@@ -36,7 +36,7 @@ function backToChats() {
 
 export const DELETE_GROUP_WORDS = {
   everyone:
-    "This deletes the group and its chat for everyone in it – all the messages, photos, videos, voice notes, dares and Guess Whos. Nobody's own posts or drops are deleted. You can't undo this.",
+    "This deletes the group and its chat for everyone in it – all the messages, photos, videos, voice notes and Guess Whos. Nobody's own posts or drops are deleted. You can't undo this.",
   alone:
     "You're the only one left in this group. Deleting it removes the group and its whole chat – messages, photos, videos and voice notes. You can't undo this.",
 };

@@ -33,7 +33,6 @@ function body(code, name) {
 it.each([
   ['src/lib/plus.ts', 'usePlus'],
   ['src/lib/plus.ts', 'usePersonPlus'],
-  ['src/lib/dares.ts', 'useDare'],
   // "Have I posted today's drop?": the day changes at midnight, and an answer asked before your drop was saved
   // must not say "not posted" (the release check on 29 Nov found the compiler kept the day and broke that guard).
   ['src/lib/drop.ts', 'useDropDone'],

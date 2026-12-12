@@ -30,7 +30,7 @@ export function sendName(job: Pick<Job, 'what'>): string {
   const what = job.what;
   switch (what.kind) {
     case 'post':
-      return what.drop ? 'your drop' : what.forfeit ? 'your forfeit' : what.dare ? 'your dare' : 'your post';
+      return what.drop ? 'your drop' : 'your post';
     case 'peek': {
       const names = what.friendIds.map((id) => what.names?.[id]).filter((name): name is string => !!name);
       return names.length === 1 ? `your peek to ${names[0]}` : what.friendIds.length > 1 ? 'your peek' : 'your peek';
@@ -43,7 +43,7 @@ export function sendName(job: Pick<Job, 'what'>): string {
     case 'groupGuess':
       return 'your Guess Who';
     case 'groupMedia':
-      return what.snap ? 'your snap' : what.dareId ? 'your proof' : 'your photo';
+      return what.snap ? 'your snap' : 'your photo';
     case 'voice':
     case 'groupVoice':
       return 'your voice note';
@@ -63,11 +63,10 @@ export function failureWords(job: Pick<Job, 'what' | 'final' | 'error'>): string
   return drop ? "Your drop didn't post – tap the banner to try again" : `Couldn't send ${sendName(job)} – tap the banner to try again`;
 }
 
-// The drop, dare or forfeit post is in.
+// The drop post is in.
 export function postWords(job: Job): string | null {
   const what = job.what;
   if (what.kind !== 'post') return null;
-  if (what.forfeit) return 'Forfeit paid 💀✅ Respect.';
   if (what.drop) {
     const late = job.result?.dropLate ?? null;
     if (job.result?.dropRewound) return "Drop posted ⏰ No 'late' label this time 👀🔥";
@@ -76,7 +75,6 @@ export function postWords(job: Job): string | null {
     if (what.rewind && !label.onTime) return `Drop posted · ${label.text} (the rewind wasn't available)`;
     return label.onTime ? 'Drop posted · On time! 👀🔥' : `Drop posted · ${label.text}`;
   }
-  if (what.dare) return 'Dare done! 🎯🔥';
   return null;
 }
 
@@ -85,17 +83,11 @@ export function sentWords(job: Job): string | null {
   const what = job.what;
   switch (what.kind) {
     case 'peek':
-      if (what.chatDare) {
-        const problem = job.result?.dareProblem;
-        if (problem === 'gone') return "Peek sent – that dare isn't there any more";
-        if (problem) return `Peek sent – the dare wasn't updated: ${problem}`;
-        return 'Proof sent 🎯 Now they confirm it';
-      }
       return 'Peek sent 👀';
     case 'chatPhoto':
       return job.capture?.kind === 'video' ? 'Video sent 🎬' : 'Photo sent 📷';
     case 'groupMedia':
-      return what.snap ? 'Snap sent 👀' : what.dareId ? 'Proof posted in the group 🎯' : 'Sent to the group 📸';
+      return what.snap ? 'Snap sent 👀' : 'Sent to the group 📸';
     case 'groupGuess':
       return 'Guess Who sent 🕵️ No name on it – let the group guess!';
     case 'guess':
@@ -114,7 +106,7 @@ export function shareWords(jobs: Job[]): string | null {
   const friendIds = peek && peek.what.kind === 'peek' ? peek.what.friendIds.filter((id) => !peek.result?.refused?.includes(id)) : [];
   const names = peek && peek.what.kind === 'peek' ? peek.what.names ?? {} : {};
   const story = jobs.some((job) => job.what.kind === 'story');
-  const profile = jobs.some((job) => job.what.kind === 'post' && !job.what.drop && !job.what.dare && !job.what.forfeit);
+  const profile = jobs.some((job) => job.what.kind === 'post' && !job.what.drop);
   const friends =
     friendIds.length === 1 ? (names[friendIds[0]] ?? '1 friend') : friendIds.length > 1 ? `${friendIds.length} friends` : null;
   const places = [friends, story ? 'your story' : null, profile ? 'your profile' : null].filter((place): place is string => !!place);
@@ -156,7 +148,7 @@ export function OutboxToasts({ userId }: { userId: string }) {
         const group = groups.current.get(job.group) ?? { done: [], posted: false };
         group.done = [...group.done.filter((done) => done.key !== job.key), job];
         groups.current.set(job.group, group);
-        // The drop, dare or forfeit: said as soon as it's saved (it's what counts most).
+        // The drop: said as soon as it's saved (it's what counts most).
         const posted = failed ? null : postWords(job);
         if (posted) {
           group.posted = true;

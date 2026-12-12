@@ -382,7 +382,7 @@ const SHARED_REAL = ['src/components/chat/PendingBubble.tsx', 'src/components/Sw
 
 function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
   const calls = { copied: [], alerts: [], toasts: [], routes: [], keyboardDismissed: 0, timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
-  const componentNames = ['Avatar', 'Button', 'DareRulesSheet', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar', 'OnlineDot'];
+  const componentNames = ['Avatar', 'Button', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar', 'OnlineDot'];
   const modules = {
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
@@ -447,7 +447,6 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // 👥 The Follow button (components/FollowButton.tsx): a stand-in that keeps what it was given.
     '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/lib/media': { resizePhoto: async uri => uri, videoTooBig: () => false },
-    '@/lib/dares': { todayDareDay: () => '2026-11-04', useDare: () => ({ text: 'QA dare' }) },
     '@/lib/drop': { lateLabel: () => ({ onTime: true, text: 'On time' }), useMyDropPosts: () => 0, dropStatus: () => ({ kind: 'late', at: new Date(0), now: 0 }), dropNotYetAt: () => null },
     // 📤 The outbox (sends go out in the background): sends are only recorded here. Tests that need to see
     // "Sending…" bubbles pass outboxStore().
@@ -476,7 +475,6 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // No restart for a new app version while the editor or "Send to…" is open: nothing to do in tests.
     '@/lib/appUpdates': { useNoRestartWhileOpen() {}, useStayUpToDate() {} },
     '@/components/OutboxBanner': { SendingPill: host('SendingPill'), OutboxToasts: host('OutboxToasts') },
-    '@/lib/legal': { useDareRulesAccepted: () => ({ accepted: true }) },
     '@/lib/chat': { sendSnap: async () => {}, sendChatPhoto: async () => {}, isChatPhoto: () => false },
     '@/lib/posts': { createPost: async () => ({ id: 'qa-post', drop_late_seconds: 0 }) },
     '@/lib/stories': { createStory: async () => {} },
@@ -651,7 +649,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // Chat screens tell the notifications which chat is open (so its own messages don't pop up): nothing here.
     '@/lib/notifications': { useOpenChat() {} },
     '@/lib/plusLapse': { usePlusLapse() {}, endPlusExtras: async () => {} },
-    // Dare safety: every dare is fine unless a test says otherwise (the rules themselves: tests/unit/dare-safety.test.mjs).
+    // The harmful-words check (lib/dareSafety.ts, used by lives): fine unless a test says otherwise (the rules
+    // themselves: tests/unit/dare-safety.test.mjs).
     '@/lib/dareSafety': { checkDare: () => null, dareProblem: () => null },
     // "How did you hear about Peekaboo?": not asked unless a test says so.
     '@/lib/heardAbout': { useNeedsHeardAbout: () => [false, () => {}], saveHeardAbout: async () => {}, HEARD_ABOUT_OPTIONS: [] },
@@ -665,19 +664,13 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       setShowInProfileViews: async () => {}, recordStoryView: async () => {}, fetchStoryInsights: async () => null,
       recordScreenshot: async () => {}, useContentScreenshots: () => {}, fetchPostScreenshots: async () => null,
     },
-    // Peekaboo+ extras (Peek-a-Save, drop rewind, Guess Who hint): the server doesn't have them, so they stay hidden.
+    // Peekaboo+ extras (drop rewind, Guess Who hint): the server doesn't have them, so they stay hidden.
     '@/lib/plusExtras': {
       fetchPlusAllowances: async () => { throw new Error('plus_allowances is not on this server'); },
-      fetchPeekASaves: async () => null,
-      fetchBrokenStreaks: async () => [],
-      peekASave: async () => 0,
       fetchMysteryHints: async () => null,
       getMysteryHint: async () => '',
-      brokenStreakText: () => '',
       shortDate: () => '',
-      hoursLeft: () => '',
     },
-    '@/components/PeekASaveCard': { PeekASaveCard: host('PeekASaveCard') },
     '@/components/DropRewindOption': { DropRewindOption: host('DropRewindOption') },
     '@/lib/chatBackgrounds': { friendChatKey: id => `friend:${id}`, groupChatKey: id => `group:${id}`, useChatBackground: () => ({ plus: false, picked: null, shown: null, choose: async () => {} }) },
     '@/components/chat/ChatBackground': { ChatBackground: host('ChatBackground'), ChatInkProvider: host('ChatInkProvider'), chatInk: () => null, useChatInk: () => null },
@@ -756,8 +749,6 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     },
     // The "Find your friends" card at the top of Home (its own test is friend-suggestions.test.cjs).
     './FriendSuggestionsCard': { FriendSuggestionsCard: () => null },
-    // 😈 The "Dare Sam" card at the top of Home (its own test is first-dare.test.cjs).
-    './FirstDareCard': { FirstDareCard: () => null },
     // 👀 The "friend requests waiting" banner at the top of Home (its own test is in add-friends.test.cjs).
     './FriendRequestsBanner': { FriendRequestsBanner: () => null },
     // 👀 The "Today's drop is live" card and the Friends | Besties pills on Home: stand-ins that keep what they

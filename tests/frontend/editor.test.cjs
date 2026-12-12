@@ -4,14 +4,14 @@ const { React, loadScreen, renderScreen, act, unmount, host, textOf } = require(
 
 // params: more route params (e.g. groupGuess). groupGuess: what postGroupGuess does (by default it works).
 // overrides: other stand-ins (e.g. gestures that remember their settings).
-function fixture({ group = false, chatDare = false, failClaim = false, claimError = 'Simulated dare update failure', send, params = {}, groupGuess, overrides = {} } = {}) {
-  const calls = { snaps: 0, chatPhotos: [], groups: 0, groupSnaps: [], claimed: 0, dismissedTo: [], groupGuesses: [], mysteries: [], pushed: [] };
+function fixture({ group = false, send, params = {}, groupGuess, overrides = {} } = {}) {
+  const calls = { snaps: 0, chatPhotos: [], groups: 0, groupSnaps: [], dismissedTo: [], groupGuesses: [], mysteries: [], pushed: [] };
   const passthrough = Object.fromEntries(['CropTool', 'DraggableItem', 'StickerPicker', 'TextComposer'].map(name => [`@/components/editor/${name}`, { [name]: host(name) }]));
   const shared = initial => React.useRef({ value: initial, get() { return this.value; }, set(value) { this.value = value; } }).current;
   const screen = loadScreen('src/app/(app)/editor.tsx', {
     ...passthrough,
     'expo-crypto': { randomUUID: () => 'qa-id' },
-    'expo-router': { router: { dismissTo(path) { calls.dismissedTo.push(path); }, push(to) { calls.pushed.push(to); }, back() {} }, useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', ...(group ? { group: 'squad' } : { to: 'bob' }), ...(chatDare ? { chatDare: 'dare1' } : {}), ...params }) },
+    'expo-router': { router: { dismissTo(path) { calls.dismissedTo.push(path); }, push(to) { calls.pushed.push(to); }, back() {} }, useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', ...(group ? { group: 'squad' } : { to: 'bob' }), ...params }) },
     'expo-status-bar': { StatusBar: host('StatusBar') },
     'react-native-gesture-handler': { GestureDetector: host('GestureDetector'), usePanGesture: () => ({}), usePinchGesture: () => ({}), useTapGesture: () => ({}), useSimultaneousGestures: () => ({}) },
     'react-native-reanimated': { __esModule: true, default: { View: host('AnimatedView') }, useSharedValue: shared, useAnimatedStyle: callback => callback(), withTiming: value => value },
@@ -24,7 +24,6 @@ function fixture({ group = false, chatDare = false, failClaim = false, claimErro
     '@/lib/chat': {
       sendSnap: async () => { calls.snaps++; if (send) await send(); },
       sendChatPhoto: async (...args) => { calls.chatPhotos.push(args); if (send) await send(); },
-      claimChatDare: async () => { if (++calls.claimed === 1 && failClaim) throw new Error(claimError); },
     },
     '@/lib/groupChat': {
       sendGroupCapture: async () => { calls.groups++; if (send) await send(); },
@@ -46,8 +45,8 @@ const sendButton = tree => tree.root.findAllByType('Pressable').find(node => nod
 
 // ---------------------------------------------------------------------------
 // 📤 Straight sends (a chat's or a group's camera, and Guess Who) go to the outbox and the editor
-// goes back at once: only the picture itself is waited for. Uploading, saving, trying again and the dare-claim
-// alerts are the outbox's job now (tests/unit/outbox.test.mjs, toasts in src/components/OutboxBanner.tsx).
+// goes back at once: only the picture itself is waited for. Uploading, saving and trying again
+// are the outbox's job now (tests/unit/outbox.test.mjs, toasts in src/components/OutboxBanner.tsx).
 // ---------------------------------------------------------------------------
 
 // F6: the owner's brother waited on "Sending…" forever.
@@ -71,7 +70,7 @@ test('chat camera Send goes straight back to the chat while the peek uploads', a
   } finally { await unmount(tree); }
 });
 
-// F7: the group camera, and a chat dare proof (the dare is marked as done by the outbox after the peek is in).
+// F7: the group camera.
 test('group camera Send goes straight back to the group while the snap uploads', async () => {
   const { screen, calls } = fixture({ group: true, params: { group: 'g1' }, send: () => new Promise(() => {}) });
   const tree = await renderScreen(screen);
@@ -85,26 +84,6 @@ test('group camera Send goes straight back to the group while the snap uploads',
     assert.equal(extra.capture.kind, 'photo');
     assert.equal(calls.groupSnaps.length, 0);
   } finally { await unmount(tree); }
-});
-
-test('a chat dare proof goes back to the chat at once; the dare is marked by the outbox (no alert here)', async () => {
-  const { screen, calls } = fixture({ chatDare: true, failClaim: true, claimError: 'This dare is gone' });
-  const tree = await renderScreen(screen);
-  try {
-    await act(() => sendButton(tree).props.onPress());
-    assert.deepEqual(plain(calls.sends[0][2]), { kind: 'peek', friendIds: ['bob'], chatDare: 'dare1' });
-    assert.deepEqual(calls.dismissedTo, ['/chat/bob']);
-    assert.equal(screen.calls.alerts.length, 0);
-    assert.equal(calls.claimed, 0, 'the claim runs after the peek is saved, in the background');
-  } finally { await unmount(tree); }
-});
-
-test('when the dare is gone the toast still says the peek was sent (it used to be an alert in the editor)', async () => {
-  const banner = loadScreen('src/components/OutboxBanner.tsx').exports;
-  const proof = { what: { kind: 'peek', friendIds: ['bob'], chatDare: 'dare1' } };
-  assert.equal(banner.sentWords({ ...proof, result: { dareProblem: 'gone' } }), "Peek sent – that dare isn't there any more");
-  assert.equal(banner.sentWords({ ...proof, result: { dareProblem: null } }), 'Proof sent 🎯 Now they confirm it');
-  assert.match(banner.sentWords({ ...proof, result: { dareProblem: 'No internet' } }), /Peek sent – the dare wasn't updated: No internet/);
 });
 
 test('repeated editor presses send one group photo', async () => {
@@ -173,16 +152,6 @@ test('a group camera can never post a friends-wide Guess Who (guess=1 with a gro
   } finally { await unmount(tree); }
 });
 
-test('a group dare proof is never a Guess Who, even with groupGuess=1', async () => {
-  const { screen, calls } = fixture({ group: true, params: { groupGuess: '1', groupDare: 'dare1' } });
-  const tree = await renderScreen(screen);
-  try {
-    await act(() => sendButton(tree).props.onPress());
-    assert.equal(calls.sends.filter(([, , what]) => what.kind === 'groupGuess').length, 0);
-    assert.equal(calls.sends.filter(([, , what]) => what.kind === 'groupMedia').length, 0, 'nor a named proof the person thought was anonymous');
-  } finally { await unmount(tree); }
-});
-
 test('a photo picked from Photos (roll=1) still goes to the group as a normal photo, as before', async () => {
   const { screen, calls } = fixture({ group: true, params: { roll: '1' } });
   const tree = await renderScreen(screen);
@@ -196,8 +165,8 @@ test('a photo picked from Photos (roll=1) still goes to the group as a normal ph
 
 // ---------------------------------------------------------------------------
 // 👀 Group snaps (the owner, 21 Nov): a picture taken with a group chat's CAMERA goes as a snap (view once, then
-// gone, unless someone saves it in the chat). Only pictures picked from Photos go as normal photos. Group dare
-// proofs and group Guess Who stay exactly as they were.
+// gone, unless someone saves it in the chat). Only pictures picked from Photos go as normal photos. Group Guess
+// Who stays exactly as it was.
 // ---------------------------------------------------------------------------
 test('a picture taken with the group chat camera goes as a snap (never as a normal photo)', async () => {
   const { screen, calls } = fixture({ group: true });
@@ -237,16 +206,6 @@ test('repeated presses send one group snap', async () => {
     await act(async () => { a = press(); b = press(); await Promise.resolve(); });
     await act(() => Promise.all([a, b]));
     assert.equal(calls.sends.length, 1);
-  } finally { await unmount(tree); }
-});
-
-test('a group dare proof from the camera stays a normal proof (the group votes on it), never a snap', async () => {
-  const { screen, calls } = fixture({ group: true, params: { groupDare: 'dare1' } });
-  const tree = await renderScreen(screen);
-  try {
-    assert.equal(textOf(sendButton(tree)), 'Send to group');
-    await act(() => sendButton(tree).props.onPress());
-    assert.deepEqual(plain(calls.sends.map(([, , what]) => what)), [{ kind: 'groupMedia', groupId: 'squad', snap: false, dareId: 'dare1' }]);
   } finally { await unmount(tree); }
 });
 
@@ -292,7 +251,7 @@ test('in group Guess Who mode the picture that is sent is a 3:4 box in the middl
     assert.equal(box.overflow, 'hidden', 'text and stickers dragged outside the box are not shown (and not sent)');
   } finally { await unmount(tree); }
 
-  for (const params of [{}, { groupDare: 'dare1', groupGuess: '1' }]) {
+  for (const params of [{}]) {
     const normal = fixture({ group: true, params });
     const tree2 = await renderScreen(normal.screen);
     try {
@@ -352,7 +311,7 @@ test('in group Guess Who mode the bin sits at the bottom of the 3:4 box (a stick
 
 // ---------------------------------------------------------------------------
 // 📷 One-on-one chats: a picture from the chat's camera is a peek (as before); one picked from Photos (roll=1) goes
-// as a photo that never disappears (a peek saved from the start, see sendChatPhoto). A dare proof is always a peek.
+// as a photo that never disappears (a peek saved from the start, see sendChatPhoto).
 // ---------------------------------------------------------------------------
 test('a one-on-one chat camera picture is still a peek', async () => {
   const { screen, calls } = fixture();
@@ -379,15 +338,6 @@ test('a photo picked from Photos in a one-on-one chat goes as a photo (never as 
   } finally { await unmount(tree); }
   const banner = loadScreen('src/components/OutboxBanner.tsx').exports;
   assert.equal(banner.sentWords({ what: { kind: 'chatPhoto', friendId: 'bob' }, capture: { kind: 'photo' } }), 'Photo sent 📷');
-});
-
-test('a dare proof picked from Photos is still a peek (your friend confirms it)', async () => {
-  const { screen, calls } = fixture({ chatDare: true, params: { roll: '1' } });
-  const tree = await renderScreen(screen);
-  try {
-    await act(() => sendButton(tree).props.onPress());
-    assert.deepEqual(plain(calls.sends.map(([, , what]) => what)), [{ kind: 'peek', friendIds: ['bob'], chatDare: 'dare1' }]);
-  } finally { await unmount(tree); }
 });
 
 // ---------------------------------------------------------------------------

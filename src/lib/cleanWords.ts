@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Keeps hateful slurs out of Peekaboo (the app stores require a filter like this).
 // * Slurs are blocked in everything strangers can see: usernames, display names, bios, captions, comments, hit ups,
-//   dare ideas, group names. Private chats between friends aren't filtered at all (the owner's choice).
+//   group names. Private chats between friends aren't filtered at all (the owner's choice).
 // * Swearing is blocked in @usernames only (the owner's choice). Display names, bios, captions, comments and
 //   chats allow it. So a username is checked with 'name', and everything else (display names too) with 'content'.
 // People try to sneak words past filters with numbers and dots ("n1gg3r", "s.l.u.r"), so text is tidied first.

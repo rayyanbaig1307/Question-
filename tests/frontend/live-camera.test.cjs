@@ -40,9 +40,9 @@ test('the 🔴 bubble comes right after Guess Who – only when `live` is on, an
   const screen = loadDial();
   const { CAMERA_MODES, homeModes, LIVE_MODE } = screen.exports;
   // The list made when the app starts never has it (nothing about lives runs at start-up).
-  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['dare', 'guess', 'googly']);
-  assert.deepEqual(plain(homeModes(true).map((m) => m.key)), ['dare', 'guess', 'live', 'googly']);
-  assert.deepEqual(plain(homeModes(false).map((m) => m.key)), ['dare', 'guess', 'googly']);
+  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['guess', 'googly']);
+  assert.deepEqual(plain(homeModes(true).map((m) => m.key)), ['guess', 'live', 'googly']);
+  assert.deepEqual(plain(homeModes(false).map((m) => m.key)), ['guess', 'googly']);
   assert.equal(LIVE_MODE.emoji, '🔴');
 
   const render = async (props) => {
@@ -52,8 +52,8 @@ test('the 🔴 bubble comes right after Guess Who – only when `live` is on, an
     await unmount(tree);
     return labels;
   };
-  assert.deepEqual(await render({ live: true }), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Go live mode', 'Googly mode']);
-  assert.deepEqual(await render({ live: false }), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode']);
+  assert.deepEqual(await render({ live: true }), ['Plain camera', 'Guess Who mode', 'Go live mode', 'Googly mode']);
+  assert.deepEqual(await render({ live: false }), ['Plain camera', 'Guess Who mode', 'Googly mode']);
   assert.deepEqual(await render({ live: true, lensesOnly: true }), ['Plain camera', 'Googly mode']);
 });
 
@@ -77,7 +77,6 @@ function loadCamera({ bubble = true, access = liveAccessMock(true) } = {}) {
     '@/components/DropPill': { DropPill: host('DropPill'), DropTimer: host('DropTimer') },
     '@/components/IconButton': { IconButton: host('IconButton') },
     '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
-    '@/lib/dares': { todayDareDay: () => '2026-11-20', useDareDone: () => null },
     '@/lib/drop': { useDropDone: () => null, useDropStatus: () => ({ kind: 'waiting' }) },
     '@/lib/faceLens': { FACE_LENS_AVAILABLE: false },
     '@/lib/faceMesh': { FACE_MESH_AVAILABLE: false },

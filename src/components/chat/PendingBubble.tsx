@@ -26,9 +26,6 @@ export function pendingWords(job: Pick<Job, 'what'>): string {
     case 'text':
     case 'groupText':
       return what.body;
-    case 'dare':
-    case 'groupDare':
-      return `🎯 ${what.body}`;
     case 'sticker':
     case 'groupSticker':
       return what.body;
@@ -40,7 +37,7 @@ export function pendingWords(job: Pick<Job, 'what'>): string {
     case 'groupVoice':
       return `🎤 Sending voice note… ${length(what.durationMs)}`;
     case 'groupMedia':
-      return what.snap ? '👀 Sending snap…' : what.dareId ? '🎯 Sending proof…' : '📸 Sending…';
+      return what.snap ? '👀 Sending snap…' : '📸 Sending…';
     case 'groupGuess':
       return '🕵️ Sending Guess Who…';
     case 'groupPoll':

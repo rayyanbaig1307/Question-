@@ -33,7 +33,7 @@ export type LensLookInfo = {
   needsFrames?: true;
 };
 
-// In the order they sit on the mode row, after Dare, Guess Who and Googly. The new ones follow the
+// In the order they sit on the mode row, after Guess Who and Googly. The new ones follow the
 // owner's concept sheet.
 export const LENS_LOOKS: readonly LensLookInfo[] = [
   { key: 'glow', emoji: '✨', label: 'Soft Glow', hint: 'Golden light on your face', plus: false },

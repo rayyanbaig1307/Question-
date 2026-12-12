@@ -32,11 +32,9 @@ import { ChatSticker } from '@/components/chat/ChatSticker';
 import { PendingBubble } from '@/components/chat/PendingBubble';
 import { StickerPicker } from '@/components/editor/StickerPicker';
 import { RollButton } from '@/components/chat/RollButton';
-import { DareComposer } from '@/components/DareComposer';
 import { MessageActions, ReactionChips, ReplyQuote, type MessageAction } from '@/components/MessageActions';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
-import { PeekASaveCard } from '@/components/PeekASaveCard';
 import { useOverlays } from '@/components/Overlays';
 import { PlusStar } from '@/components/PlusStar';
 import { MicButton, VoiceBubble, type Recording } from '@/components/VoiceNote';
@@ -50,12 +48,9 @@ import {
   cachedConversation,
   canReplay,
   canSave,
-  claimChatDare,
   cleanUpOpenedSnaps,
-  confirmChatDare,
   deleteMessage,
   fetchConversation,
-  fetchDareStreak,
   hideMessage,
   isChatPhoto,
   markChatRead,
@@ -76,7 +71,6 @@ import { ackSent, discard, getVisibleScope, inScope, onOutboxDone, retry, sendLa
 import { fetchRelation } from '@/lib/friends';
 import { useFriendsOnline } from '@/lib/online';
 import { HAPPY_BIRTHDAY_TEXT, SAY_HAPPY_BIRTHDAY, useFriendsBirthdays } from '@/lib/birthdays';
-import { fetchPeekASaves, type BrokenStreak, type PlusAllowances } from '@/lib/plusExtras';
 import { usePlus } from '@/lib/plus';
 import { fetchProfile } from '@/lib/profiles';
 import { useScreenshotNotice } from '@/lib/screenshots';
@@ -118,11 +112,6 @@ export default function ChatScreen() {
     shownIds.current = new Set((messages ?? []).map((m) => m.id));
     if (messages) rememberConversation(userId, friendId, messages);
   }, [messages, userId, friendId]);
-  // Your dare streak with this friend 🔥 (dares you two completed in a row).
-  const [streak, setStreak] = useState(0);
-  // 🙈 Your dare streak with this friend just broke (less than 24 hours ago): Peek-a-Save can bring it back.
-  const [brokenStreak, setBrokenStreak] = useState<{ streak: BrokenStreak; allowances: PlusAllowances } | null>(null);
-  const [savesChecked, setSavesChecked] = useState(0);
   // Reactions on the messages, the message you're holding (its menu), and the message you're replying to.
   const [reactions, setReactions] = useState<Map<string, Reaction[]>>(new Map());
   const [menuFor, setMenuFor] = useState<{ message: Message; actions: MessageAction[] } | null>(null);
@@ -172,9 +161,6 @@ export default function ChatScreen() {
         false,
       )
         .then(setReactions)
-        .catch(() => {});
-      fetchDareStreak(friendId)
-        .then(setStreak)
         .catch(() => {});
       // Their message just arrived, so they're not typing any more.
       if (list[0]?.sender_id === friendId) clearFriendTyping();
@@ -248,46 +234,6 @@ export default function ChatScreen() {
     setReplyTo(null);
   }
 
-  // Their dare: open the camera – the peek you send is the proof, and the dare counts as done for you.
-  function doDare(dare: Message) {
-    router.push({ pathname: '/camera', params: { to: friendId, chatDare: dare.id } });
-  }
-  // Their dare, done some other way (e.g. "say hi" in the chat): tell them you did it.
-  async function claimDare(dare: Message) {
-    try {
-      await claimChatDare(dare.id);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast(`Sent! Now ${name || 'they'} confirms it 🎯`);
-      loadMessages();
-    } catch (error) {
-      Alert.alert('Oops', friendlyError(error));
-    }
-  }
-  // Your dare: they say they did it – does it count?
-  async function confirmDare(dare: Message, ok: boolean) {
-    try {
-      const newStreak = await confirmChatDare(dare.id, ok);
-      Haptics.notificationAsync(ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning);
-      if (ok) {
-        setStreak(newStreak);
-        showToast(newStreak > 1 ? `Dare completed ✅ 🔥 ${newStreak} dare streak!` : 'Dare completed ✅');
-      } else {
-        showToast("Told them it doesn't count ❌");
-      }
-      loadMessages();
-    } catch (error) {
-      Alert.alert('Oops', friendlyError(error));
-    }
-  }
-
-  // Your own dare for this friend, sent as a dare card (private, so not word-filtered like the chat).
-  const [dareOpen, setDareOpen] = useState(false);
-  async function sendMyDare(dare: string): Promise<boolean> {
-    sendLater(userId, scope, { kind: 'dare', friendId, body: dare.trim() });
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    return true;
-  }
-
   // 🏷️ Stickers. Peekaboo+ ones are locked in the picker without Peekaboo+ (and the server says no too).
   const plus = usePlus();
   // Peek streak ⚡: "⚡ 12" next to their name when you two have swapped peeks every day ("😴 12" on the last-chance
@@ -339,7 +285,7 @@ export default function ChatScreen() {
 
   // A bubble that couldn't be sent: try again, or delete it. (Texts can also go back in the box to change them.)
   function pendingMenu(job: Job) {
-    const words = job.what.kind === 'text' || job.what.kind === 'dare' ? job.what.body : null;
+    const words = job.what.kind === 'text' ? job.what.body : null;
     const canTry = !(job.restored && job.final);
     showOptions({
       title: job.error ?? "Couldn't send",
@@ -422,7 +368,7 @@ export default function ChatScreen() {
       },
     };
     const reply = { label: '↩ Reply', onPress: () => setReplyTo(message) };
-    // 📋 Copy the words of a message (texts and dares), to paste somewhere else.
+    // 📋 Copy the words of a message (texts, and old dares), to paste somewhere else.
     const words = copyableText(message);
     const copy = words
       ? [{ label: '📋 Copy', onPress: async () => ((await copyText(words)) === 'copied' ? showToast('Copied') : undefined) }]
@@ -540,19 +486,6 @@ export default function ChatScreen() {
     }
   }
 
-  // Checked when the chat opens and after a Peek-a-Save. (If the server doesn't have Peek-a-Save yet, nothing shows.)
-  useEffect(() => {
-    let cancelled = false;
-    fetchPeekASaves().then((found) => {
-      if (cancelled) return;
-      const mine = found?.streaks.find((s) => s.kind === 'chat_dare' && s.friend_id === friendId);
-      setBrokenStreak(found && mine ? { streak: mine, allowances: found.allowances } : null);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [friendId, savesChecked]);
-
   // Tap a search result: jump to it in the chat (if it's one of the loaded messages).
   function jumpTo(message: Message) {
     const index = messages?.findIndex((m) => m.id === message.id) ?? -1;
@@ -613,30 +546,12 @@ export default function ChatScreen() {
                 {friendTyping ? (
                   <Text style={styles.headerTyping}>typing…</Text>
                 ) : presence && areFriends ? (
-                  // "Online now" (green) or "Active 3h ago" (grey), then the dare streak as just "· 🔥 12" (the words
-                  // "dare streak" don't fit next to it on a small phone, and a cut "🔥 3 d…" reads like "3 days").
-                  // With big text, "· 🔥 12" moves to the next line instead of being cut (a cut "🔥 1…" would read as
-                  // a streak of 1); only "Active 3h ago" on its own can end in "…". Screen readers hear "12 dare
-                  // streak".
-                  <View style={styles.headerStatus}>
-                    <Text
-                      style={[styles.headerStreak, presence.online ? styles.headerOnline : styles.headerActive, styles.headerGivesWay]}
-                      numberOfLines={1}
-                      accessibilityLabel={presence.spoken}>
-                      {presence.label}
-                    </Text>
-                    {streak > 0 ? (
-                      <Text
-                        style={[styles.headerStreak, styles.headerKeep]}
-                        numberOfLines={1}
-                        accessibilityLabel={`${streak} dare streak`}>
-                        · 🔥 {streak}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : streak > 0 ? (
-                  <Text style={styles.headerStreak} numberOfLines={1}>
-                    🔥 {streak} dare streak
+                  // "Online now" (green) or "Active 3h ago" (grey).
+                  <Text
+                    style={[styles.headerStatusText, presence.online ? styles.headerOnline : styles.headerActive]}
+                    numberOfLines={1}
+                    accessibilityLabel={presence.spoken}>
+                    {presence.label}
                   </Text>
                 ) : null}
               </View>
@@ -693,19 +608,6 @@ export default function ChatScreen() {
             </View>
           ) : null}
 
-          {brokenStreak && search === null ? (
-            <View style={styles.peekASave}>
-              <PeekASaveCard
-                streak={brokenStreak.streak}
-                friend={friend}
-                allowances={brokenStreak.allowances}
-                onSaved={(restored) => {
-                  setStreak(restored);
-                  setSavesChecked((n) => n + 1);
-                }}
-              />
-            </View>
-          ) : null}
 
           <View style={[styles.fill, background.shown ? styles.clear : null]}>
             {search !== null && search.trim() ? (
@@ -723,7 +625,7 @@ export default function ChatScreen() {
                       {item.sender_id === userId ? 'You' : name} · {timeAgo(item.created_at)}
                     </Text>
                     <Text style={styles.resultText} numberOfLines={2}>
-                      {item.kind === 'dare' ? `🎯 ${item.body}` : item.body}
+                      {item.body}
                     </Text>
                   </Pressable>
                 )}
@@ -781,7 +683,6 @@ export default function ChatScreen() {
                           friendName={name}
                           showStatus={item.id === myLatestId}
                           photoUrl={photoUrls[shownInChatPath(item) ?? '']}
-                          dareActions={{ doDare, claimDare, confirmDare, dareBack: () => setDareOpen(true) }}
                           onLongPress={() => {
                             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                             openMenu(item);
@@ -842,10 +743,7 @@ export default function ChatScreen() {
                   />
                   {/* While you type they step aside, so the words have the whole box. */}
                   {text.trim() ? null : (
-                    <>
-                      <IconButton icon="flag" label="Write a dare" size={34} background="transparent" color={colors.pink} onPress={() => setDareOpen(true)} style={styles.fieldButton} />
-                      <IconButton icon="happy" label="Send a sticker" size={34} background="transparent" color={colors.yellow} onPress={() => setStickersOpen(true)} style={styles.fieldButton} />
-                    </>
+                    <IconButton icon="happy" label="Send a sticker" size={34} background="transparent" color={colors.yellow} onPress={() => setStickersOpen(true)} style={styles.fieldButton} />
                   )}
                 </View>
                 {/* 🖼️ Photos from your camera roll, right next to the message box. (It steps aside while you type.) */}
@@ -882,7 +780,6 @@ export default function ChatScreen() {
         onPickWord={(word) => sendStickerMessage(wordStickerId(word))}
         onPickSpecial={sendStickerMessage}
       />
-      <DareComposer visible={dareOpen} friendName={name} onClose={() => setDareOpen(false)} onSend={sendMyDare} />
       <MessageActions
         visible={menuFor !== null}
         myReaction={menuFor ? (reactions.get(menuFor.message.id)?.find((r) => r.user_id === userId)?.emoji ?? null) : null}
@@ -894,44 +791,10 @@ export default function ChatScreen() {
   );
 }
 
-// The pink pill buttons on a dare card.
-function DareButton({ icon, title, onPress, grow = false, quiet = false }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  title: string;
-  onPress: () => void;
-  grow?: boolean;
-  quiet?: boolean;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.dareButton, grow && styles.dareButtonGrow, quiet && styles.dareButtonQuiet, pressed && styles.snapPressed]}
-      accessibilityRole="button"
-      accessibilityLabel={title}>
-      <Ionicons name={icon} size={16} color={quiet ? colors.text : colors.onAccent} />
-      <Text
-        style={[styles.dareButtonText, quiet && styles.dareButtonTextQuiet]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.75}>
-        {title}
-      </Text>
-    </Pressable>
-  );
-}
-
-type DareActions = {
-  doDare: (dare: Message) => void;
-  claimDare: (dare: Message) => void;
-  confirmDare: (dare: Message, ok: boolean) => void;
-  dareBack: () => void;
-};
-
 // `onTap`: every tap on the message (two quick ones ❤️ it). A peek or photo pill doesn't use it: one tap opens it.
 // `photoUrl`: the link of the picture shown right in the chat (only for pictures that stay in the chat).
-function MessageView({ message, me, friendName, showStatus, photoUrl, onLongPress, onTap, onReply, dareActions }: {
+function MessageView({ message, me, friendName, showStatus, photoUrl, onLongPress, onTap, onReply }: {
   photoUrl?: string;
-  dareActions: DareActions;
   message: Message;
   me: string;
   friendName: string;
@@ -976,55 +839,7 @@ function MessageView({ message, me, friendName, showStatus, photoUrl, onLongPres
     );
   }
 
-  // A dare a friend wrote, and how it ends:
-  // they do it (proof peek, or "I did it") → you confirm ✅ (or ❌ "doesn't count") → "Dare completed" + dare them back.
-  if (message.kind === 'dare') {
-    const state = message.dare_state ?? null;
-    const who = friendName || 'they';
-    return (
-      <View style={[styles.bubbleWrap, styles.dareWrap, mine ? styles.right : styles.left]}>
-        <Pressable {...reply} onPress={onTap} onLongPress={onLongPress} style={[styles.dareCard, state === 'done' && styles.dareCardDone]}>
-          <Text style={[styles.dareLabel, state === 'done' && styles.dareLabelDone]}>
-            {state === 'done' ? '✅ DARE COMPLETED' : `🎯 ${mine ? `YOU DARED ${(friendName || 'them').toUpperCase()}` : 'YOU GOT DARED'}`}
-          </Text>
-          <Text style={styles.dareText}>{message.body}</Text>
-
-          {/* The one who got the dare */}
-          {!mine && (state === null || state === 'nope') ? (
-            <>
-              {state === 'nope' ? <Text style={styles.dareNote}>❌ {who} says that didn&apos;t count – try again!</Text> : null}
-              <DareButton icon="camera" title="Do it · send proof" onPress={() => dareActions.doDare(message)} />
-              <Pressable onPress={() => dareActions.claimDare(message)} hitSlop={8} accessibilityRole="button">
-                <Text style={styles.dareLink}>Already did it? Tap ✅</Text>
-              </Pressable>
-            </>
-          ) : null}
-          {!mine && state === 'claimed' ? <Text style={styles.dareNote}>⏳ Waiting for {who} to confirm…</Text> : null}
-          {!mine && state === 'done' ? (
-            <DareButton icon="flag" title={`Dare ${friendName || 'them'} back 🎯`} onPress={dareActions.dareBack} />
-          ) : null}
-
-          {/* The one who sent the dare */}
-          {mine && state === null ? <Text style={styles.dareNote}>⏳ Waiting for {who} to do it…</Text> : null}
-          {mine && state === 'claimed' ? (
-            <>
-              <Text style={styles.dareNote}>🎯 {friendName || 'They'} says they did it! Check the proof, then:</Text>
-              <View style={styles.dareChoice}>
-                <DareButton icon="checkmark" title="Confirm" onPress={() => dareActions.confirmDare(message, true)} grow />
-                <DareButton icon="close" title="Nope" onPress={() => dareActions.confirmDare(message, false)} grow quiet />
-              </View>
-            </>
-          ) : null}
-          {mine && state === 'nope' ? <Text style={styles.dareNote}>You said it didn&apos;t count. They can try again.</Text> : null}
-          {mine && state === 'done' ? <Text style={styles.dareNote}>Nice! Now it&apos;s {friendName || 'their'}&apos;s turn to dare you 😈</Text> : null}
-        </Pressable>
-        <View style={styles.metaRow}>
-          <Text style={[styles.time, ink]}>{time}</Text>
-          {statusLine(showStatus)}
-        </View>
-      </View>
-    );
-  }
+  // An old dare (dares are gone since Dec 2026) is shown below as a normal message with its words.
 
   // A sticker: big, with no bubble. One this app version doesn't know falls through to a normal bubble
   // showing its text version ("Sticker: SLAY").
@@ -1315,83 +1130,7 @@ const styles = StyleSheet.create({
   resultText: {
     ...font.body,
   },
-  // A dare card is always the same width (never shrunk to a short dare like "say hi"), so its buttons fit
-  // even with a big text size.
-  dareWrap: {
-    width: '80%',
-  },
-  dareCard: {
-    alignSelf: 'stretch',
-    borderRadius: radius.lg,
-    borderWidth: 1.5,
-    borderColor: colors.pink,
-    backgroundColor: colors.card,
-    padding: space.md,
-    gap: space.sm,
-  },
-  dareLabel: {
-    color: colors.pink,
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  dareText: {
-    ...font.body,
-    fontWeight: '700',
-  },
-  dareButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    alignSelf: 'stretch',
-    paddingVertical: 11,
-    paddingHorizontal: space.md,
-    marginTop: space.xs,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
-  },
-  dareButtonText: {
-    flexShrink: 1,
-    color: colors.onAccent,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  dareButtonGrow: {
-    flex: 1,
-    paddingHorizontal: space.md,
-  },
-  dareButtonQuiet: {
-    backgroundColor: colors.bg,
-  },
-  dareButtonTextQuiet: {
-    color: colors.text,
-  },
-  dareChoice: {
-    flexDirection: 'row',
-    gap: space.sm,
-  },
-  dareCardDone: {
-    borderColor: colors.green,
-  },
-  dareLabelDone: {
-    color: colors.green,
-  },
-  dareNote: {
-    ...font.small,
-    lineHeight: 18,
-  },
-  dareLink: {
-    ...font.small,
-    color: colors.pink,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  peekASave: {
-    paddingHorizontal: space.md,
-    paddingTop: space.sm,
-  },
-  headerStreak: {
+  headerStatusText: {
     color: colors.orange,
     fontSize: 12,
     fontWeight: '800',
@@ -1402,21 +1141,6 @@ const styles = StyleSheet.create({
   headerActive: {
     color: colors.textMuted,
     fontWeight: '700',
-  },
-  // "Active 3h ago · 🔥 12": when it doesn't fit, "· 🔥 12" goes to the next line (it's never cut).
-  headerStatus: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: 4,
-    minWidth: 0,
-  },
-  headerGivesWay: {
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  headerKeep: {
-    flexShrink: 0,
   },
   fill: {
     flex: 1,
@@ -1641,7 +1365,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  // The text box is one rounded pill. The dare and sticker buttons sit inside it on the right (like Instagram),
+  // The text box is one rounded pill. The sticker button sits inside it on the right (like Instagram),
   // so the box stays wide enough for the words to fit on one line.
   field: {
     flex: 1,

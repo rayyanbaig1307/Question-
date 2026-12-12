@@ -214,7 +214,6 @@ test('Besties pill: only your besties\' posts – no "More from everyone", no la
     assert.deepEqual(bestieListAsks(setup.asked).map(([me, people]) => [me, people]), [[ME, ['bob', 'dan']]]);
     for (const id of cards(tree)) {
       assert.equal(card(tree, id).props.bestie, false, 'no "Bestie" label here: every post is a bestie\'s');
-      assert.equal(card(tree, id).props.canVote, true, 'besties are friends: their dares can be rated');
     }
     assert.ok(!words(tree).includes('✨ More from everyone on Peekaboo'));
     assert.ok(!words(tree).includes("You're all caught up 🌱"));

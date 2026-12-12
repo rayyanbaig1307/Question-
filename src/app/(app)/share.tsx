@@ -9,7 +9,6 @@ import { AddSong } from '@/components/AddSong';
 import { AudiencePicker } from '@/components/AudiencePicker';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { DareRulesSheet } from '@/components/DareRulesSheet';
 import { DropRewindOption } from '@/components/DropRewindOption';
 import { PostPreview } from '@/components/PostPreview';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -32,9 +31,7 @@ import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { cachedFriends, fetchFriends, filterPeople } from '@/lib/friends';
 import type { Capture } from '@/lib/media';
-import { todayDareDay, useDare } from '@/lib/dares';
 import { dropStatus } from '@/lib/drop';
-import { useDareRulesAccepted } from '@/lib/legal';
 import { startNewPost } from '@/lib/newPost';
 import { dropSendingKey, queueShare, useDropSending, type SharePlan } from '@/lib/outbox';
 import { leftOutWords } from '@/lib/pickedMedia';
@@ -48,35 +45,29 @@ import type { Profile } from '@/lib/types';
 import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
 // "Send to…": choose where your photo goes – your story, your profile, and/or friends as a peek.
-// Kept simple: "Post it" (story / profile) and "Send to friends". Dare, drop, forfeit and Guess Who only show up
-// when you took the photo for one of those (from the camera's mode bubbles or the Dare page).
+// Kept simple: "Post it" (story / profile) and "Send to friends". Drop and Guess Who only show up when you took the
+// photo for one of those (from the camera's mode bubbles).
 //
 // Instant: the photo starts uploading the moment this screen opens (lib/preupload.ts), and Send hands everything to
 // the outbox (lib/outbox.ts) and closes the screen at once. A "Sending…" banner and a toast say how it went.
 export default function Share() {
   // `to` is set when you came from a chat: that friend is already ticked.
-  // `dare` is set when you're doing the Daily Dare: "Today's dare" is already ticked.
   // `drop` is set when you're posting your Peekaboo drop: "Today's drop" is already ticked.
   // `guess` is set when you came from Guess Who: "Guess Who" is already ticked.
   // `video` is '1' for a video; `overlay` is its text/sticker layer (if any).
   // `pick` is 'friends' when you came to pick friends (Main Character Mode's Send): My Story isn't ticked then.
-  const { uri, video, overlay, to, dare, drop, guess, forfeit, pick } = useLocalSearchParams<{
+  const { uri, video, overlay, to, drop, guess, pick } = useLocalSearchParams<{
     uri: string;
     video?: string;
     overlay?: string;
     to?: string;
-    dare?: string;
     drop?: string;
     guess?: string;
-    forfeit?: string;
     pick?: string;
   }>();
   const isVideo = video === '1';
-  const fromDare = dare === '1';
   const fromDrop = drop === '1';
   const fromGuess = guess === '1';
-  // `forfeit` is the forfeit you're paying with this photo.
-  const fromForfeit = !!forfeit;
   const { userId, profile } = useMe();
   const plus = usePlus();
   // No restart for a new app version while you're choosing where it goes.
@@ -87,13 +78,8 @@ export default function Share() {
   const [storyPreviewOpen, setStoryPreviewOpen] = useState(false);
   const [storyChecked, setStoryChecked] = useState(false);
   const insets = useSafeAreaInsets();
-  const todaysDare = useDare(todayDareDay());
-  // Dares, drops and forfeits need the one-time "Before your first dare" agreement.
-  const dareRules = useDareRulesAccepted(userId);
-  const [rulesOpen, setRulesOpen] = useState(false);
 
-  const [toStory, setToStory] = useState(!to && !fromDare && !fromDrop && !fromGuess && !fromForfeit && pick !== 'friends');
-  const [toForfeit, setToForfeit] = useState(fromForfeit);
+  const [toStory, setToStory] = useState(!to && !fromDrop && !fromGuess && pick !== 'friends');
   // Guess Who goes nowhere else (otherwise the same photo on your story would give you away).
   const [toGuess, setToGuess] = useState(fromGuess);
   // 👀 "Who sees this?" – your story and post: all friends, close friends, or only the friends you tick.
@@ -104,7 +90,6 @@ export default function Share() {
   // You changed it on this screen: what was remembered doesn't overwrite it any more.
   const audienceTouched = useRef(false);
   const [toProfile, setToProfile] = useState(false);
-  const [toDare, setToDare] = useState(fromDare);
   // Your drop from a moment ago is still on its way: this photo doesn't start as a second drop (there's only one
   // drop a day, and a second one could even be saved before the first).
   const dropSending = useDropSending(userId);
@@ -126,12 +111,8 @@ export default function Share() {
   const [picked, setPicked] = useState<string[]>(to ? [to] : []);
   // 🔎 What you typed in the search box above your friends (the owner, 2 Dec: "add a search option right here").
   const [friendSearch, setFriendSearch] = useState('');
-  // Only while the "did you agree to the dare rules?" check is still waiting for the server (at most 20 seconds).
-  const [checkingRules, setCheckingRules] = useState(false);
   // Sent: Send does nothing more (a second tap can arrive before the screen closes).
   const sent = useRef(false);
-  // The dare rules were just agreed to (or the server said so) for this send.
-  const rulesOk = useRef(false);
 
   useEffect(() => {
     fetchFriends(userId)
@@ -157,15 +138,15 @@ export default function Share() {
     [choice, friends],
   );
 
-  // 📤 The early upload: starts now, while you pick where it goes. Into the folder it most likely needs (a drop,
-  // dare or forfeit → posts, with the drop's blurry preview; Guess Who → its own folder; a peek → snaps; else your
+  // 📤 The early upload: starts now, while you pick where it goes. Into the folder it most likely needs (a drop →
+  // posts, with the drop's blurry preview; Guess Who → its own folder; a peek → snaps; else your
   // story). Leaving without sending throws it away; sending hands it to the outbox.
   const capture = useMemo<Capture>(
     () => (isVideo ? { kind: 'video', uri, overlayUri: overlay ?? null } : { kind: 'photo', uri }),
     [isVideo, uri, overlay],
   );
   const folder: UploadFolder =
-    fromDrop || fromDare || fromForfeit ? 'posts' : fromGuess ? 'mystery' : to || pick === 'friends' ? 'snaps' : 'stories';
+    fromDrop ? 'posts' : fromGuess ? 'mystery' : to || pick === 'friends' ? 'snaps' : 'stories';
   const early = useRef<Prepared | null>(null);
   useEffect(() => {
     const upload = prepareUpload(userId, capture, folder, { blur: fromDrop });
@@ -201,9 +182,9 @@ export default function Share() {
     set(on);
   };
 
-  const nothingPicked = !toStory && !toProfile && !toDare && !toDrop && !toGuess && !toForfeit && picked.length === 0;
-  // A dare, drop or forfeit photo is a post on your profile too, so "Post to my profile" isn't needed then.
-  const postToProfile = toProfile && !toDare && !toDrop && !toForfeit;
+  const nothingPicked = !toStory && !toProfile && !toDrop && !toGuess && picked.length === 0;
+  // A drop photo is a post on your profile too, so "Post to my profile" isn't needed then.
+  const postToProfile = toProfile && !toDrop;
 
   // Your drop is still on its way: a second drop isn't sent (only one drop a day). Says so, and gives true.
   function dropStillSending(): boolean {
@@ -250,24 +231,6 @@ export default function Share() {
       Alert.alert('Caption not allowed', notAllowed);
       return;
     }
-    // Dares, drops and forfeits need the one-time "Before your first dare" agreement. Someone this phone knows has
-    // agreed goes straight on; otherwise the check is waited for (never the sheet just because it's still asking).
-    if ((toDare || toDrop || toForfeit) && dareRules.accepted !== true && !rulesOk.current) {
-      setCheckingRules(true);
-      let agreed = false;
-      try {
-        agreed = await dareRules.ensure();
-      } catch {
-        agreed = false;
-      } finally {
-        setCheckingRules(false);
-      }
-      if (!agreed) {
-        setRulesOpen(true);
-        return;
-      }
-      rulesOk.current = true;
-    }
     if (toStory && !storyOk) {
       setStoryPreviewOpen(true);
       return;
@@ -293,7 +256,7 @@ export default function Share() {
     setTimeout(() => router.back(), Platform.OS === 'ios' ? 500 : 250);
   }
 
-  // Hands everything to the outbox and leaves at once. The drop, dare or forfeit post is saved first (the server
+  // Hands everything to the outbox and leaves at once. The drop post is saved first (the server
   // stamps On time / Late when it's saved); the toasts and the "Sending…" banner say how it went.
   function sendNow() {
     // A second tap can arrive before the screen closes.
@@ -309,7 +272,7 @@ export default function Share() {
     sent.current = true;
     const names = Object.fromEntries(picked.map((id) => [id, friendName(id)]));
     // Who sees the story / post. Only when one is being made (a peek to friends has no audience).
-    const audienceUsed = (toStory && !toGuess) || postToProfile || toDare || toDrop || toForfeit;
+    const audienceUsed = (toStory && !toGuess) || postToProfile || toDrop;
     const who = planAudience(audienceUsed ? audienceChoice : ALL_FRIENDS);
     if (audienceUsed) {
       rememberAudience(userId, audienceChoice);
@@ -324,25 +287,19 @@ export default function Share() {
       caption,
       audience: who.audience,
       ...(who.people ? { audiencePeople: who.people } : {}),
-      ...(song && (postToProfile || toDare || toDrop || toForfeit) ? { song } : {}),
-      post:
-        toDare || toDrop || toForfeit
-          ? { dare: toDare, drop: toDrop, rewind: toDrop && rewind, ...(toForfeit && forfeit ? { forfeit } : {}) }
-          : null,
+      ...(song && (postToProfile || toDrop) ? { song } : {}),
+      post: toDrop ? { drop: true, rewind } : null,
     };
-    const { postId, postJob } = queueShare(userId, plan, upload);
+    queueShare(userId, plan, upload);
     setPostSong(null);
     markUsed(upload);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const leave = () => {
       // After your drop: to Home, where it shows up as soon as it's saved.
-      // Otherwise back to the Dare screen, the chat you came from, or the camera.
+      // Otherwise back to the chat you came from, or the camera.
       if (toGuess) router.dismissTo('/guess');
-      else if (fromForfeit) router.dismissTo('/dare');
       else if (fromDrop) router.dismissTo({ pathname: '/', params: { page: 'home' } });
-      else router.dismissTo(fromDare ? '/dare' : to ? `/chat/${to}` : '/');
-      // You did the dare: now dare your friends (they get 24 hours). It waits for your post to be saved.
-      if (toDare && postId) router.push({ pathname: '/dare-chain', params: { post: postId, ...(postJob ? { job: postJob } : {}) } });
+      else router.dismissTo(to ? `/chat/${to}` : '/');
     };
     if (previewOpen || storyPreviewOpen) {
       // Let the preview slide away first.
@@ -360,9 +317,7 @@ export default function Share() {
     return friend ? friend.display_name || friend.username : '1 friend';
   };
   const places = [
-    toForfeit ? 'my forfeit' : null,
     toDrop ? 'my drop' : null,
-    toDare ? "today's dare" : null,
     toGuess ? 'Guess Who' : null,
     toStory ? 'My Story' : null,
     postToProfile ? 'my profile' : null,
@@ -407,24 +362,6 @@ export default function Share() {
           {fromDrop && toDrop && rewindInfo ? (
             <DropRewindOption allowances={rewindInfo} selected={rewind} onChange={setRewind} />
           ) : null}
-          {fromForfeit ? (
-            <Option
-              emoji="💀"
-              title="Pay my forfeit"
-              subtitle="Goes on your profile – your friend gets told"
-              selected={toForfeit}
-              onPress={() => toggle(setToForfeit, !toForfeit)}
-            />
-          ) : null}
-          {fromDare ? (
-            <Option
-              emoji="🎯"
-              title="Today's dare"
-              subtitle={`"${todaysDare.text}"`}
-              selected={toDare}
-              onPress={() => toggle(setToDare, !toDare)}
-            />
-          ) : null}
           {fromGuess ? (
             // From the Guess Who camera there's no choice: it only goes to the Guess Who page, with no name on it.
             <Option
@@ -443,7 +380,7 @@ export default function Share() {
               onPress={() => toggle(setToStory, !toStory)}
             />
           )}
-          {toDare || toDrop || toForfeit || fromGuess ? null : (
+          {toDrop || fromGuess ? null : (
             <Option
               emoji="🖼️"
               title="My Profile"
@@ -462,7 +399,7 @@ export default function Share() {
               <Text style={styles.addMoreText}>📸 Add more photos or videos to this post</Text>
             </Pressable>
           ) : null}
-          {toStory || postToProfile || toDare || toDrop || toForfeit ? (
+          {toStory || postToProfile || toDrop ? (
             <AudiencePicker
               me={userId}
               value={audienceChoice}
@@ -475,7 +412,7 @@ export default function Share() {
               publicAccount={profile?.is_private === false}
             />
           ) : null}
-          {postToProfile || toDare || toDrop || toGuess || toForfeit ? (
+          {postToProfile || toDrop || toGuess ? (
             <TextField
               label="Caption"
               value={caption}
@@ -485,8 +422,8 @@ export default function Share() {
               multiline
             />
           ) : null}
-          {/* 🎵 A song on the post (profile, dare, drop and forfeit posts – not a story, a peek or Guess Who). */}
-          {postToProfile || toDare || toDrop || toForfeit ? <AddSong /> : null}
+          {/* 🎵 A song on the post (profile and drop posts – not a story, a peek or Guess Who). */}
+          {postToProfile || toDrop ? <AddSong /> : null}
 
           {toGuess ? null : (
             <>
@@ -557,7 +494,7 @@ export default function Share() {
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
-          <Button title={sendTitle} icon="send" onPress={() => send()} loading={checkingRules} disabled={nothingPicked} />
+          <Button title={sendTitle} icon="send" onPress={() => send()} disabled={nothingPicked} />
         </View>
       </KeyboardAvoidingView>
       <Modal visible={previewOpen} transparent animationType="slide" onRequestClose={() => setPreviewOpen(false)}>
@@ -599,18 +536,6 @@ export default function Share() {
         onEdit={editStory}
         onShare={shareStory}
         onClose={() => setStoryPreviewOpen(false)}
-      />
-      <DareRulesSheet
-        visible={rulesOpen}
-        onClose={() => setRulesOpen(false)}
-        onAccept={async () => {
-          await dareRules.accept();
-          rulesOk.current = true;
-          setRulesOpen(false);
-          // Agreed: the send carries on by itself (no second tap) – once the rules sheet has slid away, because
-          // iPhones won't open the story preview (or close this screen) while another sheet is still closing.
-          setTimeout(() => void send(), Platform.OS === 'ios' ? 500 : 250);
-        }}
       />
     </View>
   );

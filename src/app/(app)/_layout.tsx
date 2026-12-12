@@ -9,7 +9,6 @@ import { OutboxToasts, SendingPill } from '@/components/OutboxBanner';
 import { PendingInvite } from '@/components/PendingInvite';
 import { CouldNotCheck, TermsGate } from '@/components/TermsGate';
 import { useAuth } from '@/lib/auth';
-import { syncCommunityDares } from '@/lib/communityDares';
 import { warmFriends } from '@/lib/friends';
 import { useNeedsHeardAbout } from '@/lib/heardAbout';
 import { useShareLocationWhileOpen } from '@/lib/location';
@@ -61,11 +60,9 @@ export default function AppLayout() {
   }, [userId, later]);
   useNotificationTaps(true);
 
-  // Today's dare might be a community one: find out soon after you're in (and keep last month's for old posts).
-  // And your friends list, so "Send to…" shows your friends the moment it opens.
+  // Your friends list, soon after you're in, so "Send to…" shows your friends the moment it opens.
   useEffect(() => {
     if (!userId || !later) return;
-    syncCommunityDares().catch((error) => console.warn('Could not load community dares', error));
     warmFriends(userId);
   }, [userId, later]);
 

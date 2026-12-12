@@ -651,7 +651,6 @@ export default function Settings() {
           <Row icon="document-text" color={colors.blue} title="Terms of Service" onPress={() => openLegal('terms')} />
           <Row icon="shield-checkmark" color={colors.green} title="Privacy Policy" onPress={() => openLegal('privacy')} />
           <Row icon="people-circle" color={colors.purple} title="Community Guidelines" onPress={() => openLegal('guidelines')} />
-          <Row icon="flame" color={colors.pink} title="Dare Safety Rules" onPress={() => openLegal('dare-rules')} />
           {CONTACT ? (
             // Opens your mail app with our address already filled in (the address itself isn't shown here).
             <Row

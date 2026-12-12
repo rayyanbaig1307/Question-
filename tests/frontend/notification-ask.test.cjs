@@ -93,7 +93,7 @@ test('"Not now": the phone\'s popup is NOT shown (it is still there for another 
 test('Yes but "Don\'t Allow" on the phone\'s popup: the card closes quietly', async () => {
   const ask = await renderAsk({ allowed: false });
   try {
-    await ask.sent({ kind: 'dare', friendId: 'bob', body: 'sing' });
+    await ask.sent({ kind: 'text', friendId: 'bob', body: 'sing' });
     await ask.wait();
     await act(() => button(ask.tree, 'Yes, tell me').props.onPress());
     await flush();
@@ -115,7 +115,7 @@ test('someone who already said no to the phone\'s popup gets "Open Settings" ins
   } finally { await unmount(ask.tree); }
 });
 
-test('which sends count: messages, peeks, photos, voice notes, dares, group chats – not posts, stories or comments, not failed sends, not someone else\'s', async () => {
+test('which sends count: messages, peeks, photos, voice notes, group chats – not posts, stories or comments, not failed sends, not someone else\'s', async () => {
   const ask = await renderAsk({ kind: null });
   try {
     const counts = async (what, owner, jobState) => {
@@ -124,7 +124,7 @@ test('which sends count: messages, peeks, photos, voice notes, dares, group chat
       await ask.wait();
       return ask.calls.decided > before;
     };
-    for (const kind of ['peek', 'chatPhoto', 'text', 'sticker', 'dare', 'voice', 'groupText', 'groupSticker', 'groupDare', 'groupMedia', 'groupVoice']) {
+    for (const kind of ['peek', 'chatPhoto', 'text', 'sticker', 'voice', 'groupText', 'groupSticker', 'groupMedia', 'groupVoice']) {
       assert.equal(await counts({ kind }), true, kind);
     }
     for (const kind of ['story', 'post', 'guess', 'comment', 'groupPoll', 'groupGuess']) {
@@ -146,13 +146,13 @@ test('already allowed (or asked not long ago): no card. While you are live: no c
 
   const live = await renderAsk({ live: true });
   try {
-    await act(() => live.moments.noteMoment('dare'));
+    await act(() => live.moments.noteMoment('message'));
     await live.wait();
     assert.equal(live.shown(), false);
     assert.deepEqual(live.calls.noted, [], 'and it doesn\'t count as an ask');
     // After the live it can show.
     live.state.live = false;
-    await act(() => live.moments.noteMoment('dare'));
+    await act(() => live.moments.noteMoment('message'));
     await live.wait();
     assert.equal(live.shown(), true);
   } finally { await unmount(live.tree); }

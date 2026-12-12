@@ -39,8 +39,6 @@ export type Post = MediaFields & {
   id: string;
   user_id: string;
   caption: string;
-  // Set when this post was someone's answer to the Daily Dare (the day, like "2026-10-28").
-  dare_day: string | null;
   // Peekaboo drop posts: the day of the drop, how many seconds after the drop it was posted,
   // and a tiny blurry preview shown to friends who haven't posted their own drop yet.
   drop_day: string | null;
@@ -48,9 +46,6 @@ export type Post = MediaFields & {
   // ⏰ Peekaboo+ drop rewind: this late drop was posted without the "late" label (set by the server).
   drop_rewound?: boolean;
   blur_path: string | null;
-  // Set when this post pays a forfeit (a dare that ran out of time); the words are copied here.
-  forfeit_id?: string | null;
-  forfeit_text?: string | null;
   audience?: Audience;
   // 📸📸 A post with several photos and videos: the ones AFTER the first (read them with lib/postItems.ts).
   // Missing or empty for a normal post.
@@ -66,8 +61,6 @@ export type Post = MediaFields & {
   group_hold?: boolean | null;
   // Asked for along with your own drop posts: how many friends revealed it, and how many scrolled past.
   peek_stats?: { revealed: number; passed: number } | null;
-  // Asked for along with dare and forfeit posts: the hype rating totals (🔥 Iconic · 😬 Mid · 💀 Unhinged) and your own.
-  dare_hype?: { iconic: number; mid: number; unhinged: number; mine: 'iconic' | 'mid' | 'unhinged' | null } | null;
 };
 
 export type PostWithAuthor = Post & { author: Profile | null };

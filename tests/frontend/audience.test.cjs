@@ -254,9 +254,9 @@ test('Send to…: a peek to a friend only (no story, no post) has no "Who sees t
   } finally { await unmount(tree); }
 });
 
-test('Send to…: a dare, drop or forfeit for specific people keeps that audience on the post', async () => {
-  for (const mode of ['dare', 'drop', 'forfeit']) {
-    const { screen } = loadShare({ params: { [mode]: mode === 'forfeit' ? 'qa-forfeit' : '1' } });
+test('Send to…: a drop for specific people keeps that audience on the post', async () => {
+  for (const mode of ['drop']) {
+    const { screen } = loadShare({ params: { [mode]: '1' } });
     const tree = await renderScreen(screen);
     try {
       await flush();

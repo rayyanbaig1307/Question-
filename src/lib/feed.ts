@@ -53,10 +53,10 @@ async function withLikes(me: string, rows: PostRow[]): Promise<FeedPost[]> {
 // for "load more").
 export type DiscoverCursor = { phase: 'friends' | 'everyone'; before?: string; circle?: string[]; friends?: string[] };
 // `fromEveryone`: not someone in your circle. `followOnly`: someone you follow who isn't your friend (they don't
-// follow you back) – friends-only things (rating a dare, daring back) aren't offered on their posts.
+// follow you back) – some friends-only things aren't offered on their posts.
 export type DiscoverPost = FeedPost & { fromEveryone: boolean; followOnly?: boolean };
 
-const POST_FIELDS = '*, group_hold, peek_stats, dare_hype, author:profiles!posts_user_id_fkey(*), likes(count), comments(count)';
+const POST_FIELDS = '*, group_hold, peek_stats, author:profiles!posts_user_id_fkey(*), likes(count), comments(count)';
 // The same, plus your own like on each post (`my_like`, filtered to just you), so the likes don't need a request
 // of their own after the posts have arrived.
 const POST_FIELDS_WITH_MY_LIKE = `${POST_FIELDS}, my_like:likes(user_id)`;

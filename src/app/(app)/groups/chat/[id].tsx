@@ -27,7 +27,6 @@ import { ChatBackgroundPicker } from '@/components/chat/ChatBackgroundPicker';
 import { ChatSticker } from '@/components/chat/ChatSticker';
 import { PendingBubble } from '@/components/chat/PendingBubble';
 import { StickerPicker } from '@/components/editor/StickerPicker';
-import { DareComposer } from '@/components/DareComposer';
 import { MessageActions, ReactionChips, ReplyQuote, type MessageAction } from '@/components/MessageActions';
 import { EmptyState } from '@/components/EmptyState';
 import { GroupFaces } from '@/components/GroupFaces';
@@ -54,28 +53,23 @@ import { friendlyError } from '@/lib/errors';
 import {
   canSaveGroupSnap,
   canUnsaveGroupSnap,
-  canVoteOnProof,
   deleteGroupMessage,
   fetchGroupChats,
   fetchGroupMessages,
   fetchGroupReads,
   fetchGroupSnapOpens,
   fetchMyGroupJoin,
-  fetchMyProofVotes,
   groupSnapLook,
   groupSnapUnshown,
   GROUP_SNAP_LIFETIME_MS,
   markGroupChatRead,
   pinGroupMessage,
-  proofCounts,
-  proofOutcome,
   searchGroupMessages,
   setGroupChatMuted,
   setGroupPhoto,
   setGroupSnapSaved,
   subscribeToGroup,
   subscribeToGroupChat,
-  voteGroupProof,
   type GroupChatChange,
   type GroupMessage,
   type GroupSnapLook,
@@ -144,9 +138,9 @@ type ViewerMedia = {
   overlay_path: string | null;
 };
 
-// A group's chat 💬: texts, photos and videos (📷), voice notes (hold 🎤), and group dares (🚩) where everyone
-// posts their proof and the rest of the group votes on it: Legit 🔥 or Cap 🧢. "Typing…" and "Seen by" like a
-// one-on-one chat. 🔎 searches the chat. 🕵️ Group Guess Whos (a photo with no name on it – the group guesses who
+// A group's chat 💬: texts, photos and videos (📷) and voice notes (hold 🎤). "Typing…" and "Seen by" like a
+// one-on-one chat. (Group dares and their proofs went away in Dec 2026: old ones show as a normal message or photo.)
+// 🔎 searches the chat. 🕵️ Group Guess Whos (a photo with no name on it – the group guesses who
 // sent it) sit in the middle of the chat between the messages. 📊 Polls: anyone in the group makes one (📊 in the
 // message box), everyone taps to vote and sees the totals live; only you see your own vote.
 // Tap the top to see the group (drops, members). Hold a message: yours → delete for everyone; theirs → report.
@@ -168,7 +162,6 @@ export default function GroupChat() {
   const [muted, setMuted] = useState(false);
   const [text, setText] = useState('');
   const draft = useRef('');
-  const [dareOpen, setDareOpen] = useState(false);
   // 📤 What you sent to this group that isn't in yet (lib/outbox.ts): shown at once as "Sending…" bubbles.
   const scope = `group:${groupId}` as const;
   const outbox = useOutbox(userId, scope);
@@ -188,12 +181,6 @@ export default function GroupChat() {
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
   // The photo or video open full screen (`key` is its row in the chat, so it closes if that row goes away).
   const [viewing, setViewing] = useState<{ key: string; media: ViewerMedia } | null>(null);
-  // Your own votes on the proofs in this chat (proof id → true for legit, false for cap), and the proofs whose
-  // vote is being sent right now (a second tap waits for the first).
-  const [myVotes, setMyVotes] = useState<Map<string, boolean>>(new Map());
-  const votesRequest = useRef(0);
-  const voting = useRef(new Set<string>());
-  const [busyVotes, setBusyVotes] = useState<Set<string>>(new Set());
   // 📊 Polls: your own votes (poll id → the option, 0 = the first one – nobody else's), and the polls whose vote is
   // being sent right now (poll id → the option being sent; a second tap waits for the first). An answer about your
   // votes that set off before your latest vote is dropped.
@@ -205,14 +192,13 @@ export default function GroupChat() {
   // on this phone (so after the first chat it's there from the start and doesn't jump in later); before any answer it
   // stays hidden, so a server without polls (or with them switched off) never shows it.
   const [pollsReady, setPollsReady] = useState(() => pollsLastKnown() === true);
-  // A narrow screen (an iPhone SE or mini with bigger text, small Androids): the 📊 🚩 😊 buttons in the message box are
+  // A narrow screen (an iPhone SE or mini with bigger text, small Androids): the 📊 😊 buttons in the message box are
   // a little smaller, so "Message…" still fits on one line.
   const compact = useWindowDimensions().width < 360;
   const [pollOpen, setPollOpen] = useState(false);
-  // When you joined this group: only people who were in it when a proof was posted can vote on that proof.
-  // null until it's loaded (or if it can't be): then the buttons show and the server decides. It is read again
-  // with every reload of the chat and after a refused vote (you may have been removed and added back, which
-  // makes it later); an answer that comes back after a newer one is dropped.
+  // When you joined this group (a snap posted before you joined isn't for you). null until it's loaded (or if it
+  // can't be): then the server decides. It is read again
+  // with every reload of the chat (you may have been removed and added back, which makes it later); an answer that comes back after a newer one is dropped.
   const [joined, setJoined] = useState<{ user: string; group: string; at: string | null } | null>(null);
   const joinedAt = joined?.user === userId && joined.group === groupId ? joined.at : null;
   const joinRequest = useRef(0);
@@ -224,7 +210,7 @@ export default function GroupChat() {
       })
       .catch(() => {});
   }, [groupId, userId]);
-  // How many times each proof's or poll's vote totals changed on screen (a live update, or the answer to your vote).
+  // How many times each poll's vote totals changed on screen (a live update, or the answer to your vote).
   // An answer that set off before the latest change can be older than what's shown, so it doesn't replace it.
   const totalsChanges = useRef(new Map<string, number>());
   const { typing, onTextChange, clearTyping } = useGroupTyping(userId, groupId, group !== null);
@@ -298,9 +284,6 @@ export default function GroupChat() {
             return shown
               ? {
                   ...m,
-                  proof_legit: shown.proof_legit,
-                  proof_cap: shown.proof_cap,
-                  proof_legacy: shown.proof_legacy,
                   // 📊 A poll's totals, and its closing (a poll never opens again).
                   poll_counts: shown.poll_counts ?? m.poll_counts,
                   poll_closed_at: shown.poll_closed_at ?? m.poll_closed_at,
@@ -317,16 +300,6 @@ export default function GroupChat() {
         // Their message arrived: they've stopped typing.
         if (list[0]) clearTyping(list[0].sender_id);
         markGroupChatRead(groupId).catch(() => {});
-        // An answer that comes back after you voted again is old news, so it's dropped.
-        const request = ++votesRequest.current;
-        fetchMyProofVotes(
-          userId,
-          list.filter((m) => m.kind === 'proof').map((m) => m.id),
-        )
-          .then((votes) => {
-            if (request === votesRequest.current) setMyVotes(votes);
-          })
-          .catch(() => {});
         // 📊 Your votes on the polls here. It always asks (even with no polls yet): no answer (null) means the server
         // has no polls, so the 📊 button stays hidden. If it fails, what's shown stays.
         const pollRequest = ++pollVotesRequest.current;
@@ -389,7 +362,7 @@ export default function GroupChat() {
     [askMyPollVote],
   );
 
-  // Live changes: a vote changed a proof's or a poll's totals (or a poll was closed) → just those change; anything
+  // Live changes: a vote changed a poll's totals (or a poll was closed) → just those change; anything
   // else → load again.
   const onChatChange = useCallback(
     (change: GroupChatChange) => {
@@ -405,9 +378,6 @@ export default function GroupChat() {
               m.id === row.id
                 ? {
                     ...m,
-                    proof_legit: row.proof_legit ?? m.proof_legit,
-                    proof_cap: row.proof_cap ?? m.proof_cap,
-                    proof_legacy: row.proof_legacy ?? m.proof_legacy,
                     // A snap was saved or unsaved in the chat.
                     ...('saved_at' in row ? { saved_at: row.saved_at ?? null, saved_by: row.saved_by ?? null } : {}),
                     // 📊 A poll's totals changed, or it was closed (a poll never opens again).
@@ -542,28 +512,13 @@ export default function GroupChat() {
     />
   ));
 
-  // Photos, videos, proofs and Guess Whos need their links. A snap's never do (unless it's saved in the chat): the
+  // Photos, videos and Guess Whos need their links. A snap's never do (unless it's saved in the chat): the
   // snap viewer opens it first and then gets a one-minute link of its own. (The server wouldn't give one anyway.)
   const paths = [
     ...(messages ?? []).filter((m) => m.kind !== 'snap' || !!m.saved_at).flatMap((m) => [m.media_path, m.poster_path, m.overlay_path]),
     ...shownGuesses.flatMap((post) => [post.media_path, post.poster_path, post.overlay_path]),
   ].filter((p): p is string => !!p && !p.includes('/voice/'));
   const urls = useMediaUrls(paths);
-
-  // Group dares: who has a proof that counts for each one (the group voted legit), and your own newest proof.
-  const proofsByDare = new Map<string, Set<string>>();
-  const myProofByDare = new Map<string, GroupMessage>();
-  for (const m of messages ?? []) {
-    if (m.kind === 'proof' && m.dare_id) {
-      if (proofCounts(m)) {
-        const set = proofsByDare.get(m.dare_id) ?? new Set<string>();
-        set.add(m.sender_id);
-        proofsByDare.set(m.dare_id, set);
-      }
-      // The list is newest first.
-      if (m.sender_id === userId && !myProofByDare.has(m.dare_id)) myProofByDare.set(m.dare_id, m);
-    }
-  }
 
   // Sends what's in the box: it empties at once and the message shows as "Sending…" (lib/outbox.ts sends it in
   // the background, in the order you tapped). A double tap finds the box empty, so it's sent once.
@@ -607,13 +562,6 @@ export default function GroupChat() {
     setReplyTo(null);
   }
 
-  async function sendDare(dare: string): Promise<boolean> {
-    sendLater(userId, scope, { kind: 'groupDare', groupId, body: dare.trim() });
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    showToast('Dared the whole group 🎯');
-    return true;
-  }
-
   // 📊 A poll goes out like a text: it shows at once as "Sending…" and the outbox sends it (never twice).
   async function sendPoll(question: string, options: string[]): Promise<boolean> {
     sendLater(userId, scope, { kind: 'groupPoll', groupId, question, options });
@@ -645,49 +593,6 @@ export default function GroupChat() {
         { label: 'Delete', destructive: true, onPress: () => void discard(job.key) },
       ],
     });
-  }
-
-  // 🔥 / 🧢 on someone's proof. Tapping the vote you already gave takes it back.
-  async function voteOn(proof: GroupMessage, legit: boolean) {
-    if (voting.current.has(proof.id)) return;
-    voting.current.add(proof.id);
-    setBusyVotes((current) => new Set(current).add(proof.id));
-    const choice = myVotes.get(proof.id) === legit ? null : legit;
-    const changesBefore = totalsChanges.current.get(proof.id) ?? 0;
-    try {
-      const result = await voteGroupProof(userId, proof.id, choice);
-      // Your vote as the server has it now. Older "your votes" answers still on the way are dropped.
-      votesRequest.current++;
-      setMyVotes((current) => {
-        const next = new Map(current);
-        if (result.mine === null) next.delete(proof.id);
-        else next.set(proof.id, result.mine);
-        return next;
-      });
-      // The new totals – unless a live update came in while your vote was on its way (that one is newer).
-      if ((totalsChanges.current.get(proof.id) ?? 0) === changesBefore) {
-        totalsChanges.current.set(proof.id, changesBefore + 1);
-        setMessages(
-          (current) =>
-            current?.map((m) =>
-              m.id === proof.id ? { ...m, proof_legit: result.legit, proof_cap: result.cap, proof_legacy: result.legacy ?? m.proof_legacy } : m,
-            ) ?? current,
-        );
-      }
-      Haptics.selectionAsync();
-      showToast(choice === null ? 'Vote taken back' : choice ? 'You said legit 🔥' : 'You called cap 🧢');
-    } catch (error) {
-      showToast(`Vote not saved – ${friendlyError(error)}`);
-      // Maybe you were removed and added back since the chat opened: check your join time again.
-      refreshJoin();
-    } finally {
-      voting.current.delete(proof.id);
-      setBusyVotes((current) => {
-        const next = new Set(current);
-        next.delete(proof.id);
-        return next;
-      });
-    }
   }
 
   // 📊 Tap an option on a poll: your vote (or it moves there). Tapping your own vote again takes it back. The card
@@ -757,42 +662,11 @@ export default function GroupChat() {
     }
   }
 
-  // The label on a proof: what the group decided so far.
-  const proofLabel = (m: GroupMessage) => {
-    switch (proofOutcome(m)) {
-      case 'legacy':
-        return '✅ Did the dare';
-      case 'counts':
-        return '✅ Legit – it counts';
-      case 'tie':
-        return '⚖️ Tie – not decided';
-      case 'cap':
-        return "🧢 Cap – doesn't count";
-      default:
-        return canVoteOnProof(m, userId, joinedAt) ? '⏳ Legit or cap? Vote!' : '⏳ Waiting for votes';
-    }
-  };
-  // Under the dare, for you: why your proof doesn't count (yet).
-  const myProofNote = (m: GroupMessage) => {
-    switch (proofOutcome(m)) {
-      case 'tie':
-        return "⚖️ Your proof is a tie so far – it doesn't count yet";
-      case 'cap':
-        return '🧢 The group said cap – post new proof?';
-      default:
-        return '⏳ Your proof is waiting for votes';
-    }
-  };
-
   // 🕵️ The camera only offers a Guess Who when it can work here: the group has at least 3 people (with 2, the other
-  // person would know it was you) and the server has group Guess Who (the list loaded, not null). Never in the
-  // camera for a group dare proof.
+  // person would know it was you) and the server has group Guess Who (the list loaded, not null).
   const guessWhoOk = (group?.members.length ?? 0) >= 3 && !guessesMissing;
-  const openCamera = (dareId?: string) =>
-    router.push({
-      pathname: '/camera',
-      params: { group: groupId, ...(dareId ? { groupDare: dareId } : guessWhoOk ? { groupGuessOk: '1' } : {}) },
-    });
+  const openCamera = () =>
+    router.push({ pathname: '/camera', params: { group: groupId, ...(guessWhoOk ? { groupGuessOk: '1' } : {}) } });
 
   const pinnedId = group?.pinned_message_id ?? null;
 
@@ -990,7 +864,7 @@ export default function GroupChat() {
   function openMessageMenu(message: GroupMessage) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const sender = people.get(message.sender_id);
-    // 📋 Copy the words of a message (texts and dares), to paste somewhere else.
+    // 📋 Copy the words of a message (texts, and old dares), to paste somewhere else.
     const words = copyableText(message);
     const actions: MessageAction[] = [
       { label: '↩ Reply', onPress: () => setReplyTo(message) },
@@ -1111,7 +985,7 @@ export default function GroupChat() {
   const previewOf = (m: GroupMessage) =>
     pollOf(m)
       ? pollPreview(m)
-      : m.kind === 'text'
+      : m.kind === 'text' || m.kind === 'dare'
         ? (m.body ?? '')
         : m.kind === 'photo'
           ? '📷 Photo'
@@ -1119,15 +993,13 @@ export default function GroupChat() {
             ? '🎬 Video'
             : m.kind === 'voice'
               ? '🎤 Voice note'
-              : m.kind === 'dare'
-                ? `🎯 ${m.body ?? ''}`
-                : m.kind === 'sticker'
+              : m.kind === 'sticker'
                   ? '🏷️ Sticker'
                   : m.kind === 'snap'
                     ? m.saved_at
                       ? '📌 Saved snap'
                       : '👀 Snap'
-                    : '📸 Dare proof';
+                    : '📷 Photo';
 
   function openGroupMenu() {
     showOptions({
@@ -1307,8 +1179,8 @@ export default function GroupChat() {
                   title="Say hi to the group!"
                   message={
                     pollsReady
-                      ? 'Text, send a photo 📷 or a voice note 🎤, make a poll 📊, or dare everyone 🚩.'
-                      : 'Text, send a photo 📷, a voice note 🎤, or dare everyone 🚩.'
+                      ? 'Text, send a photo 📷 or a voice note 🎤, or make a poll 📊.'
+                      : 'Text, send a photo 📷 or a voice note 🎤.'
                   }
                 />
                 </View>
@@ -1356,8 +1228,6 @@ export default function GroupChat() {
                   // A Guess Who in between ends a run of someone's messages (so the name shows again).
                   const older = items[index + 1];
                   const firstOfRun = !older || !older.message || older.message.sender_id !== item.sender_id;
-                  const proofs = item.kind === 'dare' ? proofsByDare.get(item.id) ?? new Set<string>() : null;
-                  const myProof = item.kind === 'dare' ? myProofByDare.get(item.id) : undefined;
                   const replied = item.reply_to ? messages.find((m) => m.id === item.reply_to) : null;
                   // 👀 A snap that isn't saved: a pill to tap (it opens in the snap viewer), never the picture itself.
                   // A saved snap shows like a normal photo (below).
@@ -1384,7 +1254,7 @@ export default function GroupChat() {
                             ) : null}
                           </View>
                         ) : null}
-                        <View style={[styles.bubbleWrap, (item.kind === 'dare' || poll !== null) && styles.dareWrap, mine ? styles.alignRight : styles.alignLeft]}>
+                        <View style={[styles.bubbleWrap, poll !== null && styles.pollWrap, mine ? styles.alignRight : styles.alignLeft]}>
                           {/* Their name: a tap opens their profile. (Someone who isn't in the group any more has no
                               profile to open from here.) */}
                           {!mine && firstOfRun ? (
@@ -1425,9 +1295,9 @@ export default function GroupChat() {
                             accessibilityLabel={
                               snapLook ? SNAP_WORDS[snapLook] : showMedia ? `Open ${item.media_type === 'video' ? 'video' : 'photo'}` : undefined
                             }
-                            // A dare card or a poll fills its space. Everything else is only as wide as it needs to
+                            // A poll fills its space. Everything else is only as wide as it needs to
                             // be – so a short reply doesn't stretch to the width of the quote above it.
-                            style={item.kind === 'dare' || poll !== null ? styles.stretch : undefined}>
+                            style={poll !== null ? styles.stretch : undefined}>
                             {poll ? (
                               <GroupPollCard
                                 poll={poll}
@@ -1439,41 +1309,13 @@ export default function GroupChat() {
                               />
                             ) : item.kind === 'sticker' && item.sticker && isKnownSticker(item.sticker) ? (
                               <ChatSticker id={item.sticker} />
-                            ) : item.kind === 'text' || item.kind === 'sticker' ? (
+                            ) : item.kind === 'text' || item.kind === 'sticker' || item.kind === 'dare' ? (
+                              // (An old group dare shows as a normal message with its words.)
                               <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
                                 <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.body}</Text>
                               </View>
                             ) : item.kind === 'voice' ? (
                               <VoiceBubble path={item.media_path} durationMs={item.audio_ms ?? 0} waveform={item.waveform} mine={mine} />
-                            ) : item.kind === 'dare' && proofs ? (
-                              <View style={[styles.dareCard, proofs.size >= memberCount && memberCount > 0 && styles.dareCardDone]}>
-                                <Text style={styles.dareLabel}>
-                                  🎯 {mine ? 'YOU DARED THE GROUP' : `${name.toUpperCase()} DARED THE GROUP`}
-                                </Text>
-                                <Text style={styles.dareText}>{item.body}</Text>
-                                <Text style={styles.dareNote}>
-                                  {proofs.size >= memberCount && memberCount > 0
-                                    ? '🔥 Everyone did it!'
-                                    : proofs.size === 0
-                                      ? 'Nobody has done it yet'
-                                      : `${proofs.size} of ${memberCount} did it: ${[...proofs].map((id) => (id === userId ? 'you' : nameOf(id))).join(', ')}`}
-                                </Text>
-                                {myProof && !proofs.has(userId) ? <Text style={styles.dareNote}>{myProofNote(myProof)}</Text> : null}
-                                {proofs.has(userId) ? (
-                                  <Text style={styles.dareDone}>✅ You did it</Text>
-                                ) : (
-                                  <Pressable
-                                    onPress={() => openCamera(item.id)}
-                                    style={({ pressed }) => [styles.dareButton, pressed && styles.pressed]}
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Do it and post proof">
-                                    <Ionicons name="camera" size={16} color={colors.onAccent} />
-                                    <Text style={styles.dareButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                                      Do it · post proof
-                                    </Text>
-                                  </Pressable>
-                                )}
-                              </View>
                             ) : snapLook ? (
                               <View style={[styles.snap, freshSnap && styles.snapNew]}>
                                 <Ionicons name={SNAP_ICONS[snapLook]} size={16} color={freshSnap ? colors.white : colors.accent} />
@@ -1484,13 +1326,8 @@ export default function GroupChat() {
                             ) : item.media_path ? (
                               <View>
                                 {item.kind === 'snap' ? (
-                                  <Text style={[styles.proofTag, styles.savedTag]}>
+                                  <Text style={[styles.savedTagBase, styles.savedTag]}>
                                     📌 {item.saved_by === userId ? 'Saved by you' : item.saved_by && people.has(item.saved_by) ? `Saved by ${nameOf(item.saved_by)}` : 'Saved snap'}
-                                  </Text>
-                                ) : null}
-                                {item.kind === 'proof' ? (
-                                  <Text style={[styles.proofTag, !proofCounts(item) && (proofOutcome(item) === 'cap' ? styles.proofTagCap : styles.proofTagOpen)]}>
-                                    {proofLabel(item)}
                                   </Text>
                                 ) : null}
                                 {item.media_type === 'video' ? (
@@ -1508,39 +1345,6 @@ export default function GroupChat() {
                               </View>
                             ) : null}
                           </Pressable>
-                      {/* Votes on a proof: the totals, and Legit / Cap for everyone who was in the group when it was
-                          posted, except the poster. */}
-                          {item.kind === 'proof' && item.proof_legit !== undefined && (!mine || item.proof_legit + (item.proof_cap ?? 0) > 0) ? (
-                            <View style={styles.voteRow}>
-                              {(item.proof_legit ?? 0) + (item.proof_cap ?? 0) > 0 ? (
-                                <Text style={styles.voteTotals}>
-                                  🔥 {item.proof_legit ?? 0} · 🧢 {item.proof_cap ?? 0}
-                                </Text>
-                              ) : null}
-                          {mine ? null : !canVoteOnProof(item, userId, joinedAt) ? (
-                            <Text style={styles.voteNote}>You joined after this was posted, so you can&apos;t vote on it</Text>
-                          ) : (
-                            ([true, false] as const).map((legit) => {
-                                    const chosen = myVotes.get(item.id) === legit;
-                                    const busy = busyVotes.has(item.id);
-                                    return (
-                                      <Pressable
-                                        key={legit ? 'legit' : 'cap'}
-                                        onPress={() => voteOn(item, legit)}
-                                        disabled={busy}
-                                        style={({ pressed }) => [styles.voteButton, chosen && styles.voteButtonChosen, (pressed || busy) && styles.pressed]}
-                                        accessibilityRole="button"
-                                        accessibilityState={{ selected: chosen, disabled: busy }}
-                                        accessibilityLabel={
-                                          chosen ? `You said ${legit ? 'legit' : 'cap'}. Tap to take your vote back` : legit ? 'Vote legit' : 'Vote cap'
-                                        }>
-                                        <Text style={[styles.voteText, chosen && styles.voteTextChosen]}>{legit ? 'Legit 🔥' : 'Cap 🧢'}</Text>
-                                      </Pressable>
-                                    );
-                                  })
-                          )}
-                            </View>
-                          ) : null}
                           <ReactionChips reactions={reactions.get(item.id)} me={userId} onToggle={(emoji) => react(item, emoji)} />
                           <Text style={[styles.time, ink]}>
                             {pinnedId === item.id ? '📌 ' : ''}
@@ -1597,11 +1401,10 @@ export default function GroupChat() {
                 {text.trim() ? null : (
                   <>
                     {/* 📊 Only once the server said it has polls. It comes first, so when it shows up it only
-                        makes the text box a little narrower – 🚩 and 😊 never move under your finger. */}
+                        makes the text box a little narrower – 😊 never moves under your finger. */}
                     {pollsReady ? (
                       <IconButton icon="stats-chart" label="Make a poll" size={compact ? 30 : 34} background="transparent" color={colors.purple} onPress={() => setPollOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
                     ) : null}
-                    <IconButton icon="flag" label="Dare the group" size={compact ? 30 : 34} background="transparent" color={colors.pink} onPress={() => setDareOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
                     <IconButton icon="happy" label="Send a sticker" size={compact ? 30 : 34} background="transparent" color={colors.yellow} onPress={() => setStickersOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
                   </>
                 )}
@@ -1629,7 +1432,6 @@ export default function GroupChat() {
         onPickWord={(word) => sendStickerMessage(wordStickerId(word))}
         onPickSpecial={sendStickerMessage}
       />
-      <DareComposer visible={dareOpen} friendName="the group" onClose={() => setDareOpen(false)} onSend={sendDare} />
       <PollComposer visible={pollOpen} onClose={() => setPollOpen(false)} onSend={sendPoll} />
       <MessageActions
         visible={menuFor !== null}
@@ -1813,7 +1615,7 @@ const styles = StyleSheet.create({
     maxWidth: '78%',
     gap: 3,
   },
-  dareWrap: {
+  pollWrap: {
     width: '78%',
   },
   stretch: {
@@ -1862,7 +1664,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     overflow: 'hidden',
   },
-  proofTag: {
+  savedTagBase: {
     ...font.small,
     color: colors.green,
     fontWeight: '900',
@@ -1892,94 +1694,6 @@ const styles = StyleSheet.create({
   savedTag: {
     color: colors.purple,
   },
-  proofTagOpen: {
-    color: colors.textMuted,
-  },
-  proofTagCap: {
-    color: colors.pink,
-  },
-  voteRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  voteTotals: {
-    ...font.small,
-    fontWeight: '800',
-  },
-  voteButton: {
-    paddingHorizontal: space.md,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  voteButtonChosen: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent,
-  },
-  voteText: {
-    ...font.small,
-    color: colors.text,
-    fontWeight: '800',
-  },
-  voteTextChosen: {
-    color: colors.onAccent,
-  },
-  voteNote: {
-    ...font.small,
-    color: colors.textMuted,
-  },
-  dareCard: {
-    alignSelf: 'stretch',
-    borderRadius: radius.lg,
-    borderWidth: 1.5,
-    borderColor: colors.pink,
-    backgroundColor: colors.card,
-    padding: space.md,
-    gap: space.sm,
-  },
-  dareCardDone: {
-    borderColor: colors.green,
-  },
-  dareLabel: {
-    color: colors.pink,
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  dareText: {
-    ...font.body,
-    fontWeight: '700',
-  },
-  dareNote: {
-    ...font.small,
-    lineHeight: 18,
-  },
-  dareDone: {
-    ...font.small,
-    color: colors.green,
-    fontWeight: '900',
-  },
-  dareButton: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    paddingVertical: 11,
-    paddingHorizontal: space.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.pink,
-  },
-  dareButtonText: {
-    flexShrink: 1,
-    color: colors.onAccent,
-    fontSize: 14,
-    fontWeight: '800',
-  },
   pressed: {
     opacity: 0.8,
   },
@@ -1998,7 +1712,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  // The text box is one rounded pill. The poll, dare and sticker buttons sit inside it on the right (like
+  // The text box is one rounded pill. The poll and sticker buttons sit inside it on the right (like
   // Instagram), so the box stays wide enough for the words to fit on one line.
   field: {
     flex: 1,

@@ -66,6 +66,25 @@ export const PLUS_PACKS: PlusPack[] = [
     ],
   },
   {
+    id: 'mood',
+    name: '🌙 Mood Pack',
+    stickers: [
+      { id: 'plus-cant-talk', shape: 'speech', text: "can't talk 🤐", bg: '#FFFFFF', fg: NAVY },
+      { id: 'plus-brb', shape: 'pill', text: 'brb ⏳', bg: '#6B5F80', fg: WHITE },
+      { id: 'plus-mood', shape: 'neon', text: 'MOOD', bg: '#9B5CFF', fg: WHITE },
+      { id: 'plus-off-the-grid', shape: 'tape', text: 'off the grid', bg: '#E7E0FF', fg: NAVY },
+      { id: 'plus-nap-time', shape: 'seal', text: 'NAP\nTIME 😴', bg: '#1E3A8A', fg: WHITE },
+      { id: 'plus-vibes', shape: 'stamp', text: 'VIBES ✌️', bg: '#3DDC97', fg: '#0E3B33', turn: 4 },
+      { id: 'plus-sunday-reset', shape: 'ticket', text: 'SUNDAY\nRESET', bg: '#FF8A3D', fg: WHITE },
+      { id: 'plus-omg', shape: 'burst', text: 'OMG', bg: '#FF3D8E', fg: WHITE, size: 22 },
+    ],
+  },
+];
+
+// Packs you can't pick any more, still drawn when they show up in an old chat. The Dare Mode pack went with dares
+// (Dec 2026).
+export const RETIRED_PACKS: PlusPack[] = [
+  {
     id: 'dare-mode',
     name: '🎯 Dare Mode',
     stickers: [
@@ -87,23 +106,11 @@ export const PLUS_PACKS: PlusPack[] = [
       { id: 'plus-send-it', shape: 'stamp', text: 'SEND IT 🚀', bg: NAVY, fg: '#FF8A3D', turn: -3 },
     ],
   },
-  {
-    id: 'mood',
-    name: '🌙 Mood Pack',
-    stickers: [
-      { id: 'plus-cant-talk', shape: 'speech', text: "can't talk 🤐", bg: '#FFFFFF', fg: NAVY },
-      { id: 'plus-brb', shape: 'pill', text: 'brb ⏳', bg: '#6B5F80', fg: WHITE },
-      { id: 'plus-mood', shape: 'neon', text: 'MOOD', bg: '#9B5CFF', fg: WHITE },
-      { id: 'plus-off-the-grid', shape: 'tape', text: 'off the grid', bg: '#E7E0FF', fg: NAVY },
-      { id: 'plus-nap-time', shape: 'seal', text: 'NAP\nTIME 😴', bg: '#1E3A8A', fg: WHITE },
-      { id: 'plus-vibes', shape: 'stamp', text: 'VIBES ✌️', bg: '#3DDC97', fg: '#0E3B33', turn: 4 },
-      { id: 'plus-sunday-reset', shape: 'ticket', text: 'SUNDAY\nRESET', bg: '#FF8A3D', fg: WHITE },
-      { id: 'plus-omg', shape: 'burst', text: 'OMG', bg: '#FF3D8E', fg: WHITE, size: 22 },
-    ],
-  },
 ];
 
-const BY_ID = new Map(PLUS_PACKS.flatMap((pack) => pack.stickers.map((s) => [s.id, s] as const)));
+const BY_ID = new Map(
+  [...PLUS_PACKS, ...RETIRED_PACKS].flatMap((pack) => pack.stickers.map((s) => [s.id, s] as const)),
+);
 
 // True for the Peekaboo+ stickers (their names all start with "plus-").
 export function isPlusSticker(id: string): boolean {

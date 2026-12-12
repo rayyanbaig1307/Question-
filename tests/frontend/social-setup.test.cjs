@@ -203,7 +203,6 @@ function appLayout(setup, profile = { id: 'alice', username: 'alice' }) {
     // An invite opened before you were in the app: opened only once the app itself is shown.
     '@/components/PendingInvite': { PendingInvite: host('PendingInvite') },
     '@/lib/auth': { useAuth: () => ({ userId: 'alice', profile }) },
-    '@/lib/communityDares': { syncCommunityDares: async () => {} },
     '@/lib/location': { useShareLocationWhileOpen() {} },
     '@/lib/notificationPrefs': { fetchNotificationPrefs: async () => ({ drops: true }) },
     '@/lib/notifications': { registerForPush() {}, scheduleDropNotifications: async () => {}, useNotificationTaps() {} },
@@ -280,9 +279,9 @@ function startupSwitch() {
   };
 }
 
-test('drop alerts, push sign-up, community dares, payments, the map spot and leftover clean-up wait until Home has drawn', async () => {
+test('drop alerts, push sign-up, payments, the map spot and leftover clean-up wait until Home has drawn', async () => {
   const startup = startupSwitch();
-  const asked = { start: [], dares: 0, payments: 0, cleanup: 0, friends: 0, location: [], lapse: [] };
+  const asked = { start: [], payments: 0, cleanup: 0, friends: 0, location: [], lapse: [] };
   let registered = false;
   const screen = loadScreen('src/app/(app)/_layout.tsx', {
     'expo-router': { Stack: Object.assign(host('Stack'), { Screen: host('StackScreen') }) },
@@ -290,7 +289,6 @@ test('drop alerts, push sign-up, community dares, payments, the map spot and lef
     '@/components/TermsGate': { TermsGate: host('TermsGate'), CouldNotCheck: host('CouldNotCheck') },
     '@/components/PendingInvite': { PendingInvite: host('PendingInvite') },
     '@/lib/auth': { useAuth: () => ({ userId: 'alice', profile: { id: 'alice', username: 'alice', location_sharing: true } }) },
-    '@/lib/communityDares': { syncCommunityDares: async () => { asked.dares++; } },
     '@/lib/friends': { warmFriends: () => { asked.friends++; } },
     '@/lib/location': { useShareLocationWhileOpen: (me, sharing) => { asked.location.push([me, sharing]); } },
     // 🔔 Nothing is ASKED at start-up any more: startNotifications only sets drop alerts and saves the push address
@@ -305,13 +303,13 @@ test('drop alerts, push sign-up, community dares, payments, the map spot and lef
   const tree = await renderScreen(screen);
   try {
     await act(async () => {});
-    assert.deepEqual({ start: asked.start.length, dares: asked.dares, payments: asked.payments, cleanup: asked.cleanup, friends: asked.friends }, { start: 0, dares: 0, payments: 0, cleanup: 0, friends: 0 });
+    assert.deepEqual({ start: asked.start.length, payments: asked.payments, cleanup: asked.cleanup, friends: asked.friends }, { start: 0, payments: 0, cleanup: 0, friends: 0 });
     assert.ok(asked.location.every(([me]) => me === null), 'no map spot yet');
     assert.ok(asked.lapse.every((on) => on === false));
     await act(async () => { startup.start(); });
     await act(async () => {});
     // (Your friends list too, so "Send to…" shows them the moment it opens.)
-    assert.deepEqual({ start: asked.start, dares: asked.dares, payments: asked.payments, cleanup: asked.cleanup, friends: asked.friends }, { start: ['alice'], dares: 1, payments: 1, cleanup: 1, friends: 1 });
+    assert.deepEqual({ start: asked.start, payments: asked.payments, cleanup: asked.cleanup, friends: asked.friends }, { start: ['alice'], payments: 1, cleanup: 1, friends: 1 });
     assert.deepEqual(asked.location.at(-1), ['alice', true]);
     assert.equal(asked.lapse.at(-1), true);
     // 🔔 Coming back to the app (maybe from the phone's Settings, where notifications were just turned on): this

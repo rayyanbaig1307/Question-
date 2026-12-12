@@ -6,6 +6,7 @@ const lib = loadLibrary('chatStickers', {
   mocks: {
     '@/components/editor/PlusStickers': {
       PLUS_PACKS: [{ id: 'p', name: 'Pack', stickers: [{ id: 'plus-slay' }, { id: 'plus-main-character' }] }],
+      RETIRED_PACKS: [{ id: 'old', name: 'Old pack', stickers: [{ id: 'plus-dare-done' }] }],
       isPlusSticker: (id) => id.startsWith('plus-'),
       plusStickerLabel: (id) => ({ 'plus-slay': 'SLAY', 'plus-main-character': 'MAIN CHARACTER' })[id] ?? id,
     },
@@ -44,5 +45,7 @@ it('names every object has ("constructor", "toString"…) are not stickers, so a
     expect(lib.canSendSticker(id, true), id).toBe(false);
   }
   expect(lib.isKnownSticker('googly-eyes')).toBe(true);
+  // A sticker from a pack you can't pick any more (Dare Mode) still shows in old chats.
+  expect(lib.isKnownSticker('plus-dare-done')).toBe(true);
   expect(lib.stickerName('caught')).toBe('Caught');
 });

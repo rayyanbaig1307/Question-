@@ -36,7 +36,6 @@ import { colors, font, space, pageBackground } from '@/theme';
 import { DropLiveCard } from './DropLiveCard';
 import { FeedPills, type FeedTab } from './FeedPills';
 import { useTabBarSpace } from './HomeTabBar';
-import { FirstDareCard } from './FirstDareCard';
 import { FriendRequestsBanner } from './FriendRequestsBanner';
 import { FriendSuggestionsCard } from './FriendSuggestionsCard';
 import { StoryRow, type Rings } from './StoryRow';
@@ -540,8 +539,6 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
           <View style={styles.top}>
             {/* 👀 Friend requests waiting for your answer (nothing at all when there are none). */}
             <FriendRequestsBanner me={userId} watch={visible} />
-            {/* 😈 You have a friend but never sent a dare: one tap sends your first one (nothing at all otherwise). */}
-            <FirstDareCard me={userId} watch={visible} />
             {/* 👯 Fewer than 3 friends: people you may know, and a way to add more (nothing at all otherwise). */}
             <FriendSuggestionsCard me={userId} watch={visible} />
             {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}
@@ -578,9 +575,6 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
               lock={media(item).lock}
               onLike={(liked) => like(item, liked)}
               onMenu={() => openMenu(item)}
-              // Only friends rate dares (🔥 😬 💀) – not your own, and not someone you only follow.
-              canVote={item.user_id !== userId && !item.fromEveryone && !item.followOnly}
-              canDareBack={item.user_id !== userId && !item.fromEveryone && !item.followOnly}
               // (No "💗 Bestie" label under the Besties pill: every post there is a bestie's.)
               bestie={!onBesties && ordered.top.has(item.id)}
             />

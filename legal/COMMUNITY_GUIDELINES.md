@@ -49,7 +49,7 @@ Peekaboo is for sharing real moments with friends and having fun with dares. The
 
 ## Reporting and blocking
 
-- Every post, story, peek, profile, Guess Who post, dare idea, hit up, comment and chat message can be reported. For a post, story, peek, profile, Guess Who post, dare idea or hit up, tap its **⋯** menu. For a comment or a chat message, **press and hold** it. Then tap **Report** and pick a reason: spam, bullying, nudity, a dangerous dare, self-harm, or something else. Reports are confidential: the person isn't told who reported them.
+- Every post, story, peek, profile, Guess Who post, dare idea, hit up, comment and chat message can be reported. For a post, story, peek, profile, Guess Who post, dare idea or hit up, tap its **⋯** menu. For a comment or a chat message, **press and hold** it. Then tap **Report** and pick a reason: spam, bullying, nudity, dangerous or harmful, self-harm, or something else. Reports are confidential: the person isn't told who reported them.
 - **Lives can be reported too:** while watching, tap the live's **⋯** menu to report or block the person who is live (or the friend on with them); press and hold a live comment to report it. You can still report a live for 24 hours after it ends, from the card that shows when it's over.
 - **Report dangerous dares and self-harm straight away.** If a dare, dare idea or post could get someone hurt, or someone seems to be thinking about hurting themselves, report it so we can act fast.
 - You can **block** anyone from their profile. Blocked people can't see your content, message you, or find you on the map, and you won't see them.

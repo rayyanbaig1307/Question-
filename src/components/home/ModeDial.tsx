@@ -17,7 +17,6 @@ import {
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { Bouncy } from '@/components/Bouncy';
-import { todayDareDay, useDare } from '@/lib/dares';
 import { formatClock, lateLabel, type DropStatus } from '@/lib/drop';
 import { FACE_LENS_AVAILABLE } from '@/lib/faceLens';
 import { FACE_MESH_AVAILABLE } from '@/lib/faceMesh';
@@ -25,7 +24,7 @@ import { FRAME_ACCESS_AVAILABLE, framesBroken, useWarpLooksOn } from '@/lib/fram
 import { updateChannel } from '@/lib/lensDiagnostics';
 import { isLensLook, isWarpLook, LENS_LOOKS, type LensLook, type LensLookInfo } from '@/lib/lensLooks';
 import { MAIN_CHARACTER_BUBBLE, MAIN_CHARACTER_PLUS, mainCharacterHere } from '@/lib/mainCharacter/config';
-import { colors, gradients, radius, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
 // What the camera is for right now. 'photo' is the plain camera: nothing selected, nothing on screen.
 // The lens: 'googly' puts googly eyes on every face the camera sees.
@@ -36,7 +35,7 @@ import { colors, gradients, radius, space } from '@/theme';
 // 'live' 🔴: go live to your friends (only on downloads that can, see LIVE_MODE below).
 // 'mainCharacter' 🌆: your face in a comic poster (home camera only, see homeModes below). The row parks on it;
 // a tap on the bubble, on its card or on the shutter opens the Main Character screen.
-export type CameraMode = 'photo' | 'googly' | 'dare' | 'drop' | 'guess' | 'live' | 'mainCharacter' | LensLook;
+export type CameraMode = 'photo' | 'googly' | 'drop' | 'guess' | 'live' | 'mainCharacter' | LensLook;
 
 type ModeItem = {
   key: Exclude<CameraMode, 'photo'>;
@@ -55,11 +54,10 @@ function lookHere(look: LensLookInfo, warpsOn: boolean): boolean {
 }
 
 // The round mode bubbles, in the order they sit on the row. The plain camera is the empty spot before them.
-// Dare and Guess Who come first, and the Peekaboo+ filters last (the owner, 6 Nov): stopping on a Plus filter
+// Guess Who comes first, and the Peekaboo+ filters last (the owner, 6 Nov): stopping on a Plus filter
 // without Plus opens the Peekaboo+ screen, so they mustn't sit between you and the everyday modes.
 // (Worked out when the app starts. If the stretchy filters break later, the row below leaves them out too.)
 export const CAMERA_MODES: ModeItem[] = [
-  { key: 'dare', emoji: '🎯', label: 'Dare' },
   { key: 'guess', emoji: '🕵️', label: 'Guess Who' },
   { key: 'googly', emoji: '🤪', label: 'Googly' },
   ...(FACE_MESH_AVAILABLE
@@ -102,8 +100,8 @@ const BUBBLE_ACTIVE = 54;
 
 // The row of round mode bubbles right above the shutter, like lenses on other camera apps.
 // Swipe it sideways (or tap a bubble) to bring a mode over the shutter. Swipe back and the camera is plain again.
-// A pink dot on a bubble means there's something waiting for you there (today's dare not done, a drop to post).
-// The lens bubbles only (no Dare or Guess Who) – for the camera inside a chat. Every face filter this phone has
+// A pink dot on a bubble means there's something waiting for you there (a drop to post).
+// The lens bubbles only (no Guess Who) – for the camera inside a chat. Every face filter this phone has
 // is there too.
 export const LENS_MODES: CameraMode[] = [
   'googly',
@@ -154,7 +152,6 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
   function pick(next: CameraMode) {
     if (next === mode) {
       // No words on the camera: tap the chosen bubble again to see what it's about.
-      if (next === 'dare') router.push('/dare');
       if (next === 'guess' && !withGuess) router.push('/guess');
       // 🌆 Tapped again: open the Main Character screen again.
       if (next === 'mainCharacter') router.push('/main-character');
@@ -172,7 +169,7 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
 
   // When the row stops moving, whichever spot is closest to the middle wins.
   // Only switches modes – it never opens another screen (the row also comes to rest when nobody tapped a bubble,
-  // e.g. after it glides into place by itself, and that must not count as a second tap on Dare or Guess Who).
+  // e.g. after it glides into place by itself, and that must not count as a second tap on Guess Who).
   // Settling on 🌆 only parks the row there.
   function settled(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const at = Math.round(event.nativeEvent.contentOffset.x / SLOT_WIDTH);
@@ -213,8 +210,7 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
             <View style={[styles.bubble, active && styles.bubbleActive]}>
               <Text style={[styles.bubbleEmoji, active && styles.bubbleEmojiActive]}>{item.emoji}</Text>
               {dots?.[item.key] ? <View style={styles.dot} /> : null}
-              {/* A Peekaboo+ filter and you don't have Plus: a small gold star (where Dare's dot sits – Dare is
-                  never Plus, so they never meet). */}
+              {/* A Peekaboo+ filter and you don't have Plus: a small gold star. */}
               {needsPlus ? (
                 <View style={styles.plusBadge} testID="plus-badge">
                   <Text style={styles.plusBadgeStar}>⭐</Text>
@@ -228,16 +224,13 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
   );
 }
 
-// One line above the row that says what the chosen mode will do: today's dare, the drop countdown, and so on.
+// One line above the row that says what the chosen mode will do: the drop countdown, and so on.
 // Nothing is shown on the plain camera, so it stays clean.
-export function ModeCaption({ mode, drop, dareNudge }: {
+export function ModeCaption({ mode, drop }: {
   mode: CameraMode;
   drop: DropStatus;
-  // "@sam dared you · 5h left" – shown under today's dare when a friend dared you.
-  dareNudge?: string | null;
 }) {
   const pulse = usePulse(mode === 'drop' && drop.kind === 'live');
-  const dare = useDare(todayDareDay());
   if (mode === 'photo') return null;
 
   // 🌆 Main Character: a card that says what it is; a tap opens the screen.
@@ -255,23 +248,6 @@ export function ModeCaption({ mode, drop, dareNudge }: {
           🤪 The googly lens needs the newest Peekaboo – update the app to use it
         </Text>
       </View>
-    );
-  }
-
-  if (mode === 'dare') {
-    return (
-      <Bouncy
-        style={styles.caption}
-        pressScale={0.96}
-        onPress={() => router.push('/dare')}
-        accessibilityRole="button"
-        accessibilityLabel={`Today's dare: ${dare.text}. Opens the Dare screen`}>
-        <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-        <Text style={styles.captionText} numberOfLines={2}>
-          🎯 {dare.text}
-        </Text>
-        <Text style={styles.captionHint}>{dareNudge ?? 'Tap for the rules · snap it to do the dare'}</Text>
-      </Bouncy>
     );
   }
 

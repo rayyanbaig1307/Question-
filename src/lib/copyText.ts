@@ -34,7 +34,7 @@ const BuiltIn = builtInClipboard();
 // This app build can copy in one tap (otherwise the share sheet opens).
 export const CAN_COPY_IN_ONE_TAP = Clipboard !== null || BuiltIn !== null;
 
-// The words of a message that can be copied: what someone typed (a text, or a dare's words). Nothing for a peek,
+// The words of a message that can be copied: what someone typed (a text, or an old dare's words). Nothing for a peek,
 // a photo, a sticker, a voice note or a reaction.
 export function copyableText(message: { kind: string; body?: string | null }): string | null {
   if (message.kind !== 'text' && message.kind !== 'dare') return null;
