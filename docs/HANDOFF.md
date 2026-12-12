@@ -41,6 +41,31 @@ and the owner's standing preferences.
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
+- **NEW LOOK LIKE X + NO DARES + COMMUNITIES (12 Dec, the owner: "feel like X (Twitter): clean, black, simple
+  and grown-up … Remove dares completely … Add Communities").** On branch `claude/sweet-tesla-drx3n0` (made from
+  `claude/festive-dirac-6bcgh2`). NOT published anywhere yet, and the database change is NOT live yet.
+  - **Dares are gone from the app** (screens, buttons, the dare camera mode, Peek-a-Save, dare streaks, the
+    Dare Mode sticker pack is hidden). The SERVER keeps every dare table and function, because the App Store app
+    (1.2.0, build 15) still uses them; a dare push from an App Store user just opens Home in the new app.
+    `lib/dareSafety.ts` stays: Communities use its word checks. Still to do (the owner didn't answer yet): the
+    Terms/legal words and the App Store name ("Peekaboo: Dare Your Friends") still mention dares.
+  - **New look**: `src/theme.ts` is black and white like X (dark: #000 / #E7E9EA, accent = white with black
+    text on it – `colors.onAccent`; light: white / #0F1419), lighter fonts, blue for badges, pink only for likes and
+    live. Logo colours are `gradients.logo` (QR code). Thin line icons everywhere through `lib/thinIcon.ts`
+    (`-outline` when there is one). `IconButton` has `glyph="roll"` (camera roll: an image outline in a rounded
+    square) and `glyph="sticker"` (MaterialCommunityIcons `sticker-outline`). Plus themes are unchanged.
+  - **Communities 👥**: `supabase/migrations/20270206000000_communities.sql` (tables `communities`,
+    `community_members`, `community_posts`, `community_likes`, private bans and reports; everything goes through
+    server functions; word filters; 3 new communities a day, 20 posts per 10 minutes; 3 reports hide a post; blocks
+    hide people both ways; one space for all ages, anyone can make one). App: Home's top switch Friends |
+    Communities (`components/home/HomeSwitch.tsx`), `components/communities/*`, `lib/communities.ts`, screens in
+    `app/(app)/communities/` (`new` = make/edit, `[id]` = the community, `compose`, `post/[id]`, `members/[id]`).
+    Text posts only for now (no photos). The topic list is in both `lib/communities.ts` and
+    `private.community_topics` – `tests/unit/communities-client.test.mjs` checks they match.
+  - **Before it goes out**: apply the migration to the live project (Supabase tool, owner's Allow) – until then
+    the Communities tab says "Communities are coming soon". Then an OTA to `testing` only (App Store 1.2.0 is in
+    review: no `production` update).
+
 - **9 DEC STATUS CHECK (the owner: "what is on TestFlight … what hasn't been pushed").** Checked from EAS, git and
   the live database (read-only), then a cross-check of these notes (4 readers + skeptics + a completeness critic):
   - `testing` (TestFlight) and `production` (App Store app) run the SAME update (`b0e17ad4` = `2bba1570`, commit
