@@ -43,7 +43,10 @@ and the owner's standing preferences.
 
 - **NEW LOOK LIKE X + NO DARES + COMMUNITIES (12 Dec, the owner: "feel like X (Twitter): clean, black, simple
   and grown-up … Remove dares completely … Add Communities").** On branch `claude/sweet-tesla-drx3n0` (made from
-  `claude/festive-dirac-6bcgh2`). NOT published anywhere yet, and the database change is NOT live yet.
+  `claude/festive-dirac-6bcgh2`). **On `testing` (TestFlight) since 13 Dec:** update group
+  `bc5c9d6c-8f89-4b0c-981f-fa76a8c1099e` (commit `8224c3e`). **The communities migration is LIVE** (13 Dec, applied
+  as `communities`). NOT on `production`. (Also 13 Dec: App Store 1.2.0 build 15 with Import contacts was approved –
+  READY_FOR_DISTRIBUTION, released to everyone at once – so `production` updates are allowed again.)
   - **Dares are gone from the app** (screens, buttons, the dare camera mode, Peek-a-Save, dare streaks, the
     Dare Mode sticker pack is hidden). The SERVER keeps every dare table and function, because the App Store app
     (1.2.0, build 15) still uses them; a dare push from an App Store user just opens Home in the new app.
@@ -62,9 +65,8 @@ and the owner's standing preferences.
     `app/(app)/communities/` (`new` = make/edit, `[id]` = the community, `compose`, `post/[id]`, `members/[id]`).
     Text posts only for now (no photos). The topic list is in both `lib/communities.ts` and
     `private.community_topics` – `tests/unit/communities-client.test.mjs` checks they match.
-  - **Before it goes out**: apply the migration to the live project (Supabase tool, owner's Allow) – until then
-    the Communities tab says "Communities are coming soon". Then an OTA to `testing` only (App Store 1.2.0 is in
-    review: no `production` update).
+  - **To put it on the App Store app**: the same commit as an OTA on `production`, once the owner has tried it on
+    TestFlight. The Terms still mention dares (the owner hasn't decided).
 
 - **9 DEC STATUS CHECK (the owner: "what is on TestFlight … what hasn't been pushed").** Checked from EAS, git and
   the live database (read-only), then a cross-check of these notes (4 readers + skeptics + a completeness critic):
