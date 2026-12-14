@@ -431,7 +431,15 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // place search (a stand-in that finds one area). Their own tests: tests/unit/geotag.test.mjs, geotags.test.cjs.
     '@/components/AddPlace': { AddPlace: host('AddPlace') },
     '@/components/PlaceLine': { PlaceLine: host('PlaceLine') },
-    '@/lib/geotag': { findPlacesHere: async () => ({ kind: 'ready', places: ['Milton'] }), placeProblem: () => 'No place found' },
+    '@/lib/geotag': {
+      PLACE_MOST: 80,
+      findPlacesHere: async () => ({ kind: 'ready', places: ['Milton'], adult: true }),
+      placeProblem: () => 'No place found',
+      canTypePlace: async () => true,
+      tidyPlace: (text) => text.replace(/\s+/g, ' ').trim(),
+      typedPlaceProblem: (text) => (text.trim() ? null : 'Type a place first.'),
+    },
+    '@/lib/handBack': loadPure('src/lib/handBack.ts'),
     // 🎨 The new look's shared parts (src/components/ui): stand-ins that keep what they were given, like Button
     // above – find one by its type and call its onPress / onChangeText. TabHeader also draws its `right` buttons,
     // so a test can find and press them. Their own test is ui-kit.test.cjs.

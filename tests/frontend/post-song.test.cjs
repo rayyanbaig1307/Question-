@@ -286,7 +286,7 @@ async function addSong() {
   const routes = [];
   const screen = loadScreen('src/components/AddSong.tsx', {
     'expo-image': { Image: host('Image') },
-    'expo-router': { router: { push: (to) => routes.push(to) } },
+    'expo-router': { useFocusEffect: () => {}, router: { push: (to) => routes.push(to) } },
     '@/theme': { colors: { pink: '#FF4F9A', textFaint: '#777', card: '#1E1E2A', surface: '#15151E' }, font: { body: {}, small: {} }, radius: { sm: 8, md: 16 }, space: { sm: 8, md: 12 } },
   });
   const store = screen.modules['@/lib/postSong'];
@@ -329,7 +329,7 @@ test('once a song is picked the row shows it; tap it to change it, ✕ takes it 
 async function picker(params) {
   const calls = { saved: [], routes: [], toasts: [] };
   const screen = loadScreen('src/app/(app)/song.tsx', {
-    'expo-router': { router: { back: () => calls.routes.push('back') }, useLocalSearchParams: () => params },
+    'expo-router': { useFocusEffect: () => {}, router: { back: () => calls.routes.push('back') }, useLocalSearchParams: () => params },
     '@/components/Overlays': { useOverlays: () => ({ showToast: (text) => calls.toasts.push(text) }) },
     '@/components/SongCard': { SongCard: host('SongCard') },
     '@/lib/profiles': { updateMyProfile: async (userId, fields) => { calls.saved.push(plain(fields)); return { id: userId, ...fields }; } },
@@ -406,7 +406,7 @@ async function feedSong({ active = true, focused = true } = {}) {
   const focus = { now: focused };
   const store = loadPure('src/lib/feedSound.ts', { react: React });
   const screen = loadScreen('src/components/FeedSong.tsx', {
-    'expo-router': { useIsFocused: () => focus.now },
+    'expo-router': { useFocusEffect: () => {}, useIsFocused: () => focus.now },
     '@/components/Bouncy': { Bouncy: host('Bouncy') },
     '@/components/PostSong': loadScreen('src/components/PostSong.tsx', {
       'expo-image': { Image: host('Image') },

@@ -1,5 +1,6 @@
 import { findHere } from './checkIns';
-import { spotWords } from './placeNames';
+import { checkClean } from './cleanWords';
+import { placeOk, spotWords } from './placeNames';
 import { fetchLocationSettings } from './worldMap';
 
 // ---------------------------------------------------------------------------
@@ -15,7 +16,7 @@ import { fetchLocationSettings } from './worldMap';
 export const PLACE_MOST = 80;
 
 export type PlaceSearch =
-  | { kind: 'ready'; places: string[] }
+  | { kind: 'ready'; places: string[]; adult: boolean }
   // Peekaboo may not use the location (the phone said no).
   | { kind: 'no-permission' }
   // The phone couldn't say where it is, or knows no name for it.
@@ -28,7 +29,7 @@ export async function findPlacesHere(): Promise<PlaceSearch> {
     const here = await findHere(adult, true);
     if (!here || here === 'ask-first') return { kind: 'no-permission' };
     const places = placeChoices(here.choices.map(spotWords), adult);
-    return places.length > 0 ? { kind: 'ready', places } : { kind: 'not-found' };
+    return places.length > 0 ? { kind: 'ready', places, adult } : { kind: 'not-found' };
   } catch {
     return { kind: 'not-found' };
   }
@@ -53,4 +54,24 @@ export function placeProblem(search: Exclude<PlaceSearch, { kind: 'ready' }>): s
   return search.kind === 'no-permission'
     ? 'Peekaboo can’t see where you are. You can allow it in your phone’s Settings → Peekaboo → Location.'
     : 'Couldn’t find a place name here. Try again in a moment.';
+}
+
+// 18 or over (with a birthday saved): may type their own place. Under-18s pick from their area only.
+export async function canTypePlace(): Promise<boolean> {
+  return (await fetchLocationSettings().catch(() => null))?.canChoose === true;
+}
+
+// A typed place, tidied: one line, single spaces.
+export function tidyPlace(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+// What's wrong with a typed place, or null when it can be used. The server checks a post's place the same way.
+export function typedPlaceProblem(text: string): string | null {
+  const place = tidyPlace(text);
+  if (!place) return 'Type a place first.';
+  if (place.length > PLACE_MOST) return `That's too long – keep it under ${PLACE_MOST} letters.`;
+  if (place.includes('·')) return 'Please leave out the “·” dot.';
+  if (!placeOk(place)) return 'That can’t be shown – no street addresses, schools, playgrounds or hospitals. Try the area instead.';
+  return checkClean(place, 'name');
 }

@@ -1,51 +1,42 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useOverlays } from '@/components/Overlays';
-import { findPlacesHere, placeProblem } from '@/lib/geotag';
+import { takeHandBack } from '@/lib/handBack';
 import { colors, font, radius, space } from '@/theme';
 
-// 📍 "Add location" on the screens where you make or edit a post (optional). Tapping it finds where you are and
-// lets you pick the area or the place there (lib/geotag.ts). Once picked it shows the place; tap it to change it,
-// or ✕ to take it off.
+// 📍 "Add location" on the screens where you make or edit a post (optional). Tapping it opens add-place.tsx: type
+// a place, or pick one near you. Once picked it shows the place; tap it to change it, or ✕ to take it off.
 export function AddPlace({ value, onChange }: { value: string | null; onChange: (place: string | null) => void }) {
-  const { showOptions, showToast } = useOverlays();
-  const [finding, setFinding] = useState(false);
+  // Back from "Add location": use the place picked there.
+  useFocusEffect(
+    useCallback(() => {
+      const place = takeHandBack<string>('place:post');
+      if (place) onChange(place);
+    }, [onChange]),
+  );
 
-  async function pick() {
-    if (finding) return;
-    setFinding(true);
-    const found = await findPlacesHere();
-    setFinding(false);
-    if (found.kind !== 'ready') {
-      showToast(placeProblem(found));
-      return;
-    }
-    showOptions({
-      title: 'Add location',
-      message: 'Shown under your name on this post',
-      options: found.places.map((place) => ({ label: place, onPress: () => onChange(place) })),
-    });
+  function pick() {
+    router.push({ pathname: '/add-place', params: { for: 'post', ...(value ? { now: value } : {}) } });
   }
 
   return (
     <View style={styles.row}>
       <Pressable
         onPress={pick}
-        disabled={finding}
         accessibilityRole="button"
         accessibilityLabel={value ? `Location: ${value}` : 'Add location'}
         accessibilityHint={value ? 'Pick another place' : 'Optional. Shows the area or place under your name'}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
         <View style={styles.icon}>
-          {finding ? <ActivityIndicator color={colors.text} /> : <Ionicons name="location-outline" size={20} color={colors.text} />}
+          <Ionicons name="location-outline" size={20} color={colors.text} />
         </View>
         <View style={styles.words}>
           <Text style={styles.title} numberOfLines={1}>
             {value ?? 'Add location'}
           </Text>
-          <Text style={styles.small}>{finding ? 'Finding where you are…' : value ? 'Tap to change' : 'Optional'}</Text>
+          <Text style={styles.small}>{value ? 'Tap to change' : 'Optional'}</Text>
         </View>
         {value ? null : <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />}
       </Pressable>

@@ -9,6 +9,7 @@ function setup({ adult = true, here = { latitude: 1, longitude: 2, choices: [] }
   const lib = loadLibrary('geotag', {
     mocks: {
       './checkIns': { findHere: async (isAdult, ask) => { asked.push([isAdult, ask]); return here; } },
+      './cleanWords': { checkClean: (text) => (/badword/i.test(text) ? 'That name isn’t allowed' : null) },
       './worldMap': { fetchLocationSettings: async () => { if (settingsFail) throw new Error('no signal'); return { canChoose: adult, roughArea: false }; } },
     },
   });
@@ -29,12 +30,12 @@ describe('the list', () => {
 describe('finding places here', () => {
   it('an adult gets the area and the place, in the words shown on the post', async () => {
     const { lib, asked } = setup({ here: { latitude: 1, longitude: 2, choices: [spot(null, 'Milton'), spot('Kelso Beach', 'Milton')] } });
-    expect(await lib.findPlacesHere()).toEqual({ kind: 'ready', places: ['Milton', 'Kelso Beach · Milton'] });
+    expect(await lib.findPlacesHere()).toEqual({ kind: 'ready', places: ['Milton', 'Kelso Beach · Milton'], adult: true });
     expect(asked).toEqual([[true, true]]);
   });
   it('no signal for the age check: treated as under 18 (area only)', async () => {
     const { lib, asked } = setup({ settingsFail: true, here: { latitude: 1, longitude: 2, choices: [spot(null, 'Milton'), spot('Kelso Beach', 'Milton')] } });
-    expect(await lib.findPlacesHere()).toEqual({ kind: 'ready', places: ['Milton'] });
+    expect(await lib.findPlacesHere()).toEqual({ kind: 'ready', places: ['Milton'], adult: false });
     expect(asked[0][0]).toBe(false);
   });
   it('no permission, or no place name: says why in plain words', async () => {
@@ -44,5 +45,27 @@ describe('finding places here', () => {
     expect(await lib.findPlacesHere()).toEqual({ kind: 'not-found' });
     expect(lib.placeProblem(denied)).toMatch(/Settings/);
     expect(lib.placeProblem({ kind: 'not-found' })).toMatch(/Try again/);
+  });
+});
+
+describe('typing a place yourself', () => {
+  const { lib } = setup();
+  it('a normal place is fine, and is tidied to one line', () => {
+    expect(lib.typedPlaceProblem('  Toronto  ')).toBe(null);
+    expect(lib.tidyPlace(' Kelso   Beach\n')).toBe('Kelso Beach');
+  });
+  it('says no to nothing, too long, the dot, addresses, schools, hospitals and blocked words', () => {
+    expect(lib.typedPlaceProblem('   ')).toBe('Type a place first.');
+    expect(lib.typedPlaceProblem('x'.repeat(81))).toMatch(/too long/);
+    expect(lib.typedPlaceProblem('Beach · Milton')).toMatch(/dot/);
+    expect(lib.typedPlaceProblem('12 Main Street')).toMatch(/street addresses/);
+    expect(lib.typedPlaceProblem('Milton High School')).toMatch(/schools/);
+    expect(lib.typedPlaceProblem('Milton Hospital')).toMatch(/hospitals/);
+    expect(lib.typedPlaceProblem('badword town')).toMatch(/allowed/);
+  });
+  it('only adults may type', async () => {
+    expect(await setup({ adult: true }).lib.canTypePlace()).toBe(true);
+    expect(await setup({ adult: false }).lib.canTypePlace()).toBe(false);
+    expect(await setup({ settingsFail: true }).lib.canTypePlace()).toBe(false);
   });
 });

@@ -11,7 +11,7 @@ function fixture({ group = false, send, params = {}, groupGuess, overrides = {} 
   const screen = loadScreen('src/app/(app)/editor.tsx', {
     ...passthrough,
     'expo-crypto': { randomUUID: () => 'qa-id' },
-    'expo-router': { router: { dismissTo(path) { calls.dismissedTo.push(path); }, push(to) { calls.pushed.push(to); }, back() {} }, useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', ...(group ? { group: 'squad' } : { to: 'bob' }), ...params }) },
+    'expo-router': { useFocusEffect: () => {}, router: { dismissTo(path) { calls.dismissedTo.push(path); }, push(to) { calls.pushed.push(to); }, back() {} }, useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', ...(group ? { group: 'squad' } : { to: 'bob' }), ...params }) },
     'expo-status-bar': { StatusBar: host('StatusBar') },
     'react-native-gesture-handler': { GestureDetector: host('GestureDetector'), usePanGesture: () => ({}), usePinchGesture: () => ({}), useTapGesture: () => ({}), useSimultaneousGestures: () => ({}) },
     'react-native-reanimated': { __esModule: true, default: { View: host('AnimatedView') }, useSharedValue: shared, useAnimatedStyle: callback => callback(), withTiming: value => value },
@@ -429,7 +429,7 @@ function keepViewer({ mediaType = 'photo', answer = 'saved' } = {}) {
   const keep = { id: 'k1', user_id: 'alice', media_path: 'alice/keeps/k1', media_type: mediaType, poster_path: null, overlay_path: null, created_at: '2026-11-22T10:00:00Z' };
   const screen = loadScreen('src/app/(app)/keeps/[id].tsx', {
     'expo-image': { Image: host('Image') },
-    'expo-router': { router: { back: () => log.push(['back']), push: to => log.push(['push', to]) }, useLocalSearchParams: () => ({ id: 'k1' }) },
+    'expo-router': { useFocusEffect: () => {}, router: { back: () => log.push(['back']), push: to => log.push(['push', to]) }, useLocalSearchParams: () => ({ id: 'k1' }) },
     '@/components/IconButton': { IconButton: host('IconButton') },
     '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
     '@/lib/keeps': {
@@ -480,7 +480,7 @@ test('Keeps viewer: a video goes to Photos as a video; Photos failing says so', 
 // 📍 A check-in (from the friend map's "Check in" camera): the finished photo goes to the check-in's "Post" step.
 // Nothing is sent from the editor itself.
 test('a check-in photo goes to its Post step with the finished picture; nothing is sent yet', async () => {
-  const { screen, calls } = fixture({ overrides: { 'expo-router': {
+  const { screen, calls } = fixture({ overrides: { 'expo-router': { useFocusEffect: () => {},
     router: { dismissTo(path) { calls2.dismissedTo.push(path); }, push(to) { calls2.pushed.push(to); }, back() {} },
     useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg', checkIn: '1' }),
   } } });

@@ -15,7 +15,7 @@ function loadEditor(os) {
     ...passthrough,
     'expo-crypto': { randomUUID: () => 'qa-id' },
     // Opened from the camera with no chat, dare or group: the editor shows "Send to" and "Save".
-    'expo-router': { router: { dismissTo() {}, push: (...args) => routes.push(args), back() {} }, useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }) },
+    'expo-router': { useFocusEffect: () => {}, router: { dismissTo() {}, push: (...args) => routes.push(args), back() {} }, useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }) },
     'expo-status-bar': { StatusBar: host('StatusBar') },
     'react-native-gesture-handler': { GestureDetector: host('GestureDetector'), usePanGesture: () => ({}), usePinchGesture: () => ({}), useTapGesture: () => ({}), useSimultaneousGestures: () => ({}) },
     'react-native-reanimated': { __esModule: true, default: { View: host('AnimatedView') }, useSharedValue: shared, useAnimatedStyle: callback => callback(), withTiming: value => value },

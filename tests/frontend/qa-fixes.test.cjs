@@ -35,7 +35,7 @@ const legalMocks = {
 test('a legal link with a strange page name opens the Terms instead of crashing', async () => {
   for (const doc of ['constructor', '__proto__', 'toString', undefined, ['privacy', 'x']]) {
     const screen = loadScreen('src/app/legal/[doc].tsx', {
-      'expo-router': { useLocalSearchParams: () => ({ doc }) },
+      'expo-router': { useFocusEffect: () => {}, useLocalSearchParams: () => ({ doc }) },
       ...legalMocks,
     });
     const tree = await render(screen.Component);
@@ -44,7 +44,7 @@ test('a legal link with a strange page name opens the Terms instead of crashing'
     await act(() => tree.unmount());
   }
   const screen = loadScreen('src/app/legal/[doc].tsx', {
-    'expo-router': { useLocalSearchParams: () => ({ doc: 'privacy' }) },
+    'expo-router': { useFocusEffect: () => {}, useLocalSearchParams: () => ({ doc: 'privacy' }) },
     ...legalMocks,
   });
   const tree = await render(screen.Component);

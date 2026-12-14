@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { randomUUID } from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
@@ -15,7 +15,6 @@ import { DraggableItem, type TrashZone } from '@/components/editor/DraggableItem
 import { FilterLayers, FILTERS } from '@/components/editor/filters';
 import { StickerPicker } from '@/components/editor/StickerPicker';
 import { randomOffset, TEXT_COLORS, type OverlayItem } from '@/components/editor/stickers';
-import { findPlacesHere, placeProblem } from '@/lib/geotag';
 import { TextComposer, type TextDraft } from '@/components/editor/TextComposer';
 import { IconButton } from '@/components/IconButton';
 import { useOverlays } from '@/components/Overlays';
@@ -25,6 +24,7 @@ import { useNoRestartWhileOpen } from '@/lib/appUpdates';
 import { useMe } from '@/lib/auth';
 import { GROUP_GUESS_PHOTOS_ONLY } from '@/lib/groupGuess';
 import { friendlyError } from '@/lib/errors';
+import { takeHandBack } from '@/lib/handBack';
 import { addTrackToPng, CAN_TRACK_EYES, trackEyes, type EyeTrack } from '@/lib/eyeTrack';
 import { addKeep } from '@/lib/keeps';
 import { giveEditedPostItem } from '@/lib/newPost';
@@ -32,6 +32,7 @@ import { PHOTO_WIDTH, resizePhoto, videoTooBig, type Capture } from '@/lib/media
 import { sendLater } from '@/lib/outbox';
 import { TOO_BIG_VIDEO } from '@/lib/videoLimits';
 import { saveOut } from '@/lib/shareOut';
+import type { Song } from '@/lib/songs';
 import type { EyePair } from '@/lib/faceLens';
 import { colors, radius, space } from '@/theme';
 
@@ -143,7 +144,7 @@ export default function Editor() {
   const [photoFit, setPhotoFit] = useState(fit);
   const [cropOpen, setCropOpen] = useState(false);
   const { userId } = useMe();
-  const { showToast, showOptions } = useOverlays();
+  const { showToast } = useOverlays();
   // Opened from a chat's camera: the peek goes straight to that one friend – no "Send to…" list.
   const straightToChat = !!to && !drop && !guess;
   // 📷 Picked from Photos in a one-on-one chat: it goes as a normal photo (it never disappears). A picture taken with
@@ -249,26 +250,22 @@ export default function Editor() {
     ]);
   }
 
-  // 📍 Finds where you are, lets you pick the area or place, and puts it on the photo as a sticker you can move.
-  const [findingPlace, setFindingPlace] = useState(false);
-  async function addPlaceSticker() {
-    if (findingPlace) return;
-    setFindingPlace(true);
-    showToast('Finding where you are…');
-    const found = await findPlacesHere();
-    setFindingPlace(false);
-    if (found.kind !== 'ready') {
-      showToast(placeProblem(found));
-      return;
-    }
-    const add = (place: string) =>
-      addItem({ kind: 'text', content: `📍 ${place}`, color: colors.white, look: 'shadow', font: 'typed', background: 'clear', size: 22 });
-    if (found.places.length === 1) {
-      add(found.places[0]);
-      return;
-    }
-    showOptions({ title: 'Location sticker', options: found.places.map((place) => ({ label: place, onPress: () => add(place) })) });
-  }
+  // 📍🎵 Back from "Add location" or the song picker: the place or song goes on the photo as a sticker you can move.
+  // (Only the words – the sticker is part of the picture, nothing else is saved.)
+  const addItemNow = useRef(addItem);
+  useEffect(() => {
+    addItemNow.current = addItem;
+  });
+  useFocusEffect(
+    useCallback(() => {
+      const sticker = (content: string) =>
+        addItemNow.current({ kind: 'text', content, color: colors.white, look: 'shadow', font: 'typed', background: 'clear', size: 22 });
+      const place = takeHandBack<string>('place:sticker');
+      if (place) sticker(`📍 ${place}`);
+      const song = takeHandBack<Song>('song:sticker');
+      if (song) sticker(`🎵 ${song.title} · ${song.artist}`);
+    }, []),
+  );
 
   function removeItem(id: string) {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -498,7 +495,8 @@ export default function Editor() {
               />
               <IconButton glyph="sticker" label="Add sticker" onPress={() => setStickersOpen(true)} />
               {/* 📍 A location sticker: the area (or, for adults, the place) where you are – lib/geotag.ts. */}
-              <IconButton icon="location-outline" label="Add location sticker" onPress={addPlaceSticker} />
+              <IconButton icon="location-outline" label="Add location sticker" onPress={() => router.push({ pathname: '/add-place', params: { for: 'sticker' } })} />
+              <IconButton icon="musical-notes-outline" label="Add music sticker" onPress={() => router.push({ pathname: '/song', params: { for: 'sticker' } })} />
               {/* One tap: a pair of googly eyes to drag onto someone's eyes (pinch to resize) */}
               <IconButton
                 icon="eye-outline"
