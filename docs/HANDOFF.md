@@ -39,6 +39,24 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 14 Dec – Word filter OFF, community photos not cut off – on `testing`, migration live
+
+- The owner: "Don't put filters allow all written words to be typed and sent", and chose **"Remove every filter"**
+  after being told Apple's rule 1.2 asks for filtering and that teens use Communities.
+- One switch in the app (`WORD_FILTER_ON` in `src/lib/cleanWords.ts`) and one on the server
+  (`private.word_filter_on()`, `20270209000000_word_filter_off.sql`, live as `word_filter_off`). The real check is
+  kept as `private.blocked_word_always`. To bring the filter back: make both say true (server: one
+  `create or replace` of `word_filter_on`; app: an OTA).
+- Still on: Communities refuse links and phone numbers (`private.link_or_number`, `linkOrNumber` in
+  `lib/dareSafety.ts`), place rules for locations, reports, blocks, hiding after 3 reports, the dare rules.
+- Tests: the filter's own tests switch it back on (`wordFilterOn` in `tests/database/local-db.mjs`,
+  `wordFilter: true` in `tests/unit/libHarness.mjs`, `cleanWordsOn()` in `tests/frontend/harness.cjs`);
+  `word-filter-off.test.mjs` (database and unit) check it is off by default.
+- Apple risk noted in `legal/APPLE_APP_STORE_CHECKLIST.md` (1.2 and the age rating).
+- Community photos show whole and open full screen when tapped (`components/communities/CommunityPhoto.tsx`),
+  OTA `5b57600e-0026-4052-847c-39f3b89e244a`.
+- OTA on `testing`: `fa3285e4-9ba4-4db9-bbed-5869aa6549ae` (commit `a30a92e`).
+
 ## 14 Dec – Communities part 2 – on `testing`, migration live
 
 The owner: "Put it Peekaboo's own words … add images from camera roll, take pictures and post it from here, reply to
