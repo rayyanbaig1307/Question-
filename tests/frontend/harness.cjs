@@ -391,7 +391,7 @@ let swipeToReply = null;
 const SHARED_REAL = ['src/components/chat/PendingBubble.tsx', 'src/components/SwipeToReply.tsx'];
 
 function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
-  const calls = { copied: [], alerts: [], toasts: [], routes: [], keyboardDismissed: 0, timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
+  const calls = { copied: [], alerts: [], toasts: [], routes: [], keyboardDismissed: 0, keyboardListeners: new Map(), timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
   const componentNames = ['Avatar', 'Button', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar', 'OnlineDot'];
   const modules = {
     react: React,
@@ -406,7 +406,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       Platform: { OS: 'android' },
       Alert: { alert: (...args) => calls.alerts.push(args) },
       // Putting the keyboard away: counted in calls.keyboardDismissed.
-      Keyboard: { dismiss: () => { calls.keyboardDismissed += 1; } },
+      Keyboard: { dismiss: () => { calls.keyboardDismissed += 1; }, addListener: (name, listener) => { calls.keyboardListeners.set(name, listener); return { remove: () => calls.keyboardListeners.delete(name) }; } },
       // Coming back to the app: a test calls each listener in calls.appState with 'active'.
       AppState: { currentState: 'active', addEventListener: (event, listener) => { calls.appState.add(listener); return { remove: () => calls.appState.delete(listener) }; } },
       useWindowDimensions: () => ({ width: 320, height: 568 }),

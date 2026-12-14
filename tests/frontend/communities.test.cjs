@@ -224,3 +224,20 @@ test('a photo shows whole at its own shape (within limits), and tapping it opens
     assert.equal(viewers().length, 0);
   } finally { await unmount(tree); }
 });
+
+test('long words and a photo scroll; swiping down or the ⌄ button puts the keyboard away', async () => {
+  const screen = await renderCompose();
+  try {
+    const scroll = screen.tree.root.findByType('ScrollView');
+    assert.match(scroll.props.keyboardDismissMode, /interactive|on-drag/);
+    assert.equal(screen.tree.root.findByType('TextInput').props.scrollEnabled, false);
+    const away = () => screen.tree.root.findAll((n) => n.props.accessibilityLabel === 'Put the keyboard away' && n.props.onPress);
+    assert.equal(away().length, 0, 'no button while the keyboard is down');
+    await act(async () => { screen.calls.keyboardListeners.get('keyboardDidShow')(); });
+    const before = screen.calls.keyboardDismissed;
+    await act(async () => { away()[0].props.onPress(); });
+    assert.equal(screen.calls.keyboardDismissed, before + 1);
+    await act(async () => { screen.calls.keyboardListeners.get('keyboardDidHide')(); });
+    assert.equal(away().length, 0);
+  } finally { await unmount(screen.tree); }
+});

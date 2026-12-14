@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -30,6 +30,16 @@ export default function ComposeCommunityPost() {
   const [problem, setProblem] = useState<string | null>(null);
   const [photo, setPhoto] = useState<{ uri: string; width?: number; height?: number } | null>(null);
   const [photosOk, setPhotosOk] = useState(false);
+  // Is the keyboard up? (shows the button that puts it away)
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
   const left = POST_MAX - text.length;
   const empty = text.trim().length === 0 && !photo;
 
@@ -82,6 +92,13 @@ export default function ComposeCommunityPost() {
         right={<PillButton title={reply ? 'Reply' : 'Post'} small onPress={send} loading={sending} disabled={empty || left < 0} />}
       />
       <View style={[styles.body, { paddingBottom: insets.bottom + space.md }]}>
+        {/* The words and the photo scroll; swipe down (or tap the keyboard button) to put the keyboard away. */}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollInside}
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
         {reply && to ? <Text style={styles.replyingTo}>Replying to @{to}</Text> : null}
         <View style={[styles.row, photo ? styles.rowWithPhoto : null]}>
           <Avatar path={profile?.avatar_path ?? null} name={profile?.display_name || profile?.username} size={40} />
@@ -97,6 +114,7 @@ export default function ComposeCommunityPost() {
             keyboardAppearance={keyboardAppearance}
             multiline
             autoFocus
+            scrollEnabled={false}
             style={styles.input}
             accessibilityLabel={reply ? 'Your reply' : 'Your post'}
           />
@@ -115,6 +133,7 @@ export default function ComposeCommunityPost() {
           </View>
         ) : null}
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
+        </ScrollView>
         <View style={styles.toolbar}>
           {photosOk ? (
             <>
@@ -127,6 +146,15 @@ export default function ComposeCommunityPost() {
             </>
           ) : null}
           <Text style={[styles.left, left < 20 && styles.leftLow, left < 0 && styles.leftOver]}>{left < 40 ? left : ''}</Text>
+          {typing ? (
+            <Pressable
+              onPress={() => Keyboard.dismiss()}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Put the keyboard away">
+              <Ionicons name="chevron-down" size={24} color={colors.text} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -143,13 +171,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingTop: space.md,
   },
-  row: {
+  scroll: {
     flex: 1,
+  },
+  scrollInside: {
+    flexGrow: 1,
+    paddingBottom: space.md,
+  },
+  row: {
+    flexGrow: 1,
+    minHeight: 120,
     flexDirection: 'row',
     gap: space.md,
   },
   rowWithPhoto: {
-    flex: 0,
+    flexGrow: 0,
     minHeight: 90,
   },
   input: {
