@@ -1,6 +1,7 @@
 import { findHere } from './checkIns';
 import { checkClean } from './cleanWords';
 import { placeOk, spotWords } from './placeNames';
+import type { Near } from './placeSearch';
 import { fetchLocationSettings } from './worldMap';
 
 // ---------------------------------------------------------------------------
@@ -16,11 +17,11 @@ import { fetchLocationSettings } from './worldMap';
 export const PLACE_MOST = 80;
 
 export type PlaceSearch =
-  | { kind: 'ready'; places: string[]; adult: boolean }
+  | { kind: 'ready'; places: string[]; adult: boolean; near: Near }
   // Peekaboo may not use the location (the phone said no).
   | { kind: 'no-permission' }
   // The phone couldn't say where it is, or knows no name for it.
-  | { kind: 'not-found' };
+  | { kind: 'not-found'; near?: Near };
 
 // The places you can pick from where you are now. Asks for the phone's location permission if it wasn't answered.
 export async function findPlacesHere(): Promise<PlaceSearch> {
@@ -29,7 +30,8 @@ export async function findPlacesHere(): Promise<PlaceSearch> {
     const here = await findHere(adult, true);
     if (!here || here === 'ask-first') return { kind: 'no-permission' };
     const places = placeChoices(here.choices.map(spotWords), adult);
-    return places.length > 0 ? { kind: 'ready', places, adult } : { kind: 'not-found' };
+    const near = { latitude: here.latitude, longitude: here.longitude };
+    return places.length > 0 ? { kind: 'ready', places, adult, near } : { kind: 'not-found', near };
   } catch {
     return { kind: 'not-found' };
   }

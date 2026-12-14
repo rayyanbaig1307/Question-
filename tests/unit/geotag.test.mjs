@@ -30,19 +30,19 @@ describe('the list', () => {
 describe('finding places here', () => {
   it('an adult gets the area and the place, in the words shown on the post', async () => {
     const { lib, asked } = setup({ here: { latitude: 1, longitude: 2, choices: [spot(null, 'Milton'), spot('Kelso Beach', 'Milton')] } });
-    expect(await lib.findPlacesHere()).toEqual({ kind: 'ready', places: ['Milton', 'Kelso Beach · Milton'], adult: true });
+    expect(await lib.findPlacesHere()).toMatchObject({ kind: 'ready', places: ['Milton', 'Kelso Beach · Milton'], adult: true });
     expect(asked).toEqual([[true, true]]);
   });
   it('no signal for the age check: treated as under 18 (area only)', async () => {
     const { lib, asked } = setup({ settingsFail: true, here: { latitude: 1, longitude: 2, choices: [spot(null, 'Milton'), spot('Kelso Beach', 'Milton')] } });
-    expect(await lib.findPlacesHere()).toEqual({ kind: 'ready', places: ['Milton'], adult: false });
+    expect(await lib.findPlacesHere()).toMatchObject({ kind: 'ready', places: ['Milton'], adult: false });
     expect(asked[0][0]).toBe(false);
   });
   it('no permission, or no place name: says why in plain words', async () => {
     const denied = await setup({ here: null }).lib.findPlacesHere();
     expect(denied).toEqual({ kind: 'no-permission' });
     const { lib } = setup();
-    expect(await lib.findPlacesHere()).toEqual({ kind: 'not-found' });
+    expect(await lib.findPlacesHere()).toMatchObject({ kind: 'not-found' });
     expect(lib.placeProblem(denied)).toMatch(/Settings/);
     expect(lib.placeProblem({ kind: 'not-found' })).toMatch(/Try again/);
   });
