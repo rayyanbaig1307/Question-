@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Button } from '@/components/Button';
 import { PostCarousel } from '@/components/PostCarousel';
 import { SongLine, SongSound } from '@/components/FeedSong';
+import { PlaceLine } from '@/components/PlaceLine';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { Bouncy, usePop } from '@/components/Bouncy';
@@ -251,6 +252,7 @@ export default function PostViewer() {
               </View>
               {/* 🎵 The post's song, right under the name (as on Home). */}
               {song ? <SongLine song={song} onDark /> : null}
+              {post.place ? <PlaceLine place={post.place} onDark /> : null}
               <Text style={styles.authorMeta} numberOfLines={1}>
                 @{author.username} · {post ? timeAgo(post.created_at) : ''}
               </Text>

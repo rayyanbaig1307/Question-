@@ -22,6 +22,8 @@ export type NewPost = {
   rewind?: boolean;
   // 🎵 The song picked for this post (optional). Left out when there is none.
   song?: Song | null;
+  // 📍 The place shown under your name (lib/geotag.ts). Left out when there is none.
+  place?: string | null;
 };
 
 function postRow(userId: string, post: NewPost) {
@@ -34,6 +36,7 @@ function postRow(userId: string, post: NewPost) {
     ...(post.drop ? { drop_offset_minutes: timeZoneOffsetMinutes(), blur_path: post.blurPath ?? null } : {}),
     ...(post.drop && post.rewind ? { drop_rewound: true } : {}),
     ...(post.song ? songFields(post.song) : {}),
+    ...(post.place ? { place: post.place } : {}),
   };
 }
 
@@ -104,7 +107,7 @@ export async function createMultiPost(
   captures: Capture[],
   caption: string,
   plan: MultiPostPlan,
-  options: { audience?: Audience; people?: string[]; song?: Song | null; onProgress?: (done: number, total: number) => void } = {},
+  options: { audience?: Audience; people?: string[]; song?: Song | null; place?: string | null; onProgress?: (done: number, total: number) => void } = {},
 ): Promise<Post> {
   const items = captures.slice(0, MAX_POST_ITEMS);
   if (items.length === 0 || plan.paths.length < items.length) throw new Error('Pick a photo or video first.');
@@ -119,7 +122,7 @@ export async function createMultiPost(
   await prepareAudience(userId, audience, options.people);
   const [first, ...more] = saved;
   try {
-    return await insertPost(userId, { id: plan.id, fields: first, more, caption, audience, song: options.song });
+    return await insertPost(userId, { id: plan.id, fields: first, more, caption, audience, song: options.song, place: options.place });
   } catch (error) {
     // "Already there": an earlier try did save it, only its answer got lost.
     if ((error as { code?: string } | null)?.code === '23505') {
@@ -166,9 +169,12 @@ export async function deletePost(post: Post): Promise<void> {
   await deleteMedia([...mediaFiles(post), ...moreFiles(post)]).catch((cleanupError) => console.warn('Post removed; its files could not be cleaned up yet', cleanupError));
 }
 
-// Change the caption of one of your own posts (after it's posted).
-export async function updatePostCaption(postId: string, caption: string): Promise<void> {
-  const { error } = await supabase.from('posts').update({ caption: caption.trim() }).eq('id', postId);
+// Change one of your own posts after it's posted: its caption, and its 📍 place (null takes the place off;
+// left out = the place stays as it is, for a server that doesn't have places yet).
+export async function updatePostCaption(postId: string, caption: string, place?: string | null): Promise<void> {
+  const change: { caption: string; place?: string | null } = { caption: caption.trim() };
+  if (place !== undefined) change.place = place;
+  const { error } = await supabase.from('posts').update(change).eq('id', postId);
   if (error) throw error;
 }
 

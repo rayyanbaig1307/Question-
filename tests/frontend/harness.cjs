@@ -427,6 +427,11 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/communities/CommunitiesPage': { CommunitiesPage: host('CommunitiesPage') },
     // Home's Friends | Communities switch (components/home/HomeSwitch.tsx): a stand-in that keeps what it was given.
     './HomeSwitch': { HomeSwitch: host('HomeSwitch') },
+    // 📍 Geotags (lib/geotag.ts): "Add location" on the posting screens, the place line under a poster's name, and the
+    // place search (a stand-in that finds one area). Their own tests: tests/unit/geotag.test.mjs, geotags.test.cjs.
+    '@/components/AddPlace': { AddPlace: host('AddPlace') },
+    '@/components/PlaceLine': { PlaceLine: host('PlaceLine') },
+    '@/lib/geotag': { findPlacesHere: async () => ({ kind: 'ready', places: ['Milton'] }), placeProblem: () => 'No place found' },
     // 🎨 The new look's shared parts (src/components/ui): stand-ins that keep what they were given, like Button
     // above – find one by its type and call its onPress / onChangeText. TabHeader also draws its `right` buttons,
     // so a test can find and press them. Their own test is ui-kit.test.cjs.

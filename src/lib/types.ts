@@ -56,6 +56,8 @@ export type Post = MediaFields & {
   song_artwork_url?: string | null;
   song_preview_url?: string | null;
   song_link_url?: string | null;
+  // 📍 The place under the poster's name ("Kelso Beach · Milton" or "Milton"), or nothing (lib/geotag.ts).
+  place?: string | null;
   created_at: string;
   // Asked for along with a drop post: true while a Group Peek you share with them is still waiting on someone.
   group_hold?: boolean | null;

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddPlace } from '@/components/AddPlace';
 import { AddSong } from '@/components/AddSong';
 import { AudiencePicker } from '@/components/AudiencePicker';
 import { Avatar } from '@/components/Avatar';
@@ -106,6 +107,8 @@ export default function Share() {
   useEffect(() => {
     setPostSong(null);
   }, []);
+  // 📍 The place shown under your name on the post (optional).
+  const [place, setPlace] = useState<string | null>(null);
   // Your friends: the list from earlier straight away (if there is one), then a fresh one.
   const [friends, setFriends] = useState<Profile[] | null>(() => cachedFriends(userId));
   const [picked, setPicked] = useState<string[]>(to ? [to] : []);
@@ -288,6 +291,7 @@ export default function Share() {
       audience: who.audience,
       ...(who.people ? { audiencePeople: who.people } : {}),
       ...(song && (postToProfile || toDrop) ? { song } : {}),
+      ...(place && (postToProfile || toDrop) ? { place } : {}),
       post: toDrop ? { drop: true, rewind } : null,
     };
     queueShare(userId, plan, upload);
@@ -424,6 +428,7 @@ export default function Share() {
           ) : null}
           {/* 🎵 A song on the post (profile and drop posts – not a story, a peek or Guess Who). */}
           {postToProfile || toDrop ? <AddSong /> : null}
+          {postToProfile || toDrop ? <AddPlace value={place} onChange={setPlace} /> : null}
 
           {toGuess ? null : (
             <>

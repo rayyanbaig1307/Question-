@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddPlace } from '@/components/AddPlace';
 import { AddSong } from '@/components/AddSong';
 import { AudiencePicker } from '@/components/AudiencePicker';
 import { Button } from '@/components/Button';
@@ -53,6 +54,8 @@ export default function NewPost() {
   const [caption, setCaption] = useState('');
   // 🎵 The song for this post, if one is picked.
   const song = usePostSong();
+  // 📍 The place shown under your name on the post (optional).
+  const [place, setPlace] = useState<string | null>(null);
   const [choice, setChoice] = useState<AudienceChoice>(ALL_FRIENDS);
   const audienceTouched = useRef(false);
   const [peopleAvailable, setPeopleAvailable] = useState(false);
@@ -163,6 +166,7 @@ export default function NewPost() {
         audience: who.audience,
         people: who.people,
         song,
+        place,
         onProgress: (done, total) => mounted.current && setProgress({ done, total }),
       });
       posted.current = true;
@@ -251,9 +255,10 @@ export default function NewPost() {
             multiline
             editable={!busy}
           />
-          {/* 🎵 A song on the post (optional). Not changed while it's uploading. */}
-          <View pointerEvents={busy ? 'none' : 'auto'}>
+          {/* 🎵📍 A song and a place on the post (optional). Not changed while it's uploading. */}
+          <View pointerEvents={busy ? 'none' : 'auto'} style={styles.extras}>
             <AddSong />
+            <AddPlace value={place} onChange={setPlace} />
           </View>
           <AudiencePicker
             me={userId}
@@ -281,6 +286,9 @@ export default function NewPost() {
 }
 
 const styles = StyleSheet.create({
+  extras: {
+    gap: space.sm,
+  },
   fill: {
     flex: 1,
     backgroundColor: colors.bg,

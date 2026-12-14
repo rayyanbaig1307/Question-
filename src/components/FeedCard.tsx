@@ -19,6 +19,7 @@ import { Button } from '@/components/Button';
 import { Bouncy, usePop } from '@/components/Bouncy';
 import { PostCarousel } from '@/components/PostCarousel';
 import { SongLine, SongSound } from '@/components/FeedSong';
+import { PlaceLine } from '@/components/PlaceLine';
 import { Audio } from '@/lib/voice';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { PlusStar } from '@/components/PlusStar';
@@ -152,6 +153,8 @@ export function FeedCard({
             </View>
             {/* 🎵 The post's song, right under the name. */}
             {song ? <SongLine song={song} /> : null}
+            {/* 📍 Where it was posted, if the poster added a place. */}
+            {post.place ? <PlaceLine place={post.place} /> : null}
             <View style={styles.meta}>
               {/* "41m", and for a drop "41m · On time" (green) or "41m · Late by 3h". */}
               <Text style={styles.time}>
