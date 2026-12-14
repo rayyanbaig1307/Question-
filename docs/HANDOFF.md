@@ -59,6 +59,8 @@ and the owner's standing preferences.
 - Community New post screen: the words and photo scroll; swipe down or the ⌄ button puts the keyboard away
   (owner's screenshot: long words pushed the photo under the keyboard). OTA `392ee4c2-d00e-4f41-924a-e37f2ac8cd74`
   (commit `3bff1fe`).
+- Community photos are shown at their exact shape (no grey filled-in edges): full width, or narrower when very tall
+  (`photoBox` in `CommunityPhoto.tsx`). OTA `de7aa364-f3b2-4380-996b-e66579b11463` (commit `7930723`).
 
 ## 14 Dec – Communities part 2 – on `testing`, migration live
 
