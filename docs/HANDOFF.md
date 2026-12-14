@@ -39,6 +39,24 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 14 Dec – Home top, Settings colours, places, stickers per photo, edit posts – on `testing`, migration live
+
+The owner (two screenshots): "Fix the UI … where the friends and besties sit under the friends and communities. … make
+the colours fit the theme colours. Also add the option to add geotags and stickers to posts and peeks, and allow the
+option to go back and edit posts."
+
+- Home: more room around the Friends/Besties pills (`home/FeedPills.tsx`); the plans button is a line icon.
+- Settings: plain line icons with no coloured squares, switches in `switchTrack` (`src/theme.ts`), and no emoji in the
+  row titles. `legal/` and the support docs still name the switches with emoji ("Friends going live 🔴").
+- 📍 Places: `posts.place` (`20270207000000_post_places.sql`, **applied live 14 Dec** as `post_places`) – the same
+  safety rules as check-ins; under 18s get the area only. `AddPlace` on share/post-new/post-compose, `PlaceLine` on the
+  feed and post page. Peeks: a 📍 location sticker button in the editor (on the photo only, nothing saved).
+- Stickers per photo on a post with several: post-new tile menu "Add stickers & text" → editor `postItem=1` → Done hands
+  the photo back (`giveEditedPostItem` / `takeEditedPostItem` in `lib/newPost.ts`).
+- Edit posts: "Edit post" in the own-post menu on Home and on the post page → `post-compose?post=` (caption + place);
+  `onPostEdited` in `lib/posts.ts` updates Home straight away.
+- OTA on `testing`: update group `934f796b-667f-4129-9d5d-a6cec06b0a58` (commit `a4f3ed1`). Not on `production` yet.
+
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
 - **NEW LOOK LIKE X + NO DARES + COMMUNITIES (12 Dec, the owner: "feel like X (Twitter): clean, black, simple
