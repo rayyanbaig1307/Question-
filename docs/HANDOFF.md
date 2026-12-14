@@ -56,6 +56,9 @@ and the owner's standing preferences.
 - Community photos show whole and open full screen when tapped (`components/communities/CommunityPhoto.tsx`),
   OTA `5b57600e-0026-4052-847c-39f3b89e244a`.
 - OTA on `testing`: `fa3285e4-9ba4-4db9-bbed-5869aa6549ae` (commit `a30a92e`).
+- Community New post screen: the words and photo scroll; swipe down or the ⌄ button puts the keyboard away
+  (owner's screenshot: long words pushed the photo under the keyboard). OTA `392ee4c2-d00e-4f41-924a-e37f2ac8cd74`
+  (commit `3bff1fe`).
 
 ## 14 Dec – Communities part 2 – on `testing`, migration live
 
