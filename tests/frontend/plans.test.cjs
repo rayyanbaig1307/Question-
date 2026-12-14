@@ -916,12 +916,12 @@ test('posting: a slur or a "no" says "Plan not posted" with the reason, and the 
   const lib = plansLib({}, {
     postPlan: async (me, plan) => { lib.calls.post.push(plan.id); throw new Error("You've posted a lot of plans today – try again tomorrow."); },
   });
-  const { screen, routes } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Peekaboo." : null) });
+  const { screen, routes } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Glimpse." : null) });
   const tree = await renderScreen(screen);
   try {
     await act(() => field(tree).props.onChangeText('a slur here'));
     await act(() => post(tree).props.onPress());
-    assert.deepEqual(screen.calls.alerts, [['Plan not posted', "That word isn't allowed on Peekaboo."]]);
+    assert.deepEqual(screen.calls.alerts, [['Plan not posted', "That word isn't allowed on Glimpse."]]);
     assert.deepEqual(lib.calls.post, []);
     await act(() => field(tree).props.onChangeText('Food?'));
     await act(() => post(tree).props.onPress());

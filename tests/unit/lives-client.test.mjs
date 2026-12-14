@@ -176,7 +176,7 @@ it('the comment check says the very same sentences as the server, in the same or
   expect(lives.checkLiveComment('nice one 🔥')).toBe(null);
   expect(lives.checkLiveComment('   ')).toBe(words.size);
   expect(lives.checkLiveComment('a'.repeat(151))).toBe(words.size);
-  const long = 'Peekaboo lives are fun to watch with my friends! '.repeat(4).slice(0, 150);
+  const long = 'Glimpse lives are fun to watch with my friends! '.repeat(4).slice(0, 150);
   expect(lives.checkLiveComment(`  ${long}  `)).toBe(null);
   expect(lives.checkLiveComment(`${long}x`)).toBe(words.size);
   // Emoji count as one character each (like the server's char_length).
@@ -184,7 +184,7 @@ it('the comment check says the very same sentences as the server, in the same or
   expect(lives.checkLiveComment('go kill yourself')).toBe(words.harm);
   expect(lives.checkLiveComment('check out www.spam-site.com')).toBe(words.spam);
   expect(lives.tidyLiveComment('  hi \n\n  there ')).toBe('hi there');
-  expect(words.word).toBe("That word isn't allowed on Peekaboo.");
+  expect(words.word).toBe("That word isn't allowed on Glimpse.");
   // The same words as the migration (character for character).
   const sql = readFileSync(MIGRATION, 'utf8');
   const server = {};

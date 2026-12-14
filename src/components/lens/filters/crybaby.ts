@@ -7,7 +7,7 @@ import { addTear, clamp01, eyeOf, faceGeom, faceOk, fillPaint, hash01, num, radi
 import { cryTrigger, levelOf } from './triggers';
 
 // ---------------------------------------------------------------------------
-// 😭 Crybaby (Peekaboo+): fountains of cartoon tears gush out sideways from both eyes and fall away, with a
+// 😭 Crybaby (Glimpse+): fountains of cartoon tears gush out sideways from both eyes and fall away, with a
 // puffy pink glow under each eye. Squint (or scrunch your eyes shut) for many more and bigger tears.
 //
 // The tears are not remembered from frame to frame. Each one is worked out from the time and a fixed

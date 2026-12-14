@@ -199,8 +199,8 @@ it('app.json: version 1.2.0, the LiveKit plugin, no background modes, and the sa
   expect(JSON.stringify(app)).not.toMatch(/UIBackgroundModes|enableMultitaskingCameraAccess|enableScreenShareService/);
   expect(app.ios.config.usesNonExemptEncryption).toBe(false);
   const options = (name) => plugins.find(([n]) => n === name)?.[1];
-  const camera = 'Peekaboo uses your camera to take photos and videos for your friends, for face filters like googly eyes, and to go live with your friends.';
-  const mic = 'Peekaboo uses your microphone to record sound for your videos, to send voice notes, and so your friends can hear you when you go live.';
+  const camera = 'Glimpse uses your camera to take photos and videos for your friends, for face filters like googly eyes, and to go live with your friends.';
+  const mic = 'Glimpse uses your microphone to record sound for your videos, to send voice notes, and so your friends can hear you when you go live.';
   expect(options('expo-camera').cameraPermission).toBe(camera);
   expect(options('expo-image-picker').cameraPermission).toBe(camera);
   expect(options('expo-camera').microphonePermission).toBe(mic);
@@ -297,7 +297,7 @@ it('old downloads, Expo Go, Android (switched off) and the web say no – and ne
     expect(p.access.LIVE_UNAVAILABLE_WORDS[reason]).toBeTruthy();
   }
   const words = phone().access.LIVE_UNAVAILABLE_WORDS;
-  expect(words.update).toBe('Update Peekaboo to watch lives 🔴');
+  expect(words.update).toBe('Update Glimpse to watch lives 🔴');
   expect(words.android).toBe("Lives aren't on Android yet – soon! 🔴");
   expect(words.off).toBe('Lives are switched off for now.');
   expect(words.broken).toBe("Lives aren't working on this phone right now.");
@@ -337,7 +337,7 @@ it('lives only show on the testing channel (the TestFlight build), never in the 
     expect(p.access.liveMaybeAvailable(), what).toBe(false);
     expect(p.access.isLiveAvailable(), what).toBe(false);
     expect(p.access.loadLiveStage(), what).toBe(null);
-    // Never "Update Peekaboo": no App Store update has lives yet.
+    // Never "Update Glimpse": no App Store update has lives yet.
     expect(p.access.liveUnavailableReason(), what).toBe('off');
     expect(p.reads, what).toEqual([]);
     expect(p.required.filter((id) => id.includes('LiveStage')), what).toEqual([]);

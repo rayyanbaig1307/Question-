@@ -1,4 +1,4 @@
-// The steps other parts of the app run after a logout (src/lib/auth.tsx runAfterSignOut). Peekaboo+ uses one
+// The steps other parts of the app run after a logout (src/lib/auth.tsx runAfterSignOut). Glimpse+ uses one
 // to log RevenueCat out, so the next person on the phone can never buy Plus for the previous account.
 import { createRequire } from 'node:module';
 import { expect, it, vi } from 'vitest';

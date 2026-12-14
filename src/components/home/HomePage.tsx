@@ -465,7 +465,7 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
   // The posts in the list right now.
   const showing = onBesties ? bestieList : ordered.list;
 
-  // ⭐ Who has Peekaboo+ among the people in the feed: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Glimpse+ among the people in the feed: one question for all of them (lib/plus.ts).
   usePlusFor([...(posts ?? []), ...(bestiePosts ?? [])].map((post) => post.user_id));
 
   const loading = posts === null || rings === null;
@@ -512,13 +512,13 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
   ) : nothingYet ? (
     <EmptyState
       emoji="👋"
-      title="Welcome to Peekaboo!"
+      title="Welcome to Glimpse!"
       message="Your friends' stories and posts will show up here. Take a photo to start, or invite some friends!">
       <Button title="Take a photo" icon="camera" onPress={onCamera} />
       <Button title="Invite friends" icon="paper-plane" variant="secondary" onPress={invite} />
     </EmptyState>
   ) : (
-    <EmptyState emoji="🔭" title="No posts yet" message="Posts from your friends, people you follow and everyone on Peekaboo land here.">
+    <EmptyState emoji="🔭" title="No posts yet" message="Posts from your friends, people you follow and everyone on Glimpse land here.">
       <Button title="Take a photo" icon="camera" onPress={onCamera} />
     </EmptyState>
   );
@@ -595,7 +595,7 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
               {/* A little divider where the posts of your friends and the people you follow end, and everyone else's
                   begin. */}
               {item.fromEveryone && (index === 0 || !showing[index - 1]?.fromEveryone) ? (
-                <Text style={styles.divider}>✨ More from everyone on Peekaboo</Text>
+                <Text style={styles.divider}>✨ More from everyone on Glimpse</Text>
               ) : null}
               <FeedCard
                 post={item}
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
   hidden: {
     display: 'none',
   },
-  // See-through on a Peekaboo+ theme with a moving picture behind (theme.ts pageBackground).
+  // See-through on a Glimpse+ theme with a moving picture behind (theme.ts pageBackground).
   fill: {
     flex: 1,
     backgroundColor: pageBackground,

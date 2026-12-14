@@ -116,7 +116,7 @@ export default function EditProfile() {
   async function takePhoto() {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Camera is off', 'Allow camera access for Peekaboo in your phone settings to take a photo.');
+      Alert.alert('Camera is off', 'Allow camera access for Glimpse in your phone settings to take a photo.');
       return;
     }
     const result = await ImagePicker.launchCameraAsync({

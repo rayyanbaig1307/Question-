@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadTs } from './liveLoad.mjs';
 
 // "Live now" (lib/liveAccess.ts): while you host, co-host or watch a live, nothing restarts the app (updates,
-// theme changes and Peekaboo+ ending wait for the end, then run once, the app update first), the screen stays
+// theme changes and Glimpse+ ending wait for the end, then run once, the app update first), the screen stays
 // awake, and the camera is handed over to the live and back one user at a time.
 
 function load() {

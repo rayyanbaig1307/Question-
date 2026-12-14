@@ -6,10 +6,10 @@ import { supabase } from './supabase';
 import type { Profile } from './types';
 
 // ---------------------------------------------------------------------------
-// Peekaboo+ ⭐ insights: who viewed your profile, who rewatched your story, who screenshotted your story
+// Glimpse+ ⭐ insights: who viewed your profile, who rewatched your story, who screenshotted your story
 // or post.
 //
-// The server decides who may see names (only Peekaboo+ members). Everyone gets the counts.
+// The server decides who may see names (only Glimpse+ members). Everyone gets the counts.
 // If the database isn't updated yet (or there's no internet), these quietly return nothing instead of
 // crashing – the screens then just don't show the insight.
 // ---------------------------------------------------------------------------
@@ -40,7 +40,7 @@ export async function recordProfileView(target: string): Promise<void> {
 
 export type ProfileViewer = { profile: Profile; visits: number; lastViewedAt: string };
 
-// One small clue about someone who viewed you, for people without Peekaboo+. The server works it out and sends
+// One small clue about someone who viewed you, for people without Glimpse+. The server works it out and sends
 // only the clue – never who it is. Each viewer gives one clue, and it stays the same clue.
 //   letter:  "L•••• viewed you"                  friend: "A friend of Bentley's viewed you"
 //   count:   "Someone viewed you 3 times 👀"       someone: "Someone viewed you 👀"
@@ -81,14 +81,14 @@ function readHints(raw: unknown): ViewHint[] {
 export type ProfileViews = {
   // false = you turned "Show me in Profile views" off, so you can't see your viewers either.
   sharing: boolean;
-  // The server says you have Peekaboo+ (so `viewers` is filled in).
+  // The server says you have Glimpse+ (so `viewers` is filled in).
   plus: boolean;
   // How many different people, and how many visits in all (last 30 days).
   people: number;
   visits: number;
-  // Newest first. Empty without Peekaboo+.
+  // Newest first. Empty without Glimpse+.
   viewers: ProfileViewer[];
-  // Without Peekaboo+: one clue for each of the newest viewers (newest first). Empty with Peekaboo+.
+  // Without Glimpse+: one clue for each of the newest viewers (newest first). Empty with Glimpse+.
   hints: ViewHint[];
 };
 
@@ -167,7 +167,7 @@ export type StoryInsights = {
   // How many people opened it more than once, and how many screenshotted it.
   rewatchers: number;
   screenshotters: number;
-  // Only with Peekaboo+: person id → how many times they opened it, and how many screenshots.
+  // Only with Glimpse+: person id → how many times they opened it, and how many screenshots.
   people: Map<string, { views: number; screenshots: number }>;
 };
 
@@ -225,7 +225,7 @@ export type PostScreenshots = {
   // How many different people, and how many screenshots in all.
   people: number;
   screenshots: number;
-  // Newest first. Empty without Peekaboo+.
+  // Newest first. Empty without Glimpse+.
   takers: PostScreenshotTaker[];
 };
 

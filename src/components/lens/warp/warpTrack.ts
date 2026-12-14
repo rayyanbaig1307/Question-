@@ -4,7 +4,7 @@ import { eyesTrigger, levelOf } from '../filters/triggers';
 
 // ---------------------------------------------------------------------------
 // The stretchy filters' memory (🫥 Tiny Face, 🗿 Gigachin, 😃 Big Mouth, 👾 Pixel Panic), stepped once for
-// every face-tracking frame on the app's main thread (faceTrack.ts calls stepWarp). Like the Peekaboo+
+// every face-tracking frame on the app's main thread (faceTrack.ts calls stepWarp). Like the Glimpse+
 // filters, the memory lives on each face (LensFace), so the drawing only reads it and the saved photo gets the
 // very same numbers as the screen. Real seconds everywhere, so it behaves the same at any camera speed.
 // No Skia and no drawing here (tests/unit/warp-track.test.mjs runs it as it is).

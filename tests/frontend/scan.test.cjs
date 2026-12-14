@@ -2,9 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readSource } = require('./harness.cjs');
 
-// 📷 "Scan a code" (7 Dec 2026): src/app/(app)/scan.tsx. You point the camera at a friend's Peekaboo code (the
+// 📷 "Scan a code" (7 Dec 2026): src/app/(app)/scan.tsx. You point the camera at a friend's Glimpse code (the
 // one on their invite card) and their profile opens.
-// What a camera reads can be anything, so the screen is careful: only a real Peekaboo code or an old invite
+// What a camera reads can be anything, so the screen is careful: only a real Glimpse code or an old invite
 // link opens something, and a scanned link is NEVER opened.
 // The screen is the real file, with the real readers of codes (src/lib/profileCode.ts, src/lib/inviteCode.ts).
 // The camera, the phone and the server are stand-ins.
@@ -105,7 +105,7 @@ test('camera not allowed yet: a friendly screen with "Allow camera" – and no c
   const view = await open(setup);
   try {
     assert.equal(view.camera(), null);
-    assert.deepEqual(view.texts(), ['📸', "Scan a friend's code", 'Peekaboo needs your camera to read a code.']);
+    assert.deepEqual(view.texts(), ['📸', "Scan a friend's code", 'Glimpse needs your camera to read a code.']);
     assert.equal(view.all('Text')[1].props.accessibilityRole, 'header');
     // The big emoji is only for the eyes.
     assert.equal(view.all('Text')[0].props.accessibilityElementsHidden, true);
@@ -160,7 +160,7 @@ test('the scanner: the back camera looking for QR codes only, a frame, the line,
     assert.equal(camera.facing, 'back');
     assert.equal(camera.style, 'FILLS-THE-SCREEN');
     assert.equal(typeof camera.onBarcodeScanned, 'function');
-    assert.deepEqual(view.texts(), ["Point at a friend's Peekaboo code"]);
+    assert.deepEqual(view.texts(), ["Point at a friend's Glimpse code"]);
     // Light status bar over the camera picture.
     assert.equal(view.tree.root.findByType('StatusBar').props.style, 'light');
 
@@ -203,7 +203,7 @@ test('the camera only runs while this screen is the one showing', async () => {
   } finally { await view.close(); }
 });
 
-test("a friend's Peekaboo code: the username is looked up and their profile opens in place of the scanner", async () => {
+test("a friend's Glimpse code: the username is looked up and their profile opens in place of the scanner", async () => {
   // The search finds every username that STARTS with "sam": only the exact one counts.
   const setup = loadScan({ found: [person('sam_1'), person('sam'), person('samira')] });
   const view = await open(setup);
@@ -259,7 +259,7 @@ test('a second read while a lookup is running is ignored; the line says who is b
     await view.read('rubbish');
     assert.deepEqual(setup.calls.searches, [['sam', 'alice-id']]);
     assert.deepEqual(plain(setup.calls.routes), []);
-    assert.deepEqual(view.toasts(), [], 'not even "not a Peekaboo code" while it is busy');
+    assert.deepEqual(view.toasts(), [], 'not even "not a Glimpse code" while it is busy');
 
     await act(() => letGo());
     await flush();
@@ -309,7 +309,7 @@ test('an invite link from before opens that invite – in every shape such a lin
   }
 });
 
-test('anything else: "That\'s not a Peekaboo code" – nothing opens, and it keeps scanning', async () => {
+test('anything else: "That\'s not a Glimpse code" – nothing opens, and it keeps scanning', async () => {
   const rubbish = [
     'https://example.com',
     'https://evil.example/app/id6829561855#@sam',
@@ -330,13 +330,13 @@ test('anything else: "That\'s not a Peekaboo code" – nothing opens, and it kee
     for (const [index, text] of rubbish.entries()) {
       await view.read(text);
       assert.equal(view.toasts().length, index + 1, text);
-      assert.equal(view.toasts().at(-1), "That's not a Peekaboo code", text);
+      assert.equal(view.toasts().at(-1), "That's not a Glimpse code", text);
       view.later(2001);
     }
     // What the camera hands over is not always text.
     for (const odd of [undefined, null, 42, { link: codeFor('sam') }, [codeFor('sam')]]) {
       await view.read(odd);
-      assert.equal(view.toasts().at(-1), "That's not a Peekaboo code");
+      assert.equal(view.toasts().at(-1), "That's not a Glimpse code");
       view.later(2001);
     }
     assert.deepEqual(setup.calls.searches, []);
@@ -356,7 +356,7 @@ test('the same wrong code held in front of the camera is not said over and over:
       await view.read('https://example.com');
       view.later(100); // 20 reads in 2 seconds
     }
-    assert.deepEqual(view.toasts(), ["That's not a Peekaboo code"]);
+    assert.deepEqual(view.toasts(), ["That's not a Glimpse code"]);
     view.later(100);
     await view.read('https://example.com');
     assert.equal(view.toasts().length, 2);
@@ -371,7 +371,7 @@ test('nobody has that username (any more): "Couldn\'t find @name", and it keeps 
     await view.read(codeFor('sam'));
     assert.deepEqual(view.toasts(), ["Couldn't find @sam"]);
     assert.deepEqual(plain(setup.calls.routes), []);
-    assert.deepEqual(view.texts(), ["Point at a friend's Peekaboo code"], 'the line is back');
+    assert.deepEqual(view.texts(), ["Point at a friend's Glimpse code"], 'the line is back');
 
     // Not asked again straight away; after 2 seconds it is.
     await view.read(codeFor('sam'));
@@ -392,7 +392,7 @@ test('no internet while looking someone up: a friendly note, and you can try aga
       await view.read(codeFor('sam'));
       assert.deepEqual(view.toasts(), ["Couldn't check that code. Check your internet and try again."]);
       assert.deepEqual(plain(setup.calls.routes), []);
-      assert.deepEqual(view.texts(), ["Point at a friend's Peekaboo code"]);
+      assert.deepEqual(view.texts(), ["Point at a friend's Glimpse code"]);
 
       setup.world.searchFail = false;
       view.later(2001);
@@ -424,7 +424,7 @@ test('in a web browser there is no scanner: a friendly line instead of a crash',
   const view = await open(setup);
   try {
     assert.equal(view.camera(), null);
-    assert.deepEqual(view.texts(), ['📱', 'Scan on your phone', 'Scanning a code works in the Peekaboo app on a phone.']);
+    assert.deepEqual(view.texts(), ['📱', 'Scan on your phone', 'Scanning a code works in the Glimpse app on a phone.']);
     assert.equal(view.tree.root.findByType('CircleButton').props.label, 'Close');
     assert.equal(view.all('PillButton').length, 0);
   } finally { await view.close(); }

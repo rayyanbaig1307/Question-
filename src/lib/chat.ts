@@ -258,7 +258,7 @@ export async function sendText(me: string, friend: string, body: string, replyTo
 }
 
 // A sticker 🏷️ (`text` is its short text version, from stickerText in
-// lib/chatStickers.ts). Peekaboo+ stickers only go through while you have Peekaboo+ (the server checks).
+// lib/chatStickers.ts). Glimpse+ stickers only go through while you have Glimpse+ (the server checks).
 export async function sendSticker(me: string, friend: string, sticker: string, text: string, replyTo?: string | null): Promise<Message> {
   const { data, error } = await supabase
     .from('messages')

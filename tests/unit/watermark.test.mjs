@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadLibrary } from './libHarness.mjs';
 
-// The small white Peekaboo wordmark on pictures that leave the app (src/lib/watermark.ts):
+// The small white Glimpse wordmark on pictures that leave the app (src/lib/watermark.ts):
 // - where it goes (top left, 20 % wide, 5 % in; 11.5 % down on tall pictures, else 5 %);
 // - it makes a NEW file and never touches (or returns) the one it was given;
 // - without Skia (Expo Go, web, old downloads) or when anything fails it says null, so Save and Share use the

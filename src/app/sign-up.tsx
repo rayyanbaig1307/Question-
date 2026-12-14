@@ -12,11 +12,11 @@ import { FormScreen } from '@/components/FormScreen';
 // it says how to make an account, and offers Log in to people who already have one.
 export default function SignUp() {
   return (
-    <FormScreen title="Join Peekaboo 🎉" onBack={goBack}>
+    <FormScreen title="Join Glimpse 🎉" onBack={goBack}>
       <EmptyState
         emoji="📲"
         title="New accounts use Apple or Google"
-        message="New accounts are made with the Apple or Google button now – get the newest Peekaboo to make one. No password needed."
+        message="New accounts are made with the Apple or Google button now – get the newest Glimpse to make one. No password needed."
       />
       <Button title="I already have an account" icon="log-in-outline" onPress={() => router.replace('/sign-in')} />
     </FormScreen>

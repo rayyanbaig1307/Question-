@@ -62,7 +62,7 @@ it('real "asked too often" errors still say "too many tries"', () => {
 it('other friendly words are unchanged', () => {
   expect(friendlyError({ message: 'Invalid login credentials' })).toBe("That email or password doesn't look right. Try again!");
   expect(friendlyError({ message: 'Network request failed' })).toBe("Can't reach the internet. Check your connection and try again.");
-  expect(friendlyError({ message: "That word isn't allowed on Peekaboo." })).toBe("That word isn't allowed on Peekaboo.");
+  expect(friendlyError({ message: "That word isn't allowed on Glimpse." })).toBe("That word isn't allowed on Glimpse.");
   // The username login helper's own words about too many tries pass straight through, as before.
   expect(friendlyError(new Error('Lots of login tries from here – wait 15 minutes and try again')))
     .toBe('Lots of login tries from here – wait 15 minutes and try again');

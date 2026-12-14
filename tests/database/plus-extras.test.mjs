@@ -1,4 +1,4 @@
-// Peekaboo+ extras (supabase/migrations/20261218000000_plus_extras.sql): Peek-a-Save, drop rewind and the
+// Glimpse+ extras (supabase/migrations/20261218000000_plus_extras.sql): Peek-a-Save, drop rewind and the
 // Guess Who hint. Every check runs all migrations in a local, in-memory PostgreSQL (PGlite) with invented
 // users. Nothing here talks to a live project.
 import { after, before, beforeEach, test } from 'node:test';
@@ -62,7 +62,7 @@ test('A broken daily dare streak shows up for 24 hours, and a Plus member can sa
   assert.equal((await one(0, 'select streak from dare_streaks() where friend_id=$1', [users[1]])).streak, 0);
 
   // Without Plus it's refused, and nothing is used up.
-  assert.match(await outcome(rpc(0, "select peek_a_save('daily_dare',$1)", [users[1]])), /Peekaboo\+/);
+  assert.match(await outcome(rpc(0, "select peek_a_save('daily_dare',$1)", [users[1]])), /Glimpse\+/);
   assert.equal((await db.query('select count(*)::int as n from peek_a_saves')).rows[0].n, 0);
 
   await giveTester(0);
@@ -217,13 +217,13 @@ test('A Plus member gets one hint per Guess Who post, and it never says who post
   for (const i of [2, 3, 4]) await friend(db, users[1], users[i]);
   const post = await mystery(0);
   // Without Plus: refused.
-  assert.match(await outcome(rpc(1, 'select mystery_hint($1)', [post])), /Peekaboo\+/);
+  assert.match(await outcome(rpc(1, 'select mystery_hint($1)', [post])), /Glimpse\+/);
   await giveTester(1);
   const hint = (await one(1, 'select mystery_hint($1) as h', [post])).h;
   assert.equal(typeof hint, 'string');
   assert.ok(hint.length > 5);
   for (const secret of [users[0], 'QA 0', 'qa_user_0']) assert.ok(!hint.includes(secret), `hint gives away ${secret}: ${hint}`);
-  assert.match(hint, /^(Their name starts with|They joined Peekaboo|Their @username is)/);
+  assert.match(hint, /^(Their name starts with|They joined Glimpse|Their @username is)/);
   // Asking again gives the same hint, and only one is kept.
   assert.equal((await one(1, 'select mystery_hint($1) as h', [post])).h, hint);
   assert.deepEqual((await rpc(1, 'select post_id, hint from mystery_hints')).rows, [{ post_id: post, hint }]);

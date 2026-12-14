@@ -1,7 +1,7 @@
 // Launch safety in the app (supabase/migrations/20261220000000_launch_safety.sql):
 // - Following someone under 18 (or a private account) gives 'requested' from the server: the app says "Follow
 //   request sent" and shows "Requested", never "Following" or "Friends". (Before follows: 'pending'.)
-// - Community dare ideas only run after the Peekaboo team checked them: the Dare ideas screen says so.
+// - Community dare ideas only run after the Glimpse team checked them: the Dare ideas screen says so.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, loadScreen, renderScreen, act, button, textOf, unmount, host, followsLib, followsServer, noFollowsServer } = require('./harness.cjs');

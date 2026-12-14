@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
 // ---------------------------------------------------------------------------
-// App icons 📱 (Peekaboo+): pick a different picture for Peekaboo on your home screen.
+// App icons 📱 (Glimpse+): pick a different picture for Glimpse on your home screen.
 //
 // The icons themselves are built into the app (scripts/make-plus-icons.py makes them, app.json lists them
 // for plugins/with-ios-app-icons.js). Changing them needs a new app build, not just an update.
@@ -18,7 +18,7 @@ const AltIcons: typeof import('expo-alternate-app-icons') | null =
       require('expo-alternate-app-icons')
     : null;
 
-// True when this phone can change Peekaboo's icon.
+// True when this phone can change Glimpse's icon.
 export const CAN_CHANGE_APP_ICON = (() => {
   try {
     return !!AltIcons?.supportsAlternateIcons;
@@ -28,7 +28,7 @@ export const CAN_CHANGE_APP_ICON = (() => {
 })();
 
 export type AppIconKey =
-  | 'classic' | 'dark-gold' | 'midnight' | 'mint' | 'sunny' | 'clean-white' | 'all-black' | 'cherry'
+  | 'classic' | 'peekaboo' | 'dark-gold' | 'midnight' | 'mint' | 'sunny' | 'clean-white' | 'all-black' | 'cherry'
   | 'fx-sunset' | 'fx-aurora' | 'fx-holo' | 'fx-neon' | 'fx-ocean' | 'fx-glitter-gold' | 'fx-candy' | 'fx-galaxy';
 
 export type AppIcon = {
@@ -36,7 +36,7 @@ export type AppIcon = {
   // The name the iPhone knows it by (the same names as in app.json). Classic is the normal icon: null.
   name: string | null;
   label: string;
-  // Free for everyone (only Classic) or Peekaboo+.
+  // Free for everyone (only Classic) or Glimpse+.
   plus: boolean;
   // A small picture for the App icon screen.
   preview: number;
@@ -44,6 +44,8 @@ export type AppIcon = {
 
 export const APP_ICONS: AppIcon[] = [
   { key: 'classic', name: null, label: 'Classic', plus: false, preview: require('../../assets/icons/preview/classic.png') },
+  // The old pink Peekaboo icon, free for everyone who liked it (from the rename to Glimpse, Dec 2026).
+  { key: 'peekaboo', name: 'Peekaboo', label: 'Peekaboo', plus: false, preview: require('../../assets/icons/preview/peekaboo.png') },
   { key: 'dark-gold', name: 'DarkGold', label: 'Dark Gold', plus: true, preview: require('../../assets/icons/preview/dark-gold.png') },
   { key: 'midnight', name: 'Midnight', label: 'Midnight', plus: true, preview: require('../../assets/icons/preview/midnight.png') },
   { key: 'mint', name: 'Mint', label: 'Mint', plus: true, preview: require('../../assets/icons/preview/mint.png') },
@@ -78,6 +80,6 @@ export function currentAppIcon(): AppIconKey {
 export async function setAppIcon(key: AppIconKey): Promise<void> {
   const icon = APP_ICONS.find((item) => item.key === key);
   if (!icon) throw new Error("That icon doesn't exist.");
-  if (!AltIcons || !CAN_CHANGE_APP_ICON) throw new Error('Changing the app icon needs the newest Peekaboo on an iPhone.');
+  if (!AltIcons || !CAN_CHANGE_APP_ICON) throw new Error('Changing the app icon needs the newest Glimpse on an iPhone.');
   await AltIcons.setAlternateAppIcon(icon.name);
 }

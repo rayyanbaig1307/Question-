@@ -22,7 +22,7 @@ const PLACE_MESSAGE = 'Add a place (up to 60 characters).';
 const SENDS_LIMIT = 'You\'ve sent a lot of pull ups today – try again tomorrow.';
 const PEOPLE_LIMIT = 'You\'ve invited a lot of people today – try again tomorrow.';
 const NOBODY = 'None of the friends you picked can get a pull up from you right now.';
-const WORD_NOT_ALLOWED = 'That word isn\'t allowed on Peekaboo.';
+const WORD_NOT_ALLOWED = 'That word isn\'t allowed on Glimpse.';
 const LOGIN_CHANGED = 'Your login has changed - please try again';
 
 let db;

@@ -17,7 +17,7 @@ export async function fetchMyBirthday(me: string): Promise<string | null> {
   return data?.birthday ?? null;
 }
 
-// We ask for your birthday once when you open Peekaboo (you can also add it in Settings).
+// We ask for your birthday once when you open Glimpse (you can also add it in Settings).
 const birthdayAskedKey = (me: string) => `peekaboo-birthday-asked:${me}`;
 
 export async function wasAskedForBirthday(me: string): Promise<boolean> {

@@ -71,7 +71,7 @@ export default function Inbox() {
       setKeepPlace(new Set());
       setAnswered(new Map());
       loadRequests();
-      // Opening the Inbox clears Peekaboo's notifications off your lock screen and the number on the app icon.
+      // Opening the Inbox clears Glimpse's notifications off your lock screen and the number on the app icon.
       clearDeliveredNotifications();
       // Live while it's open: a like, comment, hit up or follow request shows up straight away.
       // (Several changes close together → one reload.) Each visit gets its own channel name – two listeners

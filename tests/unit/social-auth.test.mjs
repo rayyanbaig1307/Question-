@@ -59,8 +59,8 @@ it('Expo Go safely hides unavailable native sign-in providers', async () => {
   const lib = loadLibrary('socialAuth');
   expect(lib.APPLE_SIGN_IN_AVAILABLE).toBe(false);
   expect(lib.GOOGLE_SIGN_IN_AVAILABLE).toBe(false);
-  await expect(lib.signInWithApple()).rejects.toThrow('newest Peekaboo download');
-  await expect(lib.signInWithGoogle()).rejects.toThrow('newest Peekaboo download');
+  await expect(lib.signInWithApple()).rejects.toThrow('newest Glimpse download');
+  await expect(lib.signInWithGoogle()).rejects.toThrow('newest Glimpse download');
 });
 
 it('Google sets the setup name before its auth event can open the app', async () => {

@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchShowOnline, WAIT_WHEN_MISSING_MS } from './online';
 
 // ---------------------------------------------------------------------------
-// The one-time card "🟢 New: friends can see when you're on Peekaboo" (top of the Chat page).
+// The one-time card "🟢 New: friends can see when you're on Glimpse" (top of the Chat page).
 //
 // "Show when I'm online" starts ON for everyone, so the app says so once, the first time the Chat page shows after the
 // server has the feature (the Privacy Policy promises to tell you in the app when the app changes how it shares).

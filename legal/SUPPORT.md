@@ -1,6 +1,6 @@
-# Peekaboo – Support
+# Glimpse – Support
 
-Need help with Peekaboo? We're here.
+Need help with Glimpse? We're here.
 
 **Email:** rbaig18@z2automation.net – we usually reply within 2 days.
 
@@ -13,7 +13,7 @@ For a post, story, peek, profile, Guess Who post, community post or hit up, tap 
 Open their profile → **⋯** → **Block**. You can also press and hold their chat in your Chat list → **Block**. They can't see your content, message you or find you on the map.
 
 **How do I make an account?**
-Download Peekaboo and tap **Continue with Apple** (iPhone) or **Continue with Google** (Android). There's no password to remember, and you pick your username once.
+Download Glimpse and tap **Continue with Apple** (iPhone) or **Continue with Google** (Android). There's no password to remember, and you pick your username once.
 
 **How do I delete my account?**
 In the app: Settings → **Delete account**. This permanently deletes your profile, posts, stories, chats and files right away. Can't open the app? Email us from the email address on your account (or tell us your username) and we'll delete it within 30 days.
@@ -33,16 +33,16 @@ While you're live, tap **👀** at the top to see who's watching. Tap **⋯** ne
 **How do I turn off live notifications?**
 Settings → Notifications → turn off **Friends going live 🔴**. You can still watch your friends' lives from the circles at the top of Home.
 
-## Peekaboo+
+## Glimpse+
 
-**How do I cancel Peekaboo+?**
-On your iPhone, go to **Settings → your name → Subscriptions → Peekaboo+** and tap **Cancel Subscription**. (Members can also tap **Manage subscription** on the Peekaboo+ screen in the app.) Cancel at least 24 hours before it renews. You keep Peekaboo+ until the end of the month you already paid for. Deleting the app or your Peekaboo account does **not** cancel it.
+**How do I cancel Glimpse+?**
+On your iPhone, go to **Settings → your name → Subscriptions → Glimpse+** and tap **Cancel Subscription**. (Members can also tap **Manage subscription** on the Glimpse+ screen in the app.) Cancel at least 24 hours before it renews. You keep Glimpse+ until the end of the month you already paid for. Deleting the app or your Glimpse account does **not** cancel it.
 
-**I paid, but I don't have Peekaboo+ (or I got a new phone).**
-Log in to the Peekaboo account you bought it with. Then open the Peekaboo+ screen (Settings → **⭐ Peekaboo+**) and tap **Restore purchases** at the bottom.
+**I paid, but I don't have Glimpse+ (or I got a new phone).**
+Log in to the Glimpse account you bought it with. Then open the Glimpse+ screen (Settings → **⭐ Glimpse+**) and tap **Restore purchases** at the bottom.
 
 **Can I get a refund?**
-Apple takes the payment, so Apple handles refunds – we can't give them ourselves. Go to **reportaproblem.apple.com**, sign in with your Apple Account, and ask for a refund for Peekaboo+. Apple decides.
+Apple takes the payment, so Apple handles refunds – we can't give them ourselves. Go to **reportaproblem.apple.com**, sign in with your Apple Account, and ask for a refund for Glimpse+. Apple decides.
 
 ## Legal
 

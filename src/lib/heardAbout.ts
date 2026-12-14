@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
 // ---------------------------------------------------------------------------
-// "How did you hear about Peekaboo?" – one question for new accounts, right after sign-up.
+// "How did you hear about Glimpse?" – one question for new accounts, right after sign-up.
 // The answers are private: only the owner sees them (Supabase → Table Editor → heard_about).
 // The server decides who's asked (new accounts that haven't answered): supabase/migrations/20261227000000_heard_about.sql.
 // ---------------------------------------------------------------------------
@@ -87,5 +87,5 @@ export async function saveHeardAbout(me: string, source: HeardAboutSource | 'ski
     answer: source,
     other_text: source === 'other' ? (other ?? '').trim() || null : null,
   });
-  if (error) console.warn('Could not save how they heard about Peekaboo', error);
+  if (error) console.warn('Could not save how they heard about Glimpse', error);
 }

@@ -13,7 +13,7 @@ export function formatBirthday(day: string): string {
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }
 
-// Nobody on Peekaboo is under 13 or over 100.
+// Nobody on Glimpse is under 13 or over 100.
 export const MIN_AGE = 13;
 export const MAX_AGE = 100;
 
@@ -34,7 +34,7 @@ export function checkBirthday(day: string, month: string, year: string, today: D
   const oldest = new Date(now.getFullYear() - MAX_AGE, now.getMonth(), now.getDate());
   if (date < oldest) return `That's more than ${MAX_AGE} years ago – check the year.`;
   const youngest = new Date(now.getFullYear() - MIN_AGE, now.getMonth(), now.getDate());
-  if (date > youngest) return `You need to be ${MIN_AGE} or older to use Peekaboo.`;
+  if (date > youngest) return `You need to be ${MIN_AGE} or older to use Glimpse.`;
   return null;
 }
 
@@ -62,7 +62,7 @@ export function BirthdayForm({ onSaved, change }: { onSaved: () => void; change?
     if (change) {
       Alert.alert(
         `Change it to ${d} ${MONTHS[m - 1]} ${y}?`,
-        'Give your real date of birth. Some things on Peekaboo are only for people 18 and over, and work differently if you are under 18.',
+        'Give your real date of birth. Some things on Glimpse are only for people 18 and over, and work differently if you are under 18.',
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Change it', onPress: save },

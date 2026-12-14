@@ -59,15 +59,15 @@ export default function StoryViewer() {
   // The photo you are reporting. It waits (the timer stops) until you tap it or move on, so it can't run out and
   // close the screen before you've picked why – the report would be lost.
   const [reportingId, setReportingId] = useState<string | null>(null);
-  // Is this screen the one on top? A profile, the caption screen or Peekaboo+ opened from here covers it: the
+  // Is this screen the one on top? A profile, the caption screen or Glimpse+ opened from here covers it: the
   // story must wait then, or it would close whatever is on top when it ends.
   const focused = useIsFocused();
   const [viewers, setViewers] = useState<{ storyId: string; people: Profile[] } | null>(null);
   const [viewersOpen, setViewersOpen] = useState(false);
-  // Peekaboo+ insights for your own story: who rewatched it 🔁 and who screenshotted it 📸.
+  // Glimpse+ insights for your own story: who rewatched it 🔁 and who screenshotted it 📸.
   const [insights, setInsights] = useState<{ storyId: string; data: StoryInsights } | null>(null);
   // The server decides who sees the insights. Right after buying, the App Store knows a few seconds before the
-  // server does: then the list says "Unlocking your Peekaboo+…" instead of asking you to buy it again.
+  // server does: then the list says "Unlocking your Glimpse+…" instead of asking you to buy it again.
   const storePlus = useStorePlus();
   const serverPlus = useServerPlus();
   // Swipe up on your own story: the list of everyone who viewed it.
@@ -118,7 +118,7 @@ export default function StoryViewer() {
   const urls = useMediaUrls(ring?.stories.flatMap((story) => mediaFiles(story)) ?? []);
   const story = ring?.stories[index];
   const url = story ? urls[story.media_path] : undefined;
-  // A video story lasts as long as the video (up to 30 seconds, or 60 with Peekaboo+); a photo story 5 seconds.
+  // A video story lasts as long as the video (up to 30 seconds, or 60 with Glimpse+); a photo story 5 seconds.
   const [videoLength, setVideoLength] = useState<{ id: string; seconds: number } | null>(null);
   const isVideo = story?.media_type === 'video';
   const seconds =
@@ -166,7 +166,7 @@ export default function StoryViewer() {
   }, [running, storyId, round, progress, next, seconds]);
 
   // Tell your friend you saw it. Each time you open their story counts once per photo (pausing doesn't
-  // count again), so they can see with Peekaboo+ who rewatched it.
+  // count again), so they can see with Glimpse+ who rewatched it.
   const counted = useRef(new Set<string>());
   useEffect(() => {
     if (!running || !storyId || isMine || counted.current.has(storyId)) return;
@@ -174,11 +174,11 @@ export default function StoryViewer() {
     recordStoryView(userId, storyId);
   }, [running, storyId, isMine, userId]);
 
-  // 📸 A screenshot of a friend's story is recorded (they get a push; Peekaboo+ shows them who).
+  // 📸 A screenshot of a friend's story is recorded (they get a push; Glimpse+ shows them who).
   useContentScreenshots('story', storyId, !isMine && !!storyId);
 
   // On your own story: who has seen this photo (and, opening the list again or once the server knows about your
-  // new Peekaboo+, the latest).
+  // new Glimpse+, the latest).
   useEffect(() => {
     if (!isMine || !storyId) return;
     let current = true;
@@ -421,7 +421,7 @@ export default function StoryViewer() {
                 ListHeaderComponent={
                   storyInsights && !storyInsights.plus && storePlus ? (
                     <Pressable style={styles.teaser} onPress={() => refreshServerPlus()} accessibilityRole="button">
-                      <Text style={styles.teaserTitle}>⏳ Unlocking your Peekaboo+…</Text>
+                      <Text style={styles.teaserTitle}>⏳ Unlocking your Glimpse+…</Text>
                       <Text style={styles.teaserText}>This takes a few seconds. Tap here to check again.</Text>
                     </Pressable>
                   ) : storyInsights && !storyInsights.plus ? (
@@ -435,10 +435,10 @@ export default function StoryViewer() {
                           ]
                             .filter(Boolean)
                             .join(' · ')}{' '}
-                          – see who with Peekaboo+
+                          – see who with Glimpse+
                         </Text>
                       ) : (
-                        <Text style={styles.teaserText}>See who watched again with Peekaboo+</Text>
+                        <Text style={styles.teaserText}>See who watched again with Glimpse+</Text>
                       )}
                     </Pressable>
                   ) : undefined

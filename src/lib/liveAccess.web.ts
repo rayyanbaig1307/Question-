@@ -20,7 +20,7 @@ export type LiveRole = Native.LiveRole;
 export type LiveUnavailableReason = Native.LiveUnavailableReason;
 
 export const LIVE_UNAVAILABLE_WORDS: Record<LiveUnavailableReason, string> = {
-  update: 'Update Peekaboo to watch lives 🔴',
+  update: 'Update Glimpse to watch lives 🔴',
   android: "Lives aren't on Android yet – soon! 🔴",
   off: 'Lives are switched off for now.',
   broken: "Lives aren't working on this phone right now.",

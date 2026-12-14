@@ -9,8 +9,8 @@ import { loadLibrary } from './libHarness.mjs';
 // the phone itself is a stand-in: its clipboard, its share sheet and "open this link in another app".
 
 const APP_STORE = 'https://apps.apple.com/app/id6829561855';
-const ALICE_WORDS = `Add me on Peekaboo 👀 My username is @alice\n${APP_STORE}`;
-const NO_NAME_WORDS = `Come hang out with me on Peekaboo 👀\n${APP_STORE}`;
+const ALICE_WORDS = `Add me on Glimpse 👀 My username is @alice\n${APP_STORE}`;
+const NO_NAME_WORDS = `Come hang out with me on Glimpse 👀\n${APP_STORE}`;
 
 // `os`: the phone. `installed(link)`: false = that app is not on the phone (opening it fails).
 // `clipboard`: false = this phone can't copy in one tap. `shareFails`: the share sheet itself breaks.

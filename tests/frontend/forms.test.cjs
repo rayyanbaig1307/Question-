@@ -103,7 +103,7 @@ test('sign-up: the back arrow goes back, or to the welcome screen when the scree
 // name may swear (like a bio); only the @username can't. Slurs are refused everywhere, however they are written.
 // (New Apple/Google accounts pick their name on the setup screen: tests/frontend/social-setup.test.cjs.)
 const NAME_NOT_ALLOWED = "Let's keep it clean – that word can't be in a username or name.";
-const WORD_NOT_ALLOWED = "That word isn't allowed on Peekaboo.";
+const WORD_NOT_ALLOWED = "That word isn't allowed on Glimpse.";
 const SWEARY_NAMES = ['Fuck Off', 'Big Shit', 'ｆｕｃｋ', 'Total Bitch'];
 // Numbers for letters, dots, spaces, fancy letters, an invisible character, a Cyrillic look-alike letter, accents.
 const DISGUISED_SLURS = ['n1gg3r', 'F.A.G.G.O.T', 'K I K E', 'ｒｅｔａｒｄ', 'ki​ke', 'сhink', 'Wétbáck'];

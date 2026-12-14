@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 
 // ---------------------------------------------------------------------------
-// Peekaboo+ ⭐ extras: ⏰ drop rewind and the 🕵️ Guess Who hint. (🙈 Peek-a-Save brought back broken dare streaks;
+// Glimpse+ ⭐ extras: ⏰ drop rewind and the 🕵️ Guess Who hint. (🙈 Peek-a-Save brought back broken dare streaks;
 // it went with dares in Dec 2026. The server still counts `saves_left`.)
 // The server checks everything (Plus, the 24 hours, the monthly / weekly allowance): see
 // supabase/migrations/20261218000000_plus_extras.sql. Until that migration is in, every call here fails, and

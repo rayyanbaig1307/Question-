@@ -6,7 +6,7 @@ const { React, loadScreen, host } = require('./harness.cjs');
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // The round mode bubbles above the shutter. The owner (6 Nov): Dare and Guess Who must come first, before the
-// Peekaboo+ filters – stopping on a Plus filter without Plus opens the Peekaboo+ screen, which kept popping up
+// Glimpse+ filters – stopping on a Plus filter without Plus opens the Glimpse+ screen, which kept popping up
 // on the way to Dare and Guess Who.
 // `frames`: a stand-in for lib/frameAccess.ts (the harness default is an older download without the camera's own
 // pixels, so the 4 stretchy filters are not there).
@@ -33,15 +33,15 @@ function loadDial(faceMesh, frames) {
 // Every face filter on an older download (no stretchy ones), in the order it sits on the row (the new ones follow
 // the owner's concept sheet).
 const FILTERS = ['glow', 'golden', 'peekabooEyes', 'brainBuffering', 'crybaby', 'auraOverload', 'heartEyes'];
-const FILTER_LABELS = ['Soft Glow mode', 'Golden Hour mode', 'Peekaboo Eyes mode', 'Brain Buffering mode', 'Crybaby mode', 'Aura Overload mode', 'Heart Eyes mode'];
-// Soft Glow and Golden Hour are free for everyone (owner, 9 Nov); the new ones are Peekaboo+.
+const FILTER_LABELS = ['Soft Glow mode', 'Golden Hour mode', 'Glimpse Eyes mode', 'Brain Buffering mode', 'Crybaby mode', 'Aura Overload mode', 'Heart Eyes mode'];
+// Soft Glow and Golden Hour are free for everyone (owner, 9 Nov); the new ones are Glimpse+.
 const FREE_FILTERS = ['glow', 'golden'];
 const PLUS_FILTERS = FILTERS.filter((key) => !FREE_FILTERS.includes(key));
 
-test('Dare and Guess Who are the first bubbles, and the Peekaboo+ filters are last', () => {
+test('Dare and Guess Who are the first bubbles, and the Glimpse+ filters are last', () => {
   const { CAMERA_MODES } = loadDial(true);
   assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['guess', 'googly', ...FILTERS]);
-  // The new face filters are Peekaboo+ and sit at the end; Soft Glow and Golden Hour are free.
+  // The new face filters are Glimpse+ and sit at the end; Soft Glow and Golden Hour are free.
   assert.deepEqual(plain(CAMERA_MODES.filter((m) => m.plus).map((m) => m.key)), PLUS_FILTERS);
   assert.deepEqual(plain(CAMERA_MODES.slice(-PLUS_FILTERS.length).map((m) => m.key)), PLUS_FILTERS);
 });
@@ -123,7 +123,7 @@ test('the group Guess Who caption says there is no name on it', async () => {
 });
 
 // ---------------------------------------------------------------------------
-// ⭐ Peekaboo+ filters without Plus: a small star on their bubbles, and the row glides back when one is refused
+// ⭐ Glimpse+ filters without Plus: a small star on their bubbles, and the row glides back when one is refused
 // (it used to stay parked on the Plus bubble while the camera stayed plain).
 // ---------------------------------------------------------------------------
 
@@ -178,12 +178,12 @@ test('a refused swipe onto a Plus filter glides the row back; an allowed one doe
   } finally { await unmount(allowed.tree); }
 });
 
-test('without Plus, only the Plus filters get the ⭐ and say "needs Peekaboo+"; with Plus (or still checking) nothing does', async () => {
+test('without Plus, only the Plus filters get the ⭐ and say "needs Glimpse+"; with Plus (or still checking) nothing does', async () => {
   const locked = await renderDial({ mode: 'photo', locked: true });
   try {
     const badged = locked.tree.root.findAllByType('Pressable').filter((node) => node.findAll((child) => child.props.testID === 'plus-badge' && typeof child.type === 'string').length > 0);
     assert.deepEqual(badged.map(locked.keyOf), PLUS_FILTERS);
-    assert.deepEqual(locked.bubbles(), ['Plain camera', 'Guess Who mode', 'Googly mode', ...FILTER_LABELS.map((label, i) => (PLUS_FILTERS.includes(FILTERS[i]) ? `${label}, needs Peekaboo+` : label))]);
+    assert.deepEqual(locked.bubbles(), ['Plain camera', 'Guess Who mode', 'Googly mode', ...FILTER_LABELS.map((label, i) => (PLUS_FILTERS.includes(FILTERS[i]) ? `${label}, needs Glimpse+` : label))]);
     for (const node of badged) assert.ok(node.findAllByType('Text').some((child) => child.props.children === '⭐'));
   } finally { await unmount(locked.tree); }
   const open = await renderDial({ mode: 'photo' });
@@ -224,7 +224,7 @@ const { frameAccessMock } = require('./harness.cjs');
 
 // The whole row on the new download: the plain camera spot, then 13 bubbles (14 spots).
 const ALL_FILTERS = ['glow', 'golden', 'peekabooEyes', 'tinyFace', 'gigachin', 'brainBuffering', 'crybaby', 'bigMouth', 'auraOverload', 'heartEyes', 'pixelPanic'];
-const ALL_LABELS = ['Soft Glow mode', 'Golden Hour mode', 'Peekaboo Eyes mode', 'Tiny Face mode', 'Gigachin mode', 'Brain Buffering mode', 'Crybaby mode', 'Big Mouth mode', 'Aura Overload mode', 'Heart Eyes mode', 'Pixel Panic mode'];
+const ALL_LABELS = ['Soft Glow mode', 'Golden Hour mode', 'Glimpse Eyes mode', 'Tiny Face mode', 'Gigachin mode', 'Brain Buffering mode', 'Crybaby mode', 'Big Mouth mode', 'Aura Overload mode', 'Heart Eyes mode', 'Pixel Panic mode'];
 const STRETCHY = ['tinyFace', 'gigachin', 'bigMouth', 'pixelPanic'];
 const ALL_PLUS = ALL_FILTERS.filter((key) => !FREE_FILTERS.includes(key));
 
@@ -232,7 +232,7 @@ test('the new download: the 4 stretchy filters sit between the others, and the r
   const { CAMERA_MODES, LENS_MODES } = loadDial(true, frameAccessMock(true));
   assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['guess', 'googly', ...ALL_FILTERS]);
   assert.deepEqual(plain(LENS_MODES), ['googly', ...ALL_FILTERS]);
-  // All 4 are Peekaboo+; Soft Glow and Golden Hour stay free.
+  // All 4 are Glimpse+; Soft Glow and Golden Hour stay free.
   assert.deepEqual(plain(CAMERA_MODES.filter((m) => m.plus).map((m) => m.key)), ALL_PLUS);
   for (const key of STRETCHY) assert.equal(CAMERA_MODES.find((m) => m.key === key).plus, true, key);
 
@@ -296,7 +296,7 @@ test('the new download without Plus: all 4 stretchy filters get the ⭐ like the
     const badged = locked.tree.root.findAllByType('Pressable').filter((node) => node.findAll((child) => child.props.testID === 'plus-badge' && typeof child.type === 'string').length > 0);
     assert.deepEqual(badged.map(locked.keyOf), ALL_PLUS);
     for (const label of ['Tiny Face', 'Gigachin', 'Big Mouth', 'Pixel Panic']) {
-      assert.ok(locked.bubble(`${label} mode, needs Peekaboo+`), label);
+      assert.ok(locked.bubble(`${label} mode, needs Glimpse+`), label);
     }
   } finally { await unmount(locked.tree); }
 });
@@ -516,13 +516,13 @@ test('⭐ on 🌆 only when MAIN_CHARACTER_PLUS is on and you surely don\'t have
   const free = await renderPlacedDial({ mode: 'photo', locked: true });
   try {
     const node = free.bubble('Main Character mode');
-    assert.ok(node, 'free: no "needs Peekaboo+" in its name');
+    assert.ok(node, 'free: no "needs Glimpse+" in its name');
     assert.equal(node.findAll((child) => child.props.testID === 'plus-badge' && typeof child.type === 'string').length, 0);
   } finally { await unmount(free.tree); }
   const plusConfig = mainCharacterConfig({ MAIN_CHARACTER_PLUS: true });
   const locked = await renderPlacedDial({ mode: 'photo', locked: true }, { config: plusConfig });
   try {
-    const node = locked.bubble('Main Character mode, needs Peekaboo+');
+    const node = locked.bubble('Main Character mode, needs Glimpse+');
     assert.ok(node);
     assert.equal(node.findAll((child) => child.props.testID === 'plus-badge' && typeof child.type === 'string').length, 1);
   } finally { await unmount(locked.tree); }

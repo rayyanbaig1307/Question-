@@ -84,7 +84,7 @@ test('the tab you are on is marked as selected, with a filled icon in the text c
         const icon = bar.tab(label).findByType('Ionicons').props;
         const word = flat(bar.tab(label).findAllByType('Text').find((node) => textOf(node) === label).props.style);
         assert.equal(icon.name, label === name ? on : off, `${label} icon on ${name}`);
-        // The page you're on is in Peekaboo pink (the owner, 8 Dec); the others are grey.
+        // The page you're on is in Glimpse pink (the owner, 8 Dec); the others are grey.
         assert.equal(icon.color, label === name ? COLORS.accent : COLORS.textMuted);
         assert.equal(word.color, label === name ? COLORS.accent : COLORS.textMuted);
       }
@@ -227,7 +227,7 @@ test('away from the camera there is no dark fade and no shadow: the bar has its 
   }
 });
 
-test('away from the camera the bar is solid with a thin line on top; a little see-through over a Peekaboo+ moving picture', async () => {
+test('away from the camera the bar is solid with a thin line on top; a little see-through over a Glimpse+ moving picture', async () => {
   const solid = (tree) => tree.root.findAllByType('View').map((node) => flat(node.props.style)).find((style) => 'borderTopColor' in style);
   let bar = await draw(loadBar(), { page: CHAT });
   try {

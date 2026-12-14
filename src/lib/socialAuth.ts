@@ -10,7 +10,7 @@ import { supabase } from './supabase';
 // Google have already checked the person is real, so there's no password and no confirmation email.
 // Older accounts still log in with their username or email and password (sign-in.tsx).
 //
-// Both need native parts that only the newest Peekaboo download has. Expo Go and older downloads don't,
+// Both need native parts that only the newest Glimpse download has. Expo Go and older downloads don't,
 // so the buttons are simply hidden there.
 // ---------------------------------------------------------------------------
 
@@ -48,7 +48,7 @@ export class SignInCancelled extends Error {
 // Apple's sign-in window. The "nonce" is a one-time code that proves the login was made just now, for this
 // app: Apple gets a scrambled copy, Supabase gets the original and checks they match.
 async function askApple() {
-  if (!Apple) throw new Error('Sign in with Apple needs the newest Peekaboo download.');
+  if (!Apple) throw new Error('Sign in with Apple needs the newest Glimpse download.');
   const nonce = Crypto.randomUUID();
   const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nonce);
   try {
@@ -82,7 +82,7 @@ export async function signInWithApple(): Promise<void> {
   if (error) { sharedName = null; throw error; }
 }
 
-// Deleting an account that was made with Apple: Apple asks us to disconnect Peekaboo from the person's Apple
+// Deleting an account that was made with Apple: Apple asks us to disconnect Glimpse from the person's Apple
 // ID too. That needs a fresh "yes" from Apple (Face ID), which gives a one-time code for the server.
 export async function appleCodeForDeleting(): Promise<string | null> {
   if (!Apple) return null;
@@ -92,7 +92,7 @@ export async function appleCodeForDeleting(): Promise<string | null> {
 
 // Sign in (or sign up) with Google, on Android.
 export async function signInWithGoogle(): Promise<void> {
-  if (!Google) throw new Error('Sign in with Google needs the newest Peekaboo download.');
+  if (!Google) throw new Error('Sign in with Google needs the newest Glimpse download.');
   const { GoogleSignin, isSuccessResponse } = Google;
   GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });

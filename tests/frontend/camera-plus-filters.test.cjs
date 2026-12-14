@@ -2,9 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, act, unmount, host, frameAccessMock } = require('./harness.cjs');
 
-// 🎭 The Peekaboo+ face filters on the camera (src/components/home/CameraPage.tsx): Soft Glow, Golden Hour, and the
-// five new ones (Peekaboo Eyes, Brain Buffering, Crybaby, Aura Overload, Heart Eyes).
-// - Sure you don't have Plus: picking one is refused (the mode row glides back) and the Peekaboo+ screen opens.
+// 🎭 The Glimpse+ face filters on the camera (src/components/home/CameraPage.tsx): Soft Glow, Golden Hour, and the
+// five new ones (Glimpse Eyes, Brain Buffering, Crybaby, Aura Overload, Heart Eyes).
+// - Sure you don't have Plus: picking one is refused (the mode row glides back) and the Glimpse+ screen opens.
 // - Plus: the face-tracking camera shows the filter, on the selfie camera, and switching filters keeps the same
 //   camera (no restart).
 // - Plus runs out while a filter is on: back to the plain camera.
@@ -22,7 +22,7 @@ const COLORS = {
 function loadCamera(firstAnswer, frames) {
   const calls = { pushed: [], shots: 0, captures: 0, glowMounts: 0, recordings: 0 };
   const noop = () => {};
-  // Peekaboo+: 'yes', 'no' or 'checking', changed by the test with setAnswer().
+  // Glimpse+: 'yes', 'no' or 'checking', changed by the test with setAnswer().
   let answer = firstAnswer;
   const listeners = new Set();
   const subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener); };
@@ -99,7 +99,7 @@ async function renderCamera(answer, props = {}, frames) {
 
 const NEW_FILTERS = ['peekabooEyes', 'brainBuffering', 'crybaby', 'auraOverload', 'heartEyes'];
 
-test('sure you have no Plus: a face filter is refused, the Peekaboo+ screen opens and the camera stays plain', async () => {
+test('sure you have no Plus: a face filter is refused, the Glimpse+ screen opens and the camera stays plain', async () => {
   const camera = await renderCamera('no');
   try {
     assert.equal(camera.dial().props.locked, true, 'the Plus bubbles show their ⭐');
@@ -116,7 +116,7 @@ test('sure you have no Plus: a face filter is refused, the Peekaboo+ screen open
       assert.equal(camera.dial().props.mode, mode);
       assert.equal(camera.softGlow()[0].props.look, mode);
     }
-    assert.equal(camera.calls.pushed.length, 5, 'no Peekaboo+ screen for the free filters');
+    assert.equal(camera.calls.pushed.length, 5, 'no Glimpse+ screen for the free filters');
     assert.notEqual(await camera.pick('dare'), false);
     assert.equal(camera.dial().props.mode, 'dare');
   } finally { await unmount(camera.tree); }
@@ -151,7 +151,7 @@ test('with Plus: the filter shows on the selfie camera with its own ring colour,
   } finally { await unmount(camera.tree); }
 });
 
-test('Plus runs out while a filter is on: back to the plain camera and the Peekaboo+ screen', async () => {
+test('Plus runs out while a filter is on: back to the plain camera and the Glimpse+ screen', async () => {
   const camera = await renderCamera('yes');
   try {
     await camera.pick('heartEyes');
@@ -165,7 +165,7 @@ test('Plus runs out while a filter is on: back to the plain camera and the Peeka
   } finally { await unmount(camera.tree); }
 });
 
-test('Plus runs out while the camera is off screen: the filter switches off without opening the Peekaboo+ screen', async () => {
+test('Plus runs out while the camera is off screen: the filter switches off without opening the Glimpse+ screen', async () => {
   const camera = await renderCamera('yes');
   try {
     await camera.pick('auraOverload');
@@ -298,14 +298,14 @@ test('holding the shutter with a filter on records a plain video with the normal
 });
 
 // ---------------------------------------------------------------------------
-// 🫥 🗿 😃 👾 The 4 stretchy filters (Tiny Face, Gigachin, Big Mouth, Pixel Panic): Peekaboo+ like the others, and
+// 🫥 🗿 😃 👾 The 4 stretchy filters (Tiny Face, Gigachin, Big Mouth, Pixel Panic): Glimpse+ like the others, and
 // only on the new download (lib/frameAccess.ts). On every older download they must never switch on.
 // ---------------------------------------------------------------------------
 const STRETCHY = ['tinyFace', 'gigachin', 'bigMouth', 'pixelPanic'];
 // Their shutter ring colours.
 const STRETCHY_RINGS = { tinyFace: '#9DB4FF', gigachin: '#FFE36B', bigMouth: '#FF7A59', pixelPanic: '#00E5FF' };
 
-test('new download, sure you have no Plus: the stretchy filters are refused and open the Peekaboo+ screen', async () => {
+test('new download, sure you have no Plus: the stretchy filters are refused and open the Glimpse+ screen', async () => {
   const camera = await renderCamera('no', {}, frameAccessMock(true));
   try {
     for (const mode of STRETCHY) {
@@ -345,7 +345,7 @@ test('new download with Plus: each stretchy filter shows on the selfie camera wi
   } finally { await unmount(camera.tree); }
 });
 
-test('an older download: a stretchy filter never switches on, and no Peekaboo+ screen opens for it', async () => {
+test('an older download: a stretchy filter never switches on, and no Glimpse+ screen opens for it', async () => {
   for (const answer of ['yes', 'no', 'checking']) {
     const camera = await renderCamera(answer);
     try {
@@ -375,7 +375,7 @@ test('the stretchy filters break while one is on: back to the plain camera, and 
     assert.equal(camera.dial().props.mode, 'photo');
     assert.equal(camera.softGlow().length, 0);
     assert.equal(camera.tree.root.findAllByType('CameraView').length, 1, 'the normal camera');
-    assert.deepEqual(camera.calls.pushed, [], 'no Peekaboo+ screen: it is not about Plus');
+    assert.deepEqual(camera.calls.pushed, [], 'no Glimpse+ screen: it is not about Plus');
     assert.equal(await camera.pick('pixelPanic'), false);
     assert.equal(camera.dial().props.mode, 'photo');
     // The other filters still work.

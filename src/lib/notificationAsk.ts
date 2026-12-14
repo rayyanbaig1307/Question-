@@ -85,7 +85,7 @@ export function askWords(moment: Moment, kind: AskKind): { title: string; body: 
       }
     : {
         title,
-        body: "Notifications are off for Peekaboo on this phone. You can turn them on in your phone's Settings.",
+        body: "Notifications are off for Glimpse on this phone. You can turn them on in your phone's Settings.",
         yes: 'Open Settings',
         no: 'Not now',
       };

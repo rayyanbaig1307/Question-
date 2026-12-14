@@ -155,7 +155,7 @@ export default function NewCommunity() {
               hint={`${about.length}/${ABOUT_MAX}`}
             />
             <Text style={styles.rules}>
-              Everyone on Peekaboo can find and join it. Keep it kind: no hate, no harm, nothing sexual and no spam. You can make
+              Everyone on Glimpse can find and join it. Keep it kind: no hate, no harm, nothing sexual and no spam. You can make
               people mods and remove people who break the rules.
             </Text>
             {problem ? <Text style={styles.problem}>{problem}</Text> : null}

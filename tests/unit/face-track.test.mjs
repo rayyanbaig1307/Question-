@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { expect, it } from 'vitest';
 
 // Following faces from frame to frame (src/components/lens/faceTrack.ts): it reads the expressions, smooths the
-// face and steps the Peekaboo+ filters' memory – the googly eyes' bounce (👀), the brain loading (🧠) and the
+// face and steps the Glimpse+ filters' memory – the googly eyes' bounce (👀), the brain loading (🧠) and the
 // aura's charge (⚡). All of it is plain numbers on each face, so the saved photo gets the same as the screen.
 
 function compile(path, mods, cache = new Map()) {

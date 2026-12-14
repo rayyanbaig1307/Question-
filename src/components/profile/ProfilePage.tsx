@@ -400,7 +400,7 @@ export function ProfilePage({ id, active, tab }: {
             variant="secondary"
             small
             style={styles.share}
-            accessibilityLabel="Share profile: your Peekaboo code and ways to send it"
+            accessibilityLabel="Share profile: your Glimpse code and ways to send it"
             onPress={() => router.push('/invite-friends')}
           />
         ) : null}
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
-  // The Me tab: see-through on a Peekaboo+ theme with a moving picture behind, like the other tabs.
+  // The Me tab: see-through on a Glimpse+ theme with a moving picture behind, like the other tabs.
   tabFill: {
     backgroundColor: pageBackground,
   },

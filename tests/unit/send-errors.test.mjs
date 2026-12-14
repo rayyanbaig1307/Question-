@@ -12,7 +12,7 @@ it('a request that was given up reads as "Can\'t reach the internet"', () => {
   expect(friendlyError({ message: 'The request timed out.' })).toBe(NO_INTERNET);
   // Other messages are unchanged.
   expect(friendlyError({ message: 'Network request failed' })).toBe(NO_INTERNET);
-  expect(friendlyError({ message: 'posts_one_drop_per_day' })).toMatch(/already posted today's Peekaboo drop/);
+  expect(friendlyError({ message: 'posts_one_drop_per_day' })).toMatch(/already posted today's Glimpse drop/);
 });
 
 it('isClearRefusal: a database code or a 4xx is a clear "no"; no answer, an abort or a bare 5xx is not', () => {

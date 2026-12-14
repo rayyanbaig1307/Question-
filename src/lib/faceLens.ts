@@ -2,7 +2,7 @@ import { TurboModuleRegistry } from 'react-native';
 
 // ---------------------------------------------------------------------------
 // The live googly-eyes lens: eyes stick to the faces the camera sees, like a Snapchat lens.
-// It needs native face tracking (VisionCamera + Google's ML Kit face detection). The Peekaboo app download has
+// It needs native face tracking (VisionCamera + Google's ML Kit face detection). The Glimpse app download has
 // it; Expo Go and older downloads don't – there the lens just says it needs the newest download.
 // ---------------------------------------------------------------------------
 

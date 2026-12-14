@@ -107,7 +107,7 @@ test('someone who already said no to the phone\'s popup gets "Open Settings" ins
   try {
     await ask.sent({ kind: 'voice', friendId: 'bob' });
     await ask.wait();
-    assert.match(ask.words(), /Notifications are off for Peekaboo on this phone/);
+    assert.match(ask.words(), /Notifications are off for Glimpse on this phone/);
     await act(() => button(ask.tree, 'Open Settings').props.onPress());
     assert.equal(ask.calls.settings, 1);
     assert.deepEqual(ask.calls.allowed, [], 'the phone\'s popup can\'t be shown again, so it isn\'t tried');

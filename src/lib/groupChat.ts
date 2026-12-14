@@ -76,7 +76,7 @@ export async function sendGroupMessage(groupId: string, body: string, replyTo?: 
 }
 
 // A sticker 🏷️ for the group (`text` is its short text version, from stickerText in
-// lib/chatStickers.ts). Peekaboo+ stickers only go through while you have Peekaboo+ (the server checks).
+// lib/chatStickers.ts). Glimpse+ stickers only go through while you have Glimpse+ (the server checks).
 export async function sendGroupSticker(groupId: string, sticker: string, text: string, replyTo?: string | null): Promise<GroupMessage> {
   const { data, error } = await supabase
     .from('group_messages')

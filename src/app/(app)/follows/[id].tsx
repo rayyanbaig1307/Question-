@@ -113,7 +113,7 @@ export default function FollowLists() {
 
   // Only what was loaded for this person and this list (never the other list from a moment ago).
   const shown = loaded && loaded.person === id && loaded.which === which ? loaded : null;
-  // ⭐ Who has Peekaboo+ among the people on screen: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Glimpse+ among the people on screen: one question for all of them (lib/plus.ts).
   usePlusFor((shown?.people ?? []).map((row) => row.person.id));
 
   function pick(next: Which) {

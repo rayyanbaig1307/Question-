@@ -16,7 +16,7 @@ const Notifications: typeof import('expo-notifications') | null = requireOptiona
     require('expo-notifications')
   : null;
 
-// Clears Peekaboo's notifications off the lock screen / notification list, and the red number on the app icon.
+// Clears Glimpse's notifications off the lock screen / notification list, and the red number on the app icon.
 // Done whenever you open the app (like Instagram and Snapchat), so old ones never pile up.
 export function clearDeliveredNotifications() {
   if (!Notifications) return;
@@ -80,14 +80,14 @@ export function quietDuringLive(data: unknown, role: LiveRole | null): boolean {
 const DROP_DAYS_AHEAD = 7;
 const DROP_ID = 'peekaboo-drop-';
 
-// Show notifications even while Peekaboo is open, and set up Android's notification channels. Asks for nothing.
+// Show notifications even while Glimpse is open, and set up Android's notification channels. Asks for nothing.
 // Returns false on an app build without notifications.
 let setUpDone = false;
 async function setUp(): Promise<boolean> {
   if (!Notifications) return false;
   if (setUpDone) return true;
   Notifications.setNotificationHandler({
-    // While Peekaboo is open: a quick banner, but it isn't kept in the phone's notification list
+    // While Glimpse is open: a quick banner, but it isn't kept in the phone's notification list
     // (you're already in the app, so it would only pile up there).
     // Nothing at all for a message from the chat you're looking at right now (you can already see it).
     // While you're in a live, see quietDuringLive.
@@ -104,7 +104,7 @@ async function setUp(): Promise<boolean> {
   });
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('drops', {
-      name: 'Peekaboo drops',
+      name: 'Glimpse drops',
       importance: Notifications.AndroidImportance.HIGH,
     });
     await Notifications.setNotificationChannelAsync('default', {
@@ -116,7 +116,7 @@ async function setUp(): Promise<boolean> {
   return true;
 }
 
-// Where this phone stands on notifications for Peekaboo:
+// Where this phone stands on notifications for Glimpse:
 // - 'granted': allowed.
 // - 'ask': never asked yet (the phone's own popup can still be shown).
 // - 'blocked': the person said no to the phone's popup – only the phone's Settings can turn them on now.
@@ -178,15 +178,15 @@ export async function registerForPush(): Promise<void> {
   try {
     const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
     const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-    // Expo Go (the testing app) shows its own logo on notifications, not Peekaboo's. So pushes only go to the
-    // real Peekaboo app – and if this Expo Go was signed up for pushes before, it's taken off the list.
+    // Expo Go (the testing app) shows its own logo on notifications, not Glimpse's. So pushes only go to the
+    // real Glimpse app – and if this Expo Go was signed up for pushes before, it's taken off the list.
     if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
       await supabase.rpc('unregister_push_token', { push_token: token });
       return;
     }
     const phone = Platform.OS === 'ios' ? 'ios' : 'android';
     // The phone's time zone, so the server can send the drop alert at your local drop time if you haven't
-    // opened Peekaboo for a while (see supabase/migrations/20261208000000_drop_reminders.sql).
+    // opened Glimpse for a while (see supabase/migrations/20261208000000_drop_reminders.sql).
     let { error } = await supabase.rpc('register_push_token', {
       push_token: token,
       phone,
@@ -225,7 +225,7 @@ export async function unregisterPush(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// The daily Peekaboo drop alert is set by the phone itself: every phone works out the same times, so everyone
+// The daily Glimpse drop alert is set by the phone itself: every phone works out the same times, so everyone
 // is pinged together. Runs each time the app opens, to keep the next week topped up.
 // ---------------------------------------------------------------------------
 // The drop alerts that should be waiting on this phone: one for each of the next 7 days whose drop is still to come
@@ -280,7 +280,7 @@ export async function scheduleDropNotifications(enabled: boolean, options: { ask
       await notifications.scheduleNotificationAsync({
         identifier: alert.id,
         content: {
-          title: 'Peekaboo! 👀',
+          title: 'Glimpse! 👀',
           body: "You have 2 minutes to show what you're doing.",
           data: { type: 'drop', day: alert.day, at: alert.at.getTime() },
           sound: true,
@@ -359,7 +359,7 @@ function openScreenFor(data: Record<string, unknown> | undefined) {
   }
 }
 
-// Calls `onArrive` when a notification of this type comes in while Peekaboo is open.
+// Calls `onArrive` when a notification of this type comes in while Glimpse is open.
 export function onNotificationArrived(type: string, onArrive: () => void): () => void {
   if (!Notifications) return () => {};
   const subscription = Notifications.addNotificationReceivedListener((notification) => {

@@ -62,7 +62,7 @@ export function MicButton({ onRecorded, onHint }: {
         const asked = await Audio.requestRecordingPermissionsAsync();
         if (!mounted.current) return;
         phase.current = 'idle';
-        if (!asked.granted) Alert.alert('Microphone needed 🎤', 'Allow the microphone for Peekaboo in your phone settings.');
+        if (!asked.granted) Alert.alert('Microphone needed 🎤', 'Allow the microphone for Glimpse in your phone settings.');
         else onHint('Now hold the mic to record 🎤');
         return;
       }
@@ -202,7 +202,7 @@ export function VoiceBubble({ path, durationMs, waveform, mine }: {
     return (
       <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
         <Text style={[styles.oldApp, mine && styles.textMine]}>
-          🎤 Voice note ({formatDuration(durationMs)}) – update Peekaboo to play it
+          🎤 Voice note ({formatDuration(durationMs)}) – update Glimpse to play it
         </Text>
       </View>
     );

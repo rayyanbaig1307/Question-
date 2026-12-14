@@ -370,7 +370,7 @@ const headerParts = (tree) => tree.root.findByType('ScreenHeader').findAllByType
   .filter((node) => node.findAllByType('Text').length === 1)
   .map((node) => [textOf(node), node.props.style]);
 
-test('Chat: "Online now" under the name of a friend who has Peekaboo open, in green', async () => {
+test('Chat: "Online now" under the name of a friend who has Glimpse open, in green', async () => {
   const online = onlineMock({ bob: ONLINE });
   const screen = chatScreen(online);
   const tree = await renderScreen(screen);
@@ -475,7 +475,7 @@ function settingsScreen(online) {
 const TITLE = "Show when I'm online";
 // "on your picture": the online dot is the small dot on a friend's picture – not the 🟢 in "🟢 Down now · 45m left".
 // Since 30 Nov it also says friends see how long ago you were on (the Privacy Policy promises to tell you in the app).
-const HELP = "Friends see a green dot on your picture when you're on Peekaboo, and how long ago you were on (up to 2 days). Turn it off and you won't see theirs either.";
+const HELP = "Friends see a green dot on your picture when you're on Glimpse, and how long ago you were on (up to 2 days). Turn it off and you won't see theirs either.";
 // The switch in the row with that title (the nearest switch above the title in the screen's tree).
 const onlineSwitch = (tree) => {
   let node = tree.root.findAllByType('Text').find((text) => textOf(text) === TITLE);
@@ -586,7 +586,7 @@ test('The (app) layout starts the one "I\'m here" timer for the logged-in accoun
 });
 
 // ---------------------------------------------------------------------------
-// The one-time card: "🟢 New: friends can see when you're on Peekaboo"
+// The one-time card: "🟢 New: friends can see when you're on Glimpse"
 // ---------------------------------------------------------------------------
 function noticeCard({ needed = 'first', save } = {}) {
   const toasts = [];
@@ -604,10 +604,10 @@ function noticeCard({ needed = 'first', save } = {}) {
   screen.Component = () => React.createElement(screen.exports.OnlineNoticeCard, props);
   return { screen, toasts, marked, asked, saves, showing, setProps: (next) => { props = { ...props, ...next }; } };
 }
-const NOTICE = "🟢 New: friends can see when you're on Peekaboo";
+const NOTICE = "🟢 New: friends can see when you're on Glimpse";
 // For someone who tapped "Got it" on the first card (29 Nov, only the green dot): once more, about what's new.
 const NOTICE_AGAIN = '🟢 New: friends can see how long ago you were on';
-const NOTICE_WORDS = 'Your friends see a green dot on your picture while you have Peekaboo open, and how long ago you were on (like "Active 3h ago") for up to 2 days.';
+const NOTICE_WORDS = 'Your friends see a green dot on your picture while you have Glimpse open, and how long ago you were on (like "Active 3h ago") for up to 2 days.';
 
 test('Notice card: once the server has it and your switch is on, it says so once, with "Got it" and "Turn it off"', async () => {
   const card = noticeCard();

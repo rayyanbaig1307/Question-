@@ -215,7 +215,7 @@ test('signed-in photo editor on the web says Send and Save need the phone app', 
   await expect(sendTo).toBeVisible();
 
   // The web can't make the finished picture yet, so it must say so – not fail silently and leave you stuck.
-  const message = page.getByText("Sending and saving from the web isn't ready yet. Please use the Peekaboo phone app.", { exact: true });
+  const message = page.getByText("Sending and saving from the web isn't ready yet. Please use the Glimpse phone app.", { exact: true });
   await sendTo.click();
   await expect(message).toBeVisible();
   await expect(page).toHaveURL(/\/editor\?/);

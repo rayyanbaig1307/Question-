@@ -117,7 +117,7 @@ it('an upload that ran out of time gets three times as long on its next try, and
   const { fetch, calls } = hangingFetch();
   const { timedFetch, deadlineFor, UPLOAD_MAX_MS } = load(fetch);
   const url = 'https://x.supabase.co/storage/v1/object/media/A/snaps/video.mp4';
-  // A 60-second Peekaboo+ video (about 18.75 MB): on 1 bar at 200 kbit/s it needs about 12.5 minutes.
+  // A 60-second Glimpse+ video (about 18.75 MB): on 1 bar at 200 kbit/s it needs about 12.5 minutes.
   const body = new ArrayBuffer(Math.round(18.75 * 1024 * 1024));
   const other = 'https://x.supabase.co/storage/v1/object/media/A/snaps/other.mp4';
   expect(deadlineFor(url, { method: 'POST', body })).toBe(UPLOAD_MAX_MS);

@@ -10,7 +10,7 @@ const { LIVE, fakeStage, status, newCalls, pressAlert, liveScreenMocks, settle, 
 //   never answers; the live-now flag is cleared only when Done is tapped;
 // - the server ending the live shows the reason's own words (only the host is ever told why).
 
-const PERMISSION = 'Peekaboo needs your camera and microphone so friends can see and hear you';
+const PERMISSION = 'Glimpse needs your camera and microphone so friends can see and hear you';
 
 function renderHost({ lives = {}, stageOptions = {}, role = 'host' } = {}) {
   const log = [];

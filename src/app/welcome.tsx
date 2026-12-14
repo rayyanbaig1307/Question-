@@ -18,7 +18,8 @@ import { SOCIAL_SIGN_IN_AVAILABLE, SocialSignInButtons } from '@/components/Soci
 import { font, space } from '@/theme';
 
 // The same pink → purple as the app icon.
-const BRAND = ['#FE59A5', '#E469C7', '#8650DB'] as const;
+// The Glimpse icon's black, behind the eye.
+const BRAND = ['#000000', '#000000'] as const;
 
 export default function Welcome() {
   const bob = useSharedValue(0);
@@ -36,10 +37,10 @@ export default function Welcome() {
       <SafeScreen style={styles.fill}>
         <View style={styles.hero}>
           <Animated.View style={mascotStyle}>
-            <Image source={logoEyes} style={styles.mascot} contentFit="contain" accessibilityLabel="Peekaboo eyes" />
+            <Image source={logoEyes} style={styles.mascot} contentFit="contain" accessibilityLabel="Glimpse eyes" />
           </Animated.View>
           {/* Plain letters here – the big eyes above are the logo, no need for them twice. */}
-          <Text style={styles.title}>peekaboo</Text>
+          <Text style={styles.title}>glimpse</Text>
           <Text style={styles.tagline}>Peek it. Share it.{'\n'}Gone in 24h – or forever on your profile.</Text>
         </View>
         <View style={styles.buttons}>
@@ -61,7 +62,7 @@ export default function Welcome() {
             </>
           ) : (
             // Expo Go and older downloads don't have Apple/Google sign-in. "Create account" there explains that
-            // new accounts are made with the Apple or Google button in the newest Peekaboo.
+            // new accounts are made with the Apple or Google button in the newest Glimpse.
             <>
               <Button title="Create account" onPress={() => router.push('/sign-up')} />
               <Button

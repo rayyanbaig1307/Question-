@@ -53,7 +53,7 @@ import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 // the outbox (lib/outbox.ts) and closes the screen at once. A "Sending…" banner and a toast say how it went.
 export default function Share() {
   // `to` is set when you came from a chat: that friend is already ticked.
-  // `drop` is set when you're posting your Peekaboo drop: "Today's drop" is already ticked.
+  // `drop` is set when you're posting your Glimpse drop: "Today's drop" is already ticked.
   // `guess` is set when you came from Guess Who: "Guess Who" is already ticked.
   // `video` is '1' for a video; `overlay` is its text/sticker layer (if any).
   // `pick` is 'friends' when you came to pick friends (Main Character Mode's Send): My Story isn't ticked then.
@@ -97,7 +97,7 @@ export default function Share() {
   // Before today's drop has gone off (midnight until the notification) a drop can't be posted: yesterday's is over
   // and today's hasn't happened. Then "Today's drop" doesn't start ticked and isn't offered.
   const [toDrop, setToDrop] = useState(fromDrop && !dropSending && dropStatus().kind !== 'waiting');
-  // ⏰ Peekaboo+ drop rewind: post a late drop without the "late" label (once a week). `rewindInfo` stays null
+  // ⏰ Glimpse+ drop rewind: post a late drop without the "late" label (once a week). `rewindInfo` stays null
   // when the server doesn't have it yet, and then the choice isn't shown.
   const [rewind, setRewind] = useState(false);
   const [rewindInfo, setRewindInfo] = useState<PlusAllowances | null>(null);
@@ -358,7 +358,7 @@ export default function Share() {
             <Option
               emoji="👀"
               title="Today's drop"
-              subtitle={dropSending ? 'Your drop is still on its way…' : 'Your Peekaboo drop for today'}
+              subtitle={dropSending ? 'Your drop is still on its way…' : 'Your Glimpse drop for today'}
               selected={toDrop}
               onPress={() => toggle(setToDrop, !toDrop)}
             />

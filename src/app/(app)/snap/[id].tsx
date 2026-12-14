@@ -44,7 +44,7 @@ import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, space } from '@/theme';
 
 const SECONDS = 10;
-// A video peek plays to its end (videos can be up to 30 seconds, or 60 with Peekaboo+).
+// A video peek plays to its end (videos can be up to 30 seconds, or 60 with Glimpse+).
 const MAX_VIDEO_SECONDS = 60;
 // After a pause the timer gives you at least this long, so a report picked from the ⋯ menu (which starts a
 // moment after the menu closes) isn't cut off by the peek closing. You get this extra time only once per peek,

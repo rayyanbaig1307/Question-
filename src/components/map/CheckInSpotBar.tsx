@@ -18,7 +18,7 @@ import { colors, font, radius, space } from '@/theme';
 type SpotState = 'finding' | 'ask-first' | 'no-permission' | 'not-found' | 'ready';
 
 // Finds where you are and picks the first spot (it's kept as the check-in being made). Says how it went.
-// `ask` false: if the phone was never asked about location for Peekaboo, it isn't asked now – the bar first says
+// `ask` false: if the phone was never asked about location for Glimpse, it isn't asked now – the bar first says
 // what the location is for, and asks when you tap it.
 async function findSpot(ask: boolean): Promise<SpotState> {
   try {
@@ -96,7 +96,7 @@ export function CheckInSpotBar({ dark = false }: { dark?: boolean }) {
         style={box}
         onPress={() => (denied ? void Linking.openSettings() : tryAgain())}
         accessibilityRole="button"
-        accessibilityLabel={denied ? 'Allow location for Peekaboo to check in. Opens Settings' : "Couldn't find where you are. Try again"}>
+        accessibilityLabel={denied ? 'Allow location for Glimpse to check in. Opens Settings' : "Couldn't find where you are. Try again"}>
         <Ionicons name={denied ? 'location-outline' : 'refresh'} size={16} color={dark ? colors.white : colors.accent} />
         <Text style={words}>{denied ? 'Allow location to check in · Open Settings' : "Couldn't find where you are · Try again"}</Text>
       </Pressable>

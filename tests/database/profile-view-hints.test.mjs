@@ -1,4 +1,4 @@
-// Hints on Profile views (20270126000000_profile_view_hints.sql): without Peekaboo+ each viewer gives ONE small
+// Hints on Profile views (20270126000000_profile_view_hints.sql): without Glimpse+ each viewer gives ONE small
 // clue, worked out on the server, and nothing that says who it is.
 // Every check runs all migrations in a local, in-memory PostgreSQL (PGlite). Invented users only.
 import { after, before, beforeEach, test } from 'node:test';

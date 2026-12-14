@@ -8,7 +8,7 @@ import { asUser, createLocalDatabase, friend, migrationSql, seedUsers, wordFilte
 const MIGRATION = '20261226000000_livestreams.sql';
 // The comment sentences (§9.6 of the design). The app's checkLiveComment must show exactly these.
 const SAY = {
-  word: "That word isn't allowed on Peekaboo.",
+  word: "That word isn't allowed on Glimpse.",
   harm: "That comment isn't allowed – no hurting anyone (or yourself), no violence and no abuse. 🙏",
   sexual: "That comment isn't allowed – nothing sexual. 🙏",
   hate: "That comment isn't allowed – no hate, bullying or slurs. 🙏",

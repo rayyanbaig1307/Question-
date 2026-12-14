@@ -1,4 +1,4 @@
-// Peekaboo+ extras in the app: the ⏰ drop rewind choice on Send to, the 🙈 Peek-a-Save card and the late-drop
+// Glimpse+ extras in the app: the ⏰ drop rewind choice on Send to, the 🙈 Peek-a-Save card and the late-drop
 // choice itself, also right after buying (the App Store says Plus, the server doesn't know yet). The server
 // parts are tested in tests/database/plus-extras.test.mjs.
 const test = require('node:test');
@@ -69,7 +69,7 @@ function rewindOption({ plus, late = true, store = false, server = false }) {
   return { screen, element, state };
 }
 
-test('Drop rewind choice: shows the weekly count for Plus, and Peekaboo+ for everyone else', async () => {
+test('Drop rewind choice: shows the weekly count for Plus, and Glimpse+ for everyone else', async () => {
   const render = async (element) => { let tree; await act(async () => { tree = renderer.create(element); }); return tree; };
   const changes = [];
   const plus = rewindOption({ plus: true });
@@ -98,19 +98,19 @@ test('Drop rewind choice: shows the weekly count for Plus, and Peekaboo+ for eve
   await unmount(tree);
 });
 
-test('Drop rewind choice right after buying: "Unlocking…" (asks the server again), never the Peekaboo+ screen', async () => {
+test('Drop rewind choice right after buying: "Unlocking…" (asks the server again), never the Glimpse+ screen', async () => {
   const render = async (element) => { let tree; await act(async () => { tree = renderer.create(element); }); return tree; };
   const changes = [];
   const unlocking = rewindOption({ plus: true, store: true, server: false });
   let tree = await render(unlocking.element({ allowances: { ...ALLOWANCES, plus: false }, selected: false, onChange: (on) => changes.push(on) }));
   const texts = tree.root.findAllByType('Text').map(textOf);
   assert.equal(texts[0], "⏰ Post without 'late'");
-  assert.equal(texts[1], '⏳ Unlocking your Peekaboo+… tap to check again');
-  assert.ok(!texts.includes('⭐'), 'no Peekaboo+ star');
+  assert.equal(texts[1], '⏳ Unlocking your Glimpse+… tap to check again');
+  assert.ok(!texts.includes('⭐'), 'no Glimpse+ star');
   assert.equal(unlocking.state.refreshes, 1, 'the server is asked again when the choice appears');
   await act(() => tree.root.findByType('Pressable').props.onPress());
   assert.equal(unlocking.state.refreshes, 2, 'tapping asks the server again');
-  assert.deepEqual(unlocking.screen.calls.routes, [], 'never sent to buy Peekaboo+ again');
+  assert.deepEqual(unlocking.screen.calls.routes, [], 'never sent to buy Glimpse+ again');
   assert.deepEqual(changes, [], 'it cannot be picked until the server knows');
   await unmount(tree);
 

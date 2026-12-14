@@ -186,7 +186,7 @@ export default function OpenInvite() {
             <Text style={styles.name}>{name}</Text>
             <Text style={styles.username}>@{person.username}</Text>
           </View>
-          <Text style={styles.invited}>{name} invited you to Peekaboo 👀</Text>
+          <Text style={styles.invited}>{name} invited you to Glimpse 👀</Text>
           <Text style={styles.careful}>Only follow people you know in real life.</Text>
           <View style={styles.buttons}>
             <Button title={`Follow ${name}`} icon="person-add" loading={adding} onPress={() => add(person)} />

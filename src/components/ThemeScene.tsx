@@ -4,7 +4,7 @@ import { ChatBackground } from '@/components/chat/ChatBackground';
 import { themeScene } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// ⭐ The moving picture behind the Home and Chat pages for the Peekaboo+ themes, so they look and feel
+// ⭐ The moving picture behind the Home and Chat pages for the Glimpse+ themes, so they look and feel
 // like their own place, not just Dark or Light in other colours:
 //   Black & Gold → gold dust sparkling in the dark
 //   Midnight     → night sky with shooting stars and a drifting moon

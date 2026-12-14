@@ -97,7 +97,7 @@ export default function ChatScreen() {
   const { userId } = useMe();
   const { showToast, showOptions } = useOverlays();
   const { report } = useSafetyActions();
-  // Your moving background for this chat (Peekaboo+ ⭐). Only you see it.
+  // Your moving background for this chat (Glimpse+ ⭐). Only you see it.
   const background = useChatBackground(friendChatKey(friendId));
   const [backgroundOpen, setBackgroundOpen] = useState(false);
   const ink = chatInk(background.shown);
@@ -234,7 +234,7 @@ export default function ChatScreen() {
     setReplyTo(null);
   }
 
-  // 🏷️ Stickers. Peekaboo+ ones are locked in the picker without Peekaboo+ (and the server says no too).
+  // 🏷️ Stickers. Glimpse+ ones are locked in the picker without Glimpse+ (and the server says no too).
   const plus = usePlus();
   // Peek streak ⚡: "⚡ 12" next to their name when you two have swapped peeks every day ("😴 12" on the last-chance
   // day). Nothing until the server has it. A peek that was just sent or just arrived asks the server again, so the

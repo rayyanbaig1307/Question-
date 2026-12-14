@@ -67,7 +67,7 @@ test('the welcome message waits until both the posts and the stories are known',
     await act(async () => { rings.settle({ mine: null, friends: [] }); });
     const empty = tree.root.findAllByType('EmptyState');
     assert.equal(empty.length, 1);
-    assert.equal(empty[0].props.title, 'Welcome to Peekaboo!');
+    assert.equal(empty[0].props.title, 'Welcome to Glimpse!');
   } finally { await unmount(tree); }
 });
 

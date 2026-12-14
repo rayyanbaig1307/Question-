@@ -14,7 +14,7 @@ export async function pickMoreForPost(room: number, plus: boolean): Promise<{ re
     result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images', 'videos'],
       quality: 0.9,
-      // The picker allows the Peekaboo+ length; a longer-than-free video is left out (and said so).
+      // The picker allows the Glimpse+ length; a longer-than-free video is left out (and said so).
       videoMaxDuration: PLUS_VIDEO_SECONDS,
       // A video from Photos is made smaller before it's sent (an iPhone does this itself).
       videoExportPreset: ImagePicker.VideoExportPreset?.H264_960x540,

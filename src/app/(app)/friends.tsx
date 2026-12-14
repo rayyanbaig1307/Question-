@@ -43,7 +43,7 @@ export default function Friends() {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   // Down now 🟢: which friends are free to hang out right now (nothing at all until the server has it).
   const down = useDownNow(userId);
-  // See who's online 🟢: a green dot on friends who have Peekaboo open (nothing at all until the server has it).
+  // See who's online 🟢: a green dot on friends who have Glimpse open (nothing at all until the server has it).
   const online = useFriendsOnline(userId);
   // Friends' birthdays 🎂: a 🎂 next to friends whose birthday it is today (only friends who said yes; nothing at all
   // until the server has it). Asked while this screen is on screen (`focused` is set by the focus effect below).
@@ -152,7 +152,7 @@ export default function Friends() {
   const relationWith = (personId: string) => relationIn(follow, userId, personId);
 
   // `withStatus`: show "🟢 Down now · 45m left" under a friend who is down (only in My friends). Friends who have
-  // Peekaboo open get the green dot on their picture (only accepted friends – the server never says it for others).
+  // Glimpse open get the green dot on their picture (only accepted friends – the server never says it for others).
   const renderLink = (link: FriendLink, withStatus = false) => {
     const person = otherPerson(link, userId);
     if (!person) return null;
@@ -184,7 +184,7 @@ export default function Friends() {
   // below, not also under Quick Add.
   const mayKnow = suggestions.filter((suggestion) => relationWith(suggestion.person.id).kind === 'none');
   const searchResults = results && results.query === trimmed ? results.people : null;
-  // ⭐ Who has Peekaboo+ among everyone on this screen (friends, requests, search results, Quick Add):
+  // ⭐ Who has Glimpse+ among everyone on this screen (friends, requests, search results, Quick Add):
   // one question for all of them (lib/plus.ts).
   usePlusFor([
     ...all.map((link) => otherPerson(link, userId)?.id),
@@ -217,7 +217,7 @@ export default function Friends() {
             <EmptyState
               emoji="🕵️"
               title={`Nobody called @${trimmed}…`}
-              message="Check the spelling – or maybe they're not on Peekaboo yet. Send them an invite!">
+              message="Check the spelling – or maybe they're not on Glimpse yet. Send them an invite!">
               <Button title="Invite friends" icon="paper-plane" onPress={invite} />
             </EmptyState>
           ) : (

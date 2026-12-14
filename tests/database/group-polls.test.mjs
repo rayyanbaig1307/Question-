@@ -24,7 +24,7 @@ const QUESTION = 'Write a short question (up to 120 characters).';
 const OPTION_COUNT = 'A poll needs 2 to 4 options.';
 const OPTION_TEXT = 'Fill in every option (up to 40 characters each).';
 const REPEAT = 'Two options are the same – change one.';
-const WORD_NOT_ALLOWED = 'That word isn\'t allowed on Peekaboo.';
+const WORD_NOT_ALLOWED = 'That word isn\'t allowed on Glimpse.';
 const POLL_SPAM = 'Slow down! You\'ve made lots of polls – try again in a few minutes. 🙏';
 const VOTE_SPAM = 'Slow down – try again in a few minutes.';
 const GONE = 'This poll is gone';
@@ -35,7 +35,7 @@ const LOGIN_CHANGED = 'Your login has changed - please try again';
 const LOG_IN = 'Please log in again';
 const FORGED = 'Polls can only be made with the poll button';
 const WHERE = 'Where should we eat?';
-const OLD_APP_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Peekaboo to vote';
+const OLD_APP_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Glimpse to vote';
 
 let db;
 let users;
@@ -312,7 +312,7 @@ test('A poll is a text message: the server writes the readable text for old apps
   assert.deepEqual(made, await stored(id));
   // Four options, in the order they were typed. The text is well inside a text message's 2000 characters.
   const four = await poll(1, grp, { question: 'q'.repeat(120), options: ['a'.repeat(40), 'B', 'c', 'D'] });
-  assert.equal(four.body, `📊 Poll: ${'q'.repeat(120)}\n• ${'a'.repeat(40)}\n• B\n• c\n• D\nReopen or update Peekaboo to vote`);
+  assert.equal(four.body, `📊 Poll: ${'q'.repeat(120)}\n• ${'a'.repeat(40)}\n• B\n• c\n• D\nReopen or update Glimpse to vote`);
   assert.deepEqual(four.poll_counts, [0, 0, 0, 0]);
   assert.ok(four.body.length < 400);
   // It still follows the normal text message rules.

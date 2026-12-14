@@ -132,7 +132,7 @@ export default function SongPicker() {
         )}
         ListFooterComponent={
           <Text style={styles.note}>
-            Songs and previews come from Apple Music. Peekaboo only saves the song&apos;s name and links – never the music.
+            Songs and previews come from Apple Music. Glimpse only saves the song&apos;s name and links – never the music.
           </Text>
         }
       />

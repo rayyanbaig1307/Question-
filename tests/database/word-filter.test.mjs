@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { asUser, createLocalDatabase, friend, seedUsers, wordFilterOn } from './local-db.mjs';
 
 const NAME_NOT_ALLOWED = "Let's keep it clean – that word can't be in a username or name.";
-const WORD_NOT_ALLOWED = "That word isn't allowed on Peekaboo.";
+const WORD_NOT_ALLOWED = "That word isn't allowed on Glimpse.";
 
 let db;
 let users;

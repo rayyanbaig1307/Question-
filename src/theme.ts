@@ -3,13 +3,13 @@ import { DarkTheme, DefaultTheme, type Theme } from 'expo-router';
 import { Appearance } from 'react-native';
 
 // ---------------------------------------------------------------------------
-// Dark, Light or Match phone – plus the Peekaboo+ themes (Black & Gold, Midnight, Sunset). The choice is kept
+// Dark, Light or Match phone – plus the Glimpse+ themes (Black & Gold, Midnight, Sunset). The choice is kept
 // in a tiny file on the phone and read the moment the app starts, so every screen is drawn in the right colors
 // straight away. Changing it restarts the app.
 // ---------------------------------------------------------------------------
 
 export type ThemeChoice = 'dark' | 'light' | 'system' | PlusTheme;
-// The themes only Peekaboo+ members can pick (Settings checks usePlus()).
+// The themes only Glimpse+ members can pick (Settings checks usePlus()).
 export type PlusTheme = 'gold' | 'midnight' | 'sunset';
 export const PLUS_THEMES: readonly PlusTheme[] = ['gold', 'midnight', 'sunset'];
 const ALL_CHOICES: readonly string[] = ['dark', 'light', 'system', ...PLUS_THEMES];
@@ -111,7 +111,7 @@ const light: typeof dark = {
   overlayStrong: 'rgba(0,0,0,0.6)',
 };
 
-// ⭐ Peekaboo+ themes. The fun colors (pink, green, yellow…) stay the same so nothing gets confusing;
+// ⭐ Glimpse+ themes. The fun colors (pink, green, yellow…) stay the same so nothing gets confusing;
 // the background, cards, text, buttons and story rings change.
 
 // Black & Gold: true black with polished-gold text, gold-edged cards and sparkling gold dust behind the
@@ -166,11 +166,11 @@ export const colors = palettes[activeTheme];
 
 // The main button of the new look: a pill in the text color with words in the background color. It flips by
 // itself – white with near-black words in Dark, near-black with cream words in Light – and it fits the
-// Peekaboo+ themes too (gold on black, and so on).
+// Glimpse+ themes too (gold on black, and so on).
 export const pill = { bg: colors.text, text: colors.bg } as const;
 
 // Every on/off switch: one colour for the whole app. Blue like X in Dark and Light; the theme's own button colour in
-// the Peekaboo+ themes. Use it as <Switch trackColor={switchTrack} thumbColor={colors.white} />.
+// the Glimpse+ themes. Use it as <Switch trackColor={switchTrack} thumbColor={colors.white} />.
 export const switchTrack = {
   true: activeTheme === 'dark' || activeTheme === 'light' ? colors.blue : colors.accent,
   false: colors.border,
@@ -222,7 +222,7 @@ const glowTop: Record<typeof activeTheme, string> = {
   sunset: '#8A4DFF',
 };
 
-// ⭐ The moving picture behind the Home and Chat pages for each Peekaboo+ theme (one of the chat
+// ⭐ The moving picture behind the Home and Chat pages for each Glimpse+ theme (one of the chat
 // backgrounds in components/chat/ChatBackground.tsx), or null for none.
 const scenes: Record<typeof activeTheme, 'dust' | 'night' | 'golden' | null> = {
   dark: null,
@@ -237,8 +237,8 @@ export const pageBackground = themeScene ? 'transparent' : colors.bg;
 
 export const gradients = {
   brand: brandBlend[activeTheme],
-  // The logo's own pink → purple, for the logo only (the middle of the QR code). Never for buttons.
-  logo: ['#FF4F9A', '#9B5CFF'] as const,
+  // The logo's own black, for the logo only (the middle of the QR code). Never for buttons.
+  logo: ['#000000', '#000000'] as const,
   sunny: [colors.yellow, colors.orange] as const,
   ocean: avatarBlend[activeTheme],
   night: [glowTop[activeTheme], colors.bg] as const,

@@ -7,7 +7,7 @@ import { font, pageBackground, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
 // The top of a tab page (Home, Friends, Chat, Me).
-// On the left: the Peekaboo logo (`logo`, on Home) or a big title ("Chat"). On the right: the page's round
+// On the left: the Glimpse logo (`logo`, on Home) or a big title ("Chat"). On the right: the page's round
 // buttons (`right`), side by side. It leaves room for the phone's status bar by itself.
 // On a small phone the logo or the title gets smaller before it would push the buttons off the screen
 // (three buttons fit beside the logo on a 320-wide phone).
@@ -28,8 +28,8 @@ export function TabHeader({ title, logo = false, right }: {
     <View style={[styles.bar, { paddingTop: insets.top + space.sm }]}>
       <View style={styles.row}>
         {logo ? (
-          // A screen reader says "Peekaboo, heading" once (the picture inside is not read a second time).
-          <View style={styles.left} accessible accessibilityRole="header" accessibilityLabel="Peekaboo">
+          // A screen reader says "Glimpse, heading" once (the picture inside is not read a second time).
+          <View style={styles.left} accessible accessibilityRole="header" accessibilityLabel="Glimpse">
             <Wordmark height={26} style={styles.logo} />
           </View>
         ) : (

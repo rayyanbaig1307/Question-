@@ -57,7 +57,7 @@ test('avatarTint: the same name always gets the same color, whatever the theme',
     assert.match(color, /^#[0-9A-F]{6}$/, name);
     assert.equal(dark.avatarTint(name), color, 'asked twice');
     assert.equal(light.avatarTint(name), color, 'the same in Light');
-    assert.equal(gold.avatarTint(name), color, 'the same on a Peekaboo+ theme');
+    assert.equal(gold.avatarTint(name), color, 'the same on a Glimpse+ theme');
     // Capitals and spaces around the name don't change who it is.
     assert.equal(dark.avatarTint(`  ${name.toUpperCase()} `), dark.avatarTint(name.toUpperCase()));
     assert.equal(dark.avatarTint(name.toLowerCase()), dark.avatarTint(name.toUpperCase()), name);
@@ -357,7 +357,7 @@ test('TabHeader: a big title on the left, marked as a heading, on one line', asy
   await unmount(tree);
 });
 
-test('TabHeader: the Peekaboo logo instead of a title (Home), read once as a heading', async () => {
+test('TabHeader: the Glimpse logo instead of a title (Home), read once as a heading', async () => {
   const { Part } = loadPart('TabHeader', headerMocks());
   const tree = await render(React.createElement(Part, { logo: true, title: 'ignored' }));
   assert.equal(tree.root.findAllByType('Text').length, 0);
@@ -366,7 +366,7 @@ test('TabHeader: the Peekaboo logo instead of a title (Home), read once as a hea
   const heading = tree.root.findAllByType('View').find((node) => node.props.accessibilityRole === 'header');
   assert.ok(heading, 'the logo is the page heading');
   assert.equal(heading.props.accessible, true);
-  assert.equal(heading.props.accessibilityLabel, 'Peekaboo');
+  assert.equal(heading.props.accessibilityLabel, 'Glimpse');
   await unmount(tree);
 });
 

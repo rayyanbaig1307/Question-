@@ -6,7 +6,7 @@ const { React, renderer, loadScreen, act, unmount, textOf, host, readSource } = 
 
 // 📊 The "Make a poll" sheet (src/components/PollComposer.tsx), with the app's real poll rules (src/lib/groupPolls.ts).
 // The word filter is a stand-in here (the real one: tests/unit/banned-words.test.mjs): it says no to "badword".
-const WORD_NOT_ALLOWED = "That word isn't allowed on Peekaboo.";
+const WORD_NOT_ALLOWED = "That word isn't allowed on Glimpse.";
 function realPollHelpers() {
   const compiled = ts.transpileModule(readSource('src/lib/groupPolls.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };

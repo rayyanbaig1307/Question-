@@ -12,7 +12,7 @@ const COLUMNS = 3;
 const GAP = space.md;
 
 // The "Chat background" sheet: little moving previews of every background, plus "None".
-// Without Peekaboo+ the backgrounds show, but locked.
+// Without Glimpse+ the backgrounds show, but locked.
 export function ChatBackgroundPicker({ visible, current, plus, onPick, onClose }: {
   visible: boolean;
   current: string | null;
@@ -27,7 +27,7 @@ export function ChatBackgroundPicker({ visible, current, plus, onPick, onClose }
 
   const pick = (backgroundId: string | null) => {
     if (backgroundId && !plus) {
-      // Locked: close this sheet and show the Peekaboo+ screen.
+      // Locked: close this sheet and show the Glimpse+ screen.
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       close();
       router.push('/plus');
@@ -47,7 +47,7 @@ export function ChatBackgroundPicker({ visible, current, plus, onPick, onClose }
             <Text style={styles.message}>
               {plus
                 ? 'Only you see it. It holds still if your phone has Reduce Motion on.'
-                : '⭐ Moving backgrounds come with Peekaboo+. Only you would see yours.'}
+                : '⭐ Moving backgrounds come with Glimpse+. Only you would see yours.'}
             </Text>
             <ScrollView contentContainerStyle={styles.grid} style={styles.scroll}>
               <Tile label="None" width={tileWidth} selected={!current} onPress={() => pick(null)}>
@@ -93,12 +93,12 @@ function Tile({ label, width, selected, locked = false, onPress, children }: {
       style={({ pressed }) => [styles.tile, { width }, pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={locked ? `${label}, needs Peekaboo+` : label}>
+      accessibilityLabel={locked ? `${label}, needs Glimpse+` : label}>
       <View style={[styles.preview, { height: Math.round(width * 1.33) }, selected && styles.previewSelected]}>
         {children}
         {locked ? (
           <View style={styles.lock}>
-            <Text style={styles.lockText}>⭐ Peekaboo+</Text>
+            <Text style={styles.lockText}>⭐ Glimpse+</Text>
           </View>
         ) : null}
         {selected ? (

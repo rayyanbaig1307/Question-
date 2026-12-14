@@ -132,7 +132,7 @@ export async function fetchNewestPostsOf(me: string, people: readonly string[], 
 let shortLastTime: { me: string; short: boolean } | null = null;
 
 // Discover, Instagram-style: the posts of your friends, the people you follow, and yours, newest first – and when
-// those run out, everyone else on Peekaboo. (The database decides what you may see: a private account you don't
+// those run out, everyone else on Glimpse. (The database decides what you may see: a private account you don't
 // follow shows nothing, someone who isn't your friend only their "Everyone" posts, and nobody blocked.) Returns
 // the next cursor, or null when there's nothing more.
 export async function fetchDiscover(

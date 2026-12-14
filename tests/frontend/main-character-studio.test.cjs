@@ -11,7 +11,7 @@ const { React, loadScreen, loadPure, renderScreen, act, host, textOf, unmount } 
 //   banner plays; the poster shows only once MISSION_INTRO_MS has passed;
 // - no face → the "look at the camera" message and no poster; a failed poster → a message and back to live;
 // - while a live 🔴 has the camera: no camera at all, and the screen says it let go of it;
-// - the small Peekaboo logo on the live poster and on the finished one, at lib/watermark.ts's spot;
+// - the small Glimpse logo on the live poster and on the finished one, at lib/watermark.ts's spot;
 // - Share / Save hand the clean poster to lib/shareOut.ts (it adds the logo); My story / Send open Send to… with
 //   { uri } / { uri, pick: 'friends' }; Take another goes back to live;
 // - the last character and scene are remembered (a scene picked last time only until the first swipe); with nothing
@@ -408,7 +408,7 @@ test('the finished poster: Share and Save hand over the clean poster; My story a
     assert.deepEqual(opened.screen.calls.toasts.at(-1), ['Saved to Photos ✅']);
     opened.out.saveAnswer = 'no-permission';
     await act(async () => byLabel(opened.tree, 'Bouncy', 'Save to Photos').props.onPress());
-    assert.deepEqual(opened.screen.calls.toasts.at(-1), ['Peekaboo needs permission to save to Photos']);
+    assert.deepEqual(opened.screen.calls.toasts.at(-1), ['Glimpse needs permission to save to Photos']);
 
     await act(async () => byLabel(opened.tree, 'Bouncy', 'Post to my story').props.onPress());
     await act(async () => byLabel(opened.tree, 'Bouncy', 'Send to a friend').props.onPress());
@@ -440,7 +440,7 @@ test('a share sheet that fails leaves the button usable; sharing that is not pos
   } finally { await unmount(opened.tree); }
 });
 
-test('the small Peekaboo logo is on the live poster and on the finished one, at lib/watermark.ts\'s spot', async () => {
+test('the small Glimpse logo is on the live poster and on the finished one, at lib/watermark.ts\'s spot', async () => {
   const opened = await openStudio();
   const logo = () => opened.tree.root.findAll((node) => node.type === 'View' && node.props.pointerEvents === 'none' && node.findAllByType('Image').length === 1);
   try {

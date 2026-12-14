@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
 
 // ---------------------------------------------------------------------------
-// The Peekaboo Drop: once a day, at the same clock time for everyone (somewhere between 10am and 10pm,
+// The Glimpse Drop: once a day, at the same clock time for everyone (somewhere between 10am and 10pm,
 // in your own time zone), you get 2 minutes to show what you're doing.
 // The time is worked out from the date with the same formula as the database
 // (private.drop_minute in supabase/migrations/20261101000000_peekaboo_drop.sql) – keep them in sync.

@@ -39,11 +39,11 @@ export type Post = MediaFields & {
   id: string;
   user_id: string;
   caption: string;
-  // Peekaboo drop posts: the day of the drop, how many seconds after the drop it was posted,
+  // Glimpse drop posts: the day of the drop, how many seconds after the drop it was posted,
   // and a tiny blurry preview shown to friends who haven't posted their own drop yet.
   drop_day: string | null;
   drop_late_seconds: number | null;
-  // ⏰ Peekaboo+ drop rewind: this late drop was posted without the "late" label (set by the server).
+  // ⏰ Glimpse+ drop rewind: this late drop was posted without the "late" label (set by the server).
   drop_rewound?: boolean;
   blur_path: string | null;
   audience?: Audience;

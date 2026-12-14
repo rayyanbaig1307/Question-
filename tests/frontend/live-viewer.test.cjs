@@ -61,7 +61,7 @@ async function open(setup) {
 
 test('phones that can\'t do lives say why (and never load LiveKit)', async () => {
   for (const [reason, words] of [
-    ['update', 'Update Peekaboo to watch lives 🔴'],
+    ['update', 'Update Glimpse to watch lives 🔴'],
     ['android', "Lives aren't on Android yet – soon! 🔴"],
     ['off', 'Lives are switched off for now.'],
     ['broken', "Lives aren't working on this phone right now."],
@@ -216,14 +216,14 @@ test('blocking someone from their comment keeps the live open and hides their co
 });
 
 test('a comment that breaks the rules is refused before anything is sent', async () => {
-  const setup = renderViewer({ lives: { checkLiveComment: (text) => (text === 'bad' ? "That word isn't allowed on Peekaboo." : null) } });
+  const setup = renderViewer({ lives: { checkLiveComment: (text) => (text === 'bad' ? "That word isn't allowed on Glimpse." : null) } });
   const live = await open(setup);
   try {
     const composer = live.find('LiveComposer')[0];
     let sent;
     await act(async () => { sent = await composer.props.onSend('bad'); });
     assert.equal(sent, false);
-    assert.equal(setup.calls.alerts.at(-1)[1], "That word isn't allowed on Peekaboo.");
+    assert.equal(setup.calls.alerts.at(-1)[1], "That word isn't allowed on Glimpse.");
     assert.equal(setup.log.some((s) => s.startsWith('comment:')), false);
     await act(async () => { sent = await composer.props.onSend('nice!'); });
     assert.equal(sent, true);

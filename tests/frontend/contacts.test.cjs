@@ -113,7 +113,7 @@ async function screen({ result = { kind: 'ok', rows: [{ id: '1', name: 'Zoe Park
       loadContacts: async () => { calls.loads += 1; return result; },
       pickMoreContacts: async () => { calls.more += 1; },
     },
-    '@/lib/invite': { inviteMessage: (name) => `Add me on Peekaboo 👀 My username is @${name}` },
+    '@/lib/invite': { inviteMessage: (name) => `Add me on Glimpse 👀 My username is @${name}` },
     '@/theme': { colors: new Proxy({}, { get: (_t, name) => String(name) }), font: { body: {}, small: {} }, radius: { lg: 24 }, space: { sm: 8, md: 12, lg: 16, xl: 24 } },
   });
   const rn = page.modules['react-native'];
@@ -140,7 +140,7 @@ test('screen: your contacts A to Z; Invite opens a text to that person with your
     const zoe = pills().find((node) => node.props.accessibilityLabel === 'Invite Zoe Park');
     assert.equal(zoe.props.title, 'Invite');
     await act(async () => { zoe.props.onPress(); });
-    assert.deepEqual(calls.opened, [`sms:+14165550199&body=${encodeURIComponent('Add me on Peekaboo 👀 My username is @alice')}`]);
+    assert.deepEqual(calls.opened, [`sms:+14165550199&body=${encodeURIComponent('Add me on Glimpse 👀 My username is @alice')}`]);
     // It now says Invited (and can be tapped again).
     const after = pills().find((node) => node.props.accessibilityLabel === 'Invite again Zoe Park');
     assert.equal(after.props.title, 'Invited');
@@ -163,7 +163,7 @@ test('screen: the search box narrows the list', async () => {
 test('screen: you said no – it explains, and Open Settings takes you there', async () => {
   const { tree, calls, pills } = await screen({ result: { kind: 'denied' } });
   try {
-    assert.equal(tree.root.findByType('EmptyState').props.title, "Peekaboo can't see your contacts");
+    assert.equal(tree.root.findByType('EmptyState').props.title, "Glimpse can't see your contacts");
     await act(async () => { pills().find((node) => node.props.title === 'Open Settings').props.onPress(); });
     assert.equal(calls.settings, 1);
   } finally { await unmount(tree); }

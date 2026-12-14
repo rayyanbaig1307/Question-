@@ -56,7 +56,7 @@ export default function Groups() {
           ListHeaderComponent={
             groups.length > 0 ? (
               <Text style={styles.explain}>
-                See who in your group has posted today&apos;s Peekaboo drop, and chat together. 👀
+                See who in your group has posted today&apos;s Glimpse drop, and chat together. 👀
               </Text>
             ) : undefined
           }
@@ -64,7 +64,7 @@ export default function Groups() {
             <EmptyState
               emoji="👯"
               title="No groups yet"
-              message="Make a group with your friends: a chat for all of you, and who has posted today's Peekaboo drop.">
+              message="Make a group with your friends: a chat for all of you, and who has posted today's Glimpse drop.">
               <Button title="Make a group" icon="people" onPress={() => router.push('/groups/new')} />
             </EmptyState>
           }

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// The owner's list of words that must never be anywhere in Peekaboo (the name of a famous game and its short
+// The owner's list of words that must never be anywhere in Glimpse (the name of a famous game and its short
 // name, the company that makes it, a place in it and two people in it). For legal reasons.
 //
 // Only their SHA-256 fingerprints are kept here, never the words themselves, so the words are nowhere in the app

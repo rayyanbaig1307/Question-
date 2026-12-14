@@ -1,6 +1,6 @@
-# Peekaboo – Community Guidelines
+# Glimpse – Community Guidelines
 
-Peekaboo is for sharing real moments with friends and the communities you're part of. These rules keep it that way. Breaking them can get content removed and accounts suspended or banned, and we report serious cases to the authorities.
+Glimpse is for sharing real moments with friends and the communities you're part of. These rules keep it that way. Breaking them can get content removed and accounts suspended or banned, and we report serious cases to the authorities.
 
 ## Be safe
 
@@ -16,7 +16,7 @@ Peekaboo is for sharing real moments with friends and the communities you're par
 - **Consent for everyone in a photo or video.** Only post people who know and agree. Remove content if the person asks.
 - **Respect privacy.** No filming in bathrooms, changing rooms, bedrooms of others, or anywhere people expect privacy. No secret recordings.
 - **Don't keep tabs on people.** Don't use the friend map, Down now, profile views, story views or screenshot alerts to follow, pressure or scare someone.
-- **Check-ins are about you.** Check in where you are, with a photo you'd be happy for your friends to see. Don't check in from someone's home without their OK, don't use a check-in to show where another person is, and never check in at a school, a daycare or a hospital (Peekaboo won't offer those as places). Don't spam check-ins to climb the friends ranking.
+- **Check-ins are about you.** Check in where you are, with a photo you'd be happy for your friends to see. Don't check in from someone's home without their OK, don't use a check-in to show where another person is, and never check in at a school, a daycare or a hospital (Glimpse won't offer those as places). Don't spam check-ins to climb the friends ranking.
 - **Pull ups are for real plans.** Only invite friends to things you're really doing. Don't use pull ups to pressure someone, send them somewhere unsafe, or spam them. If someone can't make it, leave it there. Never invite someone under 18 to anything with alcohol, drugs or other adult-only stuff. If a pull up worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.
 - **Plans are for real plans too.** Only post plans you're really up for. Don't use the Plans board to spam your friends, pressure anyone or plan something unsafe. Your plans go to all your friends. If any of them are under 18, never post plans with alcohol, drugs or other adult-only stuff. If a plan worries you, tap **⋯** → **Report** on it – we keep a copy of what it said.
 - **Polls are for fun.** Ask the group things like where to eat or what to do. Don't make polls that rate, rank or vote on people (like "who's the ugliest?"), and don't use polls to bully, pressure or spam anyone. Slurs aren't allowed in polls. If a poll is mean, press and hold it, then **Report**.
@@ -43,7 +43,7 @@ Peekaboo is for sharing real moments with friends and the communities you're par
 - **The limits:** a live lasts up to 60 minutes, and you can go live up to 3 times a day. To go live (or come on someone's live) you need a saved birthday and you must accept the Live rules. We can end a live or stop someone going live.
 - **Bringing a friend on needs their yes.** Either of you can leave the stage any time. While two of you are on, only people who are friends with you **both** can watch.
 - **Keep it 13+** – friends of all ages may be watching. Nothing sexual, and never pressure anyone to do or show something. No dangerous stunts, no drugs or alcohol, and don't go live while driving. Don't show people who haven't agreed to be on your live, and never show your school, your address or anything that says where you are.
-- **Don't move people to other apps** – keep chats with people you meet in a live inside Peekaboo, where reporting and blocking work.
+- **Don't move people to other apps** – keep chats with people you meet in a live inside Glimpse, where reporting and blocking work.
 - **Comments on a live follow the same rules as everywhere else**, and everyone watching sees your name. Don't record or share someone's live without their permission.
 - **We don't watch lives** and we don't record them. When a live is reported, we keep what the [Privacy Policy](PRIVACY_POLICY.md) says, so we can look into it.
 - **Leave, remove, report and block:** anyone can leave a live at any time. The person who is live can tap 👀 to see who's watching and remove anyone (or remove and block them).
@@ -51,7 +51,7 @@ Peekaboo is for sharing real moments with friends and the communities you're par
 ## Respect the law and the app
 
 - Nothing illegal: no theft, trespass, vandalism, fraud, or content that infringes copyright or trademarks.
-- Don't try to break, scrape, overload or hack Peekaboo, or get around a block or a ban.
+- Don't try to break, scrape, overload or hack Glimpse, or get around a block or a ban.
 - Don't give a fake birthday to reach people outside your age group. It's a permanent ban.
 
 ## Reporting and blocking

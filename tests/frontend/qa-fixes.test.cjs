@@ -54,7 +54,7 @@ test('a legal link with a strange page name opens the Terms instead of crashing'
 
 test('the story viewer waits while another screen covers it, and while you report a story', () => {
   const source = readSource('src/app/(app)/stories/[user].tsx');
-  // covered by a profile / the caption screen / Peekaboo+: the timer stops and "finished" closes nothing
+  // covered by a profile / the caption screen / Glimpse+: the timer stops and "finished" closes nothing
   assert.match(source, /const focused = useIsFocused\(\);/);
   assert.match(source, /if \(!finished \|\| !focused\) return;/);
   assert.match(source, /const running = storyId !== undefined && loadedId === storyId && !paused && !viewersOpen && !reporting && focused;/);

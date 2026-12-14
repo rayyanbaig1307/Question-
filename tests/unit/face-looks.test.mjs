@@ -4,11 +4,11 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
 
-// The face filters (src/components/lens/lensPaint.ts and the Peekaboo+ filters in src/components/lens/filters),
+// The face filters (src/components/lens/lensPaint.ts and the Glimpse+ filters in src/components/lens/filters),
 // drawn on a pretend canvas that writes down every circle, path, gradient and blur. The owner (5 Nov): Soft Glow
 // should be golden and "majestic", lit on the whole face, not only one side. The owner (6 Nov): the two filters
 // looked too alike – Golden Hour must be "less similar, more golden and shiny", so it has none of Soft Glow's
-// sparkles or glitter. The owner (9 Nov): five more Peekaboo+ filters (👀 🧠 😭 ⚡ 😘) from the web version.
+// sparkles or glitter. The owner (9 Nov): five more Glimpse+ filters (👀 🧠 😭 ⚡ 😘) from the web version.
 
 // Turns a .ts file into code that runs here. Its own imports of other files next to it ('./kit', '../lensPaint')
 // are turned too; anything else must be in `mods`.
@@ -89,7 +89,7 @@ function load() {
   const rest = { browUp: 0, squint: 0, jawOpen: 0, pucker: 0, seed: 1, pop: 1.47, popSpeed: 0, wobbleX: 0, wobbleY: 0, wobbleSpeedX: 0, wobbleSpeedY: 0,
     motion: 0, still: 1, progress: 0.37, flash: 0, charge: 0 };
   const face = { pts, blinkLeft: 0, blinkRight: 0, smile: 0, light: golden.LIGHT_SPOTS.map(() => 0.5), rim: 0.6, ...rest };
-  // The same face with the points the Peekaboo+ filters also use: real eye corners and eye bottoms, the bottom
+  // The same face with the points the Glimpse+ filters also use: real eye corners and eye bottoms, the bottom
   // of the nose, the inner lips, the mouth corners and the blush spots on the cheeks (still symmetric).
   const filterPts = [...pts];
   const put = (i, x, y) => { filterPts[i * 2] = x; filterPts[i * 2 + 1] = y; };
@@ -195,7 +195,7 @@ it('Golden Hour places the sun from the whole picture, so the saved photo has it
 });
 
 // ---------------------------------------------------------------------------
-// The five Peekaboo+ filters (👀 🧠 😭 ⚡ 😘). They must never stop the live camera: an error on the drawing
+// The five Glimpse+ filters (👀 🧠 😭 ⚡ 😘). They must never stop the live camera: an error on the drawing
 // thread switches the filter off for the rest of the session on the phone.
 // ---------------------------------------------------------------------------
 
@@ -331,7 +331,7 @@ it('the brain\'s green flash and the aura\'s purple corners cover the whole pict
   expect(draw('auraOverload', 1, 0, fill).drawn).toEqual([]);
 });
 
-it('Peekaboo Eyes: the two googly eyes on a symmetric face mirror each other', () => {
+it('Glimpse Eyes: the two googly eyes on a symmetric face mirror each other', () => {
   const { draw } = load();
   const { drawn } = draw('peekabooEyes', 1.3, 1);
   // Each eye: shadow, ball, iris, pupil and two glints; the balls are the second circle of each eye.

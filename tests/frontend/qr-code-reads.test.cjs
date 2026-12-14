@@ -37,13 +37,13 @@ const profileCode = loadPure('src/lib/profileCode.ts');
 const flat = (style) => [style].flat(Infinity).reduce((all, part) => ({ ...all, ...(part || {}) }), {});
 
 // Blends behind the logo: the logo's own pink → purple (src/theme.ts, gradients.logo), and – to be sure a code
-// still reads on lighter blends – two of the Peekaboo+ blends: gold is the lightest, midnight a light blue.
+// still reads on lighter blends – two of the Glimpse+ blends: gold is the lightest, midnight a light blue.
 const BLENDS = {
   pinkPurple: ['#FF4F9A', '#9B5CFF'],
   gold: ['#FFF0B8', '#E9B44C', '#A8741A'],
   midnight: ['#9BE7FF', '#38B6FF', '#7B5CFF'],
 };
-// The Peekaboo eyes picture is painted as one solid dark block: the hardest case for a reader.
+// The Glimpse eyes picture is painted as one solid dark block: the hardest case for a reader.
 const PICTURE = '#1E1636';
 
 // The real code on a phone with `pixelRatio` screen dots per point.

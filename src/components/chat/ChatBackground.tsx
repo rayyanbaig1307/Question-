@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 // ---------------------------------------------------------------------------
-// Moving chat backgrounds (Peekaboo+ ⭐). Each one is a soft gradient with a few little things moving on it
+// Moving chat backgrounds (Glimpse+ ⭐). Each one is a soft gradient with a few little things moving on it
 // (hearts, stars, clovers, coins…). Everything moves on the phone's drawing thread, so the chat stays smooth,
 // and nothing moves if the phone has "Reduce Motion" switched on.
 //

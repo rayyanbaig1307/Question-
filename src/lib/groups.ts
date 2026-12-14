@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 import type { Post, Profile } from './types';
 
 // ---------------------------------------------------------------------------
-// Group Peek: a group of friends whose Peekaboo drops stay hidden from each other until the whole group
+// Group Peek: a group of friends whose Glimpse drops stay hidden from each other until the whole group
 // has posted that day's drop. (The database does the hiding – see supabase/migrations/…_group_peek.sql.)
 // ---------------------------------------------------------------------------
 

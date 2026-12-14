@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 import { loadLibrary } from './libHarness.mjs';
 
-// Your Peekaboo code (src/lib/profileCode.ts): the words inside the QR code on your invite card, and reading
+// Your Glimpse code (src/lib/profileCode.ts): the words inside the QR code on your invite card, and reading
 // a username back out of a scanned code. What a camera reads can be anything, so the reading is strict.
 const code = loadLibrary('profileCode');
 const LINK = 'https://apps.apple.com/app/id6829561855';
 
-describe('the words in a Peekaboo code', () => {
+describe('the words in a Glimpse code', () => {
   it('has no imports at all', () => {
     const source = readFileSync('src/lib/profileCode.ts', 'utf8');
     expect(source).not.toMatch(/^\s*import\s/m);
@@ -26,7 +26,7 @@ describe('the words in a Peekaboo code', () => {
   it('is the App Store link, then #@ and your username', () => {
     expect(code.profileCodeText('alice')).toBe(`${LINK}#@alice`);
     expect(code.profileCodeText('ray.the_1st')).toBe(`${LINK}#@ray.the_1st`);
-    // A phone's own camera opens the part before "#": Peekaboo's App Store page.
+    // A phone's own camera opens the part before "#": Glimpse's App Store page.
     expect(code.profileCodeText('alice').split('#')[0]).toBe(LINK);
   });
 
@@ -43,7 +43,7 @@ describe('the words in a Peekaboo code', () => {
 });
 
 describe('reading a scanned code', () => {
-  it('finds the username in a code Peekaboo made (there and back again)', () => {
+  it('finds the username in a code Glimpse made (there and back again)', () => {
     for (const name of ['abc', 'alice', 'ray.the_1st', 'a', '0', '_._', 'x'.repeat(20), 'x'.repeat(30)]) {
       expect(code.usernameFromCode(code.profileCodeText(name)), name).toBe(name);
     }

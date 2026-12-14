@@ -8,7 +8,7 @@ import { EARTH, lookupWait, mapLevel, titleFor, type PlaceParts } from './placeN
 // middle of what you're looking at. It uses the phone's own place lookup (free, no service of ours).
 // The lookup is only asked once the map has stopped, and at most once every 1.5 seconds. If it fails (no signal,
 // the phone says "too many"), the last name stays.
-// On Android the phone only answers once location is allowed for Peekaboo; until then the title stays as it is.
+// On Android the phone only answers once location is allowed for Glimpse; until then the title stays as it is.
 export function useMapTitle(): { title: string; mapStopped: (region: { latitude: number; longitude: number; latitudeDelta: number }) => void } {
   const [title, setTitle] = useState(EARTH);
   const last = useRef(EARTH);

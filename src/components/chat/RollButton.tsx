@@ -22,7 +22,7 @@ export function RollButton({ me, friendId, plus }: { me: string; friendId: strin
       result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images', 'videos'],
         quality: 0.9,
-        // The picker allows the Peekaboo+ length; a longer-than-free video is checked just below.
+        // The picker allows the Glimpse+ length; a longer-than-free video is checked just below.
         videoMaxDuration: PLUS_VIDEO_SECONDS,
         // A video from Photos is made smaller before it's sent (an iPhone does this itself).
         videoExportPreset: ImagePicker.VideoExportPreset?.H264_960x540,
@@ -66,7 +66,7 @@ export function RollButton({ me, friendId, plus }: { me: string; friendId: strin
     const asset = result.assets[0];
     if (!asset) return;
     if (asset.type === 'video') {
-      // Peekaboo videos are short and small, so uploads stay quick.
+      // Glimpse videos are short and small, so uploads stay quick.
       const check = checkPickedVideo(asset.duration, asset.fileSize, plus);
       if (check === 'too-long') {
         Alert.alert('Too long', `Pick a video of ${maxVideoSeconds(plus)} seconds or less.`);
@@ -74,11 +74,11 @@ export function RollButton({ me, friendId, plus }: { me: string; friendId: strin
       }
       if (check === 'needs-plus') {
         Alert.alert(
-          'Videos up to 60 s come with Peekaboo+ ⭐',
-          `Without Peekaboo+, videos can be up to ${FREE_VIDEO_SECONDS} seconds. Pick a shorter one, or get Peekaboo+.`,
+          'Videos up to 60 s come with Glimpse+ ⭐',
+          `Without Glimpse+, videos can be up to ${FREE_VIDEO_SECONDS} seconds. Pick a shorter one, or get Glimpse+.`,
           [
             { text: 'Not now', style: 'cancel' },
-            { text: 'See Peekaboo+ ⭐', onPress: () => router.push('/plus') },
+            { text: 'See Glimpse+ ⭐', onPress: () => router.push('/plus') },
           ],
         );
         return;

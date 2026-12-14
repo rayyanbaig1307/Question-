@@ -161,7 +161,7 @@ test('Owner and mods: roles, removing people (who can\'t come back), deleting po
   assert.equal(await community(c), undefined);
 });
 
-test('3 different people report a post: it is hidden (its writer still sees it), and each report reaches the owner of Peekaboo', async () => {
+test('3 different people report a post: it is hidden (its writer still sees it), and each report reaches the owner of Glimpse', async () => {
   const c = await create(0);
   const p = await post(0, c, 'Buy my mixtape');
   assert.match(await outcome(report(0, p)), /can't be reported/, 'not your own');

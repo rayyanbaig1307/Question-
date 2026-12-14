@@ -32,7 +32,7 @@ test('someone with Plus gets the gold "⭐ Plus" pill, never a star; everyone el
     const [pill] = star.pills();
     assert.equal(pill.props.size, 'small', 'the small pill next to a name');
     assert.equal(star.icons().length, 0, 'no star icon any more');
-    assert.equal(star.pressable().props.accessibilityLabel, 'Sam has Peekaboo+');
+    assert.equal(star.pressable().props.accessibilityLabel, 'Sam has Glimpse+');
   } finally { await unmount(star.tree); }
 
   for (const props of [{ userId: 'bob', name: 'Bob' }, { userId: null }, { userId: undefined }]) {
@@ -51,15 +51,15 @@ test('when their Plus runs out the pill is gone the next time the row is drawn',
   } finally { await unmount(star.tree); }
 });
 
-test('tapping the pill on someone else\'s name opens a small sheet about Peekaboo+ with a button to get it', async () => {
+test('tapping the pill on someone else\'s name opens a small sheet about Glimpse+ with a button to get it', async () => {
   const star = await renderStar({ userId: 'sam', name: 'Sam' });
   try {
     assert.ok(star.pressable().props.hitSlop >= 8, 'easy to hit even though the pill is small');
     await act(() => star.pressable().props.onPress());
     const [sheet] = star.calls.sheets;
-    assert.equal(sheet.title, '⭐ Sam has Peekaboo+');
+    assert.equal(sheet.title, '⭐ Sam has Glimpse+');
     assert.match(sheet.message, /gold Plus badge next to your name/);
-    assert.equal(sheet.options.map((option) => option.label).join(' | '), 'Get Peekaboo+ ⭐');
+    assert.equal(sheet.options.map((option) => option.label).join(' | '), 'Get Glimpse+ ⭐');
     assert.deepEqual(star.calls.pushed, [], 'nothing opens until you choose');
     sheet.options[0].onPress();
     assert.deepEqual(star.calls.pushed, ['/plus']);
@@ -69,8 +69,8 @@ test('tapping the pill on someone else\'s name opens a small sheet about Peekabo
   const both = await renderStar({ userId: 'sam', name: 'Sam' }, { iHavePlus: true });
   try {
     await act(() => both.pressable().props.onPress());
-    assert.equal(both.calls.sheets[0].title, '⭐ Sam has Peekaboo+ too');
-    assert.equal(both.calls.sheets[0].options.map((option) => option.label).join(' | '), 'See my Peekaboo+');
+    assert.equal(both.calls.sheets[0].title, '⭐ Sam has Glimpse+ too');
+    assert.equal(both.calls.sheets[0].options.map((option) => option.label).join(' | '), 'See my Glimpse+');
   } finally { await unmount(both.tree); }
 });
 
@@ -79,7 +79,7 @@ test('your own pill is just the pill: no tap, no sheet', async () => {
   try {
     assert.equal(mine.pills().length, 1);
     assert.equal(mine.tree.root.findAllByType('Pressable').length, 0);
-    assert.equal(mine.tree.root.findAllByType('View')[0].props.accessibilityLabel, 'You have Peekaboo+');
+    assert.equal(mine.tree.root.findAllByType('View')[0].props.accessibilityLabel, 'You have Glimpse+');
   } finally { await unmount(mine.tree); }
 });
 
@@ -88,7 +88,7 @@ test('on a map pin the pill is tiny and takes no tap (a tap there belongs to the
   try {
     assert.equal(pin.pills()[0].props.size, 'tiny');
     assert.equal(pin.tree.root.findAllByType('Pressable').length, 0);
-    assert.equal(pin.tree.root.findAllByType('View')[0].props.accessibilityLabel, 'Sam has Peekaboo+');
+    assert.equal(pin.tree.root.findAllByType('View')[0].props.accessibilityLabel, 'Sam has Glimpse+');
   } finally { await unmount(pin.tree); }
 });
 
@@ -96,11 +96,11 @@ test('inside a line of text (a comment) the pill takes the tap and has a space a
   const inline = await renderStar({ userId: 'sam', name: 'Sam', inline: true });
   try {
     assert.equal(inline.pills().length, 1);
-    assert.equal(inline.pressable().props.accessibilityLabel, 'Sam has Peekaboo+');
+    assert.equal(inline.pressable().props.accessibilityLabel, 'Sam has Glimpse+');
     const shown = [inline.tree.toJSON()].flat();
     assert.equal(shown.at(-1), ' ', 'a space, so the pill never touches the words after it');
     await act(() => inline.pressable().props.onPress());
-    assert.equal(inline.calls.sheets[0].title, '⭐ Sam has Peekaboo+');
+    assert.equal(inline.calls.sheets[0].title, '⭐ Sam has Glimpse+');
   } finally { await unmount(inline.tree); }
 });
 
@@ -147,7 +147,7 @@ test('the pill itself: gold in every theme, "⭐ Plus", three sizes, and it grow
   // The profile's badge: only for someone with Plus, and it says so to a screen reader.
   let badge;
   await act(async () => { badge = renderer.create(React.createElement(screen.exports.PlusBadge, { userId: 'sam' })); });
-  try { assert.equal(badge.root.findByType('LinearGradient').props.accessibilityLabel, 'Has Peekaboo+'); } finally { await unmount(badge); }
+  try { assert.equal(badge.root.findByType('LinearGradient').props.accessibilityLabel, 'Has Glimpse+'); } finally { await unmount(badge); }
   await act(async () => { badge = renderer.create(React.createElement(screen.exports.PlusBadge, { userId: 'bob' })); });
   try { assert.equal(badge.toJSON(), null); } finally { await unmount(badge); }
 });

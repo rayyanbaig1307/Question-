@@ -254,7 +254,7 @@ const key = new THREE.DirectionalLight(0xffffff, 2.2);
 key.position.set(-3, 4, 5);
 scene.add(key);
 
-// the phone's screen: the Peekaboo feed with one blurred post and a finger holding to reveal it
+// the phone's screen: the Glimpse feed with one blurred post and a finger holding to reveal it
 const sharp = document.createElement('canvas');
 const blurred = document.createElement('canvas');
 const scratchLayer = document.createElement('canvas');

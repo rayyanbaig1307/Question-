@@ -167,10 +167,10 @@ export default function PostViewer() {
   const isMine = post?.user_id === userId;
   const author = post?.author;
 
-  // 📸 A screenshot of someone else's post is recorded (they get a push; Peekaboo+ shows them who).
+  // 📸 A screenshot of someone else's post is recorded (they get a push; Glimpse+ shows them who).
   useContentScreenshots('post', post?.id, !!post && !isMine && !locked);
 
-  // On your own post: how many screenshots (tap to see who, with Peekaboo+).
+  // On your own post: how many screenshots (tap to see who, with Glimpse+).
   const [screenshots, setScreenshots] = useState(0);
   useFocusEffect(
     useCallback(() => {
@@ -291,7 +291,7 @@ export default function PostViewer() {
                 <Text style={styles.lockedEmoji}>🙈</Text>
                 <Text style={styles.lockedTitle}>Give a peek to get a peek 👀</Text>
                 <DropLockAction
-                  text="Post your Peekaboo drop to see this one."
+                  text="Post your Glimpse drop to see this one."
                   waitingText="Post today's drop when it goes off to see this one."
                 />
               </>

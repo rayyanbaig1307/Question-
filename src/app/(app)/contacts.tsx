@@ -20,7 +20,7 @@ type State = { kind: 'loading' } | { kind: 'denied' } | { kind: 'ok'; rows: Cont
 
 // 📇 Invite contacts (the owner, 8 Dec 2026): your phone's contacts, A to Z, with a search box. "Invite" opens a
 // text message to that person with your username and the App Store link – you send it yourself. Your contacts are
-// only read on this phone (lib/contacts.ts): nothing goes to Peekaboo's server.
+// only read on this phone (lib/contacts.ts): nothing goes to Glimpse's server.
 export default function InviteContacts() {
   const { profile } = useMe();
   const insets = useSafeAreaInsets();
@@ -45,7 +45,7 @@ export default function InviteContacts() {
     }
   }, []);
 
-  // The first look (the phone asks "Allow Peekaboo to access your contacts?" the first time).
+  // The first look (the phone asks "Allow Glimpse to access your contacts?" the first time).
   useEffect(() => {
     loadContacts()
       .catch((): State => ({ kind: 'denied' }))
@@ -86,8 +86,8 @@ export default function InviteContacts() {
       ) : state.kind === 'denied' ? (
         <EmptyState
           emoji="📇"
-          title="Peekaboo can't see your contacts"
-          message="Allow Contacts in your phone's Settings to invite people from your contacts. They stay on your phone – Peekaboo never uploads them.">
+          title="Glimpse can't see your contacts"
+          message="Allow Contacts in your phone's Settings to invite people from your contacts. They stay on your phone – Glimpse never uploads them.">
           <PillButton title="Open Settings" icon="settings-outline" onPress={() => Linking.openSettings().catch(() => {})} />
         </EmptyState>
       ) : (
