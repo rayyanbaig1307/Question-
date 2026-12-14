@@ -61,6 +61,11 @@ option to go back and edit posts."
   pick their area only. The editor's 📍 and new 🎵 buttons put the place / song name on the photo as a sticker
   (`song.tsx?for=sticker`; answers travel through `lib/handBack.ts`). The peek sticker has no sound. OTA on
   `testing`: `4f23cb89-0083-4984-8841-9b8e7cb7799e` (commit `265ce00`).
+- Places as you type (owner: "every single location that starts with that letter"): `lib/placeSearch.ts` asks
+  Photon (photon.komoot.io, free, no key, OpenStreetMap) from the first letter, with the area rounded to ~10 km
+  (`roughly`). Never addresses, streets, schools, daycares, playgrounds, hospitals or clinics (`placeHits`). Photon is
+  free under fair use – if Peekaboo grows a lot, it may need its own Photon server. Privacy policy names komoot
+  (effective date 14 Dec; no re-accept needed). OTA on `testing`: `909c44a5-21d9-470d-bea3-80937fb1b313` (`3af9964`).
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
