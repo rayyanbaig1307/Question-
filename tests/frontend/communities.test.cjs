@@ -200,22 +200,35 @@ test('18 and over: a photo from Photos or the camera, with or without words; und
   } finally { await unmount(teen.tree); }
 });
 
-test('a photo shows whole at its own shape (within limits), and tapping it opens it full screen', async () => {
+test('a photo shows whole at its own exact shape, and tapping it opens it full screen', async () => {
   const screen = loadScreen('src/components/communities/CommunityPhoto.tsx', {
     'expo-image': { Image: host('Image') },
     '@/components/ZoomableImage': { ZoomableImage: host('ZoomableImage') },
     'react-native-gesture-handler': { GestureHandlerRootView: host('GestureHandlerRootView') },
   });
   const { photoShape, CommunityPhoto } = screen.exports;
+  // Always the photo's own exact shape – no filled-in edges (the owner, 14 Dec 2026).
   assert.equal(photoShape(1000, 500), 2);
-  assert.equal(photoShape(3000, 1000), 2, 'never wider than 2:1');
-  assert.equal(photoShape(1080, 1920), 0.8, 'never taller than 4:5');
+  assert.equal(photoShape(3000, 1000), 3);
+  assert.equal(photoShape(1080, 1920), 1080 / 1920);
   assert.equal(photoShape(undefined, undefined), 4 / 3);
+  // Full width, unless too tall: then 4:5-of-the-width tall and narrower, still at its own shape.
+  const { photoBox } = screen.exports;
+  assert.deepEqual({ ...photoBox(4 / 3, 300) }, { width: 300, height: 225 });
+  assert.deepEqual({ ...photoBox(0.8, 300) }, { width: 300, height: 375 });
+  const tall = photoBox(0.75, 300);
+  assert.equal(tall.height, 375);
+  assert.equal(tall.width, 281.25);
+  assert.equal(tall.width / tall.height, 0.75, 'the box is the photo\'s own shape');
   let tree;
   await act(async () => { tree = renderer.create(React.createElement(CommunityPhoto, { uri: 'https://x/p.jpg', width: 1080, height: 1350, label: 'Sam’s photo' })); });
   try {
-    const image = tree.root.findByType('Image');
-    assert.equal(image.props.contentFit, 'contain', 'never cut off');
+    // The box is the photo's own shape, so the photo fills it exactly: no filled-in edges, nothing cut off.
+    const space = tree.root.findAll((n) => n.type === 'View' && n.props.onLayout)[0];
+    await act(async () => { space.props.onLayout({ nativeEvent: { layout: { width: 300, height: 0 } } }); });
+    const frame = tree.root.findAll((n) => n.type === 'View' && n.props.style && [n.props.style].flat().some((st) => st && st.height === 375))[0];
+    assert.ok(frame, 'a 4:5 photo is 300 wide and 375 tall');
+    assert.equal([frame.props.style].flat().find((st) => st && st.height).width, 300);
     const viewers = () => tree.root.findAllByType('ZoomableImage');
     assert.equal(viewers().length, 0);
     await act(async () => { tree.root.findAll((n) => n.props.accessibilityRole === 'imagebutton')[0].props.onPress(); });

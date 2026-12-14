@@ -121,15 +121,16 @@ export default function ComposeCommunityPost() {
         </View>
         {photo ? (
           <View style={styles.photoWrap}>
-            <CommunityPhoto uri={photo.uri} width={photo.width} height={photo.height} label="Your photo" />
-            <Pressable
-              onPress={() => setPhoto(null)}
-              hitSlop={8}
-              style={styles.photoRemove}
-              accessibilityRole="button"
-              accessibilityLabel="Remove the photo">
-              <Ionicons name="close" size={18} color={colors.white} />
-            </Pressable>
+            <CommunityPhoto uri={photo.uri} width={photo.width} height={photo.height} label="Your photo">
+              <Pressable
+                onPress={() => setPhoto(null)}
+                hitSlop={8}
+                style={styles.photoRemove}
+                accessibilityRole="button"
+                accessibilityLabel="Remove the photo">
+                <Ionicons name="close" size={18} color={colors.white} />
+              </Pressable>
+            </CommunityPhoto>
           </View>
         ) : null}
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
@@ -206,7 +207,7 @@ const styles = StyleSheet.create({
   },
   photoRemove: {
     position: 'absolute',
-    top: space.sm + space.xs,
+    top: space.sm,
     right: space.sm,
     width: 30,
     height: 30,
