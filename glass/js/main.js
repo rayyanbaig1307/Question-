@@ -722,21 +722,21 @@ function updateWarp(t) {
   }
 }
 
-// ------------------------------------------------------------------ dares marquee (dares from the app)
+// ------------------------------------------------------------------ communities marquee (the ids still say "dare")
 const DARES = [
-  'Read your last 5 searches out loud on camera',
-  'Do 2 minutes of stand-up for your friends, no notes',
-  'Let a friend pick your phone wallpaper for a week',
-  'Give everyone in the group chat a superhero name and a power',
-  'Order your food in your best movie-trailer voice',
-  'Sing a whole song out loud somewhere busy',
-  'Let a friend write a word on your arm in marker',
-  'Do your best runway walk through a busy park',
-  'Show your screen time report to the group',
-  'Wear an outfit your friends pick out for an hour',
+  'Gym rats 💪',
+  'Late night gamers 🎮',
+  'Sunday runners 🏃',
+  'Bedroom producers 🎧',
+  'Sneaker heads 👟',
+  'Home cooks 🍳',
+  'Film club 🎬',
+  'Weekend hikers 🥾',
+  'Book swap 📚',
+  'Car meets 🚗',
 ];
 function fillRow(el, items) {
-  const html = items.map((d) => `<span class="dare glass-soft"><b>Dare</b>${d}</span>`).join('');
+  const html = items.map((d) => `<span class="dare glass-soft"><b>Community</b>${d}</span>`).join('');
   el.innerHTML = html + html;
 }
 const rowA = document.getElementById('dareRowA');

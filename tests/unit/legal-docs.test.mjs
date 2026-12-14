@@ -174,7 +174,7 @@ describe('legal documents', () => {
   });
 
   it('the Guidelines and Support say how to report: ⋯ menu, or press and hold a comment or chat message', () => {
-    const menu = 'For a post, story, peek, profile, Guess Who post, dare idea or hit up, tap its **⋯** menu.';
+    const menu = 'For a post, story, peek, profile, Guess Who post, community post or hit up, tap its **⋯** menu.';
     const hold = 'For a comment or a chat message, **press and hold** it.';
     for (const doc of [guidelines, support]) {
       expect(doc).toContain(menu);
@@ -240,7 +240,8 @@ describe('legal documents', () => {
     expect(guidelines).toContain('## Going live 🔴');
     expect(guidelines).toContain('**Lives are for friends only.**');
     expect(guidelines).toContain('**Bringing a friend on needs their yes.**');
-    expect(guidelines).toContain("If you're under 18: no physical dares on a live without an adult there.");
+    // Dares are gone (14 Dec 2026): no dare rule on lives any more.
+    expect(guidelines).not.toMatch(/dare/i);
     expect(guidelines).toContain("**Don't move people to other apps**");
     expect(guidelines).toContain('**Lives can be reported too:**');
 
@@ -286,7 +287,7 @@ describe('legal documents', () => {
     expect(terms).not.toMatch(/^6\.5 /m);
     expect(terms).toContain('## 6. Hit ups and your birthday');
     expect(terms).toContain('Hit ups are not available to you (see section 6).');
-    expect(terms).toContain('**Last updated:** 8 December 2026 (3.8: you can add one link to your profile, and you are responsible for where it goes; before that, 7 December 2026 – 3.7: a song can be added to a post too, not only to a profile; before that, 3 December 2026 – the public chat has been closed, so section 6.5 about it is gone; before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)');
+    expect(terms).toContain('before that, 8 December 2026 – 3.8: you can add one link to your profile, and you are responsible for where it goes; before that, 7 December 2026 – 3.7: a song can be added to a post too, not only to a profile; before that, 3 December 2026 – the public chat has been closed, so section 6.5 about it is gone; before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)');
     expect(terms.replace('the public chat has been closed', '')).not.toMatch(/public chat/i);
     expect(file('src/lib/legal.ts')).toContain("export const TERMS_VERSION = '2026-11-06';");
     // The Guidelines have no public chat rules any more.
@@ -848,5 +849,16 @@ describe('legal documents', () => {
     expect(readme).toContain('Cloudflare Pages');
     expect(readme).toContain('https://peekaboo-4gz.pages.dev');
     expect(readme).toMatch(/Mailing address:\*\* left out on purpose/);
+  });
+  it('dares are gone (14 Dec 2026): only the Terms 4.9 record and the old rules page still name them', () => {
+    expect(guidelines).not.toMatch(/dare/i);
+    expect(support).not.toMatch(/dare/i);
+    const termsLines = terms.split('\n').filter((line) => /dare/i.test(line));
+    for (const line of termsLines) {
+      expect(line.startsWith('**Last updated:**') || line.startsWith('4.9 ') || line.startsWith('To the extent permitted by law') || line.startsWith('12.1 ')).toBe(true);
+    }
+    expect(terms).toContain('4.9 **Dares are gone.**');
+    expect(terms).not.toContain('[Dare Safety Rules](DARE_SAFETY_RULES.md)');
+    expect(file('legal/DARE_SAFETY_RULES.md')).toContain('**Dares are no longer part of Peekaboo.**');
   });
 });

@@ -7,7 +7,7 @@ Need help with Peekaboo? We're here.
 ## Common questions
 
 **How do I report someone or something?**
-For a post, story, peek, profile, Guess Who post, dare idea or hit up, tap its **⋯** menu. For a comment or a chat message, **press and hold** it. Then tap **Report** and pick a reason. We review every report within 24 hours.
+For a post, story, peek, profile, Guess Who post, community post or hit up, tap its **⋯** menu. For a comment or a chat message, **press and hold** it. Then tap **Report** and pick a reason. We review every report within 24 hours.
 
 **How do I block someone?**
 Open their profile → **⋯** → **Block**. You can also press and hold their chat in your Chat list → **Block**. They can't see your content, message you or find you on the map.
@@ -49,4 +49,3 @@ Apple takes the payment, so Apple handles refunds – we can't give them ourselv
 - [Terms of Service](TERMS_OF_SERVICE.md)
 - [Privacy Policy](PRIVACY_POLICY.md)
 - [Community Guidelines](COMMUNITY_GUIDELINES.md)
-- [Dare Safety Rules](DARE_SAFETY_RULES.md)

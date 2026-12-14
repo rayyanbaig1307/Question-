@@ -1,5 +1,7 @@
 # Peekaboo – Dare Safety Rules
 
+> **Dares are no longer part of Peekaboo.** They were removed in December 2026. These rules are kept here as a record: they applied to dares done before then (see section 4.9 of the [Terms of Service](TERMS_OF_SERVICE.md)).
+
 These rules apply to every dare, forfeit, drop, dare chain, community dare and friend challenge in Peekaboo. They are part of the [Terms of Service](TERMS_OF_SERVICE.md).
 
 ## The rules

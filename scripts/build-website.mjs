@@ -28,7 +28,8 @@ const pages = [
   { file: 'privacy.html', md: 'PRIVACY_POLICY.md', title: 'Privacy Policy' },
   { file: 'terms.html', md: 'TERMS_OF_SERVICE.md', title: 'Terms of Service' },
   { file: 'guidelines.html', md: 'COMMUNITY_GUIDELINES.md', title: 'Community Guidelines' },
-  { file: 'dare-safety.html', md: 'DARE_SAFETY_RULES.md', title: 'Dare Safety Rules', cut: '## The "I understand" screen' },
+  // Dares were removed from the app (Dec 2026): the old rules stay online as a record (Terms 4.9), out of the menu.
+  { file: 'dare-safety.html', md: 'DARE_SAFETY_RULES.md', title: 'Dare Safety Rules', cut: '## The "I understand" screen', hidden: true },
 ];
 // Links between the documents point at the .md files – on the website they go to the pages.
 const linkFor = Object.fromEntries(pages.map((page) => [page.md, page.file]));
@@ -98,7 +99,7 @@ footer a{color:var(--muted)}
 `;
 
 const nav = (current) =>
-  pages.map((page) => `<a href="${page.file}"${page.file === current ? ' class="on"' : ''}>${page.title}</a>`).join('');
+  pages.filter((page) => !page.hidden).map((page) => `<a href="${page.file}"${page.file === current ? ' class="on"' : ''}>${page.title}</a>`).join('');
 
 const layout = ({ title, current, body, home = false, head = '', script = '' }) => `<!doctype html>
 <html lang="en">
@@ -106,7 +107,7 @@ const layout = ({ title, current, body, home = false, head = '', script = '' }) 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<meta name="description" content="Peekaboo – a camera-first app for close friends: stories, disappearing peeks, chat and a daily dare.">
+<meta name="description" content="Peekaboo – a camera-first app for close friends and communities: stories, disappearing peeks, chat and the daily drop.">
 ${head}<link rel="icon" href="favicon.png">
 <style>${css}</style>
 </head>
@@ -138,7 +139,7 @@ writeFileSync(
 <p>Peek it. Share it. Gone in 24h – or forever on your profile.</p></section>
 <section class="features">
 <div><b>👀 Peeks</b><span>Photos and videos for your friends that disappear after they're seen.</span></div>
-<div><b>🎯 Daily dare</b><span>A new dare every day. Do it, post it, see who else did.</span></div>
+<div><b>👥 Communities</b><span>Join a community for what you're into – or start your own – and post with people who get it.</span></div>
 <div><b>⏰ The drop</b><span>Once a day, everyone gets 2 minutes to show what they're doing.</span></div>
 <div><b>🕵️ Guess Who</b><span>Post a mystery photo and let your friends guess who it is.</span></div>
 </section>
@@ -156,7 +157,7 @@ Peekaboo is for ages 13 and up.</p>
 const invitePage = `<section class="invite">
 <img src="logo-eyes.png" alt="Peekaboo eyes">
 <h1>You're invited to Peekaboo 👀</h1>
-<p class="lead">A friend wants to add you on Peekaboo – stories, peeks, chat and a daily dare, just for close friends.</p>
+<p class="lead">A friend wants to add you on Peekaboo – stories, peeks, chat and communities.</p>
 <div id="has-code" hidden><p class="label">Invite code</p><p class="code" id="code"></p></div>
 <p class="missing" id="no-code" hidden>This link is missing its invite code. Ask your friend to send their link again.</p>
 <div class="buttons">

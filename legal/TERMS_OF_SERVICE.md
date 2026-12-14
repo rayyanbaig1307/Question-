@@ -1,10 +1,10 @@
 # Peekaboo – Terms of Service
 
 **Effective date:** 6 November 2026
-**Last updated:** 8 December 2026 (3.8: you can add one link to your profile, and you are responsible for where it goes; before that, 7 December 2026 – 3.7: a song can be added to a post too, not only to a profile; before that, 3 December 2026 – the public chat has been closed, so section 6.5 about it is gone; before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)
+**Last updated:** 14 December 2026 (dares have been removed from Peekaboo, so section 4 is now about drops and other challenges, and 4.9 says what still applies to dares done before; new 3.9 about Communities; before that, 8 December 2026 – 3.8: you can add one link to your profile, and you are responsible for where it goes; before that, 7 December 2026 – 3.7: a song can be added to a post too, not only to a profile; before that, 3 December 2026 – the public chat has been closed, so section 6.5 about it is gone; before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)
 **Operator:** 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net ("Peekaboo", "we", "us")
 
-Please read these Terms carefully. They are a legal agreement between you and the operator of the Peekaboo app. By creating an account or using Peekaboo you agree to them, to our [Privacy Policy](PRIVACY_POLICY.md), our [Community Guidelines](COMMUNITY_GUIDELINES.md) and our [Dare Safety Rules](DARE_SAFETY_RULES.md), which are all part of these Terms. If you do not agree, do not use Peekaboo.
+Please read these Terms carefully. They are a legal agreement between you and the operator of the Peekaboo app. By creating an account or using Peekaboo you agree to them, to our [Privacy Policy](PRIVACY_POLICY.md), and our [Community Guidelines](COMMUNITY_GUIDELINES.md), which are all part of these Terms. If you do not agree, do not use Peekaboo.
 
 ## 1. Who can use Peekaboo
 
@@ -28,7 +28,7 @@ Please read these Terms carefully. They are a legal agreement between you and th
 
 ## 3. Your content
 
-3.1 "Content" means anything you post or send on Peekaboo: photos, videos, voice notes, stories, peeks, drops, dares, Guess Who posts, captions, comments, messages, reactions, hit ups, dare ideas and votes.
+3.1 "Content" means anything you post or send on Peekaboo: photos, videos, voice notes, stories, peeks, drops, Guess Who posts, community posts and replies, captions, comments, messages, reactions, hit ups and votes.
 
 3.2 **You own your content.** You give us a worldwide, non-exclusive, royalty-free licence to host, store, copy, display, transmit and adapt (for example resize or compress) your content, only so that Peekaboo can work as designed: showing it to the people you chose, delivering it to their devices, making thumbnails, and keeping backups. The licence ends when you delete the content or your account, except for copies that the people you sent it to have already received, screenshots or saves they have made, and backups we delete in the normal course of business.
 
@@ -44,25 +44,29 @@ Please read these Terms carefully. They are a legal agreement between you and th
 
 3.8 **Your profile link.** You can add one web link to your profile (for example your shop, your music or your channel). It is public, like your bio: anyone on Peekaboo who can see your profile can see it. You are responsible for where it goes: it must follow the [Community Guidelines](COMMUNITY_GUIDELINES.md) – no harmful, adult or scam links, nothing illegal, and nothing that pretends to be someone else. The websites people link to are not ours, and we are not responsible for them. We may remove a link at any time.
 
-## 4. Dares, Drops, Forfeits and other challenges – important
+3.9 **Communities.** Anyone can make a community or join one, and they are open to people of all ages. What you post in a community can be seen by everyone in it, including people you don't know. Never share your address, school, phone number or other contact details there – links and phone numbers can't be posted in communities. A community's owner and moderators can remove posts and members; we can too. Photos in communities are for people 18 and over.
 
-Peekaboo suggests light-hearted dares, daily "drops", forfeits and friend challenges. **Read this section carefully.**
+## 4. Drops and other challenges – important
 
-4.1 **Everything is optional.** A dare is only a suggestion. You never have to do a dare, a forfeit, a drop or any challenge, and nothing bad happens in the app if you skip one. You can leave any dare chain or group at any time.
+Peekaboo has daily "drops" (a short time to show what you're doing) and other prompts and challenges between friends. **Read this section carefully.**
 
-4.2 **You decide, and you are responsible.** Only you can judge whether something is safe, legal and appropriate for you, where you are, and the people around you. If a dare is not safe or legal for you, **do not do it**. Change it into something safe, or skip it.
+4.1 **Everything is optional.** You never have to take part in a drop or any challenge, and nothing bad happens in the app if you skip one.
 
-4.3 **We do not supervise, verify or control dares.** We are not present when you do a dare, we do not check what you do, and we cannot stop you from doing something foolish. Dares written by other users ("community dares") are their ideas, not ours; we do not endorse them.
+4.2 **You decide, and you are responsible.** Only you can judge whether something is safe, legal and appropriate for you, where you are, and the people around you. If something is not safe or legal for you, **do not do it**.
 
-4.4 **You must follow the Dare Safety Rules.** In short: nobody gets hurt, nothing illegal, no fire, no weapons, no vehicles, no alcohol or drugs, no water unless you can swim and someone is watching, nothing that involves strangers without their clear consent, no pranks that could frighten or injure someone, nothing that damages property, and nothing that breaks the rules of the place you are in. If you are under 18, do physical dares only with an adult present.
+4.3 **We do not supervise, verify or control what you do.** We are not present when you take a photo or video, we do not check what you do, and we cannot stop you from doing something foolish. Ideas and challenges from other users are theirs, not ours; we do not endorse them.
 
-4.5 **Assumption of risk.** Physical activity carries risk of injury, illness, property damage and embarrassment. **If you choose to do a dare, forfeit, drop or challenge, you do so voluntarily and at your own risk, and you accept all risks of doing it**, including risks caused by your own or other participants' actions, the environment, and things you cannot foresee.
+4.4 **Keep it safe.** Nobody gets hurt, nothing illegal, no fire, no weapons, no vehicles, no alcohol or drugs, nothing that involves strangers without their clear consent, no pranks that could frighten or injure someone, nothing that damages property, and nothing that breaks the rules of the place you are in.
 
-4.6 **Release.** To the fullest extent permitted by the law where you live, you release Peekaboo, its operator, and anyone working with us from any claim, loss, injury, damage or expense arising from your decision to attempt, perform, film, post or watch a dare, forfeit, drop or challenge, or from another user's dare or challenge.
+4.5 **Assumption of risk.** Physical activity carries risk of injury, illness, property damage and embarrassment. **If you choose to do something to post on Peekaboo, including for a drop or a challenge, you do so voluntarily and at your own risk, and you accept all risks of doing it**, including risks caused by your own or other participants' actions, the environment, and things you cannot foresee.
+
+4.6 **Release.** To the fullest extent permitted by the law where you live, you release Peekaboo, its operator, and anyone working with us from any claim, loss, injury, damage or expense arising from your decision to attempt, perform, film, post or watch anything for a drop or a challenge, or from another user's challenge.
 
 4.7 **Filming people.** Only film people who know they are being filmed and agree to appear in Peekaboo. Respect privacy laws and do not film in places where people expect privacy.
 
 4.8 Nothing in this section limits rights that the law does not allow to be limited (see section 12).
+
+4.9 **Dares are gone.** Earlier versions of Peekaboo had dares, forfeits and dare ideas; they were removed in December 2026. Anything to do with a dare done before then is still covered by the version of these Terms, and the Dare Safety Rules, that applied at the time.
 
 ## 5. Rules of behaviour
 
@@ -128,11 +132,11 @@ Peekaboo runs on services provided by others, including Supabase (database, file
 
 ## 11. Indemnity
 
-To the extent permitted by law, you agree to defend, compensate and hold harmless Peekaboo and its operator from any claim, demand, loss, liability or expense (including reasonable legal fees) brought by anyone that arises from: (a) your content; (b) your dares, forfeits, drops, challenges or the way you carried them out; (c) your breach of these Terms or the law; or (d) your interactions with other users, online or offline.
+To the extent permitted by law, you agree to defend, compensate and hold harmless Peekaboo and its operator from any claim, demand, loss, liability or expense (including reasonable legal fees) brought by anyone that arises from: (a) your content; (b) anything you did for a drop or a challenge (or, in the past, a dare or forfeit), or the way you carried it out; (c) your breach of these Terms or the law; or (d) your interactions with other users, online or offline.
 
 ## 12. Limitation of liability
 
-12.1 To the fullest extent permitted by law, Peekaboo and its operator are **not liable** for: injury, illness or death arising from dares or other user activity; the behaviour of other users; content posted by users; loss of data or content; screenshots or re-sharing by others; indirect, incidental, special, consequential or punitive damages; or loss of profits, goodwill or reputation, whether in contract, tort (including negligence) or otherwise, even if we were told such damages were possible.
+12.1 To the fullest extent permitted by law, Peekaboo and its operator are **not liable** for: injury, illness or death arising from drops, challenges, past dares or other user activity; the behaviour of other users; content posted by users; loss of data or content; screenshots or re-sharing by others; indirect, incidental, special, consequential or punitive damages; or loss of profits, goodwill or reputation, whether in contract, tort (including negligence) or otherwise, even if we were told such damages were possible.
 
 12.2 To the fullest extent permitted by law, our **total liability** to you for everything arising out of Peekaboo in any 12-month period is limited to **CAD $100**, or the amount you paid for Peekaboo+ in that period if that is more.
 
@@ -168,7 +172,7 @@ If you downloaded Peekaboo from Apple's App Store, the following also applies, a
 
 16.1 If any part of these Terms is found unenforceable, the rest still applies, and the unenforceable part is replaced by the closest enforceable version.
 
-16.2 These Terms, the Privacy Policy, the Community Guidelines and the Dare Safety Rules are the whole agreement between you and us about Peekaboo. Apple's own terms also apply to anything you buy through Apple.
+16.2 These Terms, the Privacy Policy and the Community Guidelines are the whole agreement between you and us about Peekaboo. Apple's own terms also apply to anything you buy through Apple.
 
 16.3 We may transfer our rights under these Terms to a company we set up or to someone who takes over Peekaboo; we will tell you if we do. You may not transfer your account.
 
