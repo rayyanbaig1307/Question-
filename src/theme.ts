@@ -169,6 +169,13 @@ export const colors = palettes[activeTheme];
 // Peekaboo+ themes too (gold on black, and so on).
 export const pill = { bg: colors.text, text: colors.bg } as const;
 
+// Every on/off switch: one colour for the whole app. Blue like X in Dark and Light; the theme's own button colour in
+// the Peekaboo+ themes. Use it as <Switch trackColor={switchTrack} thumbColor={colors.white} />.
+export const switchTrack = {
+  true: activeTheme === 'dark' || activeTheme === 'light' ? colors.blue : colors.accent,
+  false: colors.border,
+} as const;
+
 // The letter pictures of people (and groups) without a photo: one of six friendly colors, picked from the
 // name, so the same name always gets the same color. The colors are the same in every theme: white letters
 // are easy to read on all six, and each one shows up on a dark and on a light background.

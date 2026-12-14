@@ -1774,14 +1774,14 @@ function settingsScreen(lib, saves) {
   });
 }
 
-test('Settings: "Pull up invites 📍" only once the server has Pull up; every switch saves with that in mind', async () => {
+test('Settings: "Pull up invites" only once the server has Pull up; every switch saves with that in mind', async () => {
   const saves = [];
   const screen = settingsScreen(pullUpLib(), saves);
   let tree = await renderScreen(screen);
   try {
     await act(async () => {});
     const Row = screen.getBinding('Row');
-    const row = tree.root.findAllByType(Row).find((node) => node.props.title === 'Pull up invites 📍');
+    const row = tree.root.findAllByType(Row).find((node) => node.props.title === 'Pull up invites');
     assert.ok(row, 'the row is there');
     assert.equal(row.props.subtitle, "Invites from friends, and who's coming to yours");
     await act(() => row.findByType('Switch').props.onValueChange(false));
@@ -1797,7 +1797,7 @@ test('Settings: "Pull up invites 📍" only once the server has Pull up; every s
   try {
     await act(async () => {});
     const Row = before.getBinding('Row');
-    assert.equal(tree.root.findAllByType(Row).filter((node) => node.props.title === 'Pull up invites 📍').length, 0);
+    assert.equal(tree.root.findAllByType(Row).filter((node) => node.props.title === 'Pull up invites').length, 0);
     const likes = tree.root.findAllByType(Row).find((node) => node.props.title === 'Likes');
     await act(() => likes.findByType('Switch').props.onValueChange(false));
     assert.equal(savesBefore[0][2], false, "a server without Pull up isn't sent its setting");

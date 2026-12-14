@@ -10,6 +10,7 @@ import { DeleteAccountCheck } from '@/components/DeleteAccountCheck';
 import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
+import { thinIcon } from '@/lib/thinIcon';
 import { fetchMyBirthday } from '@/lib/birthday';
 import { fetchBirthdaySharing, setBirthdaySharing } from '@/lib/birthdays';
 import { friendlyError } from '@/lib/errors';
@@ -32,7 +33,7 @@ import { openManageSubscription, usePlus, useStorePlus } from '@/lib/plus';
 import { usePullUps } from '@/lib/pullUp';
 import { deleteMyAccount, updateMyProfile } from '@/lib/profiles';
 import type { HitUpsFrom, Profile } from '@/lib/types';
-import { colors, font, radius, saveThemeChoice, space, themeChoice, type ThemeChoice } from '@/theme';
+import { colors, font, radius, saveThemeChoice, space, switchTrack, themeChoice, type ThemeChoice } from '@/theme';
 
 // The version of the app download itself, with its build number, e.g. "1.0.0 (10)". An app update sent over
 // the air carries the newest version number in its settings, so that one would make an older download say
@@ -252,7 +253,7 @@ export default function Settings() {
       value={notify?.[key] ?? true}
       disabled={!notify}
       onValueChange={(on) => setNotifyType(key, on)}
-      trackColor={{ true: colors.pink, false: colors.border }}
+      trackColor={switchTrack}
       thumbColor={colors.white}
     />
   );
@@ -394,38 +395,35 @@ export default function Settings() {
         <Section title="Peekaboo+">
           <Row
             icon="star"
-            color={colors.yellow}
-            title="⭐ Peekaboo+"
+            title="Peekaboo+"
             subtitle={plus ? 'You have Peekaboo+ – thank you!' : 'See who viewed your profile, themes, stickers and more'}
             onPress={() => router.push('/plus')}
           />
-          <Row icon="apps" color={colors.purple} title="App icon" onPress={() => router.push('/app-icon')} />
+          <Row icon="apps" title="App icon" onPress={() => router.push('/app-icon')} />
         </Section>
         <Section title="Privacy & safety">
           <Row
             icon="lock-closed"
-            color={colors.pink}
             title="Private account"
             subtitle="New followers need your OK. Only your friends and followers see your posts and stories. People who already follow you stay – you can remove them under Followers on your profile."
             right={
               <Switch
                 value={profile?.is_private ?? false}
                 onValueChange={setPrivate}
-                trackColor={{ true: colors.pink, false: colors.border }}
+                trackColor={switchTrack}
                 thumbColor={colors.white}
               />
             }
           />
           <Row
             icon="eye-off"
-            color={colors.purple}
             title="Hide me on the map"
             subtitle="When on, nobody sees where you are"
             right={
               <Switch
                 value={!(profile?.location_sharing ?? false)}
                 onValueChange={setHidden}
-                trackColor={{ true: colors.purple, false: colors.border }}
+                trackColor={switchTrack}
                 thumbColor={colors.white}
               />
             }
@@ -434,7 +432,6 @@ export default function Settings() {
           {location.settings ? (
             <Row
               icon="navigate-circle"
-              color={colors.purple}
               title="Only my rough area"
               subtitle={
                 !location.settings.canChoose
@@ -449,7 +446,7 @@ export default function Settings() {
                   onValueChange={setRough}
                   disabled={!location.settings.canChoose}
                   accessibilityLabel="Only my rough area"
-                  trackColor={{ true: colors.purple, false: colors.border }}
+                  trackColor={switchTrack}
                   thumbColor={colors.white}
                 />
               }
@@ -457,7 +454,6 @@ export default function Settings() {
           ) : null}
           <Row
             icon="hand-right"
-            color={colors.accent}
             title="Who can hit me up"
             subtitle={HIT_UPS_FROM.find((option) => option.key === (profile?.hit_ups_from ?? 'everyone'))?.label}
             onPress={chooseHitUps}
@@ -465,14 +461,13 @@ export default function Settings() {
           {showInViews !== null ? (
             <Row
               icon="eye"
-              color={colors.blue}
               title="Show me in Profile views"
               subtitle="When off, people don't see you visited – and you can't see your own visitors"
               right={
                 <Switch
                   value={showInViews}
                   onValueChange={changeShowInViews}
-                  trackColor={{ true: colors.blue, false: colors.border }}
+                  trackColor={switchTrack}
                   thumbColor={colors.white}
                 />
               }
@@ -481,14 +476,13 @@ export default function Settings() {
           {showOnline !== null ? (
             <Row
               icon="radio-button-on"
-              color={colors.green}
               title="Show when I'm online"
               subtitle="Friends see a green dot on your picture when you're on Peekaboo, and how long ago you were on (up to 2 days). Turn it off and you won't see theirs either."
               right={
                 <Switch
                   value={showOnline}
                   onValueChange={changeShowOnline}
-                  trackColor={{ true: colors.green, false: colors.border }}
+                  trackColor={switchTrack}
                   thumbColor={colors.white}
                 />
               }
@@ -497,14 +491,13 @@ export default function Settings() {
           {showSocials !== null ? (
             <Row
               icon="link"
-              color={colors.purple}
               title="Show my socials to friends"
               subtitle="Your Snapchat, Instagram and TikTok names (Edit profile) show on your profile for your friends only. Off hides them from everyone. (Your link is public, like your bio.)"
               right={
                 <Switch
                   value={showSocials}
                   onValueChange={changeShowSocials}
-                  trackColor={{ true: colors.pink, false: colors.border }}
+                  trackColor={switchTrack}
                   thumbColor={colors.white}
                 />
               }
@@ -513,7 +506,6 @@ export default function Settings() {
           {shareBirthday !== null ? (
             <Row
               icon="gift"
-              color={colors.pink}
               title="Let friends know when it's my birthday"
               subtitle={
                 "On your birthday, your friends see 🎂 next to your name. They never see the year or your age." +
@@ -523,43 +515,40 @@ export default function Settings() {
                 <Switch
                   value={shareBirthday}
                   onValueChange={changeShareBirthday}
-                  trackColor={{ true: colors.pink, false: colors.border }}
+                  trackColor={switchTrack}
                   thumbColor={colors.white}
                 />
               }
             />
           ) : null}
-          <Row icon="map" color={colors.green} title="Friend map" onPress={() => router.push('/map')} />
+          <Row icon="map" title="Friend map" onPress={() => router.push('/map')} />
           <Row
             icon="hand-left"
-            color={colors.orange}
             title="Blocked accounts"
             onPress={() => router.push('/blocked')}
           />
         </Section>
 
         <Section title="Notifications">
-          <Row icon="chatbubble" color={colors.blue} title="Messages & peeks" right={notifySwitch('messages')} />
-          <Row icon="person-add" color={colors.green} title="Follow requests and new followers" right={notifySwitch('friend_requests')} />
-          <Row icon="heart" color={colors.pink} title="Likes" right={notifySwitch('likes')} />
-          <Row icon="chatbubble-ellipses" color={colors.purple} title="Comments" right={notifySwitch('comments')} />
+          <Row icon="chatbubble" title="Messages & peeks" right={notifySwitch('messages')} />
+          <Row icon="person-add" title="Follow requests and new followers" right={notifySwitch('friend_requests')} />
+          <Row icon="heart" title="Likes" right={notifySwitch('likes')} />
+          <Row icon="chatbubble-ellipses" title="Comments" right={notifySwitch('comments')} />
           <Row
             icon="eye"
-            color={colors.accent}
             title="Peekaboo drops & nudges"
             subtitle="The 'you have 2 minutes' alert, and group nudges"
             right={notifySwitch('drops')}
           />
           {/* Lives 🔴: only on downloads that can open a live. */}
           {liveMaybeAvailable() ? (
-            <Row icon="radio" color={colors.live} title="Friends going live 🔴" right={notifySwitch('lives')} />
+            <Row icon="radio" title="Friends going live" right={notifySwitch('lives')} />
           ) : null}
           {/* Pull up 📍: only once the server has it. */}
           {pullUps.available ? (
             <Row
               icon="location"
-              color={colors.orange}
-              title="Pull up invites 📍"
+              title="Pull up invites"
               subtitle="Invites from friends, and who's coming to yours"
               right={notifySwitch('pull_ups')}
             />
@@ -568,8 +557,7 @@ export default function Settings() {
           {plans.available ? (
             <Row
               icon="clipboard"
-              color={colors.purple}
-              title="New plans 📋"
+              title="New plans"
               subtitle="Friends' new plans, and who's in on yours"
               right={notifySwitch('plans')}
             />
@@ -579,7 +567,6 @@ export default function Settings() {
         <Section title="Peekaboo drops">
           <Row
             icon="people-circle"
-            color={colors.purple}
             title="Group Peek"
             subtitle="Drops stay hidden until the whole group posts"
             onPress={() => router.push('/groups')}
@@ -589,15 +576,13 @@ export default function Settings() {
         <Section title="Friends">
           <Row
             icon="paper-plane"
-            color={colors.accent}
             title="Invite friends"
             subtitle="Send your username and the App Store link"
             onPress={() => void inviteFriends(profile?.username)}
           />
-          <Row icon="people" color={colors.blue} title="My friends" onPress={() => router.push('/friends')} />
+          <Row icon="people" title="My friends" onPress={() => router.push('/friends')} />
           <Row
             icon="star"
-            color={colors.green}
             title="Close friends"
             subtitle="Share stories and posts with just them"
             onPress={() => router.push('/close-friends')}
@@ -606,7 +591,6 @@ export default function Settings() {
           {besties.available ? (
             <Row
               icon="heart"
-              color={colors.pink}
               title="Besties"
               subtitle={`${besties.ids.length} of ${BESTIE_MAX} pinned · their newest post shows first on Home · only you see this`}
               onPress={() => router.push('/besties')}
@@ -648,14 +632,13 @@ export default function Settings() {
         </Section>
 
         <Section title="Legal & safety">
-          <Row icon="document-text" color={colors.blue} title="Terms of Service" onPress={() => openLegal('terms')} />
-          <Row icon="shield-checkmark" color={colors.green} title="Privacy Policy" onPress={() => openLegal('privacy')} />
-          <Row icon="people-circle" color={colors.purple} title="Community Guidelines" onPress={() => openLegal('guidelines')} />
+          <Row icon="document-text" title="Terms of Service" onPress={() => openLegal('terms')} />
+          <Row icon="shield-checkmark" title="Privacy Policy" onPress={() => openLegal('privacy')} />
+          <Row icon="people-circle" title="Community Guidelines" onPress={() => openLegal('guidelines')} />
           {CONTACT ? (
             // Opens your mail app with our address already filled in (the address itself isn't shown here).
             <Row
               icon="mail"
-              color={colors.orange}
               title="Contact us"
               subtitle="Send us an email"
               onPress={() =>
@@ -668,10 +651,9 @@ export default function Settings() {
         </Section>
 
         <Section title="Account">
-          <Row icon="person" color={colors.blue} title="Edit profile" onPress={() => router.push('/edit-profile')} />
+          <Row icon="person" title="Edit profile" onPress={() => router.push('/edit-profile')} />
           <Row
             icon="gift"
-            color={colors.pink}
             title="Birthday"
             subtitle={
               birthday === undefined
@@ -691,8 +673,8 @@ export default function Settings() {
                   : () => router.push({ pathname: '/birthday', params: { change: '1' } })
             }
           />
-          <Row icon="log-out" color={colors.orange} title="Log out" onPress={confirmSignOut} />
-          <Row icon="trash" color={colors.red} title="Delete account" subtitle="Gone forever – no undo" onPress={confirmDelete} />
+          <Row icon="log-out" title="Log out" onPress={confirmSignOut} />
+          <Row icon="trash" title="Delete account" subtitle="Gone forever – no undo" onPress={confirmDelete} />
         </Section>
 
         <Text style={styles.footer}>
@@ -727,9 +709,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Row({ icon, color, title, subtitle, right, onPress }: {
+// One row: a thin icon in the text colour (like X – no coloured squares), the words, and a switch or an arrow.
+function Row({ icon, title, subtitle, right, onPress }: {
   icon: keyof typeof Ionicons.glyphMap;
-  color: string;
   title: string;
   subtitle?: string;
   right?: ReactNode;
@@ -737,8 +719,8 @@ function Row({ icon, color, title, subtitle, right, onPress }: {
 }) {
   const inside = (
     <>
-      <View style={[styles.icon, { backgroundColor: color }]}>
-        <Ionicons name={icon} size={18} color={colors.white} />
+      <View style={styles.icon}>
+        <Ionicons name={thinIcon(icon)} size={22} color={colors.text} />
       </View>
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{title}</Text>
@@ -868,9 +850,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.cardPressed,
   },
   icon: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
+    width: 28,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },

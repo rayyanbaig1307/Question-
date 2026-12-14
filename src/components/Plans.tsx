@@ -34,7 +34,7 @@ const HOME_REFRESH_MS = 60_000;
 
 const personName = (person: Profile | null | undefined, fallback = 'A friend') => person?.display_name || person?.username || fallback;
 
-// The 📋 at the top left of Home: opens the Plans board. A ring and a dot when friends posted plans since you last
+// The clipboard at the top of Home: opens the Plans board. A ring and a dot when friends posted plans since you last
 // looked (that you're not in). It loads once the app has finished opening (so it never slows the start), then again
 // each time Home comes back on screen, each time you come back to the app (at most every 30 seconds), when a Plans
 // notification arrives, and every minute while Home stays on screen. `visible`: Home is the page on screen.
@@ -67,10 +67,8 @@ export function PlansHomeButton({ visible = true }: { visible?: boolean }) {
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={fresh > 0 ? `Plans board, ${fresh} new from friends` : 'Plans board'}>
-      {/* Doesn't grow with the phone's text size, so it always fits in the round button. */}
-      <Text style={styles.homeEmoji} allowFontScaling={false}>
-        📋
-      </Text>
+      {/* A thin clipboard, like the bell next to it. */}
+      <Ionicons name="clipboard-outline" size={22} color={colors.text} />
       {fresh > 0 ? <View style={styles.dot} /> : null}
     </Pressable>
   );
@@ -219,9 +217,6 @@ const styles = StyleSheet.create({
   homeButtonNew: {
     borderWidth: 2,
     borderColor: colors.accent,
-  },
-  homeEmoji: {
-    fontSize: 20,
   },
   dot: {
     position: 'absolute',

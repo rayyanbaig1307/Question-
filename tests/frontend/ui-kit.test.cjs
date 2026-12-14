@@ -126,7 +126,7 @@ test('Avatar: a person without a photo gets their letter in white on the blue â†
 // ---------------------------------------------------------------------------
 
 const THEME = {
-  colors: { card: 'CARD', text: 'TEXT', textMuted: 'MUTED', pink: 'PINK', white: 'WHITE', bg: 'BG', accent: 'ACCENT' },
+  colors: { card: 'CARD', text: 'TEXT', textMuted: 'MUTED', pink: 'PINK', blue: 'BLUE', white: 'WHITE', bg: 'BG', accent: 'ACCENT' },
   pill: { bg: 'PILL_BG', text: 'PILL_TEXT' },
   radius: { pill: 999 },
   space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 },
@@ -289,14 +289,14 @@ test('CircleButton: soft, solid and pink', async () => {
   }
 });
 
-test('CircleButton: a small pink dot, or a small pink number (99+ above 99), hidden from screen readers', async () => {
+test('CircleButton: a small blue dot, or a small blue number (99+ above 99), hidden from screen readers', async () => {
   const { Part } = loadPart('CircleButton');
   const corner = (tree) => tree.root.findAllByType('View').map((node) => ({ style: flat(node.props.style), node }));
 
   let tree = await render(React.createElement(Part, { icon: 'notifications-outline', label: 'Inbox, 3 new', onPress() {}, dot: true }));
   let marks = corner(tree);
   assert.equal(marks.length, 1);
-  assert.equal(marks[0].style.backgroundColor, 'PINK');
+  assert.equal(marks[0].style.backgroundColor, 'BLUE');
   assert.ok(marks[0].style.width <= 12 && marks[0].style.width === marks[0].style.height);
   assert.equal(marks[0].node.props.importantForAccessibility, 'no-hide-descendants');
   assert.equal(marks[0].node.props.accessibilityElementsHidden, true);
@@ -309,7 +309,7 @@ test('CircleButton: a small pink dot, or a small pink number (99+ above 99), hid
     tree = await render(React.createElement(Part, { icon: 'notifications-outline', label: 'Inbox', onPress() {}, count, dot: true }));
     marks = corner(tree);
     assert.equal(marks.length, 1, 'the number takes the dot\'s place');
-    assert.equal(marks[0].style.backgroundColor, 'PINK');
+    assert.equal(marks[0].style.backgroundColor, 'BLUE');
     assert.equal(textOf(tree.root.findByType('Text')), shown);
     assert.equal(flat(tree.root.findByType('Text').props.style).color, 'WHITE');
     assert.ok(tree.root.findByType('Text').props.maxFontSizeMultiplier <= 1.2);

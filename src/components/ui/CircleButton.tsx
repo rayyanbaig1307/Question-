@@ -11,7 +11,7 @@ import { thinIcon } from '@/lib/thinIcon';
 //   tone "soft"  – card color (the usual one, at the top of a page)
 //   tone "solid" – like the main button (white in Dark mode, dark in Light mode)
 //   tone "pink"  – pink with a white icon
-// `dot` puts a small pink dot on its corner (something new is waiting). `count` shows a small pink number
+// `dot` puts a small blue dot on its corner (something new is waiting). `count` shows a small blue number
 // there instead (99+ above 99). The dot and the number are only for the eyes: say the news in `label`
 // ("Inbox, 3 new"), which is what a screen reader reads.
 // ---------------------------------------------------------------------------
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: colors.pink,
+    backgroundColor: colors.blue,
     borderWidth: 2,
     borderColor: colors.bg,
   },
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.pink,
+    backgroundColor: colors.blue,
     borderWidth: 2,
     borderColor: colors.bg,
   },

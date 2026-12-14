@@ -32,7 +32,7 @@ import {
   type SocialKey,
   type Socials,
 } from '@/lib/socials';
-import { colors, font, radius, space } from '@/theme';
+import { colors, font, radius, space, switchTrack } from '@/theme';
 
 const BIO_LIMIT = 160;
 
@@ -313,7 +313,7 @@ export default function EditProfile() {
         <Switch
           value={isPrivate}
           onValueChange={setIsPrivate}
-          trackColor={{ true: colors.pink, false: colors.border }}
+          trackColor={switchTrack}
           thumbColor={colors.white}
         />
       </View>
