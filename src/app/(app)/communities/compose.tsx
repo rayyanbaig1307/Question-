@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -8,6 +7,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
+import { CommunityPhoto } from '@/components/communities/CommunityPhoto';
 import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PillButton } from '@/components/ui/PillButton';
@@ -28,7 +28,7 @@ export default function ComposeCommunityPost() {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<{ uri: string; width?: number; height?: number } | null>(null);
   const [photosOk, setPhotosOk] = useState(false);
   const left = POST_MAX - text.length;
   const empty = text.trim().length === 0 && !photo;
@@ -43,7 +43,7 @@ export default function ComposeCommunityPost() {
 
   async function choosePhoto() {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
-    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
+    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0]);
   }
 
   async function takePhoto() {
@@ -53,7 +53,7 @@ export default function ComposeCommunityPost() {
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 });
-    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
+    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0]);
   }
 
   async function send() {
@@ -65,7 +65,7 @@ export default function ComposeCommunityPost() {
     }
     setSending(true);
     try {
-      await postInCommunity(userId, community, text, reply ?? null, photo);
+      await postInCommunity(userId, community, text, reply ?? null, photo?.uri ?? null);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(reply ? 'Reply posted' : 'Posted');
       router.back();
@@ -103,7 +103,7 @@ export default function ComposeCommunityPost() {
         </View>
         {photo ? (
           <View style={styles.photoWrap}>
-            <Image source={{ uri: photo }} style={styles.photo} contentFit="cover" accessibilityLabel="Your photo" />
+            <CommunityPhoto uri={photo.uri} width={photo.width} height={photo.height} label="Your photo" />
             <Pressable
               onPress={() => setPhoto(null)}
               hitSlop={8}
@@ -168,15 +168,9 @@ const styles = StyleSheet.create({
     marginLeft: 40 + space.md,
     marginBottom: space.md,
   },
-  photo: {
-    width: '100%',
-    aspectRatio: 4 / 3,
-    borderRadius: 16,
-    backgroundColor: colors.card,
-  },
   photoRemove: {
     position: 'absolute',
-    top: space.sm,
+    top: space.sm + space.xs,
     right: space.sm,
     width: 30,
     height: 30,

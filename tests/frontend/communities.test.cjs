@@ -199,3 +199,28 @@ test('18 and over: a photo from Photos or the camera, with or without words; und
     assert.equal(teen.tree.root.findAll((node) => node.props.accessibilityLabel === 'Take a photo').length, 0);
   } finally { await unmount(teen.tree); }
 });
+
+test('a photo shows whole at its own shape (within limits), and tapping it opens it full screen', async () => {
+  const screen = loadScreen('src/components/communities/CommunityPhoto.tsx', {
+    'expo-image': { Image: host('Image') },
+    '@/components/ZoomableImage': { ZoomableImage: host('ZoomableImage') },
+    'react-native-gesture-handler': { GestureHandlerRootView: host('GestureHandlerRootView') },
+  });
+  const { photoShape, CommunityPhoto } = screen.exports;
+  assert.equal(photoShape(1000, 500), 2);
+  assert.equal(photoShape(3000, 1000), 2, 'never wider than 2:1');
+  assert.equal(photoShape(1080, 1920), 0.8, 'never taller than 4:5');
+  assert.equal(photoShape(undefined, undefined), 4 / 3);
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(CommunityPhoto, { uri: 'https://x/p.jpg', width: 1080, height: 1350, label: 'Sam’s photo' })); });
+  try {
+    const image = tree.root.findByType('Image');
+    assert.equal(image.props.contentFit, 'contain', 'never cut off');
+    const viewers = () => tree.root.findAllByType('ZoomableImage');
+    assert.equal(viewers().length, 0);
+    await act(async () => { tree.root.findAll((n) => n.props.accessibilityRole === 'imagebutton')[0].props.onPress(); });
+    assert.equal(viewers()[0].props.uri, 'https://x/p.jpg');
+    await act(async () => { tree.root.findAll((n) => n.props.accessibilityLabel === 'Close the photo')[0].props.onPress(); });
+    assert.equal(viewers().length, 0);
+  } finally { await unmount(tree); }
+});

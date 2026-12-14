@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
+import { CommunityPhoto } from '@/components/communities/CommunityPhoto';
 import type { CommunityPost } from '@/lib/communities';
 import { avatarUrl } from '@/lib/media';
 import { timeAgo } from '@/lib/time';
@@ -47,13 +47,7 @@ export function CommunityPostCard({ post, liked, onOpen, onReply, onLike, onMenu
         {post.hidden ? <Text style={styles.hidden}>Hidden after reports – only you can see it</Text> : null}
         {post.body ? <Text style={styles.body}>{post.body}</Text> : null}
         {post.photo_path ? (
-          <Image
-            source={{ uri: avatarUrl(post.photo_path) ?? undefined }}
-            style={styles.photo}
-            contentFit="cover"
-            transition={150}
-            accessibilityLabel={`${name}'s photo`}
-          />
+          <CommunityPhoto uri={avatarUrl(post.photo_path) ?? ''} label={`${name}'s photo`} />
         ) : null}
         <View style={styles.actions}>
           {onReply || onOpen ? (
@@ -126,13 +120,6 @@ const styles = StyleSheet.create({
   body: {
     ...font.body,
     lineHeight: 21,
-  },
-  photo: {
-    width: '100%',
-    aspectRatio: 4 / 3,
-    borderRadius: 16,
-    marginTop: space.xs,
-    backgroundColor: colors.card,
   },
   actions: {
     flexDirection: 'row',

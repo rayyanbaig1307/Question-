@@ -430,6 +430,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // 📍 Geotags (lib/geotag.ts): "Add location" on the posting screens, the place line under a poster's name, and the
     // place search (a stand-in that finds one area). Their own tests: tests/unit/geotag.test.mjs, geotags.test.cjs.
     '@/components/AddPlace': { AddPlace: host('AddPlace') },
+    '@/components/communities/CommunityPhoto': { CommunityPhoto: host('CommunityPhoto'), photoShape: () => 4 / 3 },
     '@/components/PlaceLine': { PlaceLine: host('PlaceLine') },
     '@/lib/geotag': {
       PLACE_MOST: 80,
