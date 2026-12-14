@@ -10,7 +10,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 const photo = (n) => ({ kind: 'photo', uri: `file:///pick-${n}.jpg` });
 const video = (n) => ({ kind: 'video', uri: `file:///pick-${n}.mp4`, overlayUri: null });
 
-async function newPost(picked, { more = null, fail = [], canGoBack = true, clean = null } = {}) {
+async function newPost(picked, { more = null, fail = [], canGoBack = true, clean = null, edited = null } = {}) {
   const calls = { created: [], discarded: [], plans: 0, picker: [], sheets: [], toasts: [], remembered: [], progress: [] };
   const failures = [...fail];
   let release = null;
@@ -24,6 +24,7 @@ async function newPost(picked, { more = null, fail = [], canGoBack = true, clean
         dismissTo: (to) => calls.routes.push(['dismissTo', to]),
         canGoBack: () => canGoBack,
       },
+      useFocusEffect: (callback) => React.useEffect(callback, [callback]),
     },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: (sheet) => calls.sheets.push(sheet), showToast: (text) => calls.toasts.push(text) }) },
     '@/lib/cleanWords': { checkClean: () => clean },
@@ -51,6 +52,7 @@ async function newPost(picked, { more = null, fail = [], canGoBack = true, clean
   });
   calls.routes = [];
   screen.modules['@/lib/newPost'].startNewPost(picked);
+  if (edited) screen.modules['@/lib/newPost'].giveEditedPostItem(edited.from, edited.to);
   screen.modules['@/lib/audience'].rememberAudience = (...args) => calls.remembered.push(plain(args));
   let tree;
   await act(async () => { tree = renderer.create(React.createElement(screen.exports.default)); });
@@ -86,13 +88,14 @@ test('tap one to move it, make it the cover, or remove it', async () => {
     const uris = () => tiles().slice(0, -1).map((tile) => tile.findByType('Image').props.source.uri.replace('file:///pick-', '').replace('.still.jpg', ''));
     await act(async () => { tiles()[0].props.onPress(); });
     assert.equal(sheet().title, 'Photo 1 of 3');
-    assert.deepEqual([...sheet().options.map((option) => option.label)], ['Move later', 'Remove this photo'], 'the first can only go later');
+    assert.deepEqual([...sheet().options.map((option) => option.label)], ['Add stickers & text', 'Move later', 'Remove this photo'], 'the first can only go later');
     await act(async () => { tiles()[2].props.onPress(); });
-    assert.deepEqual([...sheet().options.map((option) => option.label)], ['Make it the cover (first)', 'Move earlier', 'Remove this photo']);
+    assert.deepEqual([...sheet().options.map((option) => option.label)], ['Add stickers & text', 'Make it the cover (first)', 'Move earlier', 'Remove this photo']);
     await tapOption('Make it the cover (first)');
     assert.deepEqual(uris(), ['3.jpg', '1.jpg', '2.mp4']);
     await act(async () => { tiles()[2].props.onPress(); });
     assert.equal(sheet().title, 'Video 3 of 3');
+    assert.equal(sheet().options.some((option) => option.label === 'Add stickers & text'), false, 'photos only');
     await tapOption('Move earlier');
     assert.deepEqual(uris(), ['3.jpg', '2.mp4', '1.jpg']);
     await act(async () => { tiles()[0].props.onPress(); });
@@ -217,7 +220,7 @@ test('opened with nothing picked, or the last one removed: it goes back (home wh
   try {
     assert.equal(one.postButton().props.title, 'Post to my profile');
     await act(async () => { one.tiles()[0].props.onPress(); });
-    assert.deepEqual([...one.sheet().options.map((option) => option.label)], ['Remove this photo']);
+    assert.deepEqual([...one.sheet().options.map((option) => option.label)], ['Add stickers & text', 'Remove this photo']);
     await one.tapOption('Remove this photo');
     assert.deepEqual(one.calls.routes, [['back']]);
   } finally { await unmount(one.tree); }
@@ -244,4 +247,21 @@ test('New post without a song saves no song', async () => {
     await act(async () => { await postButton().props.onPress(); });
     assert.equal('song' in calls.created[0], false);
   } finally { await unmount(tree); }
+});
+
+test('"Add stickers & text" opens the editor for that photo, and the finished photo comes back in its place', async () => {
+  const first = await newPost([photo(1), photo(2)]);
+  try {
+    await act(async () => { first.tiles()[1].props.onPress(); });
+    await first.tapOption('Add stickers & text');
+    assert.deepEqual(JSON.parse(JSON.stringify(first.calls.routes)), [
+      ['push', { pathname: '/editor', params: { uri: 'file:///pick-2.jpg', fit: 'contain', roll: '1', postItem: '1' } }],
+    ]);
+  } finally { await unmount(first.tree); }
+  // Coming back: the editor handed over the finished photo, and it takes the old one's place.
+  const back = await newPost([photo(1), photo(2)], { edited: { from: 'file:///pick-2.jpg', to: { kind: 'photo', uri: 'file:///edited.jpg' } } });
+  try {
+    const shown = back.tiles().slice(0, -1).map((tile) => tile.findByType('Image').props.source.uri);
+    assert.deepEqual(shown, ['file:///pick-1.jpg', 'file:///edited.jpg']);
+  } finally { await unmount(back.tree); }
 });

@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,7 +28,7 @@ import { checkClean } from '@/lib/cleanWords';
 import { friendlyError } from '@/lib/errors';
 import { cachedFriends, fetchFriends } from '@/lib/friends';
 import { makePoster, type Capture } from '@/lib/media';
-import { addToPost, movePostItem, takeNewPost } from '@/lib/newPost';
+import { addToPost, movePostItem, swapPostItem, takeEditedPostItem, takeNewPost } from '@/lib/newPost';
 import { leftOutWords, pickedWords } from '@/lib/pickedMedia';
 import { pickMoreForPost } from '@/lib/pickForPost';
 import { usePlus } from '@/lib/plus';
@@ -76,6 +76,14 @@ export default function NewPost() {
       if (plan.current && !posted.current) void discardMultiPost(plan.current.made);
     };
   }, []);
+
+  // ✏️ Back from "Add stickers & text": swap in the finished photo.
+  useFocusEffect(
+    useCallback(() => {
+      const change = takeEditedPostItem();
+      if (change) setItems((current) => swapPostItem(current, change));
+    }, []),
+  );
 
   // Nothing picked (the screen was opened some other way): go back.
   useEffect(() => {
@@ -134,6 +142,9 @@ export default function NewPost() {
     showOptions({
       title: `${what === 'video' ? 'Video' : 'Photo'} ${index + 1} of ${items.length}`,
       options: [
+        ...(what === 'photo'
+          ? [{ label: 'Add stickers & text', onPress: () => router.push({ pathname: '/editor', params: { uri: items[index].uri, fit: 'contain', roll: '1', postItem: '1' } }) }]
+          : []),
         ...(index > 0
           ? [
               { label: 'Make it the cover (first)', onPress: () => setItems((current) => [current[index], ...current.filter((_, place) => place !== index)]) },

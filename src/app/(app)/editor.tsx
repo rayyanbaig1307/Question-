@@ -27,6 +27,7 @@ import { GROUP_GUESS_PHOTOS_ONLY } from '@/lib/groupGuess';
 import { friendlyError } from '@/lib/errors';
 import { addTrackToPng, CAN_TRACK_EYES, trackEyes, type EyeTrack } from '@/lib/eyeTrack';
 import { addKeep } from '@/lib/keeps';
+import { giveEditedPostItem } from '@/lib/newPost';
 import { PHOTO_WIDTH, resizePhoto, videoTooBig, type Capture } from '@/lib/media';
 import { sendLater } from '@/lib/outbox';
 import { TOO_BIG_VIDEO } from '@/lib/videoLimits';
@@ -49,7 +50,9 @@ const FULL_QUALITY = { format: 'jpg', quality: 1, result: 'tmpfile' } as const;
 // Decorate your photo or video: swipe left/right for a color filter (photos), add text and stickers, move them
 // around, then send it.
 export default function Editor() {
-  const { uri, fit, video, roll, to, group, groupGuess, drop, guess, checkIn, eyes, lens, filter: startFilter } = useLocalSearchParams<{
+  const { uri, fit, video, roll, to, group, groupGuess, drop, guess, checkIn, postItem, eyes, lens, filter: startFilter } = useLocalSearchParams<{
+    // '1' from "Add stickers & text" on one photo of a new post with several: Done hands the photo back to it.
+    postItem?: string;
     // From a group chat's camera: send it to that group.
     group?: string;
     // '1' from a group chat's camera in Guess Who mode: it goes to that group with no name on it.
@@ -404,6 +407,12 @@ export default function Editor() {
         router.dismissTo(`/chat/${friend}`);
         return;
       }
+      // ✏️ One photo of a new post with several: the finished photo goes back to the "New post" screen.
+      if (postItem === '1') {
+        giveEditedPostItem(uri, await finish());
+        router.back();
+        return;
+      }
       // 📍 A check-in: the finished photo goes to its "Post" step (the spot, who sees it, then Post).
       if (checkIn === '1') {
         if (isVideo) {
@@ -557,6 +566,8 @@ export default function Editor() {
                               ? 'Send snap'
                             : straightToGroup
                               ? 'Send to group'
+                            : postItem === '1'
+                              ? 'Done'
                             : checkIn === '1'
                               ? 'Next'
                             : 'Send to'}
