@@ -14,6 +14,8 @@ import {
 } from './local-db.mjs';
 
 const MIGRATION = '20270107000000_group_polls.sql';
+// Running the poll migration again brings back the old app name in its text; the rename to Glimpse fixes that.
+const RENAME = '20270210000000_glimpse_name.sql';
 // Not live yet when this update goes out, so this file must work without them.
 const NOT_LIVE = ['20261231000000_main_character.sql', '20270102000000_public_chat_text.sql', '20270104000000_down_now.sql',
   '20270105000000_pull_up.sql', '20270106000000_plans.sql'];
@@ -111,6 +113,7 @@ test('Running the migration again changes nothing: the columns, check, table, ru
   const before = [await stored(made.id), await counted(made.id), await logLines(0, 'poll'), await logLines(1, 'vote')];
   await applyMigrationFile(db, MIGRATION);
   await applyMigrationFile(db, MIGRATION);
+  await applyMigrationFile(db, RENAME);
   assert.deepEqual([await stored(made.id), await counted(made.id), await logLines(0, 'poll'), await logLines(1, 'vote')], before, 'what was made stays');
   // The four columns, all optional, with no default.
   assert.deepEqual((await db.query(`select column_name, data_type, is_nullable, column_default from information_schema.columns
@@ -228,6 +231,7 @@ test('The emergency off switches in the header work (code 42501), and running th
     assert.equal((await failure(vote(1, made.id, 0)))?.code, '42501');
   } finally {
     await applyMigrationFile(db, MIGRATION);
+    await applyMigrationFile(db, RENAME);
   }
   assert.deepEqual((await rpc(1, 'select message_id from group_poll_votes')).rows, []);
   assert.deepEqual((await vote(1, made.id, 0)).counts, [1, 0]);
@@ -247,6 +251,7 @@ test('Safe on its own: it works on a database without the Main Character, public
     }
     await applyMigrationFile(other, MIGRATION);
     await applyMigrationFile(other, MIGRATION);
+    await applyMigrationFile(other, RENAME);
     const people = await seedUsers(other, 5);
     for (const i of [1, 2, 3]) await friend(other, people[0], people[i]);
     const as = (i, sql, args = []) => asUser(other, people[i], (tx) => tx.query(sql, args));

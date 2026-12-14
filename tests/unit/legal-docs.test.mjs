@@ -486,7 +486,7 @@ describe('legal documents', () => {
     expect(sql).toContain("perform private.send_push(member.user_id, 'messages',");
     expect(sql).toContain("and not private.is_blocked(m.user_id, new.sender_id)");
     expect(sql).toContain("private.blocked_word(clean_question, 'content')");
-    expect(sql).toContain("|| E'\\nReopen or update Glimpse to vote';");
+    expect(sql).toContain("|| E'\\nReopen or update Peekaboo to vote';");
     expect(sql).toContain("raise exception 'This poll is closed';");
     // Leaving keeps your vote: nothing about polls runs when someone leaves (only an old test version is removed).
     expect(sql).not.toContain('create trigger group_poll_votes_leaver');
@@ -603,7 +603,7 @@ describe('legal documents', () => {
   it('Changing your date of birth: the documents match the server rules', () => {
     const sql = file('supabase/migrations/20270116000000_change_birthday.sql');
     // The same rules as the first time, and every change is written down where the app can't reach it.
-    expect(sql).toContain("if day > (current_date - interval '13 years')::date then\n    raise exception 'You need to be 13 or older to use Glimpse';");
+    expect(sql).toContain("if day > (current_date - interval '13 years')::date then\n    raise exception 'You need to be 13 or older to use Peekaboo';");
     expect(sql).toContain('insert into private.birthday_changes (user_id, old_birthday, new_birthday, was_adult, is_adult)');
     expect(sql).toContain('revoke all on table private.birthday_changes from public, anon, authenticated;');
     expect(sql).toContain('user_id uuid not null references public.profiles (id) on delete cascade,');
