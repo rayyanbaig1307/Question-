@@ -49,7 +49,9 @@ and the owner's standing preferences.
   section is now Communities (same ids/classes), App Store links are `https://apps.apple.com/app/id6829561855`.
 - Commit `becac93`. **`claude/festive-dirac-6bcgh2` fast-forwarded to it** (the owner said yes) → the website
   is live (Cloudflare Pages run succeeded; `/terms` shows "Dares are gone").
-- OTA on `testing`: `9b1e5ad3-706a-486a-a2c0-6b50a12ddcef`. NOT on `production` yet (waits for the owner to look).
+- OTA on `testing`: `9b1e5ad3-706a-486a-a2c0-6b50a12ddcef`, copied to **`production`** (the owner: "Yes push it live";
+  nothing in Apple review) → group `a1c607f2-a93b-4fe1-96b3-ad4fc9e0caf2` (iOS `01a27678-0400-711b-8f76-532523d8448a`,
+  Android `01a27678-0400-72eb-acf7-21942f3e1bba`). `production` and `testing` run the same code.
 - **The App Store name** is still "Peekaboo: Dare Your Friends": the owner chose "Wait for now". It needs a new
   App Store version (new build + review). Suggested: "Peekaboo: Friends & Communities".
 
