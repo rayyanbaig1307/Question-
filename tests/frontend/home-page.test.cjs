@@ -71,7 +71,7 @@ function loadHome({ posts = [], besties = [], available = true, bestiePosts = []
     '@/lib/notifications': { onNotificationArrived: () => () => {} },
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: () => ({}) },
-    '@/lib/posts': { deletePost: async () => {} },
+    '@/lib/posts': { onPostEdited: () => () => {}, deletePost: async () => {} },
     '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [{ author: { id: 'ann' } }] }) },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock: (_person, done) => done() }) },

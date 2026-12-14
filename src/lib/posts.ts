@@ -171,11 +171,22 @@ export async function deletePost(post: Post): Promise<void> {
 
 // Change one of your own posts after it's posted: its caption, and its 📍 place (null takes the place off;
 // left out = the place stays as it is, for a server that doesn't have places yet).
+export type PostEdit = { caption: string; place?: string | null };
 export async function updatePostCaption(postId: string, caption: string, place?: string | null): Promise<void> {
-  const change: { caption: string; place?: string | null } = { caption: caption.trim() };
+  const change: PostEdit = { caption: caption.trim() };
   if (place !== undefined) change.place = place;
   const { error } = await supabase.from('posts').update(change).eq('id', postId);
   if (error) throw error;
+  editListeners.forEach((listener) => listener(postId, change));
+}
+
+// Screens that show posts (Home) hear about an edit at once, so the new caption and place show without a reload.
+const editListeners = new Set<(postId: string, change: PostEdit) => void>();
+export function onPostEdited(listener: (postId: string, change: PostEdit) => void): () => void {
+  editListeners.add(listener);
+  return () => {
+    editListeners.delete(listener);
+  };
 }
 
 // Put one of your stories on your profile grid for good: its photo/video is copied, so the post stays

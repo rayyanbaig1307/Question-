@@ -96,7 +96,7 @@ function loadHomePage() {
     '@/lib/notifications': { onNotificationArrived: () => () => {} },
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: () => ({}) },
-    '@/lib/posts': { deletePost: async () => {} },
+    '@/lib/posts': { onPostEdited: () => () => {}, deletePost: async () => {} },
     '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [] }) },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },

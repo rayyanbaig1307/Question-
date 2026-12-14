@@ -87,7 +87,7 @@ function loadHome({ available, lives = [] }) {
     '@/lib/notifications': { onNotificationArrived: (type, run) => { arrived.set(type, run); return () => arrived.delete(type); } },
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: () => ({}) },
-    '@/lib/posts': { deletePost: async () => {} },
+    '@/lib/posts': { onPostEdited: () => () => {}, deletePost: async () => {} },
     '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [] }) },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },

@@ -486,7 +486,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/appUpdates': { useNoRestartWhileOpen() {}, useStayUpToDate() {} },
     '@/components/OutboxBanner': { SendingPill: host('SendingPill'), OutboxToasts: host('OutboxToasts') },
     '@/lib/chat': { sendSnap: async () => {}, sendChatPhoto: async () => {}, isChatPhoto: () => false },
-    '@/lib/posts': { createPost: async () => ({ id: 'qa-post', drop_late_seconds: 0 }) },
+    '@/lib/posts': { onPostEdited: () => () => {}, createPost: async () => ({ id: 'qa-post', drop_late_seconds: 0 }) },
     '@/lib/stories': { createStory: async () => {} },
     '@/lib/storyRings': { refreshStoryBadges: async () => {}, setStoryRings: () => {}, useStoryBadge: () => null },
     // Down now 🟢: the server doesn't have it (hidden everywhere), unless a test says so (tests/frontend/down-now.test.cjs).

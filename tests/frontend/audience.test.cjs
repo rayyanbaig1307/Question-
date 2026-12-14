@@ -323,7 +323,7 @@ test('story → post: the same picker, and the post is saved with the list and t
     '@/lib/audience': audienceMock({ audiencePeopleAvailable: async () => true }),
     '@/lib/friends': { fetchFriends: async () => FRIENDS, cachedFriends: () => FRIENDS },
     '@/lib/media': { useMediaUrl: () => null },
-    '@/lib/posts': { fetchPost: async () => null, updatePostCaption: async () => {}, postFromStory: async (...args) => { saved.push(plain(args)); return { id: 'p1' }; } },
+    '@/lib/posts': { onPostEdited: () => () => {}, fetchPost: async () => null, updatePostCaption: async () => {}, postFromStory: async (...args) => { saved.push(plain(args)); return { id: 'p1' }; } },
     '@/lib/stories': { fetchStory: async () => story },
   });
   const tree = await renderScreen(screen);

@@ -22,7 +22,7 @@ function loadHome({ feed, rings, guess = Promise.resolve(0) }) {
     '@/lib/notifications': { onNotificationArrived: () => () => {} },
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: () => ({}) },
-    '@/lib/posts': { deletePost: async () => {} },
+    '@/lib/posts': { onPostEdited: () => () => {}, deletePost: async () => {} },
     '@/lib/stories': { fetchStoryRings: () => rings },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },

@@ -114,7 +114,7 @@ function loadHome(state, posts, extra = {}, { needsAPost = true } = {}) {
     '@/lib/notifications': { onNotificationArrived: () => () => {} },
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: (paths) => Object.fromEntries(paths.map((p) => [p, `https://example.invalid/${p}`])) },
-    '@/lib/posts': { deletePost: async () => {} },
+    '@/lib/posts': { onPostEdited: () => () => {}, deletePost: async () => {} },
     '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [] }) },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },

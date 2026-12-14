@@ -30,7 +30,7 @@ async function newPost(picked, { more = null, fail = [], canGoBack = true, clean
     '@/lib/media': { makePoster: async (uri) => `${uri}.still.jpg`, videoTooBig: () => false },
     '@/lib/pickForPost': { pickMoreForPost: async (room, plus) => { calls.picker.push([room, plus]); return more; } },
     '@/lib/plus': { usePlus: () => false },
-    '@/lib/posts': {
+    '@/lib/posts': { onPostEdited: () => () => {},
       planMultiPost: (userId, captures) => ({ id: `post-${++calls.plans}`, paths: captures.map((_, i) => ({ media: `m${i}`, poster: null, overlay: null })) }),
       createMultiPost: async (userId, captures, caption, plan, options) => {
         calls.created.push(plain({ userId, captures, caption, plan, audience: options.audience, people: options.people, ...(options.song ? { song: options.song } : {}) }));

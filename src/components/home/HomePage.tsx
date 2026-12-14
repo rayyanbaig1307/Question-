@@ -28,7 +28,7 @@ import { postHasVideo } from '@/lib/postItems';
 import { songOf } from '@/lib/songs';
 import { usePlusFor } from '@/lib/plus';
 import { BESTIE_MAX, bestiePostsSince, bestiesFirst, useBesties } from '@/lib/besties';
-import { deletePost } from '@/lib/posts';
+import { deletePost, onPostEdited } from '@/lib/posts';
 import { fetchStoryRings } from '@/lib/stories';
 import { setStoryRings, storyRingsTicket } from '@/lib/storyRings';
 import { useKeepPost } from '@/lib/useKeepPost';
@@ -337,6 +337,17 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
     setPosts(apply);
     setBestiePosts(apply);
   };
+  // ✏️ One of your posts was edited (caption or place): show the change straight away.
+  useEffect(
+    () =>
+      onPostEdited((id, change) => {
+        const apply = (current: DiscoverPost[] | null) => current?.map((post) => (post.id === id ? { ...post, ...change } : post)) ?? null;
+        setPosts(apply);
+        setBestiePosts(apply);
+      }),
+    [],
+  );
+
   const removePosts = (gone: (post: DiscoverPost) => boolean) => {
     const apply = (current: DiscoverPost[] | null) => current?.filter((post) => !gone(post)) ?? null;
     setPosts(apply);
@@ -363,6 +374,8 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
       showOptions({
         options: [
           { label: 'Open full screen', onPress: () => router.push(`/post/${post.id}`) },
+          // ✏️ Change the caption or the place after it's posted.
+          { label: 'Edit post', onPress: () => router.push({ pathname: '/post-compose', params: { post: post.id } }) },
           keepOption(post.id),
           {
             label: 'Delete post',

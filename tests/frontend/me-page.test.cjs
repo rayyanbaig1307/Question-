@@ -85,7 +85,7 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
       fetchProfile: (id) => { calls.profile.push(id); return answer('profile', () => state.profiles[id] ?? null); },
       fetchProfileStats: (id) => { calls.stats.push(id); return answer('stats', () => state.stats); },
     },
-    '@/lib/posts': { fetchUserPosts: (id) => { calls.posts.push(id); return answer('posts', () => state.posts); } },
+    '@/lib/posts': { onPostEdited: () => () => {}, fetchUserPosts: (id) => { calls.posts.push(id); return answer('posts', () => state.posts); } },
     '@/lib/friends': { fetchRelation: (me, id) => { calls.relation.push([me, id]); return answer('relation', () => state.relation); } },
     '@/lib/stories': { fetchStoryRing: (viewer, id) => { calls.story.push([viewer, id]); return answer('story', () => state.story); } },
     '@/lib/insights': { recordProfileView: (id) => { calls.viewed.push(id); } },

@@ -192,7 +192,7 @@ export default function PostViewer() {
         options: [
           keepOption(post.id, kept, setKept),
           {
-            label: 'Edit caption',
+            label: 'Edit post',
             onPress: () => router.push({ pathname: '/post-compose', params: { post: post.id } }),
           },
           {
