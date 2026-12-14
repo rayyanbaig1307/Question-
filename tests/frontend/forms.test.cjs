@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
-const { loadScreen, renderScreen, act, button, textOf, unmount } = require('./harness.cjs');
+const { loadScreen, renderScreen, act, button, textOf, unmount, cleanWordsOn } = require('./harness.cjs');
 
 function loginHarness(fail = false) {
   const requests = [];
@@ -55,8 +55,8 @@ test('wrong credentials show an error and allow retry', async () => {
 });
 
 const validators = {
-  ...loadScreen('src/lib/profiles.ts', { './supabase': { supabase: {} }, './socialAuth': {} }).exports,
-  ...loadScreen('src/lib/cleanWords.ts').exports,
+  ...loadScreen('src/lib/profiles.ts', { './supabase': { supabase: {} }, './socialAuth': {}, './cleanWords': cleanWordsOn() }).exports,
+  ...cleanWordsOn(),
 };
 
 // Sign-up is switched off (26 Nov 2026): new accounts are made only with the Apple or Google button. The sign-up

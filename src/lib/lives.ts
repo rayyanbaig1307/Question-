@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { runAfterSignOut } from './auth';
-import { checkClean, WORD_NOT_ALLOWED } from './cleanWords';
+import { checkClean, WORD_FILTER_ON, WORD_NOT_ALLOWED } from './cleanWords';
 import { dareProblem, type DareProblem } from './dareSafety';
 import { liveMaybeAvailable, subscribeLiveBroken, type LiveRole } from './liveAccess';
 import { supabase } from './supabase';
@@ -374,6 +374,8 @@ export function checkLiveComment(text: string): string | null {
   const length = Array.from(tidy).length;
   if (length < 1 || length > LIVE_COMMENT_MAX) return LIVE_COMMENT_WORDS.size;
   if (checkClean(tidy, 'content')) return LIVE_COMMENT_WORDS.word;
+  // Word filter off (14 Dec 2026): no other checks on what friends say in a live.
+  if (!WORD_FILTER_ON) return null;
   const problem: DareProblem | null = dareProblem(tidy);
   return problem ? LIVE_COMMENT_WORDS[problem] : null;
 }

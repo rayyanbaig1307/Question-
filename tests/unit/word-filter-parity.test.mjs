@@ -2,7 +2,7 @@
 // 20261214 migration) must give the same answer for every text. Runs locally in PGlite; no live project.
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createLocalDatabase } from '../database/local-db.mjs';
+import { createLocalDatabase, wordFilterOn } from '../database/local-db.mjs';
 import { loadLibrary } from './libHarness.mjs';
 
 const source = readFileSync('src/lib/cleanWords.ts', 'utf8');
@@ -22,8 +22,9 @@ const LISTS = {
 let db;
 let findBlockedWord;
 beforeAll(async () => {
-  ({ findBlockedWord } = loadLibrary('cleanWords'));
+  ({ findBlockedWord } = loadLibrary('cleanWords', { wordFilter: true }));
   db = await createLocalDatabase();
+  await wordFilterOn(db);
 });
 afterAll(async () => { await db?.close(); });
 

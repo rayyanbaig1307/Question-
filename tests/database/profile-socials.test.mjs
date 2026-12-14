@@ -5,13 +5,13 @@
 // Nothing here talks to a live project.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyMigrationFile, asUser, createLocalDatabase, friend, seedUsers } from './local-db.mjs';
+import { applyMigrationFile, asUser, createLocalDatabase, friend, seedUsers, wordFilterOn } from './local-db.mjs';
 
 const MIGRATION = '20270122000000_profile_socials.sql';
 
 let db;
 let users;
-before(async () => { db = await createLocalDatabase(); });
+before(async () => { db = await createLocalDatabase(); await wordFilterOn(db); });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
   await db.exec('truncate auth.users cascade; truncate storage.objects, net.sent restart identity;');

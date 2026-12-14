@@ -1,5 +1,5 @@
-import { checkClean } from './cleanWords';
-import { dareProblem, type DareProblem } from './dareSafety';
+import { checkClean, WORD_FILTER_ON } from './cleanWords';
+import { dareProblem, linkOrNumber, type DareProblem } from './dareSafety';
 import { serverFailure } from './errors';
 import { PHOTO_WIDTH, resizePhoto, uploadAvatar } from './media';
 import { supabase } from './supabase';
@@ -96,13 +96,18 @@ export const COMMUNITY_NOT_ALLOWED: Record<DareProblem, string> = {
 };
 
 // Text other people will read in a community: what's wrong with it, or null when it's fine.
+// Since 14 Dec 2026 every word is allowed (the word filter is off – lib/cleanWords.ts). Only links and phone
+// numbers are refused: a community is open to strangers and under-18s. The server checks the same.
 export function checkCommunityText(text: string): string | null {
   const words = text.trim();
   if (!words) return null;
   const word = checkClean(words, 'content');
   if (word) return word;
-  const problem = dareProblem(words);
-  return problem ? COMMUNITY_NOT_ALLOWED[problem] : null;
+  if (WORD_FILTER_ON) {
+    const problem = dareProblem(words);
+    if (problem) return COMMUNITY_NOT_ALLOWED[problem];
+  }
+  return linkOrNumber(words) ? COMMUNITY_NOT_ALLOWED.spam : null;
 }
 
 // "  @Dark_Souls " → "dark_souls".

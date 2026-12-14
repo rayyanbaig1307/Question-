@@ -3,7 +3,7 @@
 // LiveKit, Expo or a live project: pg_net, the Vault and pg_cron are the local stand-ins from local-db.mjs.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asUser, createLocalDatabase, friend, migrationSql, seedUsers } from './local-db.mjs';
+import { asUser, createLocalDatabase, friend, migrationSql, seedUsers, wordFilterOn } from './local-db.mjs';
 
 const MIGRATION = '20261226000000_livestreams.sql';
 // The comment sentences (§9.6 of the design). The app's checkLiveComment must show exactly these.
@@ -23,7 +23,7 @@ const SAY = {
 
 let db;
 let users;
-before(async () => { db = await createLocalDatabase(); });
+before(async () => { db = await createLocalDatabase(); await wordFilterOn(db); });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
   // The private logs have no links to accounts (on purpose), so "cascade" doesn't reach them: empty them too.
@@ -333,6 +333,22 @@ test('Privacy: lives and viewers are unreadable; comments only while allowed and
 // ---------------------------------------------------------------------------
 // 5. Comments
 // ---------------------------------------------------------------------------
+// 14 Dec 2026 (the owner: "allow all written words"): with the word filter switched off, any words go through.
+test('With the word filter off (as on the real server), a live comment may hold any words', async () => {
+  // Earlier tests run the livestreams migration again, which brings back its own comment check.
+  await db.exec(await migrationSql('20270209000000_word_filter_off.sql'));
+  const id = await goLive(0, [1, 2]);
+  const slur = (await one("select (private.word_filter_list('hateful'))[1] as w")).w;
+  await db.exec(`create or replace function private.word_filter_on() returns boolean
+    language sql stable set search_path = '' as $$ select false $$;`);
+  try {
+    await say(1, id, `you ${slur}`);
+    await say(2, id, 'i will kill you');
+  } finally {
+    await wordFilterOn(db);
+  }
+});
+
 test('Comments: each sentence, the length, slow mode, the same twice, the caps, comments off, who may write', async () => {
   const id = await goLive(0, [1, 2]);
   const wrong = async (i, text) => {

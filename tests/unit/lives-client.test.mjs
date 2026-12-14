@@ -51,7 +51,7 @@ function load({ rpc = {}, invoke, maybe = true } = {}) {
   let brokenListener = null;
   // Steps that run when someone logs out (auth.tsx runs them; here the test does).
   const signOutSteps = [];
-  const lives = loadLibrary('lives', {
+  const lives = loadLibrary('lives', { wordFilter: true,
     supabase,
     mocks: {
       './auth': { runAfterSignOut: (step) => { signOutSteps.push(step); return () => {}; } },

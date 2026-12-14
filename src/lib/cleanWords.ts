@@ -114,11 +114,22 @@ function withoutRealNames(text: string): string {
   );
 }
 
-// The offending word, or null if the text is fine.
-// 'name' = a @username (no swearing); 'content' = everything else, display names too (only slurs are blocked).
-// The database runs the very same check (private.blocked_word in the 20261214 migration), so people can't skip
-// it by talking to the server directly. Change both together.
+// 🔕 The word filter is OFF (the owner, 14 Dec 2026: "allow all written words to be typed and sent" – chosen after
+// being told Apple's rule 1.2 asks for a filter on public posts). Every word can be typed and sent. The server has
+// the same switch (private.word_filter_on in supabase/migrations/20270209000000_word_filter_off.sql). To turn the
+// filter back on, set this to true AND make the server's word_filter_on() say true.
+export const WORD_FILTER_ON: boolean = false;
+
+// The offending word, or null if the text is fine (always null while the filter is off).
 export function findBlockedWord(input: string, where: 'name' | 'content'): string | null {
+  return WORD_FILTER_ON ? wordFilterMatch(input, where) : null;
+}
+
+// What the filter would block, switch or not (used by tests, and when the filter is on).
+// 'name' = a @username (no swearing); 'content' = everything else, display names too (only slurs are blocked).
+// The database runs the very same check (private.blocked_word_always), so people can't skip it by talking to the
+// server directly. Change both together.
+export function wordFilterMatch(input: string, where: 'name' | 'content'): string | null {
   const text = plainLetters(input);
   const clean = tidy(text);
   const joined = joinSingles(clean);

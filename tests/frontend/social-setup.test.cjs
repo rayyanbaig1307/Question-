@@ -1,9 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { React, loadScreen, renderScreen, act, button, unmount, host } = require('./harness.cjs');
+const { React, loadScreen, renderScreen, act, button, unmount, host, cleanWordsOn } = require('./harness.cjs');
 const validators = {
-  ...loadScreen('src/lib/profiles.ts', { './supabase': { supabase: {} }, './socialAuth': {} }).exports,
-  ...loadScreen('src/lib/cleanWords.ts').exports,
+  ...loadScreen('src/lib/profiles.ts', { './supabase': { supabase: {} }, './socialAuth': {}, './cleanWords': cleanWordsOn() }).exports,
+  ...cleanWordsOn(),
 };
 
 // A stand-in for React Native's AppState: `foreground()` acts like the person coming back to the app.

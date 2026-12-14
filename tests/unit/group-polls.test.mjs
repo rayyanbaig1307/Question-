@@ -29,7 +29,7 @@ function setup(answers = []) {
       return chain;
     },
   };
-  return { polls: loadLibrary('groupPolls', { supabase }), requests };
+  return { polls: loadLibrary('groupPolls', { wordFilter: true, supabase }), requests };
 }
 
 const pollRow = (changes = {}) => ({

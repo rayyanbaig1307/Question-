@@ -3,14 +3,14 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { asUser, createLocalDatabase, friend, seedUsers } from './local-db.mjs';
+import { asUser, createLocalDatabase, friend, seedUsers, wordFilterOn } from './local-db.mjs';
 
 const NAME_NOT_ALLOWED = "Let's keep it clean – that word can't be in a username or name.";
 const WORD_NOT_ALLOWED = "That word isn't allowed on Peekaboo.";
 
 let db;
 let users;
-before(async () => { db = await createLocalDatabase({ includeFixes: process.env.QA_ORIGINAL !== '1' }); });
+before(async () => { db = await createLocalDatabase({ includeFixes: process.env.QA_ORIGINAL !== '1' }); await wordFilterOn(db); });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
   await db.exec('truncate auth.users cascade; truncate storage.objects, net.sent restart identity;');

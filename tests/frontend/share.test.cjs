@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadScreen, renderScreen, act, button, option, unmount, textOf } = require('./harness.cjs');
+const { loadScreen, renderScreen, act, button, option, unmount, textOf, cleanWordsOn } = require('./harness.cjs');
 
 // "Send to…" (src/app/(app)/share.tsx) starts uploading the photo when it opens (lib/preupload.ts) and hands the sends
 // to the outbox (lib/outbox.ts) when you tap Send, then closes at once. The outbox's own rules (never twice, the
@@ -147,7 +147,7 @@ test('a drop goes home, Guess Who goes to Guess Who, the rest to Home', async ()
 });
 
 test('editing the caption inside the final profile preview cannot bypass the content check', async () => {
-  const checkClean = loadScreen('src/lib/cleanWords.ts').exports.checkClean;
+  const checkClean = cleanWordsOn().checkClean;
   const screen = loadScreen('src/app/(app)/share.tsx', {
     '@/lib/cleanWords': { checkClean },
   });

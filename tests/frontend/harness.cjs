@@ -20,9 +20,9 @@ function readSource(relative) {
 // A small app file with no imports of its own (e.g. src/lib/lensLooks.ts, the list of face filters), loaded for real
 // so the screens use the same list as the app. Any import inside it fails on purpose: these files must stay free
 // of Skia, the camera and the rest. A file that isn't there (QA_ORIGINAL=1 runs against an older commit) gives {}.
-function loadPure(relative, imports = {}) {
+function loadPure(relative, imports = {}, rewrite = (text) => text) {
   let source;
-  try { source = readSource(relative); } catch { return {}; }
+  try { source = rewrite(readSource(relative)); } catch { return {}; }
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   const module = { exports: {} };
   const context = vm.createContext({
@@ -41,6 +41,16 @@ function realProfileLink(checkClean = () => null) {
     'react-native': { Linking: { openURL: async () => {} } },
     './cleanWords': { checkClean },
     './supabase': { supabase: {} },
+  });
+}
+
+// The real word filter (src/lib/cleanWords.ts) with its switch back on. It is off in the app since 14 Dec 2026
+// (the owner: "allow all written words"); the tests of the filter itself use this.
+function cleanWordsOn() {
+  const off = 'export const WORD_FILTER_ON: boolean = false;';
+  return loadPure('src/lib/cleanWords.ts', {}, (text) => {
+    if (!text.includes(off)) throw new Error('WORD_FILTER_ON is not where the tests expect it');
+    return text.replace(off, 'export const WORD_FILTER_ON: boolean = true;');
   });
 }
 
@@ -932,5 +942,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

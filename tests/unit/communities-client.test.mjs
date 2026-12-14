@@ -46,7 +46,7 @@ function setup({ answer = { data: [], error: null, status: 200 }, rpcAnswer = { 
     },
     './worldMap': { fetchLocationSettings: async () => ({ canChoose: adult }) },
   };
-  return { lib: loadLibrary('communities', { supabase, mocks }), asked, rpc, uploads };
+  return { lib: loadLibrary('communities', { wordFilter: true, supabase, mocks }), asked, rpc, uploads };
 }
 
 describe('topics', () => {
