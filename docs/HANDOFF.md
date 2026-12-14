@@ -56,6 +56,11 @@ option to go back and edit posts."
 - Edit posts: "Edit post" in the own-post menu on Home and on the post page → `post-compose?post=` (caption + place);
   `onPostEdited` in `lib/posts.ts` updates Home straight away.
 - OTA on `testing`: update group `934f796b-667f-4129-9d5d-a6cec06b0a58` (commit `a4f3ed1`). Not on `production` yet.
+- Follow-up (owner: "It doesn't allow me to type the location in … Or add music to it"): `add-place.tsx` – adults
+  type a place (`typedPlaceProblem` in `lib/geotag.ts`, same rules as the server) or tap one near them; under-18s
+  pick their area only. The editor's 📍 and new 🎵 buttons put the place / song name on the photo as a sticker
+  (`song.tsx?for=sticker`; answers travel through `lib/handBack.ts`). The peek sticker has no sound. OTA on
+  `testing`: `4f23cb89-0083-4984-8841-9b8e7cb7799e` (commit `265ce00`).
 
 ## Status right now (28 Nov, owner: "Push to TestFlight")
 
