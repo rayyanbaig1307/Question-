@@ -39,6 +39,23 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 14 Dec – Communities part 2 – on `testing`, migration live
+
+The owner: "Put it Peekaboo's own words … add images from camera roll, take pictures and post it from here, reply to
+other people's comments and posts in communities. Allow me to add a gym community display pic. As well as add
+moderators and add people to the community if I want."
+
+- `20270208000000_community_photos.sql` (**applied live 14 Dec** as `community_photos`): `community_posts.photo_path`
+  and `communities.photo_path` (public "avatars" storage, like group pictures; old ones go to the daily cleanup via
+  `queue_old_group_photo` + `avatar_in_use`), `post_in_community(…, photo, …)` (the 4-argument one still works),
+  replies to replies, `set_community_photo` (owner/mods), `add_to_community` (owner/mods add their own FRIENDS only;
+  lifts a removal). Photos are 18+ only (`age_group = 'adult'`) – communities are open to strangers; under-18s post words.
+- App: `communities/compose.tsx` ("What's new with you?" / "Write a reply…", Photos + Camera buttons via
+  expo-image-picker), `CommunityPostCard` (photo, reply button on replies), `post/[id].tsx` (a reply opens with its own
+  replies; "Show what this replies to"), `CommunityPicture`, community page (tap the picture; ••• Add people /
+  Moderators / Change picture), `communities/add/[id].tsx`, members screen help line.
+- OTA on `testing`: `578201d5-cad3-435c-a05a-eff4bb896b22` (commit `57942ed`).
+
 ## 14 Dec – Home top, Settings colours, places, stickers per photo, edit posts – on `testing`, migration live
 
 The owner (two screenshots): "Fix the UI … where the friends and besties sit under the friends and communities. … make
