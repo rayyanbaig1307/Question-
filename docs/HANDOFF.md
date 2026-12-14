@@ -51,7 +51,8 @@ and the owner's standing preferences.
   Edge functions: only comments + the old sign-up message changed; not redeployed (no need).
 - Terms "Last updated" says Peekaboo is now called Glimpse. TERMS_VERSION not bumped (nothing to agree to again).
 - Version 1.2.1. OTA `testing` group `f76a8925-e250-42ac-a76c-35aea3eee7a2`. iOS build `8de67cf9-6cf7-4460-9687-a83d75c4707e`
-  (profile `testflight-testing`). NOT on `production` yet – the icon/name need the App Store 1.2.1 update; the owner
+  (profile `testflight-testing`) = TestFlight BUILD 16 (1.2.1), sent with EAS submission
+  `87ac25c1-c78b-4972-adaf-7a2fecac448d` (uploaded to Apple 14 Dec). NOT on `production` yet – the icon/name need the App Store 1.2.1 update; the owner
   also changes the App Store name and Glimpse+ subscription display name in App Store Connect.
 
 ## 14 Dec – Dares out of the legal pages and the website (the owner: "Yes I want those changes")
