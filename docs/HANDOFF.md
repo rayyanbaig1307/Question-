@@ -39,6 +39,20 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 14 Dec – Dares out of the legal pages and the website (the owner: "Yes I want those changes")
+
+- Terms (section 4 is now "Drops and other challenges"; 4.9 keeps the old Terms and Dare Safety Rules for dares
+  done before; new 3.9 Communities), Guidelines (new Communities section, no dares), Privacy (Communities row and
+  who sees community posts; old dare data named as "from before dares were removed"), Support. `TERMS_VERSION`
+  NOT bumped: nothing new to agree to. `legal/DARE_SAFETY_RULES.md` has a note at the top; its website page
+  stays as a record, out of the menu (`hidden: true` in `scripts/build-website.mjs`). Glass home page: the dares
+  section is now Communities (same ids/classes), App Store links are `https://apps.apple.com/app/id6829561855`.
+- Commit `becac93`. **`claude/festive-dirac-6bcgh2` fast-forwarded to it** (the owner said yes) → the website
+  is live (Cloudflare Pages run succeeded; `/terms` shows "Dares are gone").
+- OTA on `testing`: `9b1e5ad3-706a-486a-a2c0-6b50a12ddcef`. NOT on `production` yet (waits for the owner to look).
+- **The App Store name** is still "Peekaboo: Dare Your Friends": the owner chose "Wait for now". It needs a new
+  App Store version (new build + review). Suggested: "Peekaboo: Friends & Communities".
+
 ## 14 Dec – LIVE ON THE APP STORE APP (`production`), the owner: "Push the new UI features to live app"
 
 - The exact `testing` update `de7aa364-f3b2-4380-996b-e66579b11463` (commit `7930723`) copied with
