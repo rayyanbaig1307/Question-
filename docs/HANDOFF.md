@@ -39,6 +39,18 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 14 Dec – LIVE ON THE APP STORE APP (`production`), the owner: "Push the new UI features to live app"
+
+- The exact `testing` update `de7aa364-f3b2-4380-996b-e66579b11463` (commit `7930723`) copied with
+  `eas update:republish` → `production` group `f77e8fae-8d1d-490d-9068-f698005e0281` (iOS
+  `01a27631-a126-7f96-b851-a3c5c0ab1105`, Android `01a27631-a126-75a6-89c8-2ecbe283ee04`). `production` and
+  `testing` run the same code again: the X look, no dares, Communities (photos, replies, moderators, add people),
+  word filter off, typed places + places as you type, music and place stickers, stickers per photo, edit posts.
+- Checked first with the App Store Connect API: nothing in review (1.2.0, 1.1.0, 1.0 all READY_FOR_DISTRIBUTION).
+  The key was pulled with `eas env:pull production` (it lands in the gitignored `.eas/.env/`) and deleted right after.
+- Lives stay off on the store app (`LIVE_FOR_EVERYONE = false`). The Terms still mention dares; the App Store name
+  still says "Dare Your Friends" (not changed – the owner hasn't decided).
+
 ## 14 Dec – Word filter OFF, community photos not cut off – on `testing`, migration live
 
 - The owner: "Don't put filters allow all written words to be typed and sent", and chose **"Remove every filter"**
