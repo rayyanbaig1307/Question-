@@ -83,14 +83,15 @@ test('Join to post; posts, replies and likes are counted; leaving works', async 
   assert.equal((await community(c)).post_count, 1, 'replies are not posts in the feed count');
   assert.equal((await db.query('select reply_count, body from community_posts where id = $1', [p])).rows[0].reply_count, 1);
   assert.equal((await db.query('select body from community_posts where id = $1', [p])).rows[0].body, 'Praise the sun!');
-  // A reply to a reply is refused (one level only).
-  assert.match(await outcome(post(1, c, 'deeper', r)), /That post is gone/);
+  // A reply can be answered too (since 14 Dec – supabase/migrations/20270208000000_community_photos.sql).
+  await post(1, c, 'deeper', r);
+  assert.equal((await db.query('select reply_count from community_posts where id = $1', [r])).rows[0].reply_count, 1);
   assert.equal(await like(0, p), 1);
   assert.equal(await like(0, p), 1, 'liking twice is one like');
   assert.equal(await like(2, p), 2, 'anyone who can see it can like it');
   assert.equal(await like(0, p, false), 1);
   // Anyone logged in can read, members or not.
-  assert.deepEqual(await seenPosts(3, c), ['Praise the sun!', 'Welcome']);
+  assert.deepEqual(await seenPosts(3, c), ['Praise the sun!', 'Welcome', 'deeper']);
   await leave(1, c);
   assert.equal((await community(c)).member_count, 1);
   assert.match(await outcome(post(1, c)), /Join this community/);

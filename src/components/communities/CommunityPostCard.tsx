@@ -1,18 +1,23 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import type { CommunityPost } from '@/lib/communities';
+import { avatarUrl } from '@/lib/media';
 import { timeAgo } from '@/lib/time';
 import { colors, font, space } from '@/theme';
 
 // One community post, like a post on X: the picture, "Name @username · 3h", the words, then thin reply and like
 // buttons with their numbers, and ••• for Delete or Report. A thin line under it separates it from the next one.
-// `onOpen`: tapping the post opens it with its replies (left out for a reply, or the post at the top of its page).
-export function CommunityPostCard({ post, liked, onOpen, onLike, onMenu, onPerson }: {
+// `onOpen`: tapping the post opens it with its replies (left out for the post at the top of its page).
+// `onReply`: the reply button writes a reply to this post (or reply); without it, the button opens the post.
+// 📷 A photo on the post shows under the words.
+export function CommunityPostCard({ post, liked, onOpen, onReply, onLike, onMenu, onPerson }: {
   post: CommunityPost;
   liked: boolean;
   onOpen?: () => void;
+  onReply?: () => void;
   onLike: (liked: boolean) => void;
   onMenu: () => void;
   onPerson: () => void;
@@ -23,7 +28,7 @@ export function CommunityPostCard({ post, liked, onOpen, onLike, onMenu, onPerso
       onPress={onOpen}
       disabled={!onOpen}
       style={({ pressed }) => [styles.card, pressed && onOpen ? styles.pressed : null]}
-      accessibilityLabel={`${name}: ${post.body}`}>
+      accessibilityLabel={`${name}: ${post.body}${post.photo_path ? ' (photo)' : ''}`}>
       <Pressable onPress={onPerson} accessibilityRole="button" accessibilityLabel={`Open ${name}'s profile`} hitSlop={6}>
         <Avatar path={post.author?.avatar_path ?? null} name={name} size={40} />
       </Pressable>
@@ -40,12 +45,20 @@ export function CommunityPostCard({ post, liked, onOpen, onLike, onMenu, onPerso
           </Pressable>
         </View>
         {post.hidden ? <Text style={styles.hidden}>Hidden after reports – only you can see it</Text> : null}
-        <Text style={styles.body}>{post.body}</Text>
+        {post.body ? <Text style={styles.body}>{post.body}</Text> : null}
+        {post.photo_path ? (
+          <Image
+            source={{ uri: avatarUrl(post.photo_path) ?? undefined }}
+            style={styles.photo}
+            contentFit="cover"
+            transition={150}
+            accessibilityLabel={`${name}'s photo`}
+          />
+        ) : null}
         <View style={styles.actions}>
-          {post.reply_to === null ? (
+          {onReply || onOpen ? (
             <Pressable
-              onPress={onOpen}
-              disabled={!onOpen}
+              onPress={onReply ?? onOpen}
               style={styles.action}
               hitSlop={8}
               accessibilityRole="button"
@@ -113,6 +126,13 @@ const styles = StyleSheet.create({
   body: {
     ...font.body,
     lineHeight: 21,
+  },
+  photo: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: 16,
+    marginTop: space.xs,
+    backgroundColor: colors.card,
   },
   actions: {
     flexDirection: 'row',

@@ -95,15 +95,22 @@ test('the round + makes a new community', async () => {
 });
 
 // ✍️ Writing a post.
-async function renderCompose({ params = { community: 'c1' }, problem = null, fails = false } = {}) {
+async function renderCompose({ params = { community: 'c1' }, problem = null, fails = false, adult = true } = {}) {
   const sent = [];
   const screen = loadScreen('src/app/(app)/communities/compose.tsx', {
     'expo-router': {
       router: { back: () => sent.push(['back']), push() {}, replace() {} },
       useLocalSearchParams: () => params,
     },
+    'expo-image': { Image: host('Image') },
+    'expo-image-picker': {
+      launchImageLibraryAsync: async () => ({ canceled: false, assets: [{ uri: 'file:///gym.jpg' }] }),
+      requestCameraPermissionsAsync: async () => ({ granted: true }),
+      launchCameraAsync: async () => ({ canceled: false, assets: [{ uri: 'file:///selfie.jpg' }] }),
+    },
     '@/lib/communities': {
       POST_MAX: 280,
+      canPostCommunityPhotos: async () => adult,
       checkCommunityText: () => problem,
       postInCommunity: async (...args) => {
         if (fails) throw new Error('Slow down a little');
@@ -129,7 +136,7 @@ test('Post is off until you write something, then posts and goes back', async ()
     await screen.type('  Anyone beaten the last boss?  ');
     assert.equal(screen.button().disabled, false);
     await screen.post();
-    assert.deepEqual(screen.sent, [['post', 'alice', 'c1', '  Anyone beaten the last boss?  ', null], ['back']]);
+    assert.deepEqual(screen.sent, [['post', 'alice', 'c1', '  Anyone beaten the last boss?  ', null, null], ['back']]);
     assert.deepEqual(screen.calls.toasts.at(-1), ['Posted']);
   } finally { await unmount(screen.tree); }
 });
@@ -143,7 +150,7 @@ test('a reply goes under its post, and too long a post can’t be sent', async (
     assert.ok(words(screen.tree).includes('-1'));
     await screen.type('Same, took me ages');
     await screen.post();
-    assert.deepEqual(screen.sent[0], ['post', 'alice', 'c1', 'Same, took me ages', 'p0']);
+    assert.deepEqual(screen.sent[0], ['post', 'alice', 'c1', 'Same, took me ages', 'p0', null]);
   } finally { await unmount(screen.tree); }
 });
 
@@ -163,4 +170,32 @@ test('words that aren’t allowed, or a refusal from the server, are shown and n
     assert.ok(words(refused.tree).includes('Slow down a little'));
     assert.equal(refused.button().loading, false, 'you can try again');
   } finally { await unmount(refused.tree); }
+});
+
+test('Peekaboo’s own words: "What’s new with you?" and "Write a reply…" (with who you answer)', async () => {
+  const post = await renderCompose();
+  try {
+    assert.equal(post.tree.root.findByType('TextInput').props.placeholder, 'What’s new with you?');
+  } finally { await unmount(post.tree); }
+  const reply = await renderCompose({ params: { community: 'c1', reply: 'r1', to: 'sam' } });
+  try {
+    assert.equal(reply.tree.root.findByType('TextInput').props.placeholder, 'Write a reply…');
+    assert.ok(words(reply.tree).join(' ').includes('Replying to @sam'));
+  } finally { await unmount(reply.tree); }
+});
+
+test('18 and over: a photo from Photos or the camera, with or without words; under 18: no photo buttons', async () => {
+  const screen = await renderCompose();
+  try {
+    const photoButton = (label) => screen.tree.root.findAll((node) => node.props.accessibilityLabel === label && node.props.onPress)[0];
+    await act(async () => { await photoButton('Add a photo from Photos').props.onPress(); });
+    assert.equal(screen.button().disabled, false, 'a photo alone can be posted');
+    await act(async () => { await photoButton('Take a photo').props.onPress(); });
+    await screen.post();
+    assert.deepEqual(screen.sent[0], ['post', 'alice', 'c1', '', null, 'file:///selfie.jpg']);
+  } finally { await unmount(screen.tree); }
+  const teen = await renderCompose({ adult: false });
+  try {
+    assert.equal(teen.tree.root.findAll((node) => node.props.accessibilityLabel === 'Take a photo').length, 0);
+  } finally { await unmount(teen.tree); }
 });

@@ -1,12 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CommunityPicture } from './CommunityPicture';
 import { topicLabel, type Community, type CommunityRole } from '@/lib/communities';
 import { colors, font, radius, space } from '@/theme';
 
-// One community in a list: a square with its first letter, the name, "@handle · Topic · 12 members", and the
+// One community in a list: its picture (or a square with its first letter), the name, "@handle · Topic · 12 members", and the
 // start of its description. `role`: shown as a small word when you own it or are a mod.
 export function CommunityRow({ community, role, onPress }: { community: Community; role?: CommunityRole | null; onPress: () => void }) {
-  const letter = (Array.from(community.name.trim())[0] ?? '?').toUpperCase();
   const members = `${community.member_count} ${community.member_count === 1 ? 'member' : 'members'}`;
   return (
     <Pressable
@@ -14,11 +14,7 @@ export function CommunityRow({ community, role, onPress }: { community: Communit
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityLabel={`${community.name}, ${topicLabel(community.topic)}, ${members}`}>
-      <View style={styles.square}>
-        <Text style={styles.letter} allowFontScaling={false}>
-          {letter}
-        </Text>
-      </View>
+      <CommunityPicture name={community.name} path={community.photo_path} size={48} />
       <View style={styles.words}>
         <View style={styles.nameRow}>
           <Text style={styles.name} numberOfLines={1}>
@@ -48,21 +44,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     backgroundColor: colors.cardPressed,
-  },
-  square: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.sm,
-    backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  letter: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.text,
   },
   words: {
     flex: 1,

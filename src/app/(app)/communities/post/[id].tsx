@@ -19,8 +19,9 @@ import {
 import { friendlyError } from '@/lib/errors';
 import { colors, font, space } from '@/theme';
 
-// One community post with its replies under it (oldest first), and a "Post your reply" bar at the bottom for
-// members. Deleting the post itself goes back.
+// One community post with its replies under it (oldest first), and a "Write a reply…" bar at the bottom for
+// members. A reply can be answered too: its reply button writes to it, and tapping it opens it with its own replies.
+// Deleting the post itself goes back.
 export default function CommunityThread() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useMe();
@@ -80,10 +81,18 @@ export default function CommunityThread() {
       }),
   });
 
+  const replyTo = (item: CommunityPost) =>
+    router.push({
+      pathname: '/communities/compose',
+      params: { community: item.community_id, reply: item.id, ...(item.author ? { to: item.author.username } : {}) },
+    });
+
   const card = (item: CommunityPost) => (
     <CommunityPostCard
       post={item}
       liked={liked.has(item.id)}
+      onOpen={item.id === id ? undefined : () => router.push(`/communities/post/${item.id}`)}
+      onReply={role ? () => replyTo(item) : undefined}
       onLike={(on) => actions.like(item, on)}
       onMenu={() => actions.menu(item)}
       onPerson={() => actions.person(item)}
@@ -92,7 +101,7 @@ export default function CommunityThread() {
 
   return (
     <View style={styles.fill}>
-      <ScreenHeader title="Post" />
+      <ScreenHeader title={post?.reply_to ? 'Reply' : 'Post'} />
       {post === undefined ? (
         problem ? (
           <Text style={styles.note}>{problem}</Text>
@@ -112,6 +121,12 @@ export default function CommunityThread() {
                   <Ionicons name="people-outline" size={14} color={colors.textMuted} />
                   <Text style={styles.backText}>Open the community</Text>
                 </Pressable>
+                {post.reply_to ? (
+                  <Pressable onPress={() => router.push(`/communities/post/${post.reply_to}`)} style={styles.back} accessibilityRole="link">
+                    <Ionicons name="arrow-up" size={14} color={colors.textMuted} />
+                    <Text style={styles.backText}>Show what this replies to</Text>
+                  </Pressable>
+                ) : null}
                 {card(post)}
               </View>
             }
@@ -121,11 +136,11 @@ export default function CommunityThread() {
           />
           {role ? (
             <Pressable
-              onPress={() => router.push({ pathname: '/communities/compose', params: { community: post.community_id, reply: post.id } })}
+              onPress={() => replyTo(post)}
               style={[styles.replyBar, { paddingBottom: insets.bottom + space.md }]}
               accessibilityRole="button"
-              accessibilityLabel="Post your reply">
-              <Text style={styles.replyText}>Post your reply</Text>
+              accessibilityLabel="Write a reply">
+              <Text style={styles.replyText}>Write a reply…</Text>
             </Pressable>
           ) : (
             <Text style={[styles.note, { paddingBottom: insets.bottom + space.md }]}>Join the community to reply.</Text>

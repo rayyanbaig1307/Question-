@@ -21,8 +21,10 @@ const ROLE_WORD: Record<CommunityRole, string> = { owner: 'Owner', mod: 'Mod', m
 
 // The people in a community: the owner, the mods, then everyone else. Tapping someone opens their profile; the
 // owner and mods also get Make mod / Remove mod / Make owner / Remove from community (what they're allowed).
+// `mods=1` (••• → Moderators): titled "Moderators", with a line saying how to make someone a mod.
+// The owner and mods also get an "Add people" button at the top.
 export default function CommunityMembers() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, mods } = useLocalSearchParams<{ id: string; mods?: string }>();
   const { userId } = useMe();
   const { showOptions, showToast } = useOverlays();
   const [members, setMembers] = useState<CommunityMember[] | null>(null);
@@ -97,13 +99,30 @@ export default function CommunityMembers() {
 
   return (
     <View style={styles.fill}>
-      <ScreenHeader title="Members" />
+      <ScreenHeader title={mods === '1' ? 'Moderators' : 'Members'} />
       {members === null ? (
         problem ? <Text style={styles.note}>{problem}</Text> : <ActivityIndicator color={colors.accent} style={styles.loading} />
       ) : (
         <FlatList
           data={members}
           keyExtractor={(m) => m.user_id}
+          ListHeaderComponent={
+            mine === 'owner' || mine === 'mod' ? (
+              <View style={styles.top}>
+                <Text style={styles.help}>
+                  {mine === 'owner'
+                    ? 'Tap someone to make them a mod. Mods can remove posts and people, add people and change the picture.'
+                    : 'Tap someone to remove them. Only the owner can make mods.'}
+                </Text>
+                <Pressable
+                  onPress={() => router.push(`/communities/add/${id}`)}
+                  style={({ pressed }) => [styles.addRow, pressed && styles.pressed]}
+                  accessibilityRole="button">
+                  <Text style={styles.addText}>＋ Add people</Text>
+                </Pressable>
+              </View>
+            ) : undefined
+          }
           renderItem={({ item }) => {
             const name = item.person?.display_name || item.person?.username || 'Someone';
             return (
@@ -163,5 +182,20 @@ const styles = StyleSheet.create({
   role: {
     ...font.small,
     fontWeight: '600',
+  },
+  top: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    gap: space.sm,
+  },
+  help: {
+    ...font.small,
+  },
+  addRow: {
+    paddingVertical: space.md,
+  },
+  addText: {
+    ...font.body,
+    fontWeight: '700',
   },
 });

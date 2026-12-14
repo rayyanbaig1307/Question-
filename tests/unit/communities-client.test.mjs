@@ -10,7 +10,7 @@ import { loadLibrary } from './libHarness.mjs';
 const MIGRATION = readFileSync('supabase/migrations/20270206000000_communities.sql', 'utf8');
 
 // A server that writes down what it was asked and answers what the test says.
-function setup({ answer = { data: [], error: null, status: 200 }, rpcAnswer = { data: null, error: null, status: 200 } } = {}) {
+function setup({ answer = { data: [], error: null, status: 200 }, rpcAnswer = { data: null, error: null, status: 200 }, adult = true } = {}) {
   const asked = [];
   const rpc = [];
   const query = (table) => {
@@ -37,7 +37,16 @@ function setup({ answer = { data: [], error: null, status: 200 }, rpcAnswer = { 
       return rpcAnswer;
     },
   };
-  return { lib: loadLibrary('communities', { supabase }), asked, rpc };
+  const uploads = [];
+  const mocks = {
+    './media': {
+      PHOTO_WIDTH: 1440,
+      resizePhoto: async (uri, width) => `${uri}@${width}`,
+      uploadAvatar: async (me, uri) => { uploads.push([me, uri]); return `${me}/new.jpg`; },
+    },
+    './worldMap': { fetchLocationSettings: async () => ({ canChoose: adult }) },
+  };
+  return { lib: loadLibrary('communities', { supabase, mocks }), asked, rpc, uploads };
 }
 
 describe('topics', () => {
@@ -155,5 +164,33 @@ describe('doing things', () => {
   it('a refused action is thrown, so the screen can say why', async () => {
     const { lib } = setup({ rpcAnswer: { data: null, error: { code: 'P0001', message: 'Slow down' }, status: 400 } });
     await expect(lib.joinCommunity('me', 'c1')).rejects.toBeTruthy();
+  });
+});
+
+describe('photos, pictures and adding people (14 Dec)', () => {
+  it('a post with a photo makes it smaller, uploads it, then sends its name', async () => {
+    const { lib, rpc, uploads } = setup();
+    await lib.postInCommunity('me', 'c1', ' Leg day ', 'r1', 'file:///gym.jpg');
+    expect(uploads).toEqual([['me', 'file:///gym.jpg@1440']]);
+    expect(rpc.at(-1)).toEqual(['post_in_community', { community: 'c1', body: 'Leg day', reply_to: 'r1', photo: 'me/new.jpg', expected_user_id: 'me' }]);
+  });
+  it('words only: no upload, and the first version of the call', async () => {
+    const { lib, rpc, uploads } = setup();
+    await lib.postInCommunity('me', 'c1', 'hi');
+    expect(uploads).toEqual([]);
+    expect(rpc.at(-1)).toEqual(['post_in_community', { community: 'c1', body: 'hi', reply_to: null, expected_user_id: 'me' }]);
+  });
+  it('the community picture, removing it, and adding a friend', async () => {
+    const { lib, rpc } = setup();
+    await lib.setCommunityPhoto('me', 'c1', 'file:///logo.jpg');
+    expect(rpc.at(-1)).toEqual(['set_community_photo', { community: 'c1', photo: 'me/new.jpg', expected_user_id: 'me' }]);
+    await lib.setCommunityPhoto('me', 'c1', null);
+    expect(rpc.at(-1)).toEqual(['set_community_photo', { community: 'c1', photo: null, expected_user_id: 'me' }]);
+    await lib.addToCommunity('me', 'c1', 'sam');
+    expect(rpc.at(-1)).toEqual(['add_to_community', { community: 'c1', person: 'sam', expected_user_id: 'me' }]);
+  });
+  it('photos are for 18 and over', async () => {
+    expect(await setup({ adult: true }).lib.canPostCommunityPhotos()).toBe(true);
+    expect(await setup({ adult: false }).lib.canPostCommunityPhotos()).toBe(false);
   });
 });

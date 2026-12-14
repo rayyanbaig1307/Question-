@@ -1,7 +1,9 @@
 import { checkClean } from './cleanWords';
 import { dareProblem, type DareProblem } from './dareSafety';
 import { serverFailure } from './errors';
+import { PHOTO_WIDTH, resizePhoto, uploadAvatar } from './media';
 import { supabase } from './supabase';
+import { fetchLocationSettings } from './worldMap';
 
 // ---------------------------------------------------------------------------
 // Communities 👥 (the owner, 12 Dec 2026): groups about one topic (Dark Souls, making ads, crypto…). Anyone can
@@ -52,6 +54,8 @@ export type Community = {
   member_count: number;
   post_count: number;
   created_at: string;
+  // The community's own picture (in the public "avatars" storage), or none.
+  photo_path?: string | null;
 };
 
 export type CommunityPerson = {
@@ -71,6 +75,8 @@ export type CommunityPost = {
   reply_count: number;
   hidden: boolean;
   created_at: string;
+  // 📷 A photo on the post (in the public "avatars" storage), or none.
+  photo_path?: string | null;
   author: CommunityPerson | null;
 };
 
@@ -111,8 +117,8 @@ export function noCommunitiesHere(error: { code?: string } | null | undefined): 
 }
 
 const PERSON = 'id, username, display_name, avatar_path';
-const COMMUNITY_FIELDS = 'id, handle, name, description, topic, creator_id, member_count, post_count, created_at';
-const POST_FIELDS = `id, community_id, user_id, reply_to, body, like_count, reply_count, hidden, created_at, author:profiles!community_posts_user_id_fkey(${PERSON})`;
+const COMMUNITY_FIELDS = 'id, handle, name, description, topic, creator_id, member_count, post_count, created_at, photo_path';
+const POST_FIELDS = `id, community_id, user_id, reply_to, body, like_count, reply_count, hidden, created_at, photo_path, author:profiles!community_posts_user_id_fkey(${PERSON})`;
 
 // Words people type for a search, made safe for the server's "contains" search: only letters, numbers and _ are
 // kept (commas, brackets and quotes would change the search itself); spaces match anything in between.
@@ -264,9 +270,37 @@ export const setCommunityRole = (me: string, community: string, person: string, 
 export const removeFromCommunity = (me: string, community: string, person: string) =>
   call<void>('remove_from_community', { community, person, expected_user_id: me });
 
-export function postInCommunity(me: string, community: string, body: string, replyTo: string | null = null): Promise<string> {
-  return call<string>('post_in_community', { community, body: body.trim(), reply_to: replyTo, expected_user_id: me });
+// Words and/or a photo (`localPhoto`: a picture on this phone – it's made smaller and uploaded first). A reply can
+// answer a post or another reply.
+export async function postInCommunity(
+  me: string,
+  community: string,
+  body: string,
+  replyTo: string | null = null,
+  localPhoto: string | null = null,
+): Promise<string> {
+  if (!localPhoto) {
+    return call<string>('post_in_community', { community, body: body.trim(), reply_to: replyTo, expected_user_id: me });
+  }
+  const photo = await uploadAvatar(me, await resizePhoto(localPhoto, PHOTO_WIDTH));
+  return call<string>('post_in_community', { community, body: body.trim(), reply_to: replyTo, photo, expected_user_id: me });
 }
+
+// 📷 Photos in communities are for 18 and over (a community is open to everyone, strangers included). The server
+// checks this too.
+export async function canPostCommunityPhotos(): Promise<boolean> {
+  return (await fetchLocationSettings().catch(() => null))?.canChoose === true;
+}
+
+// The community's picture (owner and mods): a picture on this phone, or null to take it away.
+export async function setCommunityPhoto(me: string, community: string, localPhoto: string | null): Promise<void> {
+  const photo = localPhoto ? await uploadAvatar(me, await resizePhoto(localPhoto, 800)) : null;
+  await call<void>('set_community_photo', { community, photo, expected_user_id: me });
+}
+
+// Add one of your friends (owner and mods).
+export const addToCommunity = (me: string, community: string, person: string) =>
+  call<void>('add_to_community', { community, person, expected_user_id: me });
 
 export const deleteCommunityPost = (me: string, post: string) => call<void>('delete_community_post', { post, expected_user_id: me });
 

@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CommunityPicture } from '@/components/communities/CommunityPicture';
 import { CommunityPostCard } from '@/components/communities/CommunityPostCard';
 import { usePostActions } from '@/components/communities/usePostActions';
 import { EmptyState } from '@/components/EmptyState';
@@ -19,6 +21,7 @@ import {
   fetchMyCommunityLikes,
   joinCommunity,
   leaveCommunity,
+  setCommunityPhoto,
   topicLabel,
   type Community,
   type CommunityPost,
@@ -30,8 +33,9 @@ import { colors, font, space } from '@/theme';
 type Sort = 'new' | 'top';
 
 // A community's page: its name, @handle, topic, description and members, a Join / Joined button, then its posts
-// (Newest or Top) like a timeline on X. Members get a round + button to post. The ••• menu has Members, and
-// Edit / Delete (owner and mods) or Leave.
+// (Newest or Top) like a timeline. Members get a round + button to post. The ••• menu has Members, and for the owner
+// and mods Add people, Moderators, Change picture and Edit; Delete (owner) or Leave.
+// The owner and mods can also tap the community's picture to change it.
 export default function CommunityScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useMe();
@@ -47,6 +51,8 @@ export default function CommunityScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  // A new picture being saved (shown straight away).
+  const [newPicture, setNewPicture] = useState<string | null>(null);
   // Only the newest load's answer is used (switching Newest/Top quickly sends two).
   const asked = useRef(0);
 
@@ -166,12 +172,50 @@ export default function CommunityScreen() {
     });
   }
 
+  const leads = role === 'owner' || role === 'mod';
+
+  async function savePicture(localUri: string | null) {
+    if (!community) return;
+    setNewPicture(localUri);
+    try {
+      await setCommunityPhoto(userId, community.id, localUri);
+      showToast(localUri ? 'New community picture 📷' : 'Picture removed');
+      await load(sort);
+    } catch (error) {
+      Alert.alert('Could not change the picture', friendlyError(error));
+    } finally {
+      setNewPicture(null);
+    }
+  }
+
+  async function pickPicture() {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 });
+    if (!result.canceled && result.assets[0]) await savePicture(result.assets[0].uri);
+  }
+
+  function pictureMenu() {
+    if (!community || !leads) return;
+    showOptions({
+      title: 'Community picture',
+      options: [
+        { label: community.photo_path ? 'Change picture' : 'Add a picture', onPress: () => void pickPicture() },
+        ...(community.photo_path ? [{ label: 'Remove picture', destructive: true, onPress: () => void savePicture(null) }] : []),
+      ],
+    });
+  }
+
   function menu() {
     if (!community) return;
-    const leads = role === 'owner' || role === 'mod';
     showOptions({
       options: [
         { label: 'Members', onPress: () => router.push(`/communities/members/${community.id}`) },
+        ...(leads
+          ? [
+              { label: 'Add people', onPress: () => router.push(`/communities/add/${community.id}`) },
+              { label: 'Moderators', onPress: () => router.push({ pathname: '/communities/members/[id]', params: { id: community.id, mods: '1' } }) },
+              { label: community.photo_path ? 'Change picture' : 'Add a picture', onPress: pictureMenu },
+            ]
+          : []),
         ...(leads ? [{ label: 'Edit community', onPress: () => router.push({ pathname: '/communities/new', params: { edit: community.id } }) }] : []),
         ...(role && role !== 'owner' ? [{ label: 'Leave community', destructive: true, onPress: leave }] : []),
         ...(role === 'owner' ? [{ label: 'Delete community', destructive: true, onPress: remove }] : []),
@@ -192,11 +236,18 @@ export default function CommunityScreen() {
     <View>
       <View style={styles.info}>
         <View style={styles.titleRow}>
-          <View style={styles.square}>
-            <Text style={styles.letter} allowFontScaling={false}>
-              {(Array.from(community.name.trim())[0] ?? '?').toUpperCase()}
-            </Text>
-          </View>
+          <Pressable
+            onPress={pictureMenu}
+            disabled={!leads}
+            accessibilityRole={leads ? 'button' : 'image'}
+            accessibilityLabel={leads ? 'Change the community picture' : `${community.name}'s picture`}>
+            <CommunityPicture name={community.name} path={community.photo_path} localUri={newPicture} size={56} />
+            {leads ? (
+              <View style={styles.cameraBadge}>
+                <Ionicons name="camera" size={12} color={colors.onAccent} />
+              </View>
+            ) : null}
+          </Pressable>
           <View style={styles.titleWords}>
             <Text style={styles.name} accessibilityRole="header">
               {community.name}
@@ -321,20 +372,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
   },
-  square: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+  cameraBadge: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.accent,
+    borderWidth: 2,
+    borderColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  letter: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: colors.text,
   },
   titleWords: {
     flex: 1,
