@@ -39,6 +39,21 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 14 Dec – RENAMED TO GLIMPSE + new eye icon (the owner: "Yes, centre the icon and rename everything to Glimpse")
+- Icon: `assets/brand/glimpse-icon.png` (the owner's picture) → `python3 -I scripts/make-glimpse-assets.py` centres it
+  and writes every `assets/images/*` file (iOS icon, Android layers on black, splash on black, favicon, notification
+  icon, `logo-eyes.png`, a plain "glimpse" wordmark in Inter Display ExtraBold). Welcome, Glimpse+ and the QR middle are
+  black now. The old pink icon is a FREE alternate icon "Peekaboo" (`assets/icons/peekaboo.png`, app.json + appIcons).
+- Name: every word people see says Glimpse (app.json `name` + permission texts, src, legal pages, website, glass page).
+  NOT changed on purpose: bundle id `com.rbaig18.peekaboo`, scheme `peekaboo://`, EAS slug, saved-on-phone keys, the
+  website address `peekaboo-4gz.pages.dev`, `@noemail.peekaboo.invalid`, the feature word "peek", the PEEKABOO sticker.
+- Server: `20270210000000_glimpse_name.sql` (swaps "Peekaboo" → "Glimpse" in the 13 functions that had it) – LIVE.
+  Edge functions: only comments + the old sign-up message changed; not redeployed (no need).
+- Terms "Last updated" says Peekaboo is now called Glimpse. TERMS_VERSION not bumped (nothing to agree to again).
+- Version 1.2.1. OTA `testing` group `f76a8925-e250-42ac-a76c-35aea3eee7a2`. iOS build `8de67cf9-6cf7-4460-9687-a83d75c4707e`
+  (profile `testflight-testing`). NOT on `production` yet – the icon/name need the App Store 1.2.1 update; the owner
+  also changes the App Store name and Glimpse+ subscription display name in App Store Connect.
+
 ## 14 Dec – Dares out of the legal pages and the website (the owner: "Yes I want those changes")
 
 - Terms (section 4 is now "Drops and other challenges"; 4.9 keeps the old Terms and Dare Safety Rules for dares
