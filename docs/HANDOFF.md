@@ -39,6 +39,19 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 15 Dec – Music OFF + full check (security / bugs / speed) – report given, NOTHING from the report fixed yet
+- Music: `SONGS_ON = false` in `src/lib/songs.ts` (see CLAUDE.md). App only; song data kept. Terms 3.7 and Privacy say songs are
+  switched off. Still to do (the owner asked): a music-free "own sound" on profiles and posts (voice clip up to 15 s was
+  the earlier plan; "upload their own sound" needs the owner's answer: record with the mic, or pick a file?).
+- Full check (read-only; write/load tests only on a local PGlite copy with 1,000 fake users): no critical hole. All tables
+  have RLS, 34 break-in tries refused, no secrets in git. The owner has the list and picks what to fix. Top items:
+  (1) owner must check the "Before User Created" hook + "Confirm email" are ON in the dashboard; (2) `reports` rows are
+  deleted with the reported user (FK cascade) – evidence lost; (3) leaving `post-new.tsx` mid-upload publishes a post
+  with deleted files; then: sandbox purchases give real Plus, session in AsyncStorage, username lock-out, chat reloads
+  once per realtime row, unfiltered DELETE listeners, `locations` RLS checked for every row, lists without limits,
+  "gone" screens on network errors (group chat, post), Settings can re-enable muted notifications, chat badge stuck
+  after Clear chat. `peek-match` edge function is an empty leftover and can be deleted.
+
 ## 14 Dec – RENAMED TO GLIMPSE + new eye icon (the owner: "Yes, centre the icon and rename everything to Glimpse")
 - Icon: `assets/brand/glimpse-icon.png` (the owner's picture) → `python3 -I scripts/make-glimpse-assets.py` centres it
   and writes every `assets/images/*` file (iOS icon, Android layers on black, splash on black, favicon, notification

@@ -33,7 +33,7 @@ import { recordProfileView } from '@/lib/insights';
 import { fetchUserPosts } from '@/lib/posts';
 import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
 import { fetchSocials, socialPills, type ProfileSocials } from '@/lib/socials';
-import { profileSong, songOf } from '@/lib/songs';
+import { profileSong, songOf, SONGS_ON } from '@/lib/songs';
 import { fetchStoryRing } from '@/lib/stories';
 import type { StoryBadge } from '@/lib/storyRings';
 import type { Post, Profile } from '@/lib/types';
@@ -420,7 +420,7 @@ export function ProfilePage({ id, active, tab }: {
               ) : undefined
             }
           />
-        ) : isMe ? (
+        ) : isMe && SONGS_ON ? (
           <Button title="Add a profile song 🎵" variant="secondary" small onPress={() => router.push('/song')} />
         ) : null}
       </View>

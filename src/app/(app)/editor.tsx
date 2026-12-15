@@ -32,7 +32,7 @@ import { PHOTO_WIDTH, resizePhoto, videoTooBig, type Capture } from '@/lib/media
 import { sendLater } from '@/lib/outbox';
 import { TOO_BIG_VIDEO } from '@/lib/videoLimits';
 import { saveOut } from '@/lib/shareOut';
-import type { Song } from '@/lib/songs';
+import { SONGS_ON, type Song } from '@/lib/songs';
 import type { EyePair } from '@/lib/faceLens';
 import { colors, radius, space } from '@/theme';
 
@@ -496,7 +496,10 @@ export default function Editor() {
               <IconButton glyph="sticker" label="Add sticker" onPress={() => setStickersOpen(true)} />
               {/* 📍 A location sticker: the area (or, for adults, the place) where you are – lib/geotag.ts. */}
               <IconButton icon="location-outline" label="Add location sticker" onPress={() => router.push({ pathname: '/add-place', params: { for: 'sticker' } })} />
-              <IconButton icon="musical-notes-outline" label="Add music sticker" onPress={() => router.push({ pathname: '/song', params: { for: 'sticker' } })} />
+              {/* 🎵 Hidden while music is switched off (lib/songs.ts). */}
+              {SONGS_ON ? (
+                <IconButton icon="musical-notes-outline" label="Add music sticker" onPress={() => router.push({ pathname: '/song', params: { for: 'sticker' } })} />
+              ) : null}
               {/* One tap: a pair of googly eyes to drag onto someone's eyes (pinch to resize) */}
               <IconButton
                 icon="eye-outline"

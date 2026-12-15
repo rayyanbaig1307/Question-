@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { setPostSong, usePostSong } from '@/lib/postSong';
+import { SONGS_ON } from '@/lib/songs';
 import { colors, font, radius, space } from '@/theme';
 
 // 🎵 On the screens where you make a post: "Add a song" (optional). Once picked it shows the song, and you can
@@ -11,6 +12,9 @@ import { colors, font, radius, space } from '@/theme';
 export function AddSong() {
   const song = usePostSong();
   const open = () => router.push({ pathname: '/song', params: { for: 'post' } });
+
+  // Music is switched off (lib/songs.ts): no "Add a song" row.
+  if (!SONGS_ON) return null;
 
   if (!song) {
     return (

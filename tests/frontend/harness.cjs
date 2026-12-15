@@ -46,6 +46,10 @@ function realProfileLink(checkClean = () => null) {
 
 // The real word filter (src/lib/cleanWords.ts) with its switch back on. It is off in the app since 14 Dec 2026
 // (the owner: "allow all written words"); the tests of the filter itself use this.
+// Music is switched off in the app (SONGS_ON = false in src/lib/songs.ts). The screens' song tests check the
+// song code behind that switch, so they load it switched back on; songs-off.test.cjs checks it switched off.
+const songsOn = (text) => text.replace('export const SONGS_ON: boolean = false;', 'export const SONGS_ON: boolean = true;');
+
 function cleanWordsOn() {
   const off = 'export const WORD_FILTER_ON: boolean = false;';
   return loadPure('src/lib/cleanWords.ts', {}, (text) => {
@@ -849,8 +853,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/PostCarousel': { PostCarousel: host('PostCarousel') },
     // 🎵 A song on a post: the real helpers (plain code), stand-ins for the "Add a song" row and the song strip,
     // and an app without sound unless a test brings its own.
-    '@/lib/songs': loadPure('src/lib/songs.ts'),
-    './songs': loadPure('src/lib/songs.ts'),
+    '@/lib/songs': loadPure('src/lib/songs.ts', {}, songsOn),
+    './songs': loadPure('src/lib/songs.ts', {}, songsOn),
     '@/lib/postSong': loadPure('src/lib/postSong.ts', { react: React }),
     '@/components/AddSong': { AddSong: host('AddSong') },
     '@/components/PostSong': { PostSong: host('PostSong') },
@@ -942,5 +946,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, songsOn, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

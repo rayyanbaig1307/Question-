@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { React, renderer, loadScreen, loadPure, realProfileLink, act, textOf, unmount, host, readSource, followsLib, followsServer } = require('./harness.cjs');
+const { React, renderer, loadScreen, loadPure, realProfileLink, act, textOf, unmount, host, readSource, followsLib, followsServer, songsOn } = require('./harness.cjs');
 const { loadProfileScreen } = require('./profile-helpers.cjs');
 
 // 🙋 The Me tab goes back to the old app's profile layout (the owner, 8 Dec 2026: "go back to how the layout for the
@@ -95,7 +95,7 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
       pinBestie: async () => {}, unpinBestie: async () => {},
       useBesties: (me, watch = true) => { calls.bestiesWatch.push(watch); return { ids: [], available: true }; },
     },
-    '@/lib/songs': loadPure('src/lib/songs.ts'),
+    '@/lib/songs': loadPure('src/lib/songs.ts', {}, songsOn),
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: (sheet) => calls.sheets.push(sheet), showToast() {} }) },
     '@/components/FriendActions': { FriendActions: host('FriendActions') },

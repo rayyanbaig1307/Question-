@@ -187,9 +187,9 @@ it('LiveKit is set up without its automatic sound takeover, and the app keeps it
   expect(code).toMatch(/registerGlobals\(\{autoConfigureAudioSession:false\}\);globalThis\.URL=keepURL;globalThis\.URLSearchParams=keepSearch;/);
 });
 
-it('app.json: version 1.2.0, the LiveKit plugin, no background modes, and the same permission words everywhere', () => {
+it('app.json: version 1.2.1, the LiveKit plugin, no background modes, and the same permission words everywhere', () => {
   const app = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')).expo;
-  expect(app.version).toBe('1.2.0');
+  expect(app.version).toBe('1.2.1');
   expect(app.runtimeVersion).toEqual({ policy: 'sdkVersion' });
   const plugins = app.plugins.map((p) => (Array.isArray(p) ? p : [p, undefined]));
   const names = plugins.map(([name]) => name);
