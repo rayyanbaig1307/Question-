@@ -43,12 +43,13 @@ and the owner's standing preferences.
 
 - Built: a sound file on your profile or a post, picked from the phone's files. Plays only on a tap. See the
   "Your own sound" bullet in `CLAUDE.md` for the map of the code.
-- **STILL TO DO on the live server (the owner's approval prompt timed out once):**
-  1. apply `supabase/migrations/20270211000000_own_sounds.sql` with the Supabase tool (name `own_sounds`);
-  2. deploy `supabase/functions/delete-account` again (it now also empties the person's `sounds` folder;
-     keep its JWT setting as it is live).
-  Until 1 is done, picking a sound in a new build says "couldn't be uploaded". Older builds don't show the
-  buttons at all (no file picker inside), so nothing breaks for them.
+- Live server: DONE 15 Dec – migration `own_sounds` applied, `delete-account` deployed again (version 13,
+  verify_jwt false as before).
+- Builds: TestFlight build 17 (profile `testflight-testing`, EAS `d95428fd-9b54-4010-bdfe-a41e4d702934`) has it.
+  **Builds 16 and 17 are TEST builds (channel `testing`) – never submit them to the App Store.** The App Store
+  build for 1.2.1 is EAS `c1b41eef-1728-4b94-ae6e-fe3031815739` (profile `production`, channel `production`,
+  commit `bad281e`: Glimpse name + icon, music off, own sound). The owner picks it on the 1.2.1 page, sets the
+  name "Glimpse: Friends & Moments" in App Information and presses Add for Review.
 - Needs a native build (the file picker): the "Add a sound" buttons only show in a build made after this.
 - The owner was told: people could upload real songs this way → Terms 3.10 "only sound that is yours";
   copyright complaints go through 3.6. A reported post's sound file is not kept as evidence by the server
