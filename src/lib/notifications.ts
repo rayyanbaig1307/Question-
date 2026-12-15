@@ -331,6 +331,10 @@ function openScreenFor(data: Record<string, unknown> | undefined) {
       // "📸 Someone screenshotted your story": open your profile (tap your picture to see the story and who).
       if (typeof data.user === 'string') router.push(`/profile/${data.user}`);
       break;
+    case 'profile_screenshots':
+      // "📸 Someone screenshotted your profile": open the list (how many; who with Glimpse+).
+      router.push({ pathname: '/screenshots/[id]', params: { id: 'profile' } });
+      break;
     case 'comments':
       if (typeof data.post === 'string') router.push(`/comments/${data.post}`);
       break;

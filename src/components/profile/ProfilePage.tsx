@@ -30,7 +30,7 @@ import {
   type FollowRelation,
   type ProfileAbout,
 } from '@/lib/follows';
-import { recordProfileView } from '@/lib/insights';
+import { fetchProfileScreenshots, recordProfileView, useProfileScreenshots } from '@/lib/insights';
 import { fetchUserPosts } from '@/lib/posts';
 import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
 import { fetchSocials, socialPills, type ProfileSocials } from '@/lib/socials';
@@ -216,6 +216,20 @@ export function ProfilePage({ id, active, tab }: {
   // The bio and song: from the server's rule when it has one, else from the profile. Nothing when locked.
   const bio = locked ? '' : about ? about.bio : (profile?.bio ?? '');
   const song = locked ? null : about ? songOf(about.song) : profileSong(profile);
+  // 📸 A screenshot while someone else's profile is on screen tells them (a push; Glimpse+ shows them who).
+  useProfileScreenshots(id, active && !isMe && !!profile);
+  // On your own profile: how many screenshots of it (tap to see who, with Glimpse+).
+  const [profileShots, setProfileShots] = useState(0);
+  useEffect(() => {
+    if (!isMe || !active) return;
+    let current = true;
+    fetchProfileScreenshots().then((found) => {
+      if (current && found) setProfileShots(found.screenshots);
+    });
+    return () => {
+      current = false;
+    };
+  }, [isMe, active]);
   // 🔊 Their own sound (lib/sounds.ts). The server only hands the file to people who may hear it.
   const sound = locked ? null : soundOf(profile);
   const [soundBusy, setSoundBusy] = useState(false);
@@ -463,6 +477,17 @@ export function ProfilePage({ id, active, tab }: {
         ) : isMe && SONGS_ON ? (
           <Button title="Add a profile song 🎵" variant="secondary" small onPress={() => router.push('/song')} />
         ) : null}
+        {isMe && profileShots > 0 ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/screenshots/[id]', params: { id: 'profile' } })}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="See who took screenshots of your profile">
+            <Text style={styles.profileShots}>
+              📸 {profileShots} profile {profileShots === 1 ? 'screenshot' : 'screenshots'} ›
+            </Text>
+          </Pressable>
+        ) : null}
         {/* 🔊 Their own sound: plays only when you tap it. On your own profile: add one, or take it off. */}
         {sound ? (
           <View style={styles.soundRow}>
@@ -662,6 +687,11 @@ const styles = StyleSheet.create({
     ...font.small,
   },
   // A little room between your social links and the button under them.
+  profileShots: {
+    ...font.small,
+    color: colors.text,
+    fontWeight: '800',
+  },
   soundRow: {
     flexDirection: 'row',
     alignItems: 'center',

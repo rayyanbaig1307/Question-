@@ -88,7 +88,11 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
     '@/lib/posts': { onPostEdited: () => () => {}, fetchUserPosts: (id) => { calls.posts.push(id); return answer('posts', () => state.posts); } },
     '@/lib/friends': { fetchRelation: (me, id) => { calls.relation.push([me, id]); return answer('relation', () => state.relation); } },
     '@/lib/stories': { fetchStoryRing: (viewer, id) => { calls.story.push([viewer, id]); return answer('story', () => state.story); } },
-    '@/lib/insights': { recordProfileView: (id) => { calls.viewed.push(id); } },
+    '@/lib/insights': {
+      recordProfileView: (id) => { calls.viewed.push(id); },
+      fetchProfileScreenshots: async () => calls.profileShots ?? null,
+      useProfileScreenshots: (person, enabled) => { calls.shotWatch = [person, enabled]; },
+    },
     '@/lib/socials': realSocials((id) => { calls.socials.push(id); return answer('socials', () => state.socials); }),
     '@/lib/besties': {
       TOO_MANY_BESTIES: 'You can pin up to 3 besties – unpin one first',

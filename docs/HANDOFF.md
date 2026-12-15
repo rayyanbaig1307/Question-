@@ -39,6 +39,13 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 15 Dec – Profile screenshot alerts 📸 (the owner: "when someone screenshots my profile i dont get a notification")
+
+- It was never built (only stories, posts, chats, peeks). Built now – see the "Screenshots of a profile" bullet in
+  `CLAUDE.md`. Migration `profile_screenshots` is LIVE. On `testing` only: App Store 1.2.1 (build 18) is in review,
+  so nothing goes to `production` until Apple is done. **The person taking the screenshot needs the new code** –
+  App Store users only send it once this is on `production`.
+
 ## 15 Dec – Your own sound 🔊 (the owner: "add an option for users to upload their own sound" → "pick a file")
 
 - Built: a sound file on your profile or a post, picked from the phone's files. Plays only on a tap. See the

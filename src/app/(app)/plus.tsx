@@ -63,7 +63,7 @@ function faceFiltersLine(warpsOn: boolean): string {
 const features = (warpsOn: boolean): { emoji: string; title: string; soon?: boolean }[] => [
   { emoji: '👀', title: 'Who viewed your profile' },
   { emoji: '🔁', title: 'Who rewatched your story' },
-  { emoji: '📸', title: 'Who screenshotted your story & posts' },
+  { emoji: '📸', title: 'Who screenshotted your profile, story & posts' },
   { emoji: '🎨', title: 'App themes' },
   { emoji: '🌈', title: 'Moving chat backgrounds' },
   { emoji: '✨', title: '32 stickers' },

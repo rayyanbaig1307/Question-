@@ -706,7 +706,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/chatPins': { MAX_PINS: 3, pinKeyForFriend: id => `friend:${id}`, pinKeyForGroup: id => `group:${id}`, sortByPins: items => items, useChatPins: () => ({ pins: [], plus: false, toggle: async () => 'needs-plus' }) },
     // Glimpse+ insights (profile views, rewatches, screenshots): nothing to show, and the setting is unknown.
     '@/lib/insights': {
-      recordProfileView: async () => {}, fetchMyProfileViews: async () => null, fetchShowInProfileViews: async () => null,
+      recordProfileView: async () => {}, fetchProfileScreenshots: async () => null, useProfileScreenshots() {}, fetchMyProfileViews: async () => null, fetchShowInProfileViews: async () => null,
       setShowInProfileViews: async () => {}, recordStoryView: async () => {}, fetchStoryInsights: async () => null,
       recordScreenshot: async () => {}, useContentScreenshots: () => {}, fetchPostScreenshots: async () => null,
     },
