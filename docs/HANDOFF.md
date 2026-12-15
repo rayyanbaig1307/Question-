@@ -56,7 +56,8 @@ and the owner's standing preferences.
     `push_tokens` has 0 Android phones (82 iPhones), so probably nobody uses it.
   - Database: everything live except the optional `20261231000000_main_character.sql`.
   - All remote branches are merged into `claude/festive-dirac-6bcgh2`.
-  - The owner's own Plus is still the ended test purchase (not active); lifetime row only if they say so.
+  - The owner's own Plus: since 15 Dec (owner: "give my profile free peekaboo plus") a `gift` row, `expires_at`
+    2099-12-31 on @coolname (was the test purchase that ended 4 Dec); `private.is_plus` says yes.
 
 - **WEBSITE UPLOADS ITSELF NOW (9 Dec, the owner: "can i connect you to cloudflare so you can auto update it").**
   `.github/workflows/website.yml`: on a push to `claude/festive-dirac-6bcgh2` that changes `website/**` (or the
@@ -1621,6 +1622,8 @@ then reviewed (screenshots and a bug check) and fixed in a second round – the 
   webhook only touches the row if they ever buy or cancel through the App Store.
 - **Keerat (@kb09)** (29 Nov, owner: "give lifetime peekaboo plus to keerat or username Kb09"): the same – a `gift` row,
   `expires_at` 2099-12-31; `private.is_plus` says yes.
+- **The owner (@coolname)** (15 Dec, owner: "give my profile free peekaboo plus"): their old test-purchase row turned
+  into a `gift` row, `expires_at` 2099-12-31; `private.is_plus` says yes.
 - **Prab (@xeoni)** (29 Nov, owner: "give peekaboo plus to xeoni prab"): the same – a `gift` row, `expires_at`
   2099-12-31; `private.is_plus` says yes.
 
