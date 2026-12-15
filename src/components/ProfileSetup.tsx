@@ -148,8 +148,8 @@ export function ProfileSetup({ onDone }: { onDone: () => void }) {
     username: !username
       ? 'Pick a username.'
       : (usernameFormatError ?? (usernameTaken ? 'Taken! Try another one.' : checkClean(username, 'name'))),
-    age: oldEnough ? null : 'You need to be 13 or older to use Peekaboo.',
-    terms: agreed ? null : 'Please agree to the Terms to use Peekaboo.',
+    age: oldEnough ? null : 'You need to be 13 or older to use Glimpse.',
+    terms: agreed ? null : 'Please agree to the Terms to use Glimpse.',
   };
 
   async function finish() {
@@ -239,13 +239,7 @@ export function ProfileSetup({ onDone }: { onDone: () => void }) {
           <Text style={styles.link} onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'terms' } })}>
             Terms of Service
           </Text>{' '}
-          (including the{' '}
-          <Text
-            style={styles.link}
-            onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'dare-rules' } })}>
-            Dare Safety Rules
-          </Text>
-          ) and the{' '}
+          and the{' '}
           <Text style={styles.link} onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'privacy' } })}>
             Privacy Policy
           </Text>

@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
   sheetTitle: {
     flex: 1,
     ...font.heading,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   list: {
     paddingHorizontal: space.lg,

@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest';
 import { loadLibrary } from './libHarness.mjs';
 
-// Stickers in chat: which ones the app knows, their text version, and who can send the Peekaboo+ ones.
+// Stickers in chat: which ones the app knows, their text version, and who can send the Glimpse+ ones.
 const lib = loadLibrary('chatStickers', {
   mocks: {
     '@/components/editor/PlusStickers': {
       PLUS_PACKS: [{ id: 'p', name: 'Pack', stickers: [{ id: 'plus-slay' }, { id: 'plus-main-character' }] }],
+      RETIRED_PACKS: [{ id: 'old', name: 'Old pack', stickers: [{ id: 'plus-dare-done' }] }],
       isPlusSticker: (id) => id.startsWith('plus-'),
       plusStickerLabel: (id) => ({ 'plus-slay': 'SLAY', 'plus-main-character': 'MAIN CHARACTER' })[id] ?? id,
     },
@@ -28,7 +29,7 @@ it('the text version says which sticker it is', () => {
   expect(lib.stickerText('googly-eyes')).toBe('Sticker: Googly eyes 👀');
 });
 
-it('free stickers for everyone, Peekaboo+ ones only with Peekaboo+, unknown ones never', () => {
+it('free stickers for everyone, Glimpse+ ones only with Glimpse+, unknown ones never', () => {
   expect(lib.canSendSticker('caught', false)).toBe(true);
   expect(lib.canSendSticker('word-lol', false)).toBe(true);
   expect(lib.canSendSticker('plus-slay', false)).toBe(false);
@@ -44,5 +45,7 @@ it('names every object has ("constructor", "toString"…) are not stickers, so a
     expect(lib.canSendSticker(id, true), id).toBe(false);
   }
   expect(lib.isKnownSticker('googly-eyes')).toBe(true);
+  // A sticker from a pack you can't pick any more (Dare Mode) still shows in old chats.
+  expect(lib.isKnownSticker('plus-dare-done')).toBe(true);
   expect(lib.stickerName('caught')).toBe('Caught');
 });

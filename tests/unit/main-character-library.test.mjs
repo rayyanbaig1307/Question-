@@ -251,7 +251,7 @@ function makeSteps(world, { normalise, analyse } = {}) {
 function startApp(world, { blocked, timers = (ms) => ms } = {}) {
   const effects = [];
   const warnings = [];
-  const realBlocked = loadLibrary('mainCharacter/blockedWords');
+  const realBlocked = loadLibrary('mainCharacter/blockedWords', { wordFilter: true });
   const mocks = {
     '../supabase': { supabase: world.supabase },
     'expo-file-system': world.fs,
@@ -266,7 +266,7 @@ function startApp(world, { blocked, timers = (ms) => ms } = {}) {
     },
   };
   if (blocked) mocks['./blockedWords'] = { BLOCKED_HASHES: blocked.map(sha256), wordForms: realBlocked.wordForms };
-  const lib = loadLibrary('mainCharacter/library', {
+  const lib = loadLibrary('mainCharacter/library', { wordFilter: true,
     mocks,
     globals: {
       fetch: (...args) => world.fetch(...args),
@@ -366,7 +366,7 @@ describe('names', () => {
     const world = makeWorld();
     const lib = startApp(world);
     expect(await lib.nameAllowed('Made Up Boss')).toBe(true);
-    const broken = loadLibrary('mainCharacter/library', {
+    const broken = loadLibrary('mainCharacter/library', { wordFilter: true,
       mocks: {
         '../supabase': { supabase: world.supabase }, 'expo-file-system': world.fs, './art.generated': INSIDE,
         'expo-crypto': { CryptoDigestAlgorithm: { SHA256: 'SHA-256' }, digestStringAsync: async () => { throw new Error('no crypto'); } },

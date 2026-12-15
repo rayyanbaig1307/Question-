@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Peekaboo",
+    "name": "Glimpse",
     "slug": "peekaboo",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "peekaboo",
@@ -19,7 +19,7 @@
     "android": {
       "package": "com.rbaig18.peekaboo",
       "adaptiveIcon": {
-        "backgroundColor": "#0B0B10",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -35,7 +35,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0B0B10",
+          "backgroundColor": "#000000",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 220
         }
@@ -43,8 +43,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Peekaboo uses your camera to take photos and videos for your friends, for face filters like googly eyes, and to go live with your friends.",
-          "microphonePermission": "Peekaboo uses your microphone to record sound for your videos, to send voice notes, and so your friends can hear you when you go live.",
+          "cameraPermission": "Glimpse uses your camera to take photos and videos for your friends, for face filters like googly eyes, and to go live with your friends.",
+          "microphonePermission": "Glimpse uses your microphone to record sound for your videos, to send voice notes, and so your friends can hear you when you go live.",
           "recordAudioAndroid": true
         }
       ],
@@ -59,21 +59,21 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Peekaboo lets you pick photos and videos to share, or a picture for your profile or a group.",
-          "cameraPermission": "Peekaboo uses your camera to take photos and videos for your friends, for face filters like googly eyes, and to go live with your friends.",
-          "microphonePermission": "Peekaboo uses your microphone to record sound for your videos, to send voice notes, and so your friends can hear you when you go live."
+          "photosPermission": "Glimpse lets you pick photos and videos to share, or a picture for your profile or a group.",
+          "cameraPermission": "Glimpse uses your camera to take photos and videos for your friends, for face filters like googly eyes, and to go live with your friends.",
+          "microphonePermission": "Glimpse uses your microphone to record sound for your videos, to send voice notes, and so your friends can hear you when you go live."
         }
       ],
       [
         "expo-contacts",
         {
-          "contactsPermission": "Peekaboo shows your contacts so you can text them an invite. They stay on your phone and are never uploaded."
+          "contactsPermission": "Glimpse shows your contacts so you can text them an invite. They stay on your phone and are never uploaded."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Peekaboo shows your spot (or only your rough area) to your friends on the friend map while location sharing is on, and adds your area to a check-in when you make one.",
+          "locationWhenInUsePermission": "Glimpse shows your spot (or only your rough area) to your friends on the friend map while location sharing is on, and adds your area to a check-in when you make one.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "locationFullAccuracyPermission": false,
@@ -92,15 +92,15 @@
         "expo-audio",
         {
           "enableBackgroundPlayback": false,
-          "microphonePermission": "Peekaboo uses your microphone to record sound for your videos, to send voice notes, and so your friends can hear you when you go live."
+          "microphonePermission": "Glimpse uses your microphone to record sound for your videos, to send voice notes, and so your friends can hear you when you go live."
         }
       ],
       "expo-image",
       [
         "expo-media-library",
         {
-          "photosPermission": "Peekaboo lets you pick photos and videos to share, or a picture for your profile or a group.",
-          "savePhotosPermission": "Peekaboo saves the photos and videos you keep to your Photos.",
+          "photosPermission": "Glimpse lets you pick photos and videos to share, or a picture for your profile or a group.",
+          "savePhotosPermission": "Glimpse saves the photos and videos you keep to your Photos.",
           "isAccessMediaLocationEnabled": false
         }
       ],
@@ -108,6 +108,7 @@
       [
         "./plugins/with-ios-app-icons.js",
         [
+          { "name": "Peekaboo", "ios": "./assets/icons/peekaboo.png" },
           { "name": "DarkGold", "ios": "./assets/icons/dark-gold.png" },
           { "name": "Midnight", "ios": "./assets/icons/midnight.png" },
           { "name": "Mint", "ios": "./assets/icons/mint.png" },

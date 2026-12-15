@@ -82,7 +82,7 @@ function profileScreen({ id = 'bob', me = 'alice', sent = null, fails = false } 
     '@/lib/auth': { useMe: () => ({ userId: me, profile: { id: me, username: me } }) },
     '@/lib/friends': { fetchRelation: async () => ({ kind: 'friends' }) },
     '@/lib/insights': { recordProfileView() {} },
-    '@/lib/posts': { fetchUserPosts: async () => [] },
+    '@/lib/posts': { onPostEdited: () => () => {}, fetchUserPosts: async () => [] },
     '@/lib/profiles': { fetchProfile: async () => ({ ...bob, id, username: id }), fetchProfileStats: async () => ({ posts: 0, friends: 1 }) },
     '@/lib/songs': { profileSong: () => null },
     '@/lib/socials': realSocials({ fetchSocials: async (person) => { asked.push(person); if (fails) throw new Error('no signal'); return sent; } }),
@@ -256,7 +256,7 @@ test('link: a tap first asks "Open this link?" with the website in words; only "
     assert.deepEqual(pills.opened, [], 'nothing opens before you say yes');
     const [title, message, choices] = pills.screen.calls.alerts.at(-1);
     assert.equal(title, 'Open this link?');
-    assert.equal(message, "You're leaving Peekaboo to open www.example.com");
+    assert.equal(message, "You're leaving Glimpse to open www.example.com");
     assert.deepEqual(JSON.parse(JSON.stringify(choices.map((choice) => [choice.text, choice.style ?? null]))), [['Cancel', 'cancel'], ['Open', null]]);
     await act(async () => { choices[0].onPress?.(); });
     assert.deepEqual(pills.opened, []);

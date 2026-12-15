@@ -10,10 +10,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import {
-  applyMigrationFile, asUser, createLocalDatabase, friend, initializeDatabase, migrationSql, remainingMigrations, seedUsers,
+  applyMigrationFile, asUser, createLocalDatabase, friend, initializeDatabase, migrationSql, remainingMigrations, seedUsers, wordFilterOn,
 } from './local-db.mjs';
 
 const MIGRATION = '20270107000000_group_polls.sql';
+// Running the poll migration again brings back the old app name in its text; the rename to Glimpse fixes that.
+const RENAME = '20270210000000_glimpse_name.sql';
 // Not live yet when this update goes out, so this file must work without them.
 const NOT_LIVE = ['20261231000000_main_character.sql', '20270102000000_public_chat_text.sql', '20270104000000_down_now.sql',
   '20270105000000_pull_up.sql', '20270106000000_plans.sql'];
@@ -24,7 +26,7 @@ const QUESTION = 'Write a short question (up to 120 characters).';
 const OPTION_COUNT = 'A poll needs 2 to 4 options.';
 const OPTION_TEXT = 'Fill in every option (up to 40 characters each).';
 const REPEAT = 'Two options are the same – change one.';
-const WORD_NOT_ALLOWED = 'That word isn\'t allowed on Peekaboo.';
+const WORD_NOT_ALLOWED = 'That word isn\'t allowed on Glimpse.';
 const POLL_SPAM = 'Slow down! You\'ve made lots of polls – try again in a few minutes. 🙏';
 const VOTE_SPAM = 'Slow down – try again in a few minutes.';
 const GONE = 'This poll is gone';
@@ -35,11 +37,11 @@ const LOGIN_CHANGED = 'Your login has changed - please try again';
 const LOG_IN = 'Please log in again';
 const FORGED = 'Polls can only be made with the poll button';
 const WHERE = 'Where should we eat?';
-const OLD_APP_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Peekaboo to vote';
+const OLD_APP_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Glimpse to vote';
 
 let db;
 let users;
-before(async () => { db = await createLocalDatabase(); });
+before(async () => { db = await createLocalDatabase(); await wordFilterOn(db); });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
   await db.exec('truncate auth.users cascade; truncate storage.objects, net.sent restart identity;');
@@ -111,6 +113,7 @@ test('Running the migration again changes nothing: the columns, check, table, ru
   const before = [await stored(made.id), await counted(made.id), await logLines(0, 'poll'), await logLines(1, 'vote')];
   await applyMigrationFile(db, MIGRATION);
   await applyMigrationFile(db, MIGRATION);
+  await applyMigrationFile(db, RENAME);
   assert.deepEqual([await stored(made.id), await counted(made.id), await logLines(0, 'poll'), await logLines(1, 'vote')], before, 'what was made stays');
   // The four columns, all optional, with no default.
   assert.deepEqual((await db.query(`select column_name, data_type, is_nullable, column_default from information_schema.columns
@@ -228,6 +231,7 @@ test('The emergency off switches in the header work (code 42501), and running th
     assert.equal((await failure(vote(1, made.id, 0)))?.code, '42501');
   } finally {
     await applyMigrationFile(db, MIGRATION);
+    await applyMigrationFile(db, RENAME);
   }
   assert.deepEqual((await rpc(1, 'select message_id from group_poll_votes')).rows, []);
   assert.deepEqual((await vote(1, made.id, 0)).counts, [1, 0]);
@@ -247,6 +251,7 @@ test('Safe on its own: it works on a database without the Main Character, public
     }
     await applyMigrationFile(other, MIGRATION);
     await applyMigrationFile(other, MIGRATION);
+    await applyMigrationFile(other, RENAME);
     const people = await seedUsers(other, 5);
     for (const i of [1, 2, 3]) await friend(other, people[0], people[i]);
     const as = (i, sql, args = []) => asUser(other, people[i], (tx) => tx.query(sql, args));
@@ -312,7 +317,7 @@ test('A poll is a text message: the server writes the readable text for old apps
   assert.deepEqual(made, await stored(id));
   // Four options, in the order they were typed. The text is well inside a text message's 2000 characters.
   const four = await poll(1, grp, { question: 'q'.repeat(120), options: ['a'.repeat(40), 'B', 'c', 'D'] });
-  assert.equal(four.body, `📊 Poll: ${'q'.repeat(120)}\n• ${'a'.repeat(40)}\n• B\n• c\n• D\nReopen or update Peekaboo to vote`);
+  assert.equal(four.body, `📊 Poll: ${'q'.repeat(120)}\n• ${'a'.repeat(40)}\n• B\n• c\n• D\nReopen or update Glimpse to vote`);
   assert.deepEqual(four.poll_counts, [0, 0, 0, 0]);
   assert.ok(four.body.length < 400);
   // It still follows the normal text message rules.

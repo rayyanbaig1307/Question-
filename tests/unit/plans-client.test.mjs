@@ -415,9 +415,9 @@ it('posting: gives back when it disappears and loads again; a clear "no" throws 
   expect(t.loads).toHaveLength(1); // nothing to check after a clear "no"
 
   const word = t.lib.postPlan('me', { id: 'p3', note: 'bad', startsAt: null });
-  t.taps[2].answer(null, { code: '23514', message: "That word isn't allowed on Peekaboo." });
+  t.taps[2].answer(null, { code: '23514', message: "That word isn't allowed on Glimpse." });
   const clear = await word.catch((error) => error);
-  expect(clear).toMatchObject({ code: '23514', message: "That word isn't allowed on Peekaboo." });
+  expect(clear).toMatchObject({ code: '23514', message: "That word isn't allowed on Glimpse." });
   // A clear "no" was never posted: the screen may change it again.
   expect(t.lib.maybePosted(clear)).toBe(false);
   expect(t.lib.maybePosted(null)).toBe(false);

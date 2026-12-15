@@ -160,7 +160,7 @@ test('the Home 📋: loads once the app has finished opening and Home is on scre
     // The server answered: the button shows, and it loads again every minute while Home stays on screen – so a
     // friend's plan that came without a notification still puts the dot on.
     await act(() => lib.set({ ...SHOWN }));
-    assert.ok(textOf(tree.toJSON()).includes('📋'));
+    assert.equal(tree.root.findAllByType('Ionicons')[0]?.props.name, 'clipboard-outline');
     assert.deepEqual([...screen.calls.intervalMs.values()], [60_000]);
     await act(() => [...screen.calls.intervals.values()][0]());
     assert.deepEqual(lib.calls.refresh, [[ALICE, undefined], [ALICE, undefined]]);
@@ -916,12 +916,12 @@ test('posting: a slur or a "no" says "Plan not posted" with the reason, and the 
   const lib = plansLib({}, {
     postPlan: async (me, plan) => { lib.calls.post.push(plan.id); throw new Error("You've posted a lot of plans today – try again tomorrow."); },
   });
-  const { screen, routes } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Peekaboo." : null) });
+  const { screen, routes } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Glimpse." : null) });
   const tree = await renderScreen(screen);
   try {
     await act(() => field(tree).props.onChangeText('a slur here'));
     await act(() => post(tree).props.onPress());
-    assert.deepEqual(screen.calls.alerts, [['Plan not posted', "That word isn't allowed on Peekaboo."]]);
+    assert.deepEqual(screen.calls.alerts, [['Plan not posted', "That word isn't allowed on Glimpse."]]);
     assert.deepEqual(lib.calls.post, []);
     await act(() => field(tree).props.onChangeText('Food?'));
     await act(() => post(tree).props.onPress());
@@ -1233,14 +1233,14 @@ function settingsScreen(lib, saves) {
   });
 }
 
-test('Settings: "New plans 📋" only once the server has Plans; every switch saves with that in mind', async () => {
+test('Settings: "New plans" only once the server has Plans; every switch saves with that in mind', async () => {
   const saves = [];
   const screen = settingsScreen(plansLib(), saves);
   let tree = await renderScreen(screen);
   try {
     await act(async () => {});
     const Row = screen.getBinding('Row');
-    const row = tree.root.findAllByType(Row).find((node) => node.props.title === 'New plans 📋');
+    const row = tree.root.findAllByType(Row).find((node) => node.props.title === 'New plans');
     assert.ok(row, 'the row is there');
     assert.equal(row.props.subtitle, "Friends' new plans, and who's in on yours");
     assert.equal(row.props.icon, 'clipboard');
@@ -1257,7 +1257,7 @@ test('Settings: "New plans 📋" only once the server has Plans; every switch sa
   try {
     await act(async () => {});
     const Row = before.getBinding('Row');
-    assert.equal(tree.root.findAllByType(Row).filter((node) => node.props.title === 'New plans 📋').length, 0);
+    assert.equal(tree.root.findAllByType(Row).filter((node) => node.props.title === 'New plans').length, 0);
     const likes = tree.root.findAllByType(Row).find((node) => node.props.title === 'Likes');
     await act(() => likes.findByType('Switch').props.onValueChange(false));
     assert.equal(savesBefore[0][3], false, "a server without Plans isn't sent its setting");

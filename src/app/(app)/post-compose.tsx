@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddPlace } from '@/components/AddPlace';
 import { AudiencePicker } from '@/components/AudiencePicker';
 import { Button } from '@/components/Button';
 import { useOverlays } from '@/components/Overlays';
@@ -23,7 +24,7 @@ import { colors, font, space } from '@/theme';
 
 // Edit before it goes on your grid, or after it's already there:
 // - /post-compose?story=<id>  one of your stories → a post on your profile (write a caption first)
-// - /post-compose?post=<id>   change the caption of a post you've already posted
+// - /post-compose?post=<id>   edit a post you've already posted: its caption and its 📍 place
 export default function PostCompose() {
   const { story: storyId, post: postId } = useLocalSearchParams<{ story?: string; post?: string }>();
   const { userId, profile } = useMe();
@@ -31,6 +32,8 @@ export default function PostCompose() {
   const insets = useSafeAreaInsets();
   const [item, setItem] = useState<Story | Post | null | undefined>(undefined);
   const [caption, setCaption] = useState('');
+  // 📍 The place under your name (only when editing a post).
+  const [place, setPlace] = useState<string | null>(null);
   // 👀 "Who sees this?" for a story that becomes a post (the same choices as on "Send to…").
   const [choice, setChoice] = useState<AudienceChoice>(ALL_FRIENDS);
   const [peopleAvailable, setPeopleAvailable] = useState(false);
@@ -45,7 +48,10 @@ export default function PostCompose() {
         // Only your own things can be edited or reposted.
         const mine = found && found.user_id === userId ? found : null;
         setItem(mine);
-        if (mine && 'caption' in mine) setCaption(mine.caption ?? '');
+        if (mine && 'caption' in mine) {
+          setCaption(mine.caption ?? '');
+          setPlace(mine.place ?? null);
+        }
         // A close-friends story starts as a close-friends post.
         if (mine?.audience === 'close_friends') setChoice({ kind: 'close_friends' });
       })
@@ -80,8 +86,10 @@ export default function PostCompose() {
     setBusy(true);
     try {
       if (editing) {
-        await updatePostCaption(item.id, caption);
-        showToast('Caption updated ✏️');
+        const before = 'place' in item ? (item.place ?? null) : null;
+        // The place is only sent when it changed (so a server without places still saves the caption).
+        await updatePostCaption(item.id, caption, place === before ? undefined : place);
+        showToast('Post updated ✏️');
       } else {
         const who = planAudience(choice);
         await postFromStory(userId, item as Story, caption, who.audience, who.people);
@@ -123,6 +131,7 @@ export default function PostCompose() {
               maxLength={300}
               multiline
             />
+            {editing ? <AddPlace value={place} onChange={setPlace} /> : null}
             {editing ? null : (
               <AudiencePicker
                 me={userId}

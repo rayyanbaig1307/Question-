@@ -65,7 +65,7 @@ export default function Home() {
     reloadActivity();
     void refreshPullUps(userId, true);
   }, [reloadHitUps, reloadActivity, userId]);
-  // Opening the app clears Peekaboo's old notifications off the lock screen and the app icon's number.
+  // Opening the app clears Glimpse's old notifications off the lock screen and the app icon's number.
   useClearNotificationsWhenOpen(focused);
   // Other screens can send you back here with ?page=camera (or home / friends / chat / me) to land on that page.
   const { page: pageParam } = useLocalSearchParams<{ page?: string }>();
@@ -146,7 +146,7 @@ export default function Home() {
 
   return (
     <View style={styles.fill}>
-      {/* ⭐ Peekaboo+ themes: the moving picture behind the pages. Still while the camera covers it. */}
+      {/* ⭐ Glimpse+ themes: the moving picture behind the pages. Still while the camera covers it. */}
       <ThemeScene paused={page === CAMERA} />
       {/* Every page fills the screen. The ones you're not on are hidden, not removed, so lists keep their place. */}
       <View style={[styles.page, page !== HOME && styles.hidden]}>
@@ -178,12 +178,12 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  // Behind everything: black under a Peekaboo+ theme's moving picture, the app's background otherwise.
+  // Behind everything: black under a Glimpse+ theme's moving picture, the app's background otherwise.
   fill: {
     flex: 1,
     backgroundColor: themeScene ? colors.black : colors.bg,
   },
-  // Each page. See-through on a Peekaboo+ theme, so its moving picture (ThemeScene) shows behind it.
+  // Each page. See-through on a Glimpse+ theme, so its moving picture (ThemeScene) shows behind it.
   page: {
     flex: 1,
     backgroundColor: themeScene ? 'transparent' : colors.bg,

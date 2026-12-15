@@ -6,7 +6,7 @@ const { React, renderer, loadScreen, loadPure, act, unmount, host, textOf } = re
 // - the row parks on 🌆 (sunset orange shutter ring, a card above the row). The camera stays plain;
 // - the shutter (tap AND hold) opens the Main Character screen, and never takes a photo or starts a video;
 // - the card opens it too;
-// - if it is ever made Peekaboo+ only (MAIN_CHARACTER_PLUS), picking it without Plus opens Peekaboo+ instead;
+// - if it is ever made Glimpse+ only (MAIN_CHARACTER_PLUS), picking it without Plus opens Glimpse+ instead;
 // - the chat cameras never have it.
 // The phone here is an iPhone with face tracking on the `testing` update channel (where 🌆 shows for now).
 
@@ -24,7 +24,7 @@ const reanimated = {
 };
 const config = (changes = {}) => ({ ...loadPure('src/lib/mainCharacter/config.ts'), ...changes });
 
-// `answer`: Peekaboo+ ('yes', 'no', 'checking'). `mainCharacter`: the switches (lib/mainCharacter/config.ts).
+// `answer`: Glimpse+ ('yes', 'no', 'checking'). `mainCharacter`: the switches (lib/mainCharacter/config.ts).
 function loadCamera({ answer = 'no', mainCharacter = config() } = {}) {
   const calls = { routes: [], shots: 0, recordings: 0, picks: 0, haptics: [] };
   const noop = () => {};
@@ -111,7 +111,7 @@ test('🌆 sits after Googly on the home camera; parking on it changes the ring 
   const camera = await renderCamera();
   try {
     // (The face filters follow it; this camera page itself is told there is no face tracking.)
-    assert.deepEqual(camera.bubbles().slice(0, 6), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode', 'Main Character mode', 'Soft Glow mode']);
+    assert.deepEqual(camera.bubbles().slice(0, 5), ['Plain camera', 'Guess Who mode', 'Googly mode', 'Main Character mode', 'Soft Glow mode']);
     assert.equal(camera.card(), null, 'no card on the plain camera');
     await camera.settleOn('Main Character mode');
     assert.deepEqual(camera.calls.routes, [], 'settling never opens a page');
@@ -182,18 +182,18 @@ test('leaving 🌆 for the plain camera: the shutter takes photos again and the 
   } finally { await unmount(camera.tree); }
 });
 
-test('Plus variant: with MAIN_CHARACTER_PLUS on and surely no Plus, 🌆 has the ⭐ and picking it opens Peekaboo+ instead', async () => {
+test('Plus variant: with MAIN_CHARACTER_PLUS on and surely no Plus, 🌆 has the ⭐ and picking it opens Glimpse+ instead', async () => {
   const mainCharacter = config({ MAIN_CHARACTER_PLUS: true });
   const locked = await renderCamera({ answer: 'no', mainCharacter });
   try {
-    assert.ok(locked.bubble('Main Character mode, needs Peekaboo+'));
-    // A tap: Peekaboo+ opens, the Main Character screen doesn't, and the row stays where it was.
-    await act(() => locked.bubble('Main Character mode, needs Peekaboo+').props.onPress());
+    assert.ok(locked.bubble('Main Character mode, needs Glimpse+'));
+    // A tap: Glimpse+ opens, the Main Character screen doesn't, and the row stays where it was.
+    await act(() => locked.bubble('Main Character mode, needs Glimpse+').props.onPress());
     assert.deepEqual(plain(locked.calls.routes), [['push', '/plus']]);
     assert.equal(locked.card(), null);
     assert.equal(locked.shutter().props.accessibilityLabel, 'Take photo, or hold to record a video');
     // The same when the row settles on it (as with the Plus face filters).
-    await locked.settleOn('Main Character mode, needs Peekaboo+');
+    await locked.settleOn('Main Character mode, needs Glimpse+');
     assert.deepEqual(plain(locked.calls.routes), [['push', '/plus'], ['push', '/plus']]);
     assert.equal(locked.card(), null);
   } finally { await unmount(locked.tree); }
@@ -210,7 +210,7 @@ test('Plus variant: with MAIN_CHARACTER_PLUS on and surely no Plus, 🌆 has the
     } finally { await unmount(camera.tree); }
   }
 
-  // Free (the plan): no ⭐ and no Peekaboo+ screen, even without Plus.
+  // Free (the plan): no ⭐ and no Glimpse+ screen, even without Plus.
   const free = await renderCamera({ answer: 'no' });
   try {
     await act(() => free.bubble('Main Character mode').props.onPress());

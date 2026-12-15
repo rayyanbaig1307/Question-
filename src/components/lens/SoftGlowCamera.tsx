@@ -114,9 +114,9 @@ const FRAME_WAIT_FALLBACK_MS = 1000;
 
 // ---------------------------------------------------------------------------
 // The live camera with a face filter, using MediaPipe's 478 face points: ✨ Soft Glow (look="glow"),
-// 🌅 Golden Hour (look="golden") and the Peekaboo+ filters 👀 😭 🧠 ⚡ 😘 (the list is in lib/lensLooks.ts).
+// 🌅 Golden Hour (look="golden") and the Glimpse+ filters 👀 😭 🧠 ⚡ 😘 (the list is in lib/lensLooks.ts).
 // The drawing is in lensPaint.ts; following the faces and the filters' memory is in faceTrack.ts.
-// The 4 stretchy Peekaboo+ filters (🫥 🗿 😃 👾) also need the camera's own pictures: on downloads that have
+// The 4 stretchy Glimpse+ filters (🫥 🗿 😃 👾) also need the camera's own pictures: on downloads that have
 // them, FrameFeed hands them to the overlay while one of them is on, and the overlay draws the camera picture
 // itself, stretched. FrameFeed is added the first time a stretchy filter is picked and then stays until this
 // camera closes (adding or removing it restarts the camera's set-up, which flashes the picture, and the bubble

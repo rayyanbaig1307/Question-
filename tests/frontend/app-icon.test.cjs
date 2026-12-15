@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScreen, renderScreen, act, option, textOf, unmount } = require('./harness.cjs');
 
-// The App icon screen (Settings → App icon): Classic is free, the others are Peekaboo+.
+// The App icon screen (Settings → App icon): Classic is free, the others are Glimpse+.
 function iconScreen({ plus = false, canChange = true, current = 'classic', fail = null } = {}) {
   const state = { set: [] };
   const screen = loadScreen('src/app/(app)/app-icon.tsx', {
@@ -20,7 +20,7 @@ function iconScreen({ plus = false, canChange = true, current = 'classic', fail 
   return { screen, state };
 }
 
-test('without Plus a ⭐ icon opens the Peekaboo+ screen and does not change the icon', async () => {
+test('without Plus a ⭐ icon opens the Glimpse+ screen and does not change the icon', async () => {
   const { screen, state } = iconScreen({ plus: false });
   const tree = await renderScreen(screen);
   try {

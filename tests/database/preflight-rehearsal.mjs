@@ -777,7 +777,7 @@ try {
   const wordRefused = async (fn, what) => {
     const error = await refusal(fn, what);
     assert(error.code === '23514', `${what}: ${error.message}`);
-    assert(/can't be in a username or name|isn't allowed on Peekaboo/.test(error.message), `${what}: ${error.message}`);
+    assert(/can't be in a username or name|isn't allowed on Glimpse/.test(error.message), `${what}: ${error.message}`);
   };
   await check('5b. The old public rows with bad words are still there and can be read', async () => {
     const p = await one(F, 'select username, display_name, bio from public.profiles where id=$1', [W]);

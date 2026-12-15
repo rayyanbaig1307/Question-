@@ -119,7 +119,7 @@ test('while your drop is still on its way, the camera is a normal camera: the ne
     try {
       assert.equal(has(tree, 'DropTimer'), dropMode, `sending=${sending}`);
       const shutter = shutterFor(tree);
-      assert.equal(shutter.props.accessibilityLabel, dropMode ? 'Take your Peekaboo drop photo' : 'Take photo, or hold to record a video');
+      assert.equal(shutter.props.accessibilityLabel, dropMode ? 'Take your Glimpse drop photo' : 'Take photo, or hold to record a video');
       await act(async () => { await shutter.props.onPress(); });
       assert.equal(setup.pushed.length, 1);
       assert.equal(setup.pushed[0].params.drop, dropMode ? '1' : undefined, `sending=${sending}`);
@@ -135,7 +135,7 @@ test('while your drop is still on its way, the camera is a normal camera: the ne
 
 // 26 Nov (owner's screenshot, 2:32 AM): "Open camera" on a friend's locked drop opened the drop camera after
 // midnight. Yesterday's drop is over by then and today's hasn't gone off, so the server refused the post ("Your drop
-// didn't post: Today's Peekaboo drop hasn't happened yet"). Now the drop camera opened before today's drop shows
+// didn't post: Today's Glimpse drop hasn't happened yet"). Now the drop camera opened before today's drop shows
 // the "hasn't happened yet" timer, and the photo is a normal one (not sent as a drop).
 test('the drop camera opened before today\'s drop has gone off takes a normal photo, not a drop', async () => {
   const shutterFor = (tree) => tree.root.find((node) => node.type === 'Bouncy' && typeof node.props.accessibilityLabel === 'string' && /^Take/.test(node.props.accessibilityLabel));

@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.white,
-    fontWeight: '900',
+    fontWeight: '700',
     fontSize: 15,
   },
   now: {
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: colors.white,
-    fontWeight: '900',
+    fontWeight: '700',
     fontSize: 16,
   },
   shareText: {

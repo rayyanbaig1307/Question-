@@ -54,9 +54,9 @@ export default function GuessWho() {
   // Posts you just guessed, to play the reveal animation once.
   const [justRevealed, setJustRevealed] = useState<Set<string>>(new Set());
   const [inView, setInView] = useState<string | null>(null);
-  // 🕵️ Hints you got (Peekaboo+): post id → hint. null = the server doesn't have hints yet (no Hint button).
+  // 🕵️ Hints you got (Glimpse+): post id → hint. null = the server doesn't have hints yet (no Hint button).
   // The server decides who gets a hint. Right after buying, the App Store knows a few seconds before the server
-  // does: then the button says "Unlocking Peekaboo+…" instead of sending you to buy it again.
+  // does: then the button says "Unlocking Glimpse+…" instead of sending you to buy it again.
   const appPlus = usePlus();
   const storePlus = useStorePlus();
   const serverPlus = useServerPlus();
@@ -125,11 +125,11 @@ export default function GuessWho() {
     }
   }
 
-  // One clue about who posted it (Peekaboo+, once per post). Without Plus: off to the Peekaboo+ screen.
+  // One clue about who posted it (Glimpse+, once per post). Without Plus: off to the Glimpse+ screen.
   // Still unlocking: ask the server again, and say so.
   async function askHint(post: MysteryPost) {
     if (unlocking) {
-      showToast('⏳ Unlocking your Peekaboo+… pull down to refresh in a few seconds.');
+      showToast('⏳ Unlocking your Glimpse+… pull down to refresh in a few seconds.');
       refreshServerPlus();
       return;
     }
@@ -303,11 +303,11 @@ function GuessCard({ post, people, me, now, stillUrl, videoUrl, overlayUrl, acti
   animate: boolean;
   onGuess: (choice: string) => void;
   onMenu: () => void;
-  // 🕵️ Hint (Peekaboo+): shown only when the server has hints; `hint` is the one you already got.
+  // 🕵️ Hint (Glimpse+): shown only when the server has hints; `hint` is the one you already got.
   hintsOn: boolean;
   hint: string | undefined;
   plus: boolean;
-  // Just bought Peekaboo+, and the server doesn't know yet.
+  // Just bought Glimpse+, and the server doesn't know yet.
   unlocking: boolean;
   hinting: boolean;
   onHint: () => void;
@@ -398,12 +398,12 @@ function GuessCard({ post, people, me, now, stillUrl, videoUrl, overlayUrl, acti
               disabled={hinting}
               style={styles.hintButton}
               accessibilityRole="button"
-              accessibilityLabel={unlocking ? 'Unlocking your Peekaboo+' : plus ? 'Get a hint' : 'Get a hint with Peekaboo+'}>
+              accessibilityLabel={unlocking ? 'Unlocking your Glimpse+' : plus ? 'Get a hint' : 'Get a hint with Glimpse+'}>
               {hinting ? (
                 <ActivityIndicator color={colors.purple} />
               ) : (
                 <Text style={styles.hintButtonText}>
-                  {unlocking ? '⏳ Unlocking Peekaboo+…' : plus ? '🕵️ Hint' : '🕵️ Hint · Peekaboo+ ⭐'}
+                  {unlocking ? '⏳ Unlocking Glimpse+…' : plus ? '🕵️ Hint' : '🕵️ Hint · Glimpse+ ⭐'}
                 </Text>
               )}
             </Pressable>

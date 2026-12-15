@@ -1,7 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 
 import { prepareAudience } from './audienceList';
-import { todayDareDay } from './dares';
 import { forgetMyDrop, timeZoneOffsetMinutes } from './drop';
 import { serverFailure } from './errors';
 import { deleteMedia, makeBlurPreview, mediaFiles, planCapturePaths, uploadCapture, uploadMedia, type Capture, type CapturePaths } from './media';
@@ -19,12 +18,12 @@ export type NewPost = {
   blurPath?: string | null;
   caption: string;
   audience?: Audience;
-  dare?: boolean;
   drop?: boolean;
   rewind?: boolean;
-  forfeit?: string;
   // 🎵 The song picked for this post (optional). Left out when there is none.
   song?: Song | null;
+  // 📍 The place shown under your name (lib/geotag.ts). Left out when there is none.
+  place?: string | null;
 };
 
 function postRow(userId: string, post: NewPost) {
@@ -34,11 +33,10 @@ function postRow(userId: string, post: NewPost) {
     ...(post.more && post.more.length > 0 ? { more: post.more } : {}),
     caption: post.caption.trim(),
     audience: post.audience ?? 'everyone',
-    ...(post.dare ? { dare_day: todayDareDay() } : {}),
     ...(post.drop ? { drop_offset_minutes: timeZoneOffsetMinutes(), blur_path: post.blurPath ?? null } : {}),
     ...(post.drop && post.rewind ? { drop_rewound: true } : {}),
-    ...(post.forfeit ? { forfeit_id: post.forfeit } : {}),
     ...(post.song ? songFields(post.song) : {}),
+    ...(post.place ? { place: post.place } : {}),
   };
 }
 
@@ -60,15 +58,14 @@ export async function findPost(postId: string): Promise<Post | null> {
   return (data as Post | null) ?? null;
 }
 
-// `dare: true` tags the post as your answer to today's Daily Dare.
-// `drop: true` makes it your Peekaboo drop for today (the database works out if it was on time).
+// `drop: true` makes it your Glimpse drop for today (the database works out if it was on time).
 export async function createPost(
   userId: string,
   capture: Capture,
   caption: string,
-  // `rewind`: ⏰ Peekaboo+ drop rewind – ask the server to post this late drop without the "late" label
+  // `rewind`: ⏰ Glimpse+ drop rewind – ask the server to post this late drop without the "late" label
   // (it checks Plus and the weekly allowance itself; see post.drop_rewound for the answer).
-  options: { dare?: boolean; drop?: boolean; rewind?: boolean; forfeit?: string; audience?: Audience } = {},
+  options: { drop?: boolean; rewind?: boolean; audience?: Audience } = {},
 ): Promise<Post> {
   const { fields, stillUri } = await uploadCapture(userId, 'posts', capture);
   let blurPath: string | null = null;
@@ -110,7 +107,7 @@ export async function createMultiPost(
   captures: Capture[],
   caption: string,
   plan: MultiPostPlan,
-  options: { audience?: Audience; people?: string[]; song?: Song | null; onProgress?: (done: number, total: number) => void } = {},
+  options: { audience?: Audience; people?: string[]; song?: Song | null; place?: string | null; onProgress?: (done: number, total: number) => void } = {},
 ): Promise<Post> {
   const items = captures.slice(0, MAX_POST_ITEMS);
   if (items.length === 0 || plan.paths.length < items.length) throw new Error('Pick a photo or video first.');
@@ -125,7 +122,7 @@ export async function createMultiPost(
   await prepareAudience(userId, audience, options.people);
   const [first, ...more] = saved;
   try {
-    return await insertPost(userId, { id: plan.id, fields: first, more, caption, audience, song: options.song });
+    return await insertPost(userId, { id: plan.id, fields: first, more, caption, audience, song: options.song, place: options.place });
   } catch (error) {
     // "Already there": an earlier try did save it, only its answer got lost.
     if ((error as { code?: string } | null)?.code === '23505') {
@@ -156,7 +153,7 @@ export async function fetchUserPosts(userId: string): Promise<Post[]> {
 export async function fetchPost(postId: string): Promise<PostWithAuthor | null> {
   const { data, error } = await supabase
     .from('posts')
-    .select('*, group_hold, peek_stats, dare_hype, author:profiles!posts_user_id_fkey(*)')
+    .select('*, group_hold, peek_stats, author:profiles!posts_user_id_fkey(*)')
     .eq('id', postId)
     .maybeSingle();
   if (error) throw error;
@@ -172,10 +169,24 @@ export async function deletePost(post: Post): Promise<void> {
   await deleteMedia([...mediaFiles(post), ...moreFiles(post)]).catch((cleanupError) => console.warn('Post removed; its files could not be cleaned up yet', cleanupError));
 }
 
-// Change the caption of one of your own posts (after it's posted).
-export async function updatePostCaption(postId: string, caption: string): Promise<void> {
-  const { error } = await supabase.from('posts').update({ caption: caption.trim() }).eq('id', postId);
+// Change one of your own posts after it's posted: its caption, and its 📍 place (null takes the place off;
+// left out = the place stays as it is, for a server that doesn't have places yet).
+export type PostEdit = { caption: string; place?: string | null };
+export async function updatePostCaption(postId: string, caption: string, place?: string | null): Promise<void> {
+  const change: PostEdit = { caption: caption.trim() };
+  if (place !== undefined) change.place = place;
+  const { error } = await supabase.from('posts').update(change).eq('id', postId);
   if (error) throw error;
+  editListeners.forEach((listener) => listener(postId, change));
+}
+
+// Screens that show posts (Home) hear about an edit at once, so the new caption and place show without a reload.
+const editListeners = new Set<(postId: string, change: PostEdit) => void>();
+export function onPostEdited(listener: (postId: string, change: PostEdit) => void): () => void {
+  editListeners.add(listener);
+  return () => {
+    editListeners.delete(listener);
+  };
 }
 
 // Put one of your stories on your profile grid for good: its photo/video is copied, so the post stays

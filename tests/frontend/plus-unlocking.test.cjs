@@ -1,6 +1,6 @@
-// Right after buying Peekaboo+, the App Store knows at once but the server (which decides who sees the names
+// Right after buying Glimpse+, the App Store knows at once but the server (which decides who sees the names
 // in Profile views, Screenshots and who gets a Guess Who hint) only hears a few seconds later. These screens
-// must then say "Unlocking your Peekaboo+…" instead of asking you to buy it again, ask the server again when
+// must then say "Unlocking your Glimpse+…" instead of asking you to buy it again, ask the server again when
 // they open or when you pull down to refresh, and show the Plus parts as soon as the server knows.
 // (Peek-a-Save and Drop rewind are tested in plus-extras.test.cjs; the buying itself in
 // tests/unit/plus-purchases.test.mjs.)
@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, loadScreen, renderScreen, act, textOf, button, unmount, host } = require('./harness.cjs');
 
-const UNLOCKING = '⏳ Unlocking your Peekaboo+…';
+const UNLOCKING = '⏳ Unlocking your Glimpse+…';
 
 // A pretend '@/lib/plus' whose answers can change while a screen is open (like the real one).
 // `store` = the App Store says you have Plus; `server` = the server knows it.
@@ -109,7 +109,7 @@ test('Profile views: when the server hears about your Plus by itself, the names 
   } finally { await unmount(tree); }
 });
 
-test('Profile views without Peekaboo+: the buy button, and no extra questions to the server', async () => {
+test('Profile views without Glimpse+: the buy button, and no extra questions to the server', async () => {
   const plus = plusState();
   const routes = [];
   const { screen } = profileViews(plus, { routes });
@@ -122,8 +122,8 @@ test('Profile views without Peekaboo+: the buy button, and no extra questions to
   } finally { await unmount(tree); }
 });
 
-// Hints (the owner, 6 Dec 2026): without Peekaboo+ each viewer gives one small clue instead of a blank row.
-test('Profile views without Peekaboo+: one clue per viewer, the face stays hidden, and the button to unlock', async () => {
+// Hints (the owner, 6 Dec 2026): without Glimpse+ each viewer gives one small clue instead of a blank row.
+test('Profile views without Glimpse+: one clue per viewer, the face stays hidden, and the button to unlock', async () => {
   const plus = plusState();
   const routes = [];
   const hints = [
@@ -205,7 +205,7 @@ test('Screenshots right after buying: "Unlocking…", and pulling down shows the
   const slowTree = await renderScreen(postScreenshots(slow));
   try {
     assert.ok(texts(slowTree).includes(UNLOCKING));
-    assert.equal(button(slowTree, 'See who with Peekaboo+ ⭐'), undefined);
+    assert.equal(button(slowTree, 'See who with Glimpse+ ⭐'), undefined);
     slow.state.serverKnowsAfterAsking = true; // the webhook arrives
     await act(() => pull(slowTree));
     assert.equal(slowTree.root.findAllByType('PersonRow').length, 1);
@@ -215,7 +215,7 @@ test('Screenshots right after buying: "Unlocking…", and pulling down shows the
   const free = plusState();
   const freeTree = await renderScreen(postScreenshots(free));
   try {
-    assert.ok(button(freeTree, 'See who with Peekaboo+ ⭐'));
+    assert.ok(button(freeTree, 'See who with Glimpse+ ⭐'));
     assert.ok(!texts(freeTree).includes(UNLOCKING));
   } finally { await unmount(freeTree); }
 });
@@ -253,17 +253,17 @@ function guessWho(plus) {
 
 const hintButton = (tree) => tree.root.findAllByType('Pressable').find((node) => /hint|Unlocking/i.test(node.props.accessibilityLabel ?? ''));
 
-test('Guess Who hint right after buying: "Unlocking…", tapping asks the server again (never the Peekaboo+ screen)', async () => {
+test('Guess Who hint right after buying: "Unlocking…", tapping asks the server again (never the Glimpse+ screen)', async () => {
   const plus = plusState({ store: true, server: false });
   const { screen, asked, routes } = guessWho(plus);
   const tree = await renderScreen(screen);
   try {
     assert.equal(plus.state.refreshes, 1, 'opening Guess Who asks the server again');
-    assert.equal(textOf(hintButton(tree)), '⏳ Unlocking Peekaboo+…');
+    assert.equal(textOf(hintButton(tree)), '⏳ Unlocking Glimpse+…');
     await act(() => hintButton(tree).props.onPress());
     assert.equal(plus.state.refreshes, 2);
-    assert.match(screen.calls.toasts.at(-1)[0], /Unlocking your Peekaboo\+… pull down to refresh/);
-    assert.deepEqual(routes, [], 'never sent to buy Peekaboo+ again');
+    assert.match(screen.calls.toasts.at(-1)[0], /Unlocking your Glimpse\+… pull down to refresh/);
+    assert.deepEqual(routes, [], 'never sent to buy Glimpse+ again');
     assert.deepEqual(asked, [], 'the server would still say no');
 
     // Pull down to refresh: the server knows now, and the hint works.
@@ -275,12 +275,12 @@ test('Guess Who hint right after buying: "Unlocking…", tapping asks the server
   } finally { await unmount(tree); }
 });
 
-test('Guess Who hint without Peekaboo+ goes to the Peekaboo+ screen', async () => {
+test('Guess Who hint without Glimpse+ goes to the Glimpse+ screen', async () => {
   const plus = plusState();
   const { screen, asked, routes } = guessWho(plus);
   const tree = await renderScreen(screen);
   try {
-    assert.equal(textOf(hintButton(tree)), '🕵️ Hint · Peekaboo+ ⭐');
+    assert.equal(textOf(hintButton(tree)), '🕵️ Hint · Glimpse+ ⭐');
     await act(() => hintButton(tree).props.onPress());
     assert.deepEqual(routes, ['/plus']);
     assert.deepEqual(asked, []);

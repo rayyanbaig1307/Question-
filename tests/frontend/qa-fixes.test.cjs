@@ -35,7 +35,7 @@ const legalMocks = {
 test('a legal link with a strange page name opens the Terms instead of crashing', async () => {
   for (const doc of ['constructor', '__proto__', 'toString', undefined, ['privacy', 'x']]) {
     const screen = loadScreen('src/app/legal/[doc].tsx', {
-      'expo-router': { useLocalSearchParams: () => ({ doc }) },
+      'expo-router': { useFocusEffect: () => {}, useLocalSearchParams: () => ({ doc }) },
       ...legalMocks,
     });
     const tree = await render(screen.Component);
@@ -44,7 +44,7 @@ test('a legal link with a strange page name opens the Terms instead of crashing'
     await act(() => tree.unmount());
   }
   const screen = loadScreen('src/app/legal/[doc].tsx', {
-    'expo-router': { useLocalSearchParams: () => ({ doc: 'privacy' }) },
+    'expo-router': { useFocusEffect: () => {}, useLocalSearchParams: () => ({ doc: 'privacy' }) },
     ...legalMocks,
   });
   const tree = await render(screen.Component);
@@ -54,7 +54,7 @@ test('a legal link with a strange page name opens the Terms instead of crashing'
 
 test('the story viewer waits while another screen covers it, and while you report a story', () => {
   const source = readSource('src/app/(app)/stories/[user].tsx');
-  // covered by a profile / the caption screen / Peekaboo+: the timer stops and "finished" closes nothing
+  // covered by a profile / the caption screen / Glimpse+: the timer stops and "finished" closes nothing
   assert.match(source, /const focused = useIsFocused\(\);/);
   assert.match(source, /if \(!finished \|\| !focused\) return;/);
   assert.match(source, /const running = storyId !== undefined && loadedId === storyId && !paused && !viewersOpen && !reporting && focused;/);

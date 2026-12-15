@@ -19,7 +19,7 @@ import {
 //
 // Now:
 // * Nothing is asked on the first launch.
-// * Right after a "meaningful moment" – you sent a friend request, a message, a peek or a dare (lib/moments.ts,
+// * Right after a "meaningful moment" – you sent a friend request, a message or a peek (lib/moments.ts,
 //   and the outbox) – OUR OWN card asks: "Want to know when they reply? 👀" (components/NotificationAsk.tsx).
 //   - "Yes, tell me" → the phone's popup → allowed: this phone is signed up for pushes at once.
 //   - "Not now" → the phone's popup is NOT shown, so it is still there for another day.
@@ -85,7 +85,7 @@ export function askWords(moment: Moment, kind: AskKind): { title: string; body: 
       }
     : {
         title,
-        body: "Notifications are off for Peekaboo on this phone. You can turn them on in your phone's Settings.",
+        body: "Notifications are off for Glimpse on this phone. You can turn them on in your phone's Settings.",
         yes: 'Open Settings',
         no: 'Not now',
       };

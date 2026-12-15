@@ -32,7 +32,7 @@ export default function KeepViewer() {
 
   const mediaUrl = keep ? urls[keep.media_path] : undefined;
 
-  // The copy in Photos leaves the app, so a photo gets the small Peekaboo wordmark (lib/shareOut.ts). The keep
+  // The copy in Photos leaves the app, so a photo gets the small Glimpse wordmark (lib/shareOut.ts). The keep
   // itself stays clean.
   async function toPhotos() {
     if (!keep || !mediaUrl) return;
@@ -41,7 +41,7 @@ export default function KeepViewer() {
       const local = await downloadKeepFile(mediaUrl, `keep-${keep.id}.${keep.media_type === 'video' ? 'mp4' : 'jpg'}`);
       const saved = await saveOut(local, keep.media_type === 'video' ? 'video' : 'photo');
       if (saved === 'not-possible') Alert.alert('Could not save', "Your phone couldn't save it to Photos. Try again!");
-      else showToast(saved === 'saved' ? 'Saved to Photos ✅' : 'Peekaboo needs permission to save to Photos');
+      else showToast(saved === 'saved' ? 'Saved to Photos ✅' : 'Glimpse needs permission to save to Photos');
     } catch (error) {
       Alert.alert('Could not save', friendlyError(error));
     } finally {

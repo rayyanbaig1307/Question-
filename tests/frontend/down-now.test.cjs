@@ -624,8 +624,8 @@ test('PersonRow shows a status line only when given one, and screen readers hear
 
 test('Light theme: the green for words is dark enough to read on the cards; Dark keeps its bright green', () => {
   const source = readSource('src/theme.ts');
-  assert.match(source, /const dark = \{[\s\S]*?greenText: '#3DDC97'/);
-  assert.match(source, /const light: typeof dark = \{[\s\S]*?greenText: '#0B7A53'/);
+  assert.match(source, /const dark = \{[\s\S]*?greenText: '#00BA7C'/);
+  assert.match(source, /const light: typeof dark = \{[\s\S]*?greenText: '#00875A'/);
   // The status lines use it (My friends, the web map, the Pull up invite list).
   for (const file of ['src/components/PersonRow.tsx', 'src/app/(app)/map.web.tsx', 'src/app/(app)/pull-up/new.tsx']) {
     assert.match(readSource(file), /color: colors\.greenText/, file);

@@ -29,7 +29,7 @@ export const GO_LIVE_WHY_NOT: Record<LiveWhyNot, string> = {
 export function goLiveLines(maxMinutes: number): string[] {
   return [
     'Only your friends can watch.',
-    'Friends with the newest Peekaboo get a notification (at most once every 2 hours).',
+    'Friends with the newest Glimpse get a notification (at most once every 2 hours).',
     `Up to ${maxMinutes} minutes. We don’t record or save your live – but friends watching could screen-record it, so only share what you’re OK with.`,
   ];
 }
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   bullet: {
     ...font.body,
     color: colors.live,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   text: {
     ...font.body,

@@ -9,7 +9,7 @@ import { colors, font, radius, space } from '@/theme';
 // How much the words on the card may grow with the phone's big-text setting.
 const BIG_TEXT_LIMIT = 1.4;
 
-// The card at the top of the Friends tab: your picture, "Invite friends to Peekaboo" and your @username.
+// The card at the top of the Friends tab: your picture, "Invite friends to Glimpse" and your @username.
 // Tapping anywhere on it opens the phone's share sheet straight away, with your username and the App Store
 // link (lib/invite.ts). The share arrow on the right is only there for the eyes.
 export function InviteFriendsCard({ profile, onPress }: {
@@ -29,7 +29,7 @@ export function InviteFriendsCard({ profile, onPress }: {
       <Avatar path={profile?.avatar_path} name={profile?.display_name || profile?.username} size={44} />
       <View style={styles.words}>
         <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
-          Invite friends to Peekaboo
+          Invite friends to Glimpse
         </Text>
         {profile?.username ? (
           <Text style={styles.username} numberOfLines={1} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>

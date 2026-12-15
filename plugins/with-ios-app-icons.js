@@ -1,4 +1,4 @@
-// Adds the Peekaboo+ app icons to the iPhone app. The switching itself is done by expo-alternate-app-icons
+// Adds the Glimpse+ app icons to the iPhone app. The switching itself is done by expo-alternate-app-icons
 // (src/lib/appIcons.ts); this small plugin does the build set-up its own plugin would do, for iPhone only.
 //
 // Why not the package's own plugin?

@@ -8,7 +8,7 @@ import { TextField } from '@/components/TextField';
 import { HEARD_ABOUT_OPTIONS, saveHeardAbout, type HeardAboutSource } from '@/lib/heardAbout';
 import { colors, font, radius, space } from '@/theme';
 
-// "How did you hear about Peekaboo?" – shown once to new accounts, right after sign-up. Tap one and Continue,
+// "How did you hear about Glimpse?" – shown once to new accounts, right after sign-up. Tap one and Continue,
 // or Skip. Either way the app opens straight after.
 export function HeardAbout({ userId, onDone }: { userId: string; onDone: () => void }) {
   const [picked, setPicked] = useState<HeardAboutSource | null>(null);
@@ -23,7 +23,7 @@ export function HeardAbout({ userId, onDone }: { userId: string; onDone: () => v
   }
 
   return (
-    <FormScreen title="One quick question 👀" subtitle="How did you hear about Peekaboo?" showBack={false}>
+    <FormScreen title="One quick question 👀" subtitle="How did you hear about Glimpse?" showBack={false}>
       <View style={styles.grid}>
         {HEARD_ABOUT_OPTIONS.map((option) => {
           const on = picked === option.source;

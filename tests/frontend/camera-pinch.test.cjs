@@ -16,7 +16,7 @@ const COLORS = {
 function loadCamera(firstAnswer, frames, gestures) {
   const calls = { pushed: [], shots: 0, captures: 0, glowMounts: 0, recordings: 0 };
   const noop = () => {};
-  // Peekaboo+: 'yes', 'no' or 'checking', changed by the test with setAnswer().
+  // Glimpse+: 'yes', 'no' or 'checking', changed by the test with setAnswer().
   let answer = firstAnswer;
   const listeners = new Set();
   const subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener); };

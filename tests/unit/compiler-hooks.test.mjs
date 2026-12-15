@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 // The app is built with the React Compiler (app.json experiments.reactCompiler). It remembers a hook's answer
 // for as long as the hook's visible inputs stay the same. These hooks answer from a shared value that changes
 // behind the scenes (your Plus after buying, another person's Plus, a community dare arriving), so the compiler
-// kept the old answer on screens that were already open: after buying Peekaboo+ the camera still said "not Plus"
+// kept the old answer on screens that were already open: after buying Glimpse+ the camera still said "not Plus"
 // until the app was restarted. They opt out with 'use no memo'. This compiles them the way the app does and
 // checks the compiler left them alone.
 
@@ -33,7 +33,6 @@ function body(code, name) {
 it.each([
   ['src/lib/plus.ts', 'usePlus'],
   ['src/lib/plus.ts', 'usePersonPlus'],
-  ['src/lib/dares.ts', 'useDare'],
   // "Have I posted today's drop?": the day changes at midnight, and an answer asked before your drop was saved
   // must not say "not posted" (the release check on 29 Nov found the compiler kept the day and broke that guard).
   ['src/lib/drop.ts', 'useDropDone'],

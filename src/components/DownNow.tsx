@@ -7,7 +7,7 @@ import { useMe } from '@/lib/auth';
 import { downTimeLeft, refreshDownNow, setDownNow, useDownNow } from '@/lib/downNow';
 import { friendlyError } from '@/lib/errors';
 import { useStartupDone } from '@/lib/startup';
-import { colors, font, radius, space } from '@/theme';
+import { colors, font, radius, space, switchTrack } from '@/theme';
 
 // Down now 🟢: one tap tells your friends you're free to hang out right now. It turns off by itself after 1 hour.
 // Two ways to tap it: the 🙋 button at the top of Home (DownNowButton), and a row with a switch in the friend map's
@@ -90,7 +90,7 @@ export function DownNowRow({ hiddenOnMap = false, plain = false }: { hiddenOnMap
         value={on}
         disabled={busy}
         onValueChange={toggle}
-        trackColor={{ true: colors.green, false: colors.border }}
+        trackColor={switchTrack}
         thumbColor={colors.white}
         accessible={false}
         importantForAccessibility="no-hide-descendants"
@@ -219,6 +219,6 @@ const styles = StyleSheet.create({
   timeBadgeText: {
     color: colors.black,
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

@@ -58,7 +58,7 @@ export function useLocationSettings(me: string | null): {
 }
 
 // Where the phone is right now – only to move the map to you ("back to me"). Nothing is saved or sent.
-// Null when Peekaboo may not use the location (it never asks here) or the phone can't tell.
+// Null when Glimpse may not use the location (it never asks here) or the phone can't tell.
 export async function whereAmI(): Promise<{ latitude: number; longitude: number } | null> {
   try {
     const permission = await Location.getForegroundPermissionsAsync();
@@ -70,7 +70,7 @@ export async function whereAmI(): Promise<{ latitude: number; longitude: number 
   }
 }
 
-// Has the phone never asked about location for Peekaboo yet? (Then the map's intro comes before its pop-up.)
+// Has the phone never asked about location for Glimpse yet? (Then the map's intro comes before its pop-up.)
 export async function locationNeverAsked(): Promise<boolean> {
   try {
     return (await Location.getForegroundPermissionsAsync()).status === 'undetermined';

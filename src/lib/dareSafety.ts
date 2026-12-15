@@ -96,6 +96,13 @@ export function dareProblem(input: string): DareProblem | null {
   return null;
 }
 
+// A link or a phone number (the spam rules on the text as typed). Communities still refuse these while the word
+// filter is off – the server's private.link_or_number.
+export function linkOrNumber(input: string): boolean {
+  const raw = input.toLowerCase();
+  return SPAM_RAW.some((rule) => new RegExp(rule).test(raw));
+}
+
 // A friendly sentence for the screen, or null when the dare is fine.
 export function checkDare(input: string): string | null {
   const problem = dareProblem(input);

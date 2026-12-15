@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { randomUUID } from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
@@ -24,12 +24,15 @@ import { useNoRestartWhileOpen } from '@/lib/appUpdates';
 import { useMe } from '@/lib/auth';
 import { GROUP_GUESS_PHOTOS_ONLY } from '@/lib/groupGuess';
 import { friendlyError } from '@/lib/errors';
+import { takeHandBack } from '@/lib/handBack';
 import { addTrackToPng, CAN_TRACK_EYES, trackEyes, type EyeTrack } from '@/lib/eyeTrack';
 import { addKeep } from '@/lib/keeps';
+import { giveEditedPostItem } from '@/lib/newPost';
 import { PHOTO_WIDTH, resizePhoto, videoTooBig, type Capture } from '@/lib/media';
 import { sendLater } from '@/lib/outbox';
 import { TOO_BIG_VIDEO } from '@/lib/videoLimits';
 import { saveOut } from '@/lib/shareOut';
+import type { Song } from '@/lib/songs';
 import type { EyePair } from '@/lib/faceLens';
 import { colors, radius, space } from '@/theme';
 
@@ -39,7 +42,7 @@ const WORD_COLORS = [colors.pink, colors.purple, colors.blue, colors.yellow, col
 // (react-native-view-shot needs an extra package there that the app doesn't have). So on the web,
 // Send and Save say so in a message people can see, instead of failing quietly (pop-up alerts don't show on the web).
 const CAN_MAKE_PICTURE = Platform.OS !== 'web';
-const PICTURE_NOT_ON_WEB = "Sending and saving from the web isn't ready yet. Please use the Peekaboo phone app.";
+const PICTURE_NOT_ON_WEB = "Sending and saving from the web isn't ready yet. Please use the Glimpse phone app.";
 
 // The finished picture is taken at full quality: it is saved once more before it's uploaded (lib/media.ts
 // resizePhoto), and saving a picture twice at reduced quality is what made photos look soft.
@@ -48,12 +51,11 @@ const FULL_QUALITY = { format: 'jpg', quality: 1, result: 'tmpfile' } as const;
 // Decorate your photo or video: swipe left/right for a color filter (photos), add text and stickers, move them
 // around, then send it.
 export default function Editor() {
-  const { uri, fit, video, roll, to, chatDare, group, groupDare, groupGuess, dare, drop, guess, checkIn, forfeit, eyes, lens, filter: startFilter } = useLocalSearchParams<{
-    // A peek from a chat camera that's the proof for the friend's dare (marks the dare as done for you).
-    chatDare?: string;
-    // From a group chat's camera: send it to that group (as proof for `groupDare` if set).
+  const { uri, fit, video, roll, to, group, groupGuess, drop, guess, checkIn, postItem, eyes, lens, filter: startFilter } = useLocalSearchParams<{
+    // '1' from "Add stickers & text" on one photo of a new post with several: Done hands the photo back to it.
+    postItem?: string;
+    // From a group chat's camera: send it to that group.
     group?: string;
-    groupDare?: string;
     // '1' from a group chat's camera in Guess Who mode: it goes to that group with no name on it.
     groupGuess?: string;
     uri: string;
@@ -64,12 +66,10 @@ export default function Editor() {
     // chat, a picture from the camera goes as a snap (view once); one from Photos goes as a normal photo.
     roll?: string;
     to?: string;
-    dare?: string;
     drop?: string;
     guess?: string;
     // '1' from the friend map's "Check in" camera: after decorating, it goes to the check-in's "Post" step.
     checkIn?: string;
-    forfeit?: string;
     // From the googly lens: where the eyes were on each face (JSON). (Older copies of the app.)
     eyes?: string;
     // From a face lens: the drawing on each face and where it was (JSON list of LensItem).
@@ -146,23 +146,22 @@ export default function Editor() {
   const { userId } = useMe();
   const { showToast } = useOverlays();
   // Opened from a chat's camera: the peek goes straight to that one friend – no "Send to…" list.
-  const straightToChat = !!to && !dare && !drop && !guess && !forfeit;
+  const straightToChat = !!to && !drop && !guess;
   // 📷 Picked from Photos in a one-on-one chat: it goes as a normal photo (it never disappears). A picture taken with
-  // the camera goes as a peek. A dare proof is always a peek (your friend confirms it).
-  const straightToChatPhoto = straightToChat && roll === '1' && !chatDare;
+  // the camera goes as a peek.
+  const straightToChatPhoto = straightToChat && roll === '1';
   // Opened from the Guess Who camera: it posts straight to Guess Who (the 🕵️ circle on Home) with no name on it.
   // Never to your story or your profile grid, so there's no "Send to…" choice. Never from a group chat's camera
   // either (that would show it to all your friends instead of the group).
-  const straightToGuess = !!guess && !group && !to && !dare && !drop && !forfeit;
+  const straightToGuess = !!guess && !group && !to && !drop;
   // Opened from a group chat's camera in Guess Who mode: it goes to that group chat with no name on it.
   // It must never be sent as a normal group photo (that would show your name).
-  const straightToGroupGuess = !!group && groupGuess === '1' && !groupDare && !to && !dare && !drop && !forfeit;
+  const straightToGroupGuess = !!group && groupGuess === '1' && !to && !drop;
   // Opened from a group chat's camera: it goes straight back to that group chat.
-  const straightToGroup = !!group && groupGuess !== '1' && !to && !dare && !drop && !guess && !forfeit;
+  const straightToGroup = !!group && groupGuess !== '1' && !to && !drop && !guess;
   // 👀 Taken with a group chat's camera: it goes as a snap – each person can open it once (and replay it once),
   // then it's gone, unless someone saves it in the chat. Picked from Photos, it goes as a normal photo instead.
-  // Never for a group dare proof (the group votes on those, so they stay).
-  const straightToGroupSnap = straightToGroup && !groupDare && roll !== '1';
+  const straightToGroupSnap = straightToGroup && roll !== '1';
   const straightAway = straightToChat || straightToGuess || straightToGroupGuess || straightToGroup;
   // The picture that gets sent is everything inside this box. Normally it's the whole screen. A group Guess Who is
   // always posted as a 3:4 photo, so then the box is 3:4 (as wide as the screen, in the middle, black above and
@@ -251,6 +250,23 @@ export default function Editor() {
     ]);
   }
 
+  // 📍🎵 Back from "Add location" or the song picker: the place or song goes on the photo as a sticker you can move.
+  // (Only the words – the sticker is part of the picture, nothing else is saved.)
+  const addItemNow = useRef(addItem);
+  useEffect(() => {
+    addItemNow.current = addItem;
+  });
+  useFocusEffect(
+    useCallback(() => {
+      const sticker = (content: string) =>
+        addItemNow.current({ kind: 'text', content, color: colors.white, look: 'shadow', font: 'typed', background: 'clear', size: 22 });
+      const place = takeHandBack<string>('place:sticker');
+      if (place) sticker(`📍 ${place}`);
+      const song = takeHandBack<Song>('song:sticker');
+      if (song) sticker(`🎵 ${song.title} · ${song.artist}`);
+    }, []),
+  );
+
   function removeItem(id: string) {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setItems((current) => current.filter((item) => item.id !== id));
@@ -309,8 +325,8 @@ export default function Editor() {
     return true;
   }
 
-  // Save it with everything on it: to the phone's Photos and to your Keeps in Peekaboo.
-  // Your Keeps get the clean picture; the copy in Photos leaves the app, so it gets the small Peekaboo wordmark
+  // Save it with everything on it: to the phone's Photos and to your Keeps in Glimpse.
+  // Your Keeps get the clean picture; the copy in Photos leaves the app, so it gets the small Glimpse wordmark
   // (lib/shareOut.ts – videos go as they are).
   const [saved, setSaved] = useState(false);
   async function keep() {
@@ -341,10 +357,8 @@ export default function Editor() {
     try {
       const extra = {
         ...(to ? { to } : {}),
-        ...(dare ? { dare } : {}),
         ...(drop ? { drop } : {}),
         ...(guess ? { guess } : {}),
-        ...(forfeit ? { forfeit } : {}),
       };
       if (straightAway) {
         // Only the picture is waited for here (it must be taken while it's on screen). Shrinking, uploading and
@@ -375,12 +389,7 @@ export default function Editor() {
           return;
         }
         if (straightToGroup && group) {
-          sendLater(
-            userId,
-            `group:${group}`,
-            { kind: 'groupMedia', groupId: group, snap: false, ...(groupDare ? { dareId: groupDare } : {}) },
-            { capture: photo },
-          );
+          sendLater(userId, `group:${group}`, { kind: 'groupMedia', groupId: group, snap: false }, { capture: photo });
           router.dismissTo(`/groups/chat/${group}`);
           return;
         }
@@ -390,10 +399,15 @@ export default function Editor() {
           return;
         }
         const friend = to ?? '';
-        // The proof for their dare: once the peek is saved, the outbox tells them you did it (they confirm it).
         if (straightToChatPhoto) sendLater(userId, `friend:${friend}`, { kind: 'chatPhoto', friendId: friend }, { capture: photo });
-        else sendLater(userId, `friend:${friend}`, { kind: 'peek', friendIds: [friend], ...(chatDare ? { chatDare } : {}) }, { capture: photo });
+        else sendLater(userId, `friend:${friend}`, { kind: 'peek', friendIds: [friend] }, { capture: photo });
         router.dismissTo(`/chat/${friend}`);
+        return;
+      }
+      // ✏️ One photo of a new post with several: the finished photo goes back to the "New post" screen.
+      if (postItem === '1') {
+        giveEditedPostItem(uri, await finish());
+        router.back();
         return;
       }
       // 📍 A check-in: the finished photo goes to its "Post" step (the spot, who sees it, then Post).
@@ -479,7 +493,10 @@ export default function Editor() {
                   setComposer({ editingId: null, draft: { content: '', color: TEXT_COLORS[0], look: 'shadow' } })
                 }
               />
-              <IconButton icon="happy-outline" label="Add sticker" onPress={() => setStickersOpen(true)} />
+              <IconButton glyph="sticker" label="Add sticker" onPress={() => setStickersOpen(true)} />
+              {/* 📍 A location sticker: the area (or, for adults, the place) where you are – lib/geotag.ts. */}
+              <IconButton icon="location-outline" label="Add location sticker" onPress={() => router.push({ pathname: '/add-place', params: { for: 'sticker' } })} />
+              <IconButton icon="musical-notes-outline" label="Add music sticker" onPress={() => router.push({ pathname: '/song', params: { for: 'sticker' } })} />
               {/* One tap: a pair of googly eyes to drag onto someone's eyes (pinch to resize) */}
               <IconButton
                 icon="eye-outline"
@@ -547,6 +564,8 @@ export default function Editor() {
                               ? 'Send snap'
                             : straightToGroup
                               ? 'Send to group'
+                            : postItem === '1'
+                              ? 'Done'
                             : checkIn === '1'
                               ? 'Next'
                             : 'Send to'}
@@ -666,7 +685,7 @@ const styles = StyleSheet.create({
   filterNameText: {
     color: colors.white,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   dots: {
     flexDirection: 'row',
@@ -780,7 +799,7 @@ const styles = StyleSheet.create({
   },
   sendText: {
     color: colors.onAccent,
-    fontWeight: '900',
+    fontWeight: '700',
     fontSize: 17,
   },
   trash: {

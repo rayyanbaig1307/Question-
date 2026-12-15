@@ -10,7 +10,7 @@ import { Linking } from 'react-native';
 
 export type LivePermission = 'ok' | 'denied' | 'settings';
 
-export const LIVE_PERMISSION_WORDS = 'Peekaboo needs your camera and microphone so friends can see and hear you';
+export const LIVE_PERMISSION_WORDS = 'Glimpse needs your camera and microphone so friends can see and hear you';
 
 type Answer = { granted: boolean; canAskAgain: boolean };
 
@@ -33,7 +33,7 @@ export async function ensureLivePermissions(): Promise<LivePermission> {
   }
 }
 
-// The phone's Settings page for Peekaboo (where the camera and microphone can be switched on).
+// The phone's Settings page for Glimpse (where the camera and microphone can be switched on).
 export function openPhoneSettings(): void {
   Linking.openSettings().catch(() => {});
 }

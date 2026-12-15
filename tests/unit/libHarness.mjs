@@ -19,8 +19,20 @@ export function oldDropRule(source, path) {
   return source.replace(off, 'export const DROPS_NEED_A_POST: boolean = true;');
 }
 
+// The word filter is switched off since 14 Dec 2026 (the owner: "allow all written words"). Tests of the
+// filter itself pass `wordFilter: true` to load the app with the switch back on.
+export function wordFilterOn(source, path) {
+  if (!path.split('\\').join('/').endsWith('src/lib/cleanWords.ts')) return source;
+  const off = 'export const WORD_FILTER_ON: boolean = false;';
+  if (!source.includes(off)) throw new Error('WORD_FILTER_ON is not where the tests expect it');
+  return source.replace(off, 'export const WORD_FILTER_ON: boolean = true;');
+}
+
 // `rewrite(source, path)`: change a file's source before it is loaded (see oldDropRule).
-export function loadLibrary(name, { supabase = {}, mocks = {}, globals = {}, rewrite = null } = {}) {
+export function loadLibrary(name, { supabase = {}, mocks = {}, globals = {}, rewrite: change = null, wordFilter = false } = {}) {
+  const rewrite = wordFilter
+    ? (source, path) => wordFilterOn(change ? change(source, path) : source, path)
+    : change;
   const loaded = new Map();
   function load(path) {
     if (loaded.has(path)) return loaded.get(path);

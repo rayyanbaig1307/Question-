@@ -12,10 +12,10 @@ import { refreshServerPlus, useServerPlus, useStorePlus } from '@/lib/plus';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
 
-// 👀 Who viewed your profile in the last 30 days. Everyone sees how many; Peekaboo+ shows who.
-// Without Peekaboo+ each viewer gives one small clue ("L•••• viewed you") – never who it is.
+// 👀 Who viewed your profile in the last 30 days. Everyone sees how many; Glimpse+ shows who.
+// Without Glimpse+ each viewer gives one small clue ("L•••• viewed you") – never who it is.
 // The server decides who sees the names. Right after buying, the App Store knows a few seconds before the
-// server does: then this screen says "Unlocking your Peekaboo+…" instead of asking you to buy it again.
+// server does: then this screen says "Unlocking your Glimpse+…" instead of asking you to buy it again.
 export default function ProfileViewsScreen() {
   // undefined = loading, null = couldn't load.
   const [views, setViews] = useState<ProfileViews | null | undefined>(undefined);
@@ -85,7 +85,7 @@ export default function ProfileViewsScreen() {
       />
     );
   } else {
-    // Free: the count, with the faces hidden. (The server doesn't send names without Peekaboo+.)
+    // Free: the count, with the faces hidden. (The server doesn't send names without Glimpse+.)
     // Each viewer gives one small clue. An older server sends no clues: then the rows are blank, as before.
     // Just bought it: the faces stay hidden until the server knows, with "Unlocking…" instead of the buy button.
     const rows: (ViewHint | null)[] =
@@ -105,7 +105,7 @@ export default function ProfileViewsScreen() {
             {more > 0 ? <Text style={styles.more}>…and {more} more</Text> : null}
             {storePlus ? (
               <View style={styles.upsell}>
-                <Text style={styles.upsellText}>⏳ Unlocking your Peekaboo+…</Text>
+                <Text style={styles.upsellText}>⏳ Unlocking your Glimpse+…</Text>
                 <Text style={styles.unlockingText}>This takes a few seconds. Pull down to refresh.</Text>
               </View>
             ) : (
@@ -128,7 +128,7 @@ export default function ProfileViewsScreen() {
   );
 }
 
-// One viewer without Peekaboo+: the face stays hidden, with one small clue and how long ago.
+// One viewer without Glimpse+: the face stays hidden, with one small clue and how long ago.
 function HintRow({ hint }: { hint: ViewHint }) {
   const words = viewHintText(hint);
   const ago = timeAgo(hint.lastViewedAt);

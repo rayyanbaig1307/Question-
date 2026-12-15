@@ -21,7 +21,7 @@ export function AddSong() {
         accessibilityHint="Optional. Friends hear a 30-second preview when they open your post"
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
         <View style={styles.note}>
-          <Ionicons name="musical-notes" size={18} color={colors.pink} />
+          <Ionicons name="musical-notes-outline" size={20} color={colors.text} />
         </View>
         <View style={styles.words}>
           <Text style={styles.title}>Add a song</Text>

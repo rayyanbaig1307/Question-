@@ -8,25 +8,25 @@ import { QR_DOT, QR_EYE, qrDrawing, qrMatrix } from '@/lib/qr';
 import { gradients, radius } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// A QR code drawn the Peekaboo way: round dots, three rounded corner "eyes", and the Peekaboo eyes on
+// A QR code drawn the Glimpse way: round dots, three rounded corner "eyes", and the Glimpse eyes on
 // pink → purple in the middle.
 //
 // It is drawn with plain boxes only (no drawing library), so it works in every app build.
 //
 // The dark and the white here are fixed on purpose and do NOT follow the theme: a code must always be
-// dark on white, or cameras can't read it. So the dots look the same in Dark, Light and the Peekaboo+
+// dark on white, or cameras can't read it. So the dots look the same in Dark, Light and the Glimpse+
 // themes. Only the small logo tile in the middle uses the theme's own brand colours (pink → purple).
 // ---------------------------------------------------------------------------
 
 const DARK = '#111118';
 const WHITE = '#FFFFFF';
 
-export function QrCode({ text, size, logo = true, label = 'Your Peekaboo code' }: {
+export function QrCode({ text, size, logo = true, label = 'Your Glimpse code' }: {
   // The words inside the code.
   text: string;
   // How wide (and high) the white box is. The white border around the code is part of it.
   size: number;
-  // The Peekaboo eyes in the middle (on by default).
+  // The Glimpse eyes in the middle (on by default).
   logo?: boolean;
   // What a screen reader says for the whole code.
   label?: string;
@@ -56,7 +56,7 @@ export function QrCode({ text, size, logo = true, label = 'Your Peekaboo code' }
     const tileAt = hole ? (hole.start + 0.5) * cell : 0;
     const middle = hole ? (
       <LinearGradient
-        colors={gradients.brand}
+        colors={gradients.logo}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[styles.tile, { top: tileAt, left: tileAt, width: tile, height: tile, borderRadius: tile * 0.28 }]}>
@@ -68,7 +68,7 @@ export function QrCode({ text, size, logo = true, label = 'Your Peekaboo code' }
   }, [text, size, logo]);
 
   return (
-    // One thing for a screen reader: "Your Peekaboo code, image". The dots inside are not read out.
+    // One thing for a screen reader: "Your Glimpse code, image". The dots inside are not read out.
     <View style={[styles.box, { width: size, height: size }]} accessible accessibilityRole="image" accessibilityLabel={label}>
       <View
         style={{ position: 'absolute', top: parts.inset, left: parts.inset, width: parts.wide, height: parts.wide }}

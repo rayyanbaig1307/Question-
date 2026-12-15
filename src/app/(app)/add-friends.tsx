@@ -28,7 +28,7 @@ import { colors, font, radius, space } from '@/theme';
 // Each visit gets its own channel name – two listeners on the same name break the realtime library (docs/HANDOFF.md).
 let addFriendsListener = 0;
 
-// Add your friends 👯 (the owner, 2 Dec 2026): Peekaboo only works with friends in it, so a new account lands here
+// Add your friends 👯 (the owner, 2 Dec 2026): Glimpse only works with friends in it, so a new account lands here
 // once, right after the birthday step (`first=1`), and the "Find your friends" card on Home opens it too.
 // On it: search by username ("Who invited you?"), people asking to follow you, Quick Add (friends of your friends,
 // then everyone your age you don't follow yet – lib/friendSuggestions.ts), and a big Invite friends button. It
@@ -131,7 +131,7 @@ export default function AddFriends() {
   const mayKnow = (suggestions ?? []).filter((suggestion) => !askedMe.has(suggestion.person.id));
 
   const searchResults = results && results.query === trimmed ? results.people : null;
-  // ⭐ Who has Peekaboo+ among everyone on this screen: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Glimpse+ among everyone on this screen: one question for all of them (lib/plus.ts).
   usePlusFor([
     ...askedMe,
     ...(searchResults ?? []).map((person) => person.id),
@@ -146,7 +146,7 @@ export default function AddFriends() {
       <ScreenHeader title="Add your friends" showBack={!firstTime} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.intro}>
-          <Text style={styles.title}>Peekaboo is better with friends 👯</Text>
+          <Text style={styles.title}>Glimpse is better with friends 👯</Text>
           <Text style={styles.subtitle}>
             Follow {ADD_FRIENDS_GOAL} or more to get started. When they follow you back, you&apos;re friends!
           </Text>
@@ -170,7 +170,7 @@ export default function AddFriends() {
           ) : searchResults.length === 0 ? (
             <View style={styles.note}>
               <Text style={styles.noteText}>
-                Nobody called @{trimmed}. Check the spelling – or they&apos;re not on Peekaboo yet. Invite them below!
+                Nobody called @{trimmed}. Check the spelling – or they&apos;re not on Glimpse yet. Invite them below!
               </Text>
             </View>
           ) : (
@@ -222,7 +222,7 @@ export default function AddFriends() {
             {received.length === 0 && mayKnow.length === 0 ? (
               <View style={styles.note}>
                 <Text style={styles.noteText}>
-                  Know someone on Peekaboo? Type their username above. Or send your friends an invite – they find you
+                  Know someone on Glimpse? Type their username above. Or send your friends an invite – they find you
                   with your username{profile?.username ? ` @${profile.username}` : ''}.
                 </Text>
               </View>

@@ -21,7 +21,7 @@ function screen({ story = null } = {}) {
     '@/components/ProfilePhotoZoom': { ProfilePhotoZoom: host('ProfilePhotoZoom'), zoomBuzz() {} },
     '@/lib/friends': { fetchRelation: async () => ({ kind: 'friends' }) },
     '@/lib/insights': { recordProfileView() {} },
-    '@/lib/posts': { fetchUserPosts: async () => [] },
+    '@/lib/posts': { onPostEdited: () => () => {}, fetchUserPosts: async () => [] },
     '@/lib/profiles': { fetchProfile: async () => bob, fetchProfileStats: async () => ({ posts: 0, friends: 1 }) },
     '@/lib/songs': { profileSong: () => null },
     '@/lib/stories': { fetchStoryRing: async () => story },

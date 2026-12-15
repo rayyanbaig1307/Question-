@@ -224,3 +224,15 @@ test('the feed card, the profile grid and the full-screen post each know a post 
   const home = readSource('src/components/home/HomePage.tsx');
   assert.match(home, /postHasVideo\(entry\.item as DiscoverPost \| undefined\)/, 'a post with a video inside can be "the video on screen"');
 });
+
+test('"Add stickers & text" on one photo: the finished photo is handed back once and swapped in by its file', () => {
+  const photo = (n) => ({ kind: 'photo', uri: `file:///${n}.jpg` });
+  assert.equal(drafts.takeEditedPostItem(), null);
+  drafts.giveEditedPostItem('file:///2.jpg', photo('2-edited'));
+  const change = drafts.takeEditedPostItem();
+  assert.equal(drafts.takeEditedPostItem(), null, 'handed back only once');
+  // Moved meanwhile: still the right one.
+  assert.deepEqual(plain(drafts.swapPostItem([photo(3), photo(2), photo(1)], change)), [photo(3), photo('2-edited'), photo(1)]);
+  // Removed meanwhile: nothing changes.
+  assert.deepEqual(plain(drafts.swapPostItem([photo(1)], change)), [photo(1)]);
+});

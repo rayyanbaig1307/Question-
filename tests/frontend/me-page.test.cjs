@@ -22,7 +22,7 @@ const SONG = {
   song_link_url: 'https://music.apple.com/song/tessa',
 };
 const person = (id, changes = {}) => ({ id, username: id, display_name: `${id[0].toUpperCase()}${id.slice(1)} A`, bio: null, avatar_path: `${id}/me.jpg`, is_private: false, ...changes });
-const alice = (changes = {}) => person(ALICE, { bio: 'Founder of Peekaboo', ...changes });
+const alice = (changes = {}) => person(ALICE, { bio: 'Founder of Glimpse', ...changes });
 const post = (id, user = ALICE) => ({ id, user_id: user, media_path: `${user}/posts/${id}.jpg`, media_type: 'photo', poster_path: null, overlay_path: null, blur_path: null, drop_day: null, dare_day: null });
 const SNAP = { snapchat: 'ali.snap', instagram: 'ali_gram', tiktok: null, shown: true };
 const flush = () => act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
@@ -85,7 +85,7 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
       fetchProfile: (id) => { calls.profile.push(id); return answer('profile', () => state.profiles[id] ?? null); },
       fetchProfileStats: (id) => { calls.stats.push(id); return answer('stats', () => state.stats); },
     },
-    '@/lib/posts': { fetchUserPosts: (id) => { calls.posts.push(id); return answer('posts', () => state.posts); } },
+    '@/lib/posts': { onPostEdited: () => () => {}, fetchUserPosts: (id) => { calls.posts.push(id); return answer('posts', () => state.posts); } },
     '@/lib/friends': { fetchRelation: (me, id) => { calls.relation.push([me, id]); return answer('relation', () => state.relation); } },
     '@/lib/stories': { fetchStoryRing: (viewer, id) => { calls.story.push([viewer, id]); return answer('story', () => state.story); } },
     '@/lib/insights': { recordProfileView: (id) => { calls.viewed.push(id); } },
@@ -217,7 +217,7 @@ const MY_PROFILE = [
   'tap:People I follow: 134', 'number:134 Following',
   'name:Alice A',
   'text:@alice', 'plus',
-  'text:Founder of Peekaboo',
+  'text:Founder of Glimpse',
   'socials',
   'button:Share profile',
   'song:Tessa', 'button:Change',
@@ -311,7 +311,7 @@ test('Me tab: no social links → nothing there, and Share profile comes straigh
   try {
     assert.equal(tree.root.findByType('SocialPills').props.socials, null);
     const order = outline(tree);
-    assert.deepEqual(order.slice(order.indexOf('text:Founder of Peekaboo'), order.indexOf('song:Tessa')), ['text:Founder of Peekaboo', 'socials', 'button:Share profile']);
+    assert.deepEqual(order.slice(order.indexOf('text:Founder of Glimpse'), order.indexOf('song:Tessa')), ['text:Founder of Glimpse', 'socials', 'button:Share profile']);
   } finally { await unmount(tree); }
 });
 
@@ -325,7 +325,7 @@ test('Me tab: links hidden from your friends get the note – between the links 
   } finally { await unmount(tree); }
 });
 
-test('Me tab: a private account and Peekaboo+ show by your @username, like the old profile', async () => {
+test('Me tab: a private account and Glimpse+ show by your @username, like the old profile', async () => {
   const setup = world({ profiles: { [ALICE]: alice({ is_private: true, display_name: '', bio: '' }) } });
   const tree = await setup.me();
   try {
@@ -654,7 +654,7 @@ test('PostGrid: its squares, badges and tap are as before; the room at the botto
     assert.equal(tile.length, 1);
     assert.deepEqual(tree.root.findAllByType('Ionicons').map((node) => node.props.name), ['play']);
     assert.ok(textOf(tree.toJSON()).includes('👀'));
-    assert.ok(textOf(tree.toJSON()).includes('🎯'));
+    assert.ok(!textOf(tree.toJSON()).includes('🎯'), 'no dare badge any more');
     await act(async () => { tile[0].props.onPress(); });
     assert.deepEqual(screen.calls.routes, [['push', '/post/p1']]);
     assert.equal(flat(tree.root.findByType('FlatList').props.contentContainerStyle).paddingBottom, 48);

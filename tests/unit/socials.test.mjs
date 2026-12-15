@@ -8,7 +8,7 @@ import { loadLibrary } from './libHarness.mjs';
 function setup({ rpc } = {}) {
   const calls = { rpc: [], opened: [] };
   const supabase = { rpc: async (name, args) => { calls.rpc.push([name, args]); return rpc?.(name, args) ?? { data: null, error: null, status: 200 }; } };
-  const lib = loadLibrary('socials', {
+  const lib = loadLibrary('socials', { wordFilter: true,
     supabase,
     mocks: { 'react-native': { Linking: { openURL: async (url) => { calls.opened.push(url); } } } },
   });

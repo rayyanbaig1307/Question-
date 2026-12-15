@@ -71,7 +71,7 @@ function loadHome({ posts = [], besties = [], available = true, bestiePosts = []
     '@/lib/notifications': { onNotificationArrived: () => () => {} },
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: () => ({}) },
-    '@/lib/posts': { deletePost: async () => {} },
+    '@/lib/posts': { onPostEdited: () => () => {}, deletePost: async () => {} },
     '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [{ author: { id: 'ann' } }] }) },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock: (_person, done) => done() }) },
@@ -191,7 +191,7 @@ test('Friends pill: today\'s feed – friends first, then "More from everyone", 
     // Bob is a bestie: his newest post is first, with the label.
     assert.deepEqual(cards(tree), ['b1', 'a1', 'z1', 'z2']);
     assert.equal(card(tree, 'b1').props.bestie, true);
-    assert.equal(words(tree).filter((text) => text === '✨ More from everyone on Peekaboo').length, 1);
+    assert.equal(words(tree).filter((text) => text === '✨ More from everyone on Glimpse').length, 1);
     assert.ok(words(tree).includes("You're all caught up 🌱"));
     // The Besties list is not downloaded until you ask for it.
     assert.deepEqual(bestieListAsks(setup.asked), []);
@@ -214,9 +214,8 @@ test('Besties pill: only your besties\' posts – no "More from everyone", no la
     assert.deepEqual(bestieListAsks(setup.asked).map(([me, people]) => [me, people]), [[ME, ['bob', 'dan']]]);
     for (const id of cards(tree)) {
       assert.equal(card(tree, id).props.bestie, false, 'no "Bestie" label here: every post is a bestie\'s');
-      assert.equal(card(tree, id).props.canVote, true, 'besties are friends: their dares can be rated');
     }
-    assert.ok(!words(tree).includes('✨ More from everyone on Peekaboo'));
+    assert.ok(!words(tree).includes('✨ More from everyone on Glimpse'));
     assert.ok(!words(tree).includes("You're all caught up 🌱"));
     assert.ok(words(tree).includes("That's the latest from your besties 💗"));
     // The top of Home (stories and the rest) stays.
@@ -226,7 +225,7 @@ test('Besties pill: only your besties\' posts – no "More from everyone", no la
     // divider – and nothing from the Besties list has leaked into it (not Bob's old post, not the stranger's).
     await pickPill(tree, 'friends');
     assert.deepEqual(cards(tree), ['b1', 'd1', 'a1', 'z1']);
-    assert.ok(words(tree).includes('✨ More from everyone on Peekaboo'));
+    assert.ok(words(tree).includes('✨ More from everyone on Glimpse'));
   } finally { await unmount(tree); }
 });
 
@@ -805,4 +804,22 @@ test('the word "unblur" is nowhere on Home (drops are open to everyone)', () => 
   ]) {
     assert.doesNotMatch(readSource(file), /unblur/i, file);
   }
+});
+
+// 👥 Friends | Communities at the top of Home (the owner, 12 Dec 2026).
+test('Friends | Communities: Home opens on Friends; Communities is only built when first opened, and the feed stays loaded underneath', async () => {
+  const setup = loadHome({ posts: [feedPost('p1', 'ann', 1)] });
+  const { tree } = await renderHome(setup);
+  try {
+    const flip = (view) => act(async () => { tree.root.findByType('HomeSwitch').props.onChange(view); });
+    assert.equal(tree.root.findByType('HomeSwitch').props.value, 'friends');
+    assert.equal(tree.root.findAllByType('CommunitiesPage').length, 0, 'not built before it is opened');
+    await flip('communities');
+    const page = tree.root.findByType('CommunitiesPage');
+    assert.equal(page.props.visible, true);
+    assert.equal(page.props.me, 'alice');
+    assert.deepEqual(cards(tree), ['p1'], 'the feed is still there, only hidden');
+    await flip('friends');
+    assert.equal(tree.root.findByType('CommunitiesPage').props.visible, false, 'kept, but told it is not on screen');
+  } finally { await unmount(tree); }
 });

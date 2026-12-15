@@ -20,9 +20,9 @@ function readSource(relative) {
 // A small app file with no imports of its own (e.g. src/lib/lensLooks.ts, the list of face filters), loaded for real
 // so the screens use the same list as the app. Any import inside it fails on purpose: these files must stay free
 // of Skia, the camera and the rest. A file that isn't there (QA_ORIGINAL=1 runs against an older commit) gives {}.
-function loadPure(relative, imports = {}) {
+function loadPure(relative, imports = {}, rewrite = (text) => text) {
   let source;
-  try { source = readSource(relative); } catch { return {}; }
+  try { source = rewrite(readSource(relative)); } catch { return {}; }
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   const module = { exports: {} };
   const context = vm.createContext({
@@ -41,6 +41,16 @@ function realProfileLink(checkClean = () => null) {
     'react-native': { Linking: { openURL: async () => {} } },
     './cleanWords': { checkClean },
     './supabase': { supabase: {} },
+  });
+}
+
+// The real word filter (src/lib/cleanWords.ts) with its switch back on. It is off in the app since 14 Dec 2026
+// (the owner: "allow all written words"); the tests of the filter itself use this.
+function cleanWordsOn() {
+  const off = 'export const WORD_FILTER_ON: boolean = false;';
+  return loadPure('src/lib/cleanWords.ts', {}, (text) => {
+    if (!text.includes(off)) throw new Error('WORD_FILTER_ON is not where the tests expect it');
+    return text.replace(off, 'export const WORD_FILTER_ON: boolean = true;');
   });
 }
 
@@ -189,7 +199,7 @@ function liveAccessMock(available = false, { stage = null } = {}) {
     LIVE_ENABLED: true, LIVE_FOR_EVERYONE: false, LIVE_ON_ANDROID: false, HEARTS_ENABLED: true, LIVE_MIN_APP_VERSION: '1.2.0',
     LIVE_NATIVE_MODULES: ['WebRTCModule', 'LivekitReactNativeModule'], CAMERA_RELEASE_MIN_MS: 500, CAMERA_RELEASE_MAX_MS: 1200, LEAVE_WAIT_MS: 8000,
     LIVE_UNAVAILABLE_WORDS: {
-      update: 'Update Peekaboo to watch lives 🔴',
+      update: 'Update Glimpse to watch lives 🔴',
       android: "Lives aren't on Android yet – soon! 🔴",
       off: 'Lives are switched off for now.',
       broken: "Lives aren't working on this phone right now.",
@@ -381,8 +391,8 @@ let swipeToReply = null;
 const SHARED_REAL = ['src/components/chat/PendingBubble.tsx', 'src/components/SwipeToReply.tsx'];
 
 function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
-  const calls = { copied: [], alerts: [], toasts: [], routes: [], keyboardDismissed: 0, timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
-  const componentNames = ['Avatar', 'Button', 'DareRulesSheet', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar', 'OnlineDot'];
+  const calls = { copied: [], alerts: [], toasts: [], routes: [], keyboardDismissed: 0, keyboardListeners: new Map(), timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
+  const componentNames = ['Avatar', 'Button', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar', 'OnlineDot'];
   const modules = {
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
@@ -396,7 +406,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       Platform: { OS: 'android' },
       Alert: { alert: (...args) => calls.alerts.push(args) },
       // Putting the keyboard away: counted in calls.keyboardDismissed.
-      Keyboard: { dismiss: () => { calls.keyboardDismissed += 1; } },
+      Keyboard: { dismiss: () => { calls.keyboardDismissed += 1; }, addListener: (name, listener) => { calls.keyboardListeners.set(name, listener); return { remove: () => calls.keyboardListeners.delete(name) }; } },
       // Coming back to the app: a test calls each listener in calls.appState with 'active'.
       AppState: { currentState: 'active', addEventListener: (event, listener) => { calls.appState.add(listener); return { remove: () => calls.appState.delete(listener) }; } },
       useWindowDimensions: () => ({ width: 320, height: 568 }),
@@ -408,6 +418,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     },
     'react-native-reanimated': reanimatedStandIn(),
     '@expo/vector-icons/Ionicons': host('Ionicons'),
+    '@expo/vector-icons/MaterialCommunityIcons': host('MaterialCommunityIcons'),
+    '@/lib/thinIcon': { thinIcon: (name) => name },
     'expo-haptics': { notificationAsync: async () => {}, impactAsync: async () => {}, selectionAsync: async () => {}, NotificationFeedbackType: { Success: 'success' }, ImpactFeedbackStyle: { Light: 'light' } },
     'expo-router': { router: Object.fromEntries(['back', 'push', 'replace', 'dismissTo'].map(name => [name, (...args) => calls.routes.push([name, ...args])])), useLocalSearchParams: () => ({ uri: 'file:///qa-photo.jpg' }), useIsFocused: () => true },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) },
@@ -422,6 +434,23 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     './HomeTabBar': { HomeTabBar: host('HomeTabBar'), TAB_BAR_HEIGHT: 64, useTabBarSpace: () => 0 },
     '@/components/home/FriendsPage': { FriendsPage: host('FriendsPage') },
     '@/components/home/MePage': { MePage: host('MePage') },
+    '@/components/communities/CommunitiesPage': { CommunitiesPage: host('CommunitiesPage') },
+    // Home's Friends | Communities switch (components/home/HomeSwitch.tsx): a stand-in that keeps what it was given.
+    './HomeSwitch': { HomeSwitch: host('HomeSwitch') },
+    // 📍 Geotags (lib/geotag.ts): "Add location" on the posting screens, the place line under a poster's name, and the
+    // place search (a stand-in that finds one area). Their own tests: tests/unit/geotag.test.mjs, geotags.test.cjs.
+    '@/components/AddPlace': { AddPlace: host('AddPlace') },
+    '@/components/communities/CommunityPhoto': { CommunityPhoto: host('CommunityPhoto'), photoShape: () => 4 / 3 },
+    '@/components/PlaceLine': { PlaceLine: host('PlaceLine') },
+    '@/lib/geotag': {
+      PLACE_MOST: 80,
+      findPlacesHere: async () => ({ kind: 'ready', places: ['Milton'], adult: true }),
+      placeProblem: () => 'No place found',
+      canTypePlace: async () => true,
+      tidyPlace: (text) => text.replace(/\s+/g, ' ').trim(),
+      typedPlaceProblem: (text) => (text.trim() ? null : 'Type a place first.'),
+    },
+    '@/lib/handBack': loadPure('src/lib/handBack.ts'),
     // 🎨 The new look's shared parts (src/components/ui): stand-ins that keep what they were given, like Button
     // above – find one by its type and call its onPress / onChangeText. TabHeader also draws its `right` buttons,
     // so a test can find and press them. Their own test is ui-kit.test.cjs.
@@ -447,7 +476,6 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // 👥 The Follow button (components/FollowButton.tsx): a stand-in that keeps what it was given.
     '@/components/FollowButton': { FollowButton: host('FollowButton') },
     '@/lib/media': { resizePhoto: async uri => uri, videoTooBig: () => false },
-    '@/lib/dares': { todayDareDay: () => '2026-11-04', useDare: () => ({ text: 'QA dare' }) },
     '@/lib/drop': { lateLabel: () => ({ onTime: true, text: 'On time' }), useMyDropPosts: () => 0, dropStatus: () => ({ kind: 'late', at: new Date(0), now: 0 }), dropNotYetAt: () => null },
     // 📤 The outbox (sends go out in the background): sends are only recorded here. Tests that need to see
     // "Sending…" bubbles pass outboxStore().
@@ -476,9 +504,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // No restart for a new app version while the editor or "Send to…" is open: nothing to do in tests.
     '@/lib/appUpdates': { useNoRestartWhileOpen() {}, useStayUpToDate() {} },
     '@/components/OutboxBanner': { SendingPill: host('SendingPill'), OutboxToasts: host('OutboxToasts') },
-    '@/lib/legal': { useDareRulesAccepted: () => ({ accepted: true }) },
     '@/lib/chat': { sendSnap: async () => {}, sendChatPhoto: async () => {}, isChatPhoto: () => false },
-    '@/lib/posts': { createPost: async () => ({ id: 'qa-post', drop_late_seconds: 0 }) },
+    '@/lib/posts': { onPostEdited: () => () => {}, createPost: async () => ({ id: 'qa-post', drop_late_seconds: 0 }) },
     '@/lib/stories': { createStory: async () => {} },
     '@/lib/storyRings': { refreshStoryBadges: async () => {}, setStoryRings: () => {}, useStoryBadge: () => null },
     // Down now 🟢: the server doesn't have it (hidden everywhere), unless a test says so (tests/frontend/down-now.test.cjs).
@@ -521,7 +548,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       setBirthdaySharing: async (_me, on) => on,
     },
     '@/components/home/BirthdayCards': { BirthdayAskCard: host('BirthdayAskCard'), BirthdaysToday: host('BirthdaysToday') },
-    // The one-time "friends can now see when you're on Peekaboo" card: a stand-in on the Chat page, and nothing to tell
+    // The one-time "friends can now see when you're on Glimpse" card: a stand-in on the Chat page, and nothing to tell
     // (the server doesn't have it), unless a test says so.
     '@/lib/onlineNotice': { needsOnlineNotice: async () => false, markOnlineNoticeSeen() {} },
     '@/components/home/OnlineNoticeCard': { OnlineNoticeCard: host('OnlineNoticeCard') },
@@ -634,7 +661,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     },
     '@/components/groups/GroupPhotoButton': { GroupPhotoButton: host('GroupPhotoButton') },
     '@/components/SocialSignIn': { SOCIAL_SIGN_IN_AVAILABLE: false, SocialSignInButtons: host('SocialSignInButtons') },
-    // Peekaboo+ (payments, chat backgrounds, pinned chats): off by default, so screens look like they do without it.
+    // Glimpse+ (payments, chat backgrounds, pinned chats): off by default, so screens look like they do without it.
     '@/lib/plus': {
       CAN_BUY_PLUS: false, usePlus: () => false, usePlusAnswer: () => 'no', hasPlus: () => false, usePersonPlus: () => false,
       // ⭐ The gold star next to names: nobody has Plus unless a test says so, and nothing is looked up.
@@ -644,45 +671,40 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       getPlusPrice: async () => null, buyPlus: async () => 'cancelled', restorePurchases: async () => 'not-found',
       openManageSubscription: async () => {},
       MANAGE_SUBSCRIPTION_URL: 'https://apps.apple.com/account/subscriptions',
-      WAITING_FOR_PARENT: "Waiting for a parent to approve. You'll get Peekaboo+ as soon as it's approved.",
+      WAITING_FOR_PARENT: "Waiting for a parent to approve. You'll get Glimpse+ as soon as it's approved.",
     },
     // Terms agreed on this phone: nothing remembered (tests that need it pass their own).
-    // When Peekaboo+ ends (puts the free theme and icon back): does nothing in these tests.
+    // When Glimpse+ ends (puts the free theme and icon back): does nothing in these tests.
     // Chat screens tell the notifications which chat is open (so its own messages don't pop up): nothing here.
     '@/lib/notifications': { useOpenChat() {} },
     '@/lib/plusLapse': { usePlusLapse() {}, endPlusExtras: async () => {} },
-    // Dare safety: every dare is fine unless a test says otherwise (the rules themselves: tests/unit/dare-safety.test.mjs).
+    // The harmful-words check (lib/dareSafety.ts, used by lives): fine unless a test says otherwise (the rules
+    // themselves: tests/unit/dare-safety.test.mjs).
     '@/lib/dareSafety': { checkDare: () => null, dareProblem: () => null },
-    // "How did you hear about Peekaboo?": not asked unless a test says so.
+    // "How did you hear about Glimpse?": not asked unless a test says so.
     '@/lib/heardAbout': { useNeedsHeardAbout: () => [false, () => {}], saveHeardAbout: async () => {}, HEARD_ABOUT_OPTIONS: [] },
     '@/components/HeardAbout': { HeardAbout: host('HeardAbout') },
     '@/lib/termsCache': { knownAgreed: () => false, knownAgreedAny: () => false, rememberAgreed() {}, forgetAgreed() {} },
     // The chat screens' keyboard lift: no keyboard in these tests.
     '@/lib/chatPins': { MAX_PINS: 3, pinKeyForFriend: id => `friend:${id}`, pinKeyForGroup: id => `group:${id}`, sortByPins: items => items, useChatPins: () => ({ pins: [], plus: false, toggle: async () => 'needs-plus' }) },
-    // Peekaboo+ insights (profile views, rewatches, screenshots): nothing to show, and the setting is unknown.
+    // Glimpse+ insights (profile views, rewatches, screenshots): nothing to show, and the setting is unknown.
     '@/lib/insights': {
       recordProfileView: async () => {}, fetchMyProfileViews: async () => null, fetchShowInProfileViews: async () => null,
       setShowInProfileViews: async () => {}, recordStoryView: async () => {}, fetchStoryInsights: async () => null,
       recordScreenshot: async () => {}, useContentScreenshots: () => {}, fetchPostScreenshots: async () => null,
     },
-    // Peekaboo+ extras (Peek-a-Save, drop rewind, Guess Who hint): the server doesn't have them, so they stay hidden.
+    // Glimpse+ extras (drop rewind, Guess Who hint): the server doesn't have them, so they stay hidden.
     '@/lib/plusExtras': {
       fetchPlusAllowances: async () => { throw new Error('plus_allowances is not on this server'); },
-      fetchPeekASaves: async () => null,
-      fetchBrokenStreaks: async () => [],
-      peekASave: async () => 0,
       fetchMysteryHints: async () => null,
       getMysteryHint: async () => '',
-      brokenStreakText: () => '',
       shortDate: () => '',
-      hoursLeft: () => '',
     },
-    '@/components/PeekASaveCard': { PeekASaveCard: host('PeekASaveCard') },
     '@/components/DropRewindOption': { DropRewindOption: host('DropRewindOption') },
     '@/lib/chatBackgrounds': { friendChatKey: id => `friend:${id}`, groupChatKey: id => `group:${id}`, useChatBackground: () => ({ plus: false, picked: null, shown: null, choose: async () => {} }) },
     '@/components/chat/ChatBackground': { ChatBackground: host('ChatBackground'), ChatInkProvider: host('ChatInkProvider'), chatInk: () => null, useChatInk: () => null },
     '@/components/chat/ChatBackgroundPicker': { ChatBackgroundPicker: host('ChatBackgroundPicker') },
-    // Stickers in chat: the picker and the drawn sticker are stand-ins; Peekaboo+ stickers are the 'plus-…' ones.
+    // Stickers in chat: the picker and the drawn sticker are stand-ins; Glimpse+ stickers are the 'plus-…' ones.
     '@/components/chat/ChatSticker': { ChatSticker: host('ChatSticker') },
     '@/components/editor/StickerPicker': { StickerPicker: host('StickerPicker') },
     '@/lib/chatStickers': {
@@ -756,8 +778,6 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     },
     // The "Find your friends" card at the top of Home (its own test is friend-suggestions.test.cjs).
     './FriendSuggestionsCard': { FriendSuggestionsCard: () => null },
-    // 😈 The "Dare Sam" card at the top of Home (its own test is first-dare.test.cjs).
-    './FirstDareCard': { FirstDareCard: () => null },
     // 👀 The "friend requests waiting" banner at the top of Home (its own test is in add-friends.test.cjs).
     './FriendRequestsBanner': { FriendRequestsBanner: () => null },
     // 👀 The "Today's drop is live" card and the Friends | Besties pills on Home: stand-ins that keep what they
@@ -846,7 +866,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/liveAccess': liveAccessMock(false),
     '@/lib/lives': livesMock(),
     '@/lib/liveExit': { setLiveExit: () => () => {}, leaveLiveNow: async () => {}, openUnlessLive: (open) => open() },
-    '@/lib/livePermissions': { ensureLivePermissions: async () => 'ok', openPhoneSettings() {}, LIVE_PERMISSION_WORDS: 'Peekaboo needs your camera and microphone so friends can see and hear you' },
+    '@/lib/livePermissions': { ensureLivePermissions: async () => 'ok', openPhoneSettings() {}, LIVE_PERMISSION_WORDS: 'Glimpse needs your camera and microphone so friends can see and hear you' },
     '@/components/live/GoLiveSheet': { GoLiveSheet: host('GoLiveSheet') },
     // App icons (a native part only new iPhone downloads have): off by default, like Expo Go.
     '@/lib/appIcons': {
@@ -922,5 +942,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

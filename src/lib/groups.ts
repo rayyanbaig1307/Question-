@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 import type { Post, Profile } from './types';
 
 // ---------------------------------------------------------------------------
-// Group Peek: a group of friends whose Peekaboo drops stay hidden from each other until the whole group
+// Group Peek: a group of friends whose Glimpse drops stay hidden from each other until the whole group
 // has posted that day's drop. (The database does the hiding – see supabase/migrations/…_group_peek.sql.)
 // ---------------------------------------------------------------------------
 
@@ -173,7 +173,7 @@ function functionMissing(error: { code?: string | null }): boolean {
   return error.code === 'PGRST202' || error.code === '42883';
 }
 
-// Deletes the group for everyone: the group, its chat (messages, photos, videos, voice notes), its dares and Guess
+// Deletes the group for everyone: the group, its chat (messages, photos, videos, voice notes), its Guess
 // Whos. Nobody's own posts or drops are deleted. The server decides who may (see canDeleteGroup) and queues the
 // chat's files for the daily clean-up.
 export async function deleteGroup(groupId: string): Promise<void> {

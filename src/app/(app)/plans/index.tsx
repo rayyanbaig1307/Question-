@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   pillOff: {
     opacity: 0.5,
   },
-  // The theme's own colour for words on the accent (dark on the gold and blue Peekaboo+ themes).
+  // The theme's own colour for words on the accent (dark on the gold and blue Glimpse+ themes).
   pillText: {
     ...font.small,
     color: colors.onAccent,

@@ -108,7 +108,7 @@ test('iPhone: taps can pass through the keyboard area when asked (the comments s
   }
 });
 
-test('both chat screens, comments, and the dare, poll and hit-up boxes use it, with the home-bar space taken off where the box keeps it', () => {
+test('both chat screens, comments, and the poll and hit-up boxes use it, with the home-bar space taken off where the box keeps it', () => {
   for (const file of ['src/app/(app)/chat/[id].tsx', 'src/app/(app)/groups/chat/[id].tsx']) {
     const source = readSource(file);
     assert.match(source, /<KeyboardSafeView style=\{styles\.(fill|body)\} bottomInset=\{insets\.bottom\} androidBehavior="padding">/, file);
@@ -117,10 +117,9 @@ test('both chat screens, comments, and the dare, poll and hit-up boxes use it, w
   const comments = readSource('src/app/(app)/comments/[postId].tsx');
   assert.match(comments, /<KeyboardSafeView\s+style=\{\[styles\.sheetArea[^>]*bottomInset=\{insets\.bottom\}\s+androidBehavior="padding"\s+pointerEvents="box-none">/);
   assert.match(readSource('src/components/HitUpButton.tsx'), /<KeyboardSafeView style=\{styles\.fill\} bottomInset=\{insets\.bottom\} androidBehavior="padding">/);
-  assert.match(readSource('src/components/DareComposer.tsx'), /<KeyboardSafeView style=\{styles\.fill\}>/);
-  // 📊 The "Make a poll" sheet, like the dare box.
+  // 📊 The "Make a poll" sheet.
   assert.match(readSource('src/components/PollComposer.tsx'), /<KeyboardSafeView style=\{styles\.fill\}>/);
-  for (const file of ['src/app/(app)/comments/[postId].tsx', 'src/components/DareComposer.tsx', 'src/components/PollComposer.tsx', 'src/components/HitUpButton.tsx']) {
+  for (const file of ['src/app/(app)/comments/[postId].tsx', 'src/components/PollComposer.tsx', 'src/components/HitUpButton.tsx']) {
     assert.doesNotMatch(readSource(file), /<KeyboardAvoidingView/, file);
   }
 });

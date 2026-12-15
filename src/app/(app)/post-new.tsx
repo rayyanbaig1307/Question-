@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddPlace } from '@/components/AddPlace';
 import { AddSong } from '@/components/AddSong';
 import { AudiencePicker } from '@/components/AudiencePicker';
 import { Button } from '@/components/Button';
@@ -27,7 +28,7 @@ import { checkClean } from '@/lib/cleanWords';
 import { friendlyError } from '@/lib/errors';
 import { cachedFriends, fetchFriends } from '@/lib/friends';
 import { makePoster, type Capture } from '@/lib/media';
-import { addToPost, movePostItem, takeNewPost } from '@/lib/newPost';
+import { addToPost, movePostItem, swapPostItem, takeEditedPostItem, takeNewPost } from '@/lib/newPost';
 import { leftOutWords, pickedWords } from '@/lib/pickedMedia';
 import { pickMoreForPost } from '@/lib/pickForPost';
 import { usePlus } from '@/lib/plus';
@@ -53,6 +54,8 @@ export default function NewPost() {
   const [caption, setCaption] = useState('');
   // 🎵 The song for this post, if one is picked.
   const song = usePostSong();
+  // 📍 The place shown under your name on the post (optional).
+  const [place, setPlace] = useState<string | null>(null);
   const [choice, setChoice] = useState<AudienceChoice>(ALL_FRIENDS);
   const audienceTouched = useRef(false);
   const [peopleAvailable, setPeopleAvailable] = useState(false);
@@ -73,6 +76,14 @@ export default function NewPost() {
       if (plan.current && !posted.current) void discardMultiPost(plan.current.made);
     };
   }, []);
+
+  // ✏️ Back from "Add stickers & text": swap in the finished photo.
+  useFocusEffect(
+    useCallback(() => {
+      const change = takeEditedPostItem();
+      if (change) setItems((current) => swapPostItem(current, change));
+    }, []),
+  );
 
   // Nothing picked (the screen was opened some other way): go back.
   useEffect(() => {
@@ -131,6 +142,9 @@ export default function NewPost() {
     showOptions({
       title: `${what === 'video' ? 'Video' : 'Photo'} ${index + 1} of ${items.length}`,
       options: [
+        ...(what === 'photo'
+          ? [{ label: 'Add stickers & text', onPress: () => router.push({ pathname: '/editor', params: { uri: items[index].uri, fit: 'contain', roll: '1', postItem: '1' } }) }]
+          : []),
         ...(index > 0
           ? [
               { label: 'Make it the cover (first)', onPress: () => setItems((current) => [current[index], ...current.filter((_, place) => place !== index)]) },
@@ -163,6 +177,7 @@ export default function NewPost() {
         audience: who.audience,
         people: who.people,
         song,
+        place,
         onProgress: (done, total) => mounted.current && setProgress({ done, total }),
       });
       posted.current = true;
@@ -251,9 +266,10 @@ export default function NewPost() {
             multiline
             editable={!busy}
           />
-          {/* 🎵 A song on the post (optional). Not changed while it's uploading. */}
-          <View pointerEvents={busy ? 'none' : 'auto'}>
+          {/* 🎵📍 A song and a place on the post (optional). Not changed while it's uploading. */}
+          <View pointerEvents={busy ? 'none' : 'auto'} style={styles.extras}>
             <AddSong />
+            <AddPlace value={place} onChange={setPlace} />
           </View>
           <AudiencePicker
             me={userId}
@@ -281,6 +297,9 @@ export default function NewPost() {
 }
 
 const styles = StyleSheet.create({
+  extras: {
+    gap: space.sm,
+  },
   fill: {
     flex: 1,
     backgroundColor: colors.bg,

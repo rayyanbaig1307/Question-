@@ -1,4 +1,4 @@
-// Peekaboo+ webhook (supabase/functions/revenuecat-webhook). Runs the real handler. Its reads and writes run
+// Glimpse+ webhook (supabase/functions/revenuecat-webhook). Runs the real handler. Its reads and writes run
 // as real SQL, as the server role, in a local in-memory PostgreSQL (PGlite) with every migration loaded, so
 // public.plus_members, the profiles check and log_plus_event behave like the live tables. The Supabase client
 // is a small stand-in that turns the handler's supabase-js calls into that SQL. Invented users only; nothing
@@ -138,7 +138,7 @@ function webhook({ fail, password = PASSWORD } = {}) {
   return { ...service, send };
 }
 
-// A RevenueCat message the way its docs show it. `who` is the Peekaboo user id (the RevenueCat app user id).
+// A RevenueCat message the way its docs show it. `who` is the Glimpse user id (the RevenueCat app user id).
 function message(type, who, fields = {}) {
   counter += 1;
   return {
@@ -617,7 +617,7 @@ describe('moving a subscription to another account (TRANSFER)', () => {
     expect(await hasPlus(users[0])).toBe(false);
   });
 
-  it('changes nothing when one side is not a Peekaboo account', async () => {
+  it('changes nothing when one side is not a Glimpse account', async () => {
     const hook = webhook();
     const end = at(20);
     await give(users[0], end);
@@ -648,7 +648,7 @@ describe('moving a subscription to another account (TRANSFER)', () => {
   });
 });
 
-describe('only real Peekaboo accounts, and only Peekaboo+', () => {
+describe('only real Glimpse accounts, and only Glimpse+', () => {
   it('messages about another entitlement, or a product not linked to Plus, change nothing', async () => {
     const hook = webhook();
     const end = at(5);
@@ -672,7 +672,7 @@ describe('only real Peekaboo accounts, and only Peekaboo+', () => {
     expect(await until(users[0])).toBe(end);
   });
 
-  it('a purchase seen under an anonymous id goes to the Peekaboo account in its other names', async () => {
+  it('a purchase seen under an anonymous id goes to the Glimpse account in its other names', async () => {
     const hook = webhook();
     const end = at(30);
     await hook.send(message('INITIAL_PURCHASE', ANONYMOUS, { original_app_user_id: ANONYMOUS, aliases: [ANONYMOUS, users[2]], expiration_at_ms: end }));
@@ -688,7 +688,7 @@ describe('only real Peekaboo accounts, and only Peekaboo+', () => {
   });
 
   it.each([
-    ['an id with no Peekaboo profile', NO_PROFILE],
+    ['an id with no Glimpse profile', NO_PROFILE],
     ['an anonymous RevenueCat id', ANONYMOUS],
     ['something made up', "x'); drop table plus_members; --"],
   ])('%s gets nothing', async (_label, who) => {

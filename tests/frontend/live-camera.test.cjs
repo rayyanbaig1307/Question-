@@ -40,9 +40,9 @@ test('the 🔴 bubble comes right after Guess Who – only when `live` is on, an
   const screen = loadDial();
   const { CAMERA_MODES, homeModes, LIVE_MODE } = screen.exports;
   // The list made when the app starts never has it (nothing about lives runs at start-up).
-  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['dare', 'guess', 'googly']);
-  assert.deepEqual(plain(homeModes(true).map((m) => m.key)), ['dare', 'guess', 'live', 'googly']);
-  assert.deepEqual(plain(homeModes(false).map((m) => m.key)), ['dare', 'guess', 'googly']);
+  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['guess', 'googly']);
+  assert.deepEqual(plain(homeModes(true).map((m) => m.key)), ['guess', 'live', 'googly']);
+  assert.deepEqual(plain(homeModes(false).map((m) => m.key)), ['guess', 'googly']);
   assert.equal(LIVE_MODE.emoji, '🔴');
 
   const render = async (props) => {
@@ -52,8 +52,8 @@ test('the 🔴 bubble comes right after Guess Who – only when `live` is on, an
     await unmount(tree);
     return labels;
   };
-  assert.deepEqual(await render({ live: true }), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Go live mode', 'Googly mode']);
-  assert.deepEqual(await render({ live: false }), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode']);
+  assert.deepEqual(await render({ live: true }), ['Plain camera', 'Guess Who mode', 'Go live mode', 'Googly mode']);
+  assert.deepEqual(await render({ live: false }), ['Plain camera', 'Guess Who mode', 'Googly mode']);
   assert.deepEqual(await render({ live: true, lensesOnly: true }), ['Plain camera', 'Googly mode']);
 });
 
@@ -77,7 +77,6 @@ function loadCamera({ bubble = true, access = liveAccessMock(true) } = {}) {
     '@/components/DropPill': { DropPill: host('DropPill'), DropTimer: host('DropTimer') },
     '@/components/IconButton': { IconButton: host('IconButton') },
     '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
-    '@/lib/dares': { todayDareDay: () => '2026-11-20', useDareDone: () => null },
     '@/lib/drop': { useDropDone: () => null, useDropStatus: () => ({ kind: 'waiting' }) },
     '@/lib/faceLens': { FACE_LENS_AVAILABLE: false },
     '@/lib/faceMesh': { FACE_MESH_AVAILABLE: false },
@@ -179,7 +178,7 @@ function loadSheet({ state, permission = 'ok', available = true }) {
     '@/lib/livePermissions': {
       ensureLivePermissions: async () => { log.push(`permissions:${permission}`); return permission; },
       openPhoneSettings: () => log.push('settings'),
-      LIVE_PERMISSION_WORDS: 'Peekaboo needs your camera and microphone so friends can see and hear you',
+      LIVE_PERMISSION_WORDS: 'Glimpse needs your camera and microphone so friends can see and hear you',
     },
     '@/lib/lives': livesMock({ fetchLiveState: async () => ({ can_go_live: !state.why_not, my_live: null, max_minutes: 60, lives_left_today: 3, rules_accepted: true, ...state }) }),
   });
@@ -242,7 +241,7 @@ test('ready: the consent lines (never "Nobody records"), then Go live: camera an
   try {
     const text = sheet.text();
     assert.ok(text.includes('Only your friends can watch.'));
-    assert.ok(text.includes('Friends with the newest Peekaboo get a notification (at most once every 2 hours).'));
+    assert.ok(text.includes('Friends with the newest Glimpse get a notification (at most once every 2 hours).'));
     assert.ok(text.includes('Up to 60 minutes. We don’t record or save your live – but friends watching could screen-record it, so only share what you’re OK with.'));
     assert.equal(/nobody records/i.test(text), false);
     await act(async () => { await sheet.button('Go live 🔴').props.onPress(); });
@@ -255,7 +254,7 @@ test('the microphone refused for good: the Open Settings line, and nothing start
   const sheet = await renderSheet({ state: { why_not: null }, permission: 'settings' });
   try {
     await act(async () => { await sheet.button('Go live 🔴').props.onPress(); });
-    assert.ok(sheet.text().includes('Peekaboo needs your camera and microphone so friends can see and hear you'));
+    assert.ok(sheet.text().includes('Glimpse needs your camera and microphone so friends can see and hear you'));
     assert.ok(sheet.button('Open Settings'));
     assert.deepEqual(sheet.log, ['permissions:settings']);
     assert.equal(sheet.access.liveNowRole(), null);

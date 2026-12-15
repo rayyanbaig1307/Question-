@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import {
-  applyMigrationFile, asUser, createLocalDatabase, friend, initializeDatabase, remainingMigrations, seedUsers,
+  applyMigrationFile, asUser, createLocalDatabase, friend, initializeDatabase, remainingMigrations, seedUsers, wordFilterOn,
 } from './local-db.mjs';
 
 const MIGRATION = '20270106000000_plans.sql';
@@ -25,14 +25,14 @@ const FULL = 'You have 3 plans up already – delete one first.';
 const DAY_LIMIT = 'You\'ve posted a lot of plans today – try again tomorrow.';
 const OWN_PLAN = 'You can\'t join your own plan.';
 const WRONG = 'Something went wrong – please try again.';
-const WORD_NOT_ALLOWED = 'That word isn\'t allowed on Peekaboo.';
+const WORD_NOT_ALLOWED = 'That word isn\'t allowed on Glimpse.';
 const LOGIN_CHANGED = 'Your login has changed - please try again';
 const SLOW_DOWN = 'Slow down – try again in a few minutes.';
 const MARKED = 'Written by the reporter: ';
 
 let db;
 let users;
-before(async () => { db = await createLocalDatabase(); });
+before(async () => { db = await createLocalDatabase(); await wordFilterOn(db); });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
   await db.exec('truncate auth.users cascade; truncate storage.objects, net.sent restart identity;');

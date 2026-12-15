@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 // A lighter app open: what you look at first goes first.
 //
 // When the app opens, Home's posts and stories, the camera and your sends are what you wait for. Other things
-// nobody is waiting for – drop alerts, signing this phone up for notifications, payments, community dares, your spot
+// nobody is waiting for – drop alerts, signing this phone up for notifications, payments, your spot
 // on the friend map, the numbers on the Chat tab – start about 2 seconds after Home is first drawn. Before, all of it
 // left at the same moment (the logs showed about 25 requests at once), and on a weak signal the first things you
 // wanted queued behind the rest for up to 15 seconds.

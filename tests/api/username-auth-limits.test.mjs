@@ -9,7 +9,7 @@ import { asUser, createLocalDatabase } from '../database/local-db.mjs';
 
 const WRONG = { error: 'Wrong username or password' };
 const OUTAGE = { error: 'Could not reach the login service. Please try again.' };
-const SIGNUP_CLOSED = { error: 'New accounts are made with the Apple or Google button now – get the newest Peekaboo to make one.' };
+const SIGNUP_CLOSED = { error: 'New accounts are made with the Apple or Google button now – get the newest Glimpse to make one.' };
 
 let db;
 beforeAll(async () => { db = await createLocalDatabase(); }, 60_000);

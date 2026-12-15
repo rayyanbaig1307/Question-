@@ -20,8 +20,8 @@ const TABS: { key: FeedTab; label: string; spoken: string }[] = [
   { key: 'besties', label: 'Besties', spoken: "Besties' posts" },
 ];
 
-// A pill is 36 high: this much extra touch room above and below makes it 44 for your finger.
-const HIT_SLOP = { top: 4, bottom: 4 };
+// A pill is 34 high: this much extra touch room above and below makes it 44 for your finger.
+const HIT_SLOP = { top: 5, bottom: 5 };
 
 export function FeedPills({ value, onChange }: { value: FeedTab; onChange: (tab: FeedTab) => void }) {
   return (
@@ -61,10 +61,12 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: space.sm,
     paddingHorizontal: space.lg,
-    paddingBottom: space.md,
+    // Room above too, so the pills don't sit on the Friends | Communities line.
+    paddingTop: space.md,
+    paddingBottom: space.sm,
   },
   pill: {
-    minHeight: 36,
+    minHeight: 34,
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
     alignItems: 'center',
@@ -76,8 +78,8 @@ const styles = StyleSheet.create({
   },
   text: {
     color: colors.textMuted,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   textOn: {
     color: pill.text,

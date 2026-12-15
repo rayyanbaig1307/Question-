@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, font, radius, space } from '@/theme';
 
-// Peekaboo's own pink → purple, the same in every theme (the words on it are always white).
+// Glimpse's own pink → purple, the same in every theme (the words on it are always white).
 const INTRO_BLEND = ['#FF4F9A', '#9B5CFF'] as const;
 
 // The friend map's intro: three pages you can swipe, shown before the phone's own "allow location?" pop-up.
@@ -88,7 +88,7 @@ export function LocationIntro({ visible, roughOnly, onNotNow, onContinue }: {
                 Your phone will ask next
               </Text>
               <Text style={styles.text}>
-                Peekaboo uses your location only while the app is open, to put you on your friends&apos; map. Never in the
+                Glimpse uses your location only while the app is open, to put you on your friends&apos; map. Never in the
                 background.
               </Text>
             </ScrollView>
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   },
   mainText: {
     ...font.body,
-    fontWeight: '900',
+    fontWeight: '700',
     color: colors.pink,
     textAlign: 'center',
   },

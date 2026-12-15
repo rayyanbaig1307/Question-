@@ -6,7 +6,7 @@ const { React, loadScreen, host } = require('./harness.cjs');
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // The round mode bubbles above the shutter. The owner (6 Nov): Dare and Guess Who must come first, before the
-// Peekaboo+ filters – stopping on a Plus filter without Plus opens the Peekaboo+ screen, which kept popping up
+// Glimpse+ filters – stopping on a Plus filter without Plus opens the Glimpse+ screen, which kept popping up
 // on the way to Dare and Guess Who.
 // `frames`: a stand-in for lib/frameAccess.ts (the harness default is an older download without the camera's own
 // pixels, so the 4 stretchy filters are not there).
@@ -33,22 +33,22 @@ function loadDial(faceMesh, frames) {
 // Every face filter on an older download (no stretchy ones), in the order it sits on the row (the new ones follow
 // the owner's concept sheet).
 const FILTERS = ['glow', 'golden', 'peekabooEyes', 'brainBuffering', 'crybaby', 'auraOverload', 'heartEyes'];
-const FILTER_LABELS = ['Soft Glow mode', 'Golden Hour mode', 'Peekaboo Eyes mode', 'Brain Buffering mode', 'Crybaby mode', 'Aura Overload mode', 'Heart Eyes mode'];
-// Soft Glow and Golden Hour are free for everyone (owner, 9 Nov); the new ones are Peekaboo+.
+const FILTER_LABELS = ['Soft Glow mode', 'Golden Hour mode', 'Glimpse Eyes mode', 'Brain Buffering mode', 'Crybaby mode', 'Aura Overload mode', 'Heart Eyes mode'];
+// Soft Glow and Golden Hour are free for everyone (owner, 9 Nov); the new ones are Glimpse+.
 const FREE_FILTERS = ['glow', 'golden'];
 const PLUS_FILTERS = FILTERS.filter((key) => !FREE_FILTERS.includes(key));
 
-test('Dare and Guess Who are the first bubbles, and the Peekaboo+ filters are last', () => {
+test('Dare and Guess Who are the first bubbles, and the Glimpse+ filters are last', () => {
   const { CAMERA_MODES } = loadDial(true);
-  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['dare', 'guess', 'googly', ...FILTERS]);
-  // The new face filters are Peekaboo+ and sit at the end; Soft Glow and Golden Hour are free.
+  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['guess', 'googly', ...FILTERS]);
+  // The new face filters are Glimpse+ and sit at the end; Soft Glow and Golden Hour are free.
   assert.deepEqual(plain(CAMERA_MODES.filter((m) => m.plus).map((m) => m.key)), PLUS_FILTERS);
   assert.deepEqual(plain(CAMERA_MODES.slice(-PLUS_FILTERS.length).map((m) => m.key)), PLUS_FILTERS);
 });
 
 test('without the face filters on this download, the row is Dare, Guess Who, Googly', () => {
   const { CAMERA_MODES } = loadDial(false);
-  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['dare', 'guess', 'googly']);
+  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['guess', 'googly']);
 });
 
 test('the chat camera still shows only the lenses, googly first', () => {
@@ -123,7 +123,7 @@ test('the group Guess Who caption says there is no name on it', async () => {
 });
 
 // ---------------------------------------------------------------------------
-// ⭐ Peekaboo+ filters without Plus: a small star on their bubbles, and the row glides back when one is refused
+// ⭐ Glimpse+ filters without Plus: a small star on their bubbles, and the row glides back when one is refused
 // (it used to stay parked on the Plus bubble while the camera stayed plain).
 // ---------------------------------------------------------------------------
 
@@ -178,18 +178,18 @@ test('a refused swipe onto a Plus filter glides the row back; an allowed one doe
   } finally { await unmount(allowed.tree); }
 });
 
-test('without Plus, only the Plus filters get the ⭐ and say "needs Peekaboo+"; with Plus (or still checking) nothing does', async () => {
+test('without Plus, only the Plus filters get the ⭐ and say "needs Glimpse+"; with Plus (or still checking) nothing does', async () => {
   const locked = await renderDial({ mode: 'photo', locked: true });
   try {
     const badged = locked.tree.root.findAllByType('Pressable').filter((node) => node.findAll((child) => child.props.testID === 'plus-badge' && typeof child.type === 'string').length > 0);
     assert.deepEqual(badged.map(locked.keyOf), PLUS_FILTERS);
-    assert.deepEqual(locked.bubbles(), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode', ...FILTER_LABELS.map((label, i) => (PLUS_FILTERS.includes(FILTERS[i]) ? `${label}, needs Peekaboo+` : label))]);
+    assert.deepEqual(locked.bubbles(), ['Plain camera', 'Guess Who mode', 'Googly mode', ...FILTER_LABELS.map((label, i) => (PLUS_FILTERS.includes(FILTERS[i]) ? `${label}, needs Glimpse+` : label))]);
     for (const node of badged) assert.ok(node.findAllByType('Text').some((child) => child.props.children === '⭐'));
   } finally { await unmount(locked.tree); }
   const open = await renderDial({ mode: 'photo' });
   try {
     assert.equal(open.tree.root.findAll((child) => child.props.testID === 'plus-badge').length, 0);
-    assert.deepEqual(open.bubbles(), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode', ...FILTER_LABELS]);
+    assert.deepEqual(open.bubbles(), ['Plain camera', 'Guess Who mode', 'Googly mode', ...FILTER_LABELS]);
   } finally { await unmount(open.tree); }
 });
 
@@ -222,40 +222,40 @@ test('no caption on the camera for any face filter', async () => {
 // ---------------------------------------------------------------------------
 const { frameAccessMock } = require('./harness.cjs');
 
-// The whole row on the new download: the plain camera spot, then 14 bubbles (15 spots).
+// The whole row on the new download: the plain camera spot, then 13 bubbles (14 spots).
 const ALL_FILTERS = ['glow', 'golden', 'peekabooEyes', 'tinyFace', 'gigachin', 'brainBuffering', 'crybaby', 'bigMouth', 'auraOverload', 'heartEyes', 'pixelPanic'];
-const ALL_LABELS = ['Soft Glow mode', 'Golden Hour mode', 'Peekaboo Eyes mode', 'Tiny Face mode', 'Gigachin mode', 'Brain Buffering mode', 'Crybaby mode', 'Big Mouth mode', 'Aura Overload mode', 'Heart Eyes mode', 'Pixel Panic mode'];
+const ALL_LABELS = ['Soft Glow mode', 'Golden Hour mode', 'Glimpse Eyes mode', 'Tiny Face mode', 'Gigachin mode', 'Brain Buffering mode', 'Crybaby mode', 'Big Mouth mode', 'Aura Overload mode', 'Heart Eyes mode', 'Pixel Panic mode'];
 const STRETCHY = ['tinyFace', 'gigachin', 'bigMouth', 'pixelPanic'];
 const ALL_PLUS = ALL_FILTERS.filter((key) => !FREE_FILTERS.includes(key));
 
-test('the new download: the 4 stretchy filters sit between the others, and the row has 15 spots', async () => {
+test('the new download: the 4 stretchy filters sit between the others, and the row has 14 spots', async () => {
   const { CAMERA_MODES, LENS_MODES } = loadDial(true, frameAccessMock(true));
-  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['dare', 'guess', 'googly', ...ALL_FILTERS]);
+  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['guess', 'googly', ...ALL_FILTERS]);
   assert.deepEqual(plain(LENS_MODES), ['googly', ...ALL_FILTERS]);
-  // All 4 are Peekaboo+; Soft Glow and Golden Hour stay free.
+  // All 4 are Glimpse+; Soft Glow and Golden Hour stay free.
   assert.deepEqual(plain(CAMERA_MODES.filter((m) => m.plus).map((m) => m.key)), ALL_PLUS);
   for (const key of STRETCHY) assert.equal(CAMERA_MODES.find((m) => m.key === key).plus, true, key);
 
   const dial = await renderDial({ mode: 'photo' }, { '@/lib/frameAccess': frameAccessMock(true) });
   try {
-    assert.deepEqual(dial.bubbles(), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode', ...ALL_LABELS]);
-    assert.equal(dial.bubbles().length, 15);
+    assert.deepEqual(dial.bubbles(), ['Plain camera', 'Guess Who mode', 'Googly mode', ...ALL_LABELS]);
+    assert.equal(dial.bubbles().length, 14);
   } finally { await unmount(dial.tree); }
 });
 
 test('without face tracking there are no filter bubbles at all, even on a download with the camera pixels', () => {
   const { CAMERA_MODES } = loadDial(false, frameAccessMock(true));
-  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['dare', 'guess', 'googly']);
+  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['guess', 'googly']);
 });
 
 test('the stretchy filters broke on this phone before: their bubbles are not there', async () => {
   const frames = frameAccessMock(true, { broken: true });
   const { CAMERA_MODES, LENS_MODES } = loadDial(true, frames);
-  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['dare', 'guess', 'googly', ...FILTERS]);
+  assert.deepEqual(plain(CAMERA_MODES.map((m) => m.key)), ['guess', 'googly', ...FILTERS]);
   assert.deepEqual(plain(LENS_MODES), ['googly', ...FILTERS]);
   const dial = await renderDial({ mode: 'photo' }, { '@/lib/frameAccess': frameAccessMock(true, { broken: true }) });
   try {
-    assert.deepEqual(dial.bubbles(), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode', ...FILTER_LABELS]);
+    assert.deepEqual(dial.bubbles(), ['Plain camera', 'Guess Who mode', 'Googly mode', ...FILTER_LABELS]);
   } finally { await unmount(dial.tree); }
 });
 
@@ -263,9 +263,9 @@ test('the stretchy filters break while the row is on screen: their 4 bubbles go 
   const frames = frameAccessMock(true);
   const dial = await renderDial({ mode: 'photo' }, { '@/lib/frameAccess': frames });
   try {
-    assert.equal(dial.bubbles().length, 15);
+    assert.equal(dial.bubbles().length, 14);
     await act(() => frames.markFramesBroken(new Error('no camera pictures')));
-    assert.deepEqual(dial.bubbles(), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode', ...FILTER_LABELS]);
+    assert.deepEqual(dial.bubbles(), ['Plain camera', 'Guess Who mode', 'Googly mode', ...FILTER_LABELS]);
   } finally { await unmount(dial.tree); }
   // The chat camera's row too.
   const chatFrames = frameAccessMock(true);
@@ -296,7 +296,7 @@ test('the new download without Plus: all 4 stretchy filters get the ⭐ like the
     const badged = locked.tree.root.findAllByType('Pressable').filter((node) => node.findAll((child) => child.props.testID === 'plus-badge' && typeof child.type === 'string').length > 0);
     assert.deepEqual(badged.map(locked.keyOf), ALL_PLUS);
     for (const label of ['Tiny Face', 'Gigachin', 'Big Mouth', 'Pixel Panic']) {
-      assert.ok(locked.bubble(`${label} mode, needs Peekaboo+`), label);
+      assert.ok(locked.bubble(`${label} mode, needs Glimpse+`), label);
     }
   } finally { await unmount(locked.tree); }
 });
@@ -388,8 +388,8 @@ async function settleOnKey(dial, key) {
 
 test('🌆 on an iPhone with face tracking on the testing channel: right after Googly, also with 🔴 on the row', async () => {
   const { exports } = loadPlacedDial();
-  assert.deepEqual(plain(exports.homeModes(false).map((m) => m.key)), ['dare', 'guess', 'googly', 'mainCharacter', ...FILTERS]);
-  assert.deepEqual(plain(exports.homeModes(true).map((m) => m.key)), ['dare', 'guess', 'live', 'googly', 'mainCharacter', ...FILTERS]);
+  assert.deepEqual(plain(exports.homeModes(false).map((m) => m.key)), ['guess', 'googly', 'mainCharacter', ...FILTERS]);
+  assert.deepEqual(plain(exports.homeModes(true).map((m) => m.key)), ['guess', 'live', 'googly', 'mainCharacter', ...FILTERS]);
   // The bubble itself: the emoji, the words VoiceOver reads, free (no ⭐ flag) while MAIN_CHARACTER_PLUS is false.
   const bubble = exports.homeModes(false).find((m) => m.key === 'mainCharacter');
   assert.deepEqual(plain(bubble), { key: 'mainCharacter', emoji: '🌆', label: 'Main Character', hint: 'Put your face in a comic poster', plus: false });
@@ -399,19 +399,19 @@ test('🌆 on an iPhone with face tracking on the testing channel: right after G
 
   const dial = await renderPlacedDial({ mode: 'photo' });
   try {
-    assert.deepEqual(dial.bubbles(), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode', 'Main Character mode', ...FILTER_LABELS]);
+    assert.deepEqual(dial.bubbles(), ['Plain camera', 'Guess Who mode', 'Googly mode', 'Main Character mode', ...FILTER_LABELS]);
     const node = dial.bubble('Main Character mode');
     assert.equal(node.props.accessibilityHint, 'Put your face in a comic poster');
     assert.ok(node.findAllByType('Text').some((child) => child.props.children === '🌆'));
   } finally { await unmount(dial.tree); }
   const withLive = await renderPlacedDial({ mode: 'photo', live: true });
   try {
-    assert.deepEqual(withLive.bubbles().slice(0, 6), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Go live mode', 'Googly mode', 'Main Character mode']);
+    assert.deepEqual(withLive.bubbles().slice(0, 5), ['Plain camera', 'Guess Who mode', 'Go live mode', 'Googly mode', 'Main Character mode']);
   } finally { await unmount(withLive.tree); }
   // On the newest download (the 4 stretchy filters too) it is still right after Googly.
   const newest = await renderPlacedDial({ mode: 'photo' }, { frames: frameAccessMock(true) });
   try {
-    assert.deepEqual(newest.bubbles(), ['Plain camera', 'Dare mode', 'Guess Who mode', 'Googly mode', 'Main Character mode', ...ALL_LABELS]);
+    assert.deepEqual(newest.bubbles(), ['Plain camera', 'Guess Who mode', 'Googly mode', 'Main Character mode', ...ALL_LABELS]);
   } finally { await unmount(newest.tree); }
 });
 
@@ -446,7 +446,7 @@ test('no 🌆 on Android, without face tracking, or when switched off (or back t
   // The harness itself (Android, no channel): the row is exactly as before.
   const { CAMERA_MODES, homeModes } = loadDial(true);
   assert.equal(homeModes(false), CAMERA_MODES);
-  assert.deepEqual(plain(homeModes(true).map((m) => m.key)), ['dare', 'guess', 'live', 'googly', ...FILTERS]);
+  assert.deepEqual(plain(homeModes(true).map((m) => m.key)), ['guess', 'live', 'googly', ...FILTERS]);
 });
 
 test('the chat cameras never show 🌆, even on an iPhone on the testing channel', async () => {
@@ -476,8 +476,8 @@ test('settling the row on 🌆 only parks it there: onChange, never a page – a
     assert.deepEqual(parked.changes, []);
     assert.deepEqual(parked.screen.calls.routes, []);
     // Settling on another bubble from there opens nothing either.
-    await settleOnKey(parked, 'dare');
-    assert.deepEqual(parked.changes, ['dare']);
+    await settleOnKey(parked, 'guess');
+    assert.deepEqual(parked.changes, ['guess']);
     assert.deepEqual(parked.screen.calls.routes, []);
   } finally { await unmount(parked.tree); }
 });
@@ -516,13 +516,13 @@ test('⭐ on 🌆 only when MAIN_CHARACTER_PLUS is on and you surely don\'t have
   const free = await renderPlacedDial({ mode: 'photo', locked: true });
   try {
     const node = free.bubble('Main Character mode');
-    assert.ok(node, 'free: no "needs Peekaboo+" in its name');
+    assert.ok(node, 'free: no "needs Glimpse+" in its name');
     assert.equal(node.findAll((child) => child.props.testID === 'plus-badge' && typeof child.type === 'string').length, 0);
   } finally { await unmount(free.tree); }
   const plusConfig = mainCharacterConfig({ MAIN_CHARACTER_PLUS: true });
   const locked = await renderPlacedDial({ mode: 'photo', locked: true }, { config: plusConfig });
   try {
-    const node = locked.bubble('Main Character mode, needs Peekaboo+');
+    const node = locked.bubble('Main Character mode, needs Glimpse+');
     assert.ok(node);
     assert.equal(node.findAll((child) => child.props.testID === 'plus-badge' && typeof child.type === 'string').length, 1);
   } finally { await unmount(locked.tree); }

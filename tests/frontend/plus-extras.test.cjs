@@ -1,4 +1,4 @@
-// Peekaboo+ extras in the app: the ⏰ drop rewind choice on Send to, the 🙈 Peek-a-Save card and the late-drop
+// Glimpse+ extras in the app: the ⏰ drop rewind choice on Send to, the 🙈 Peek-a-Save card and the late-drop
 // choice itself, also right after buying (the App Store says Plus, the server doesn't know yet). The server
 // parts are tested in tests/database/plus-extras.test.mjs.
 const test = require('node:test');
@@ -69,7 +69,7 @@ function rewindOption({ plus, late = true, store = false, server = false }) {
   return { screen, element, state };
 }
 
-test('Drop rewind choice: shows the weekly count for Plus, and Peekaboo+ for everyone else', async () => {
+test('Drop rewind choice: shows the weekly count for Plus, and Glimpse+ for everyone else', async () => {
   const render = async (element) => { let tree; await act(async () => { tree = renderer.create(element); }); return tree; };
   const changes = [];
   const plus = rewindOption({ plus: true });
@@ -98,19 +98,19 @@ test('Drop rewind choice: shows the weekly count for Plus, and Peekaboo+ for eve
   await unmount(tree);
 });
 
-test('Drop rewind choice right after buying: "Unlocking…" (asks the server again), never the Peekaboo+ screen', async () => {
+test('Drop rewind choice right after buying: "Unlocking…" (asks the server again), never the Glimpse+ screen', async () => {
   const render = async (element) => { let tree; await act(async () => { tree = renderer.create(element); }); return tree; };
   const changes = [];
   const unlocking = rewindOption({ plus: true, store: true, server: false });
   let tree = await render(unlocking.element({ allowances: { ...ALLOWANCES, plus: false }, selected: false, onChange: (on) => changes.push(on) }));
   const texts = tree.root.findAllByType('Text').map(textOf);
   assert.equal(texts[0], "⏰ Post without 'late'");
-  assert.equal(texts[1], '⏳ Unlocking your Peekaboo+… tap to check again');
-  assert.ok(!texts.includes('⭐'), 'no Peekaboo+ star');
+  assert.equal(texts[1], '⏳ Unlocking your Glimpse+… tap to check again');
+  assert.ok(!texts.includes('⭐'), 'no Glimpse+ star');
   assert.equal(unlocking.state.refreshes, 1, 'the server is asked again when the choice appears');
   await act(() => tree.root.findByType('Pressable').props.onPress());
   assert.equal(unlocking.state.refreshes, 2, 'tapping asks the server again');
-  assert.deepEqual(unlocking.screen.calls.routes, [], 'never sent to buy Peekaboo+ again');
+  assert.deepEqual(unlocking.screen.calls.routes, [], 'never sent to buy Glimpse+ again');
   assert.deepEqual(changes, [], 'it cannot be picked until the server knows');
   await unmount(tree);
 
@@ -120,93 +120,6 @@ test('Drop rewind choice right after buying: "Unlocking…" (asks the server aga
   assert.equal(textOf(tree.root.findAllByType('Text')[0]), "⏰ Post without 'late' (1 left this week)");
   await act(() => tree.root.findByType('Pressable').props.onPress());
   assert.deepEqual(changes, [true]);
-  assert.equal(known.state.refreshes, 0);
-  await unmount(tree);
-});
-
-function saveCard({ plus, store = false, server = false, peekASave = async () => 12 }) {
-  const saved = [];
-  const { state, mock } = plusMock({ plus, store, server });
-  const screen = loadScreen('src/components/PeekASaveCard.tsx', {
-    '@/lib/plus': mock,
-    '@/lib/plusExtras': {
-      peekASave: async (...args) => { saved.push(args); return peekASave(); },
-      brokenStreakText: (s, name) => `Your ${s.streak}-day streak with ${name} broke 😱`,
-      hoursLeft: () => '5h left',
-      shortDate: () => '1 Dec',
-    },
-  });
-  return { screen, saved, state };
-}
-
-test('Peek-a-Save card: a Plus member saves the streak after saying yes; others are sent to Peekaboo+', async () => {
-  const React = require('react');
-  const streak = { kind: 'daily_dare', friend_id: 'ayaan', streak: 12, broke_at: '', save_until: '' };
-  const friend = { id: 'ayaan', username: 'ayaan', display_name: 'Ayaan' };
-  const restored = [];
-
-  const plus = saveCard({ plus: true });
-  let tree;
-  await act(async () => { tree = renderer.create(React.createElement(plus.screen.exports.PeekASaveCard, { streak, friend, allowances: ALLOWANCES, onSaved: (n) => restored.push(n) })); });
-  assert.ok(tree.root.findAllByType('Text').some((t) => textOf(t) === 'Your 12-day streak with Ayaan broke 😱'));
-  await act(() => button(tree, '🙈 Peek-a-Save').props.onPress());
-  const [title, , choices] = plus.screen.calls.alerts[0];
-  assert.match(title, /Peek-a-Save/);
-  await act(() => choices.find((c) => c.text === '🙈 Peek-a-Save').onPress());
-  assert.deepEqual(plus.saved, [['daily_dare', 'ayaan']]);
-  assert.deepEqual(restored, [12]);
-  assert.match(plus.screen.calls.toasts[0][0], /Saved! Your 12 day streak with Ayaan is back/);
-  await unmount(tree);
-
-  // Used this month: the button is there but can't be pressed.
-  const usedUp = saveCard({ plus: true });
-  await act(async () => { tree = renderer.create(React.createElement(usedUp.screen.exports.PeekASaveCard, { streak, friend, allowances: { ...ALLOWANCES, savesLeft: 0 }, onSaved: () => {} })); });
-  assert.equal(button(tree, '🙈 Peek-a-Save').props.disabled, true);
-  await unmount(tree);
-
-  // A refusal from the server is shown, and nothing is marked as saved.
-  const refused = saveCard({ plus: true, peekASave: async () => { throw new Error('Peek-a-Save only works for 24 hours after it breaks'); } });
-  await act(async () => { tree = renderer.create(React.createElement(refused.screen.exports.PeekASaveCard, { streak, friend, allowances: ALLOWANCES, onSaved: (n) => restored.push(n) })); });
-  await act(() => button(tree, '🙈 Peek-a-Save').props.onPress());
-  await act(() => refused.screen.calls.alerts[0][2].find((c) => c.text === '🙈 Peek-a-Save').onPress());
-  assert.equal(refused.screen.calls.alerts[1][0], 'Could not save it');
-  assert.deepEqual(restored, [12]);
-  await unmount(tree);
-
-  const free = saveCard({ plus: false });
-  await act(async () => { tree = renderer.create(React.createElement(free.screen.exports.PeekASaveCard, { streak, friend, allowances: { ...ALLOWANCES, plus: false }, onSaved: () => {} })); });
-  assert.equal(button(tree, '🙈 Peek-a-Save'), undefined);
-  await act(() => button(tree, 'Save it with Peekaboo+ ⭐').props.onPress());
-  assert.deepEqual(free.screen.calls.routes, [['push', '/plus']]);
-  assert.deepEqual(free.saved, []);
-  await unmount(tree);
-});
-
-
-test('Peek-a-Save card right after buying: "Unlocking…" with Check again, never the Peekaboo+ screen', async () => {
-  const React = require('react');
-  const streak = { kind: 'daily_dare', friend_id: 'ayaan', streak: 12, broke_at: '', save_until: '' };
-  const friend = { id: 'ayaan', username: 'ayaan', display_name: 'Ayaan' };
-  const card = (fixture, allowances) => React.createElement(fixture.screen.exports.PeekASaveCard, { streak, friend, allowances, onSaved: () => {} });
-
-  const unlocking = saveCard({ plus: true, store: true, server: false });
-  let tree;
-  await act(async () => { tree = renderer.create(card(unlocking, { ...ALLOWANCES, plus: false })); });
-  assert.ok(tree.root.findAllByType('Text').some((t) => textOf(t).startsWith('⏳ Unlocking your Peekaboo+…')));
-  assert.equal(button(tree, 'Save it with Peekaboo+ ⭐'), undefined, 'no buy button');
-  assert.equal(button(tree, '🙈 Peek-a-Save'), undefined, 'the server would still say no');
-  assert.equal(unlocking.state.refreshes, 1, 'the server is asked again when the card appears');
-  await act(() => button(tree, 'Check again').props.onPress());
-  assert.equal(unlocking.state.refreshes, 2);
-  assert.deepEqual(unlocking.screen.calls.routes, []);
-  assert.deepEqual(unlocking.saved, []);
-  await unmount(tree);
-
-  // The server knows now (even though these allowances were loaded before): the real button is back.
-  const known = saveCard({ plus: true, store: true, server: true });
-  await act(async () => { tree = renderer.create(card(known, { ...ALLOWANCES, plus: false })); });
-  assert.ok(button(tree, '🙈 Peek-a-Save'));
-  assert.equal(button(tree, 'Check again'), undefined);
   assert.equal(known.state.refreshes, 0);
   await unmount(tree);
 });

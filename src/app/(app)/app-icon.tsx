@@ -13,8 +13,8 @@ import { usePlus } from '@/lib/plus';
 import { colors, font, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// The "App icon" screen (from Settings): pick the picture Peekaboo has on your home screen.
-// Classic is free; the others are Peekaboo+ ⭐ – tapping one without Plus opens the Peekaboo+ screen.
+// The "App icon" screen (from Settings): pick the picture Glimpse has on your home screen.
+// Classic is free; the others are Glimpse+ ⭐ – tapping one without Plus opens the Glimpse+ screen.
 // ---------------------------------------------------------------------------
 
 export default function AppIconScreen() {
@@ -48,10 +48,10 @@ export default function AppIconScreen() {
       <ScreenHeader title="App icon" />
       <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
         {CAN_CHANGE_APP_ICON ? (
-          <Text style={styles.lede}>Pick the picture Peekaboo has on your home screen.</Text>
+          <Text style={styles.lede}>Pick the picture Glimpse has on your home screen.</Text>
         ) : (
           <Text style={styles.lede}>
-            Changing the app icon works on iPhone, in the newest Peekaboo download. You can still look at them here.
+            Changing the app icon works on iPhone, in the newest Glimpse download. You can still look at them here.
           </Text>
         )}
         <View style={styles.grid}>
@@ -64,13 +64,13 @@ export default function AppIconScreen() {
                 onPress={() => choose(icon)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={locked ? `${icon.label}, Peekaboo+ only` : icon.label}
+                accessibilityLabel={locked ? `${icon.label}, Glimpse+ only` : icon.label}
                 style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
                 <View style={[styles.tile, on && styles.tileOn]}>
                   <Image source={icon.preview} style={styles.picture} />
                   {on ? (
                     <View style={styles.tick}>
-                      <Ionicons name="checkmark" size={14} color={colors.white} />
+                      <Ionicons name="checkmark" size={14} color={colors.onAccent} />
                     </View>
                   ) : null}
                   {icon.plus ? <Text style={styles.star}>⭐</Text> : null}
@@ -83,7 +83,7 @@ export default function AppIconScreen() {
           })}
         </View>
         {!plus ? (
-          <Text style={styles.note}>⭐ icons come with Peekaboo+. Classic is free for everyone.</Text>
+          <Text style={styles.note}>⭐ icons come with Glimpse+. Classic is free for everyone.</Text>
         ) : null}
       </ScrollView>
     </View>

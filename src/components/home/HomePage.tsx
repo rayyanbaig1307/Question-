@@ -11,6 +11,7 @@ import { useOverlays } from '@/components/Overlays';
 import { PlansHomeButton } from '@/components/Plans';
 import { CircleButton } from '@/components/ui/CircleButton';
 import { TabHeader } from '@/components/ui/TabHeader';
+import { CommunitiesPage } from '@/components/communities/CommunitiesPage';
 import { useMe } from '@/lib/auth';
 import { DROPS_NEED_A_POST, fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
@@ -27,7 +28,7 @@ import { postHasVideo } from '@/lib/postItems';
 import { songOf } from '@/lib/songs';
 import { usePlusFor } from '@/lib/plus';
 import { BESTIE_MAX, bestiePostsSince, bestiesFirst, useBesties } from '@/lib/besties';
-import { deletePost } from '@/lib/posts';
+import { deletePost, onPostEdited } from '@/lib/posts';
 import { fetchStoryRings } from '@/lib/stories';
 import { setStoryRings, storyRingsTicket } from '@/lib/storyRings';
 import { useKeepPost } from '@/lib/useKeepPost';
@@ -35,8 +36,8 @@ import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, space, pageBackground } from '@/theme';
 import { DropLiveCard } from './DropLiveCard';
 import { FeedPills, type FeedTab } from './FeedPills';
+import { HomeSwitch, type HomeView } from './HomeSwitch';
 import { useTabBarSpace } from './HomeTabBar';
-import { FirstDareCard } from './FirstDareCard';
 import { FriendRequestsBanner } from './FriendRequestsBanner';
 import { FriendSuggestionsCard } from './FriendSuggestionsCard';
 import { StoryRow, type Rings } from './StoryRow';
@@ -71,6 +72,10 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
   const [next, setNext] = useState<DiscoverCursor | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // 👥 The top switch: Friends (the feed below) or Communities. Communities is only built once it is first opened,
+  // and the feed stays loaded underneath, so switching back keeps your place.
+  const [view, setView] = useState<HomeView>('friends');
+  const [communitiesOpened, setCommunitiesOpened] = useState(false);
   // The pill you're on: Friends (the usual feed) or Besties (only your besties' posts).
   const [tab, setTab] = useState<FeedTab>('friends');
   // Your besties' own posts, for the Besties pill (null = not asked for yet). They are only loaded once you tap
@@ -332,6 +337,17 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
     setPosts(apply);
     setBestiePosts(apply);
   };
+  // ✏️ One of your posts was edited (caption or place): show the change straight away.
+  useEffect(
+    () =>
+      onPostEdited((id, change) => {
+        const apply = (current: DiscoverPost[] | null) => current?.map((post) => (post.id === id ? { ...post, ...change } : post)) ?? null;
+        setPosts(apply);
+        setBestiePosts(apply);
+      }),
+    [],
+  );
+
   const removePosts = (gone: (post: DiscoverPost) => boolean) => {
     const apply = (current: DiscoverPost[] | null) => current?.filter((post) => !gone(post)) ?? null;
     setPosts(apply);
@@ -358,6 +374,8 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
       showOptions({
         options: [
           { label: 'Open full screen', onPress: () => router.push(`/post/${post.id}`) },
+          // ✏️ Change the caption or the place after it's posted.
+          { label: 'Edit post', onPress: () => router.push({ pathname: '/post-compose', params: { post: post.id } }) },
           keepOption(post.id),
           {
             label: 'Delete post',
@@ -447,7 +465,7 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
   // The posts in the list right now.
   const showing = onBesties ? bestieList : ordered.list;
 
-  // ⭐ Who has Peekaboo+ among the people in the feed: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Glimpse+ among the people in the feed: one question for all of them (lib/plus.ts).
   usePlusFor([...(posts ?? []), ...(bestiePosts ?? [])].map((post) => post.user_id));
 
   const loading = posts === null || rings === null;
@@ -494,13 +512,13 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
   ) : nothingYet ? (
     <EmptyState
       emoji="👋"
-      title="Welcome to Peekaboo!"
+      title="Welcome to Glimpse!"
       message="Your friends' stories and posts will show up here. Take a photo to start, or invite some friends!">
       <Button title="Take a photo" icon="camera" onPress={onCamera} />
       <Button title="Invite friends" icon="paper-plane" variant="secondary" onPress={invite} />
     </EmptyState>
   ) : (
-    <EmptyState emoji="🔭" title="No posts yet" message="Posts from your friends, people you follow and everyone on Peekaboo land here.">
+    <EmptyState emoji="🔭" title="No posts yet" message="Posts from your friends, people you follow and everyone on Glimpse land here.">
       <Button title="Take a photo" icon="camera" onPress={onCamera} />
     </EmptyState>
   );
@@ -524,75 +542,87 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
           </>
         }
       />
-      {/* Friends | Besties – only when this server has besties. */}
-      {besties.available ? <FeedPills value={tab} onChange={pickTab} /> : null}
-      <FlatList
-        ref={list}
-        data={showing}
-        keyExtractor={(post) => post.id}
-        contentContainerStyle={[styles.content, { paddingBottom: tabSpace + space.lg }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.6}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
-        ListHeaderComponent={
-          <View style={styles.top}>
-            {/* 👀 Friend requests waiting for your answer (nothing at all when there are none). */}
-            <FriendRequestsBanner me={userId} watch={visible} />
-            {/* 😈 You have a friend but never sent a dare: one tap sends your first one (nothing at all otherwise). */}
-            <FirstDareCard me={userId} watch={visible} />
-            {/* 👯 Fewer than 3 friends: people you may know, and a way to add more (nothing at all otherwise). */}
-            <FriendSuggestionsCard me={userId} watch={visible} />
-            {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}
-            {/* 👀 Today's drop has gone off and you haven't posted yours (nothing at all otherwise). */}
-            {loading ? null : <DropLiveCard me={userId} watch={visible} />}
-          </View>
-        }
-        ListEmptyComponent={empty}
-        ListFooterComponent={
-          onBesties ? (
-            bestieList.length > 0 ? (
-              <Text style={styles.end}>That&apos;s the latest from your besties 💗</Text>
-            ) : undefined
-          ) : loadingMore ? (
-            <ActivityIndicator color={colors.accent} />
-          ) : posts && posts.length > 0 && !next ? (
-            <Text style={styles.end}>You&apos;re all caught up 🌱</Text>
-          ) : undefined
-        }
-        renderItem={({ item, index }) => (
-          <>
-            {/* A little divider where the posts of your friends and the people you follow end, and everyone else's
-                begin. */}
-            {item.fromEveryone && (index === 0 || !showing[index - 1]?.fromEveryone) ? (
-              <Text style={styles.divider}>✨ More from everyone on Peekaboo</Text>
-            ) : null}
-            <FeedCard
-              post={item}
-              url={urls[media(item).still ?? '']}
-              videoUrl={urls[media(item).video ?? '']}
-              overlayUrl={urls[media(item).overlay ?? '']}
-              active={visible && inView === item.id}
-              songOn={visible && songInView === item.id}
-              lock={media(item).lock}
-              onLike={(liked) => like(item, liked)}
-              onMenu={() => openMenu(item)}
-              // Only friends rate dares (🔥 😬 💀) – not your own, and not someone you only follow.
-              canVote={item.user_id !== userId && !item.fromEveryone && !item.followOnly}
-              canDareBack={item.user_id !== userId && !item.fromEveryone && !item.followOnly}
-              // (No "💗 Bestie" label under the Besties pill: every post there is a bestie's.)
-              bestie={!onBesties && ordered.top.has(item.id)}
-            />
-          </>
-        )}
+      <HomeSwitch
+        value={view}
+        onChange={(next) => {
+          setView(next);
+          if (next === 'communities') setCommunitiesOpened(true);
+        }}
       />
+      {communitiesOpened ? (
+        <View style={[styles.fill, view !== 'communities' && styles.hidden]}>
+          <CommunitiesPage me={userId} visible={visible && view === 'communities'} />
+        </View>
+      ) : null}
+      <View style={[styles.fill, view !== 'friends' && styles.hidden]}>
+        {/* Friends | Besties – only when this server has besties. */}
+        {besties.available ? <FeedPills value={tab} onChange={pickTab} /> : null}
+        <FlatList
+          ref={list}
+          data={showing}
+          keyExtractor={(post) => post.id}
+          contentContainerStyle={[styles.content, { paddingBottom: tabSpace + space.lg }]}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.6}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
+          ListHeaderComponent={
+            <View style={styles.top}>
+              {/* 👀 Friend requests waiting for your answer (nothing at all when there are none). */}
+              <FriendRequestsBanner me={userId} watch={visible} />
+              {/* 👯 Fewer than 3 friends: people you may know, and a way to add more (nothing at all otherwise). */}
+              <FriendSuggestionsCard me={userId} watch={visible} />
+              {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}
+              {/* 👀 Today's drop has gone off and you haven't posted yours (nothing at all otherwise). */}
+              {loading ? null : <DropLiveCard me={userId} watch={visible} />}
+            </View>
+          }
+          ListEmptyComponent={empty}
+          ListFooterComponent={
+            onBesties ? (
+              bestieList.length > 0 ? (
+                <Text style={styles.end}>That&apos;s the latest from your besties 💗</Text>
+              ) : undefined
+            ) : loadingMore ? (
+              <ActivityIndicator color={colors.accent} />
+            ) : posts && posts.length > 0 && !next ? (
+              <Text style={styles.end}>You&apos;re all caught up 🌱</Text>
+            ) : undefined
+          }
+          renderItem={({ item, index }) => (
+            <>
+              {/* A little divider where the posts of your friends and the people you follow end, and everyone else's
+                  begin. */}
+              {item.fromEveryone && (index === 0 || !showing[index - 1]?.fromEveryone) ? (
+                <Text style={styles.divider}>✨ More from everyone on Glimpse</Text>
+              ) : null}
+              <FeedCard
+                post={item}
+                url={urls[media(item).still ?? '']}
+                videoUrl={urls[media(item).video ?? '']}
+                overlayUrl={urls[media(item).overlay ?? '']}
+                active={visible && inView === item.id}
+                songOn={visible && songInView === item.id}
+                lock={media(item).lock}
+                onLike={(liked) => like(item, liked)}
+                onMenu={() => openMenu(item)}
+                // (No "💗 Bestie" label under the Besties pill: every post there is a bestie's.)
+                bestie={!onBesties && ordered.top.has(item.id)}
+              />
+            </>
+          )}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // See-through on a Peekaboo+ theme with a moving picture behind (theme.ts pageBackground).
+  hidden: {
+    display: 'none',
+  },
+  // See-through on a Glimpse+ theme with a moving picture behind (theme.ts pageBackground).
   fill: {
     flex: 1,
     backgroundColor: pageBackground,

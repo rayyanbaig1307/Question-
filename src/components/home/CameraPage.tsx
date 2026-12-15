@@ -18,14 +18,12 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Avatar } from '@/components/Avatar';
 import { Bouncy } from '@/components/Bouncy';
 import { Button } from '@/components/Button';
-import { DareBanner, DarePill } from '@/components/DareBanner';
 import { DropPill, DropTimer } from '@/components/DropPill';
 import { IconButton } from '@/components/IconButton';
 import { CheckInSpotBar } from '@/components/map/CheckInSpotBar';
 import { SafeEdge } from '@/components/SafeEdge';
 import { GoLiveSheet } from '@/components/live/GoLiveSheet';
 import { useMe } from '@/lib/auth';
-import { todayDareDay, useDareDone } from '@/lib/dares';
 import { useDropDone, useDropStatus } from '@/lib/drop';
 import { FACE_LENS_AVAILABLE, type FaceLook, type LensItem } from '@/lib/faceLens';
 import { useIncomingRequestCount } from '@/lib/friends';
@@ -57,7 +55,7 @@ const FaceLens: typeof import('./FaceLensCamera').FaceLensCamera | null = FACE_L
   : null;
 
 // The face-tracking camera for the face filters (Soft Glow, Golden Hour, Heart Eyes, …; MediaPipe face tracking),
-// only on downloads that have it. Peekaboo+.
+// only on downloads that have it. Glimpse+.
 const SoftGlow: typeof import('@/components/lens/SoftGlowCamera').SoftGlowCamera | null = FACE_MESH_AVAILABLE
   ? // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('@/components/lens/SoftGlowCamera').SoftGlowCamera
@@ -80,7 +78,6 @@ const MODE_RING: Record<CameraMode, string> = {
   gigachin: '#FFE36B',
   bigMouth: '#FF7A59',
   pixelPanic: '#00E5FF',
-  dare: colors.pink,
   drop: colors.accent,
   guess: colors.yellow,
   // 🔴 Go live: the live pink (not red – red is for recording).
@@ -89,8 +86,8 @@ const MODE_RING: Record<CameraMode, string> = {
   mainCharacter: '#FF6B3D',
 };
 
-// How long a Plus filter may stay on while we still can't tell whether you have Peekaboo+ (just after the app
-// starts, or no internet). After that it switches off and the Peekaboo+ screen opens.
+// How long a Plus filter may stay on while we still can't tell whether you have Glimpse+ (just after the app
+// starts, or no internet). After that it switches off and the Glimpse+ screen opens.
 const PLUS_CHECK_MS = 8000;
 
 // The Camera page of the home screen: a full-screen camera. You get to it with the round camera button in the
@@ -104,7 +101,7 @@ function nowMs(): number {
   return Date.now();
 }
 
-export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup, groupDare, groupGuess = false, groupGuessOk = false, dare = false, drop = false, guess = false, checkIn = false, forfeit, forfeitText }: {
+export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGuess = false, groupGuessOk = false, drop = false, guess = false, checkIn = false }: {
   // The camera only runs while you're looking at it (saves battery).
   active: boolean;
   // Start the camera early, before its page is showing. Nothing uses this any more: it was for the old sideways
@@ -112,27 +109,19 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
   warm?: boolean;
   // A friend's id: the photo goes straight to them as a peek.
   sendTo?: string;
-  // The friend's chat dare this peek is the proof for (see chat/[id].tsx).
-  chatDare?: string;
-  // Opened from a group chat: what you take goes to that group (or is your proof for `groupDare`).
+  // Opened from a group chat: what you take goes to that group.
   sendToGroup?: string;
-  groupDare?: string;
   // Opened from a group chat straight in Guess Who mode (the photo goes to the group with no name on it).
   groupGuess?: boolean;
   // The group chat says Guess Who can work there: the group has at least 3 people and the server has group
   // Guess Who. Without it, there's no Guess Who bubble at all.
   groupGuessOk?: boolean;
-  // Taking a photo for the Daily Dare.
-  dare?: boolean;
-  // Taking your Peekaboo drop photo (2-minute countdown at the top).
+  // Taking your Glimpse drop photo (2-minute countdown at the top).
   drop?: boolean;
   // Taking a photo for Guess Who (posted anonymously).
   guess?: boolean;
   // 📍 Checking in from the friend map ("What are you up to?"): a photo with your spot, for friends, for 24 hours.
   checkIn?: boolean;
-  // Paying a forfeit: its id and words.
-  forfeit?: string;
-  forfeitText?: string;
 }) {
   const { userId, profile } = useMe();
   const [permission, requestPermission] = useCameraPermissions();
@@ -144,21 +133,18 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
   const zoomStart = useSharedValue(0);
   const [flash, setFlash] = useState<'off' | 'on'>('off');
   const [busy, setBusy] = useState(false);
-  const isHome = !sendTo && !sendToGroup && !dare && !drop && !guess && !forfeit && !checkIn;
+  const isHome = !sendTo && !sendToGroup && !drop && !guess && !checkIn;
   // The googly lens works on the home camera and on the camera inside a chat.
-  const lensesHere = isHome || ((!!sendTo || !!sendToGroup) && !dare && !drop && !guess && !forfeit);
+  const lensesHere = isHome || ((!!sendTo || !!sendToGroup) && !drop && !guess);
   const requestCount = useIncomingRequestCount(userId, active && isHome);
-  const dareDone = useDareDone(userId, active && isHome);
   // "Have you posted today's drop?" – asked by the home camera, and by the drop camera too: there it's the first
   // request after the app was idle, so it gets the connection (and your login) ready before you take the photo.
   const dropDone = useDropDone(userId, active && (isHome || drop));
-  // A group chat's camera (not a group dare proof), in a group where Guess Who can work: its dial has a Guess Who
-  // bubble too.
-  const groupGuessHere = groupGuessOk && !!sendToGroup && !groupDare && !sendTo && !dare && !drop && !guess && !forfeit;
+  // A group chat's camera, in a group where Guess Who can work: its dial has a Guess Who bubble too.
+  const groupGuessHere = groupGuessOk && !!sendToGroup && !sendTo && !drop && !guess;
   // On the home camera you pick what you're posting with the mode dial above the shutter.
   const [homeMode, setHomeMode] = useState<CameraMode>(groupGuess && groupGuessHere ? 'guess' : 'photo');
   const dropStatus = useDropStatus();
-  const dareOn = dare || (isHome && homeMode === 'dare');
   // While today's drop is live (2 minutes) and you haven't posted it, the normal camera IS the drop camera:
   // no bubble to pick, just snap. (The drop notification also opens the camera straight in drop mode.)
   // It doesn't wait for the server to say "not posted yet" (every second of the 2 minutes counts): only a known
@@ -191,17 +177,13 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
   const cameraHeld = useCameraHeldByLive();
   // 🕵️ Guess Who in this group chat: photos only (no videos), and it goes to the group with no name on it.
   const groupGuessOn = groupGuessHere && homeMode === 'guess';
-  // When you're taking the dare photo, a reminder of the dare pops up and then goes away.
-  const [bannerGoneDay, setBannerGoneDay] = useState<string | null>(null);
-  const hideBanner = () => setBannerGoneDay(todayDareDay());
-  const bannerGone = bannerGoneDay === todayDareDay();
   // A quick white flash on screen when a photo is taken.
   const flashOverlay = useSharedValue(0);
   const flashStyle = useAnimatedStyle(() => ({ opacity: flashOverlay.get() }));
   // True while the selfie flash is on: the flash then covers the buttons too, so the whole screen lights you up.
   const [flashing, setFlashing] = useState(false);
 
-  // Videos: hold the shutter to record (up to 30 seconds, or 60 with Peekaboo+). The camera switches to video
+  // Videos: hold the shutter to record (up to 30 seconds, or 60 with Glimpse+). The camera switches to video
   // while you hold.
   const [mic, requestMic] = useMicrophonePermissions();
   const [mode, setMode] = useState<'picture' | 'video'>('picture');
@@ -230,7 +212,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
   const faceLook: FaceLook | null = lensesHere && homeMode === 'googly' ? 'googly' : null;
   const lensOn = faceLook !== null && FaceLens !== null;
   const lensRef = useRef<FaceLensHandle>(null);
-  // Peekaboo+: `plus` only decides how long videos can be (30 or 60 seconds).
+  // Glimpse+: `plus` only decides how long videos can be (30 or 60 seconds).
   const plus = usePlus();
   // 'yes', 'no', or 'checking' (not sure yet) – decides whether a Plus filter may be switched on.
   const plusAnswer = usePlusAnswer();
@@ -239,7 +221,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
   // you can be in.
   const warpsOn = useWarpLooksOn();
   const modeHere = (m: CameraMode) => warpsOn || !isWarpLook(m);
-  // The face filters (Peekaboo+): the face-tracking camera with the chosen look drawn on top.
+  // The face filters (Glimpse+): the face-tracking camera with the chosen look drawn on top.
   const meshLook: LensLook | null =
     lensesHere && SoftGlow !== null && isLensLook(homeMode) && modeHere(homeMode) ? homeMode : null;
   const glowOn = meshLook !== null;
@@ -260,7 +242,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
   function changeMode(next: CameraMode): boolean {
     // A stretchy filter this phone can't show (it just switched itself off): the row glides back.
     if (!modeHere(next)) return false;
-    // The face filters are Peekaboo+: when we're sure you don't have Plus, show what Peekaboo+ is instead.
+    // The face filters are Glimpse+: when we're sure you don't have Plus, show what Glimpse+ is instead.
     // The same once the wait for an answer is used up. (While we're still checking, the filter goes on – see
     // just below.)
     const waitUsedUp =
@@ -269,7 +251,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
       router.push('/plus');
       return false;
     }
-    // 🌆 Main Character, if it is ever made Peekaboo+ only: the same, when we're sure you don't have Plus.
+    // 🌆 Main Character, if it is ever made Glimpse+ only: the same, when we're sure you don't have Plus.
     // (While we're still checking, the Main Character screen itself asks again.)
     if (next === 'mainCharacter' && MAIN_CHARACTER_PLUS && plusAnswer === 'no') {
       router.push('/plus');
@@ -293,7 +275,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
 
   // A Plus filter is on, but Plus isn't (or is no longer) confirmed: back to the plain camera. Right away when
   // we're sure you don't have Plus (e.g. it ran out), or once the PLUS_CHECK_MS wait is used up when we still
-  // can't tell. The Peekaboo+ screen only opens if this camera is on screen.
+  // can't tell. The Glimpse+ screen only opens if this camera is on screen.
   useEffect(() => {
     if (plusAnswer !== 'checking') {
       plusWaitStart.current = null;
@@ -326,15 +308,11 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
         // Face lens: where the drawings were, so they're on the photo as stickers you can still move.
         ...(lens.length > 0 ? { lens: JSON.stringify(lens) } : {}),
         ...(sendTo ? { to: sendTo } : {}),
-        ...(sendTo && chatDare ? { chatDare } : {}),
         ...(sendToGroup ? { group: sendToGroup } : {}),
-        ...(sendToGroup && groupDare ? { groupDare } : {}),
         ...(groupGuessOn ? { groupGuess: '1' } : {}),
-        ...(dareOn ? { dare: '1' } : {}),
         ...(dropOn ? { drop: '1' } : {}),
         ...(guessOn ? { guess: '1' } : {}),
         ...(checkIn ? { checkIn: '1' } : {}),
-        ...(forfeit ? { forfeit } : {}),
       },
     });
 
@@ -413,7 +391,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
       return;
     }
     const withSound = mic?.granted ?? false;
-    // How long this video can be: 30 seconds, or 60 with Peekaboo+.
+    // How long this video can be: 30 seconds, or 60 with Glimpse+.
     const videoSeconds = maxVideoSeconds(plus);
     stopAsked.current = false;
     setBusy(true);
@@ -517,15 +495,13 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
 
 
 
-  // 📷📷 In a chat or a group chat you can pick several photos (and videos) at once. Not for a dare proof, a Guess
-  // Who: those are always one picture.
-  const pickSeveral =
-    !dare && !drop && !guess && !forfeit && !groupGuessOn &&
-    ((!!sendTo && !sendToGroup && !chatDare) || (!!sendToGroup && !sendTo && !groupDare));
+  // 📷📷 In a chat or a group chat you can pick several photos (and videos) at once. Not for a Guess Who: that is
+  // always one picture.
+  const pickSeveral = !drop && !guess && !groupGuessOn && ((!!sendTo && !sendToGroup) || (!!sendToGroup && !sendTo));
 
   // 📸📸 On the home camera you can pick several too: they become ONE post you swipe through (post-new.tsx).
-  // Not while the camera is taking a dare, a drop or a Guess Who – those are always one picture.
-  const pickForPost = isHome && !dareOn && !dropOn && !guessOn;
+  // Not while the camera is taking a drop or a Guess Who – those are always one picture.
+  const pickForPost = isHome && !dropOn && !guessOn;
 
   // Several picked on the home camera: on to the "New post" screen (caption, who sees it, Post).
   function postSeveral(assets: Picked[]) {
@@ -549,8 +525,8 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
   }
 
   // In a 1-on-1 chat the camera roll button is next to the message box (components/chat/RollButton.tsx), so this
-  // camera has none (the owner, 30 Nov). A dare's proof camera keeps it.
-  const rollIsInChat = !!sendTo && !sendToGroup && !chatDare;
+  // camera has none (the owner, 30 Nov).
+  const rollIsInChat = !!sendTo && !sendToGroup;
 
   // Several picked: they all go straight to the chat as normal photos (they stay there – they're not peeks), in the
   // order you picked them. You're asked once first, because there's no editor in between.
@@ -590,7 +566,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
         // Guess Who in a group and a check-in are photos only.
         mediaTypes: groupGuessOn || checkIn ? ['images'] : ['images', 'videos'],
         quality: 0.9,
-        // The picker allows the Peekaboo+ length; a longer-than-free video is checked just below.
+        // The picker allows the Glimpse+ length; a longer-than-free video is checked just below.
         videoMaxDuration: PLUS_VIDEO_SECONDS,
         // A video from Photos is made smaller before it's sent (an iPhone does this itself), like the ones recorded
         // here. A full-size one is many times heavier, and everyone who watches it has to download all of it.
@@ -616,20 +592,20 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
     const asset = result.assets[0];
     if (!asset) return;
     if (asset.type === 'video') {
-      // Peekaboo videos are short and small, so uploads stay quick.
+      // Glimpse videos are short and small, so uploads stay quick.
       const check = checkPickedVideo(asset.duration, asset.fileSize, plus);
       if (check === 'too-long') {
         Alert.alert('Too long', `Pick a video of ${maxVideoSeconds(plus)} seconds or less.`);
         return;
       }
       if (check === 'needs-plus') {
-        // 30–60 seconds: that's a Peekaboo+ length.
+        // 30–60 seconds: that's a Glimpse+ length.
         Alert.alert(
-          'Videos up to 60 s come with Peekaboo+ ⭐',
-          `Without Peekaboo+, videos can be up to ${FREE_VIDEO_SECONDS} seconds. Pick a shorter one, or get Peekaboo+.`,
+          'Videos up to 60 s come with Glimpse+ ⭐',
+          `Without Glimpse+, videos can be up to ${FREE_VIDEO_SECONDS} seconds. Pick a shorter one, or get Glimpse+.`,
           [
             { text: 'Not now', style: 'cancel' },
-            { text: 'See Peekaboo+ ⭐', onPress: () => router.push('/plus') },
+            { text: 'See Glimpse+ ⭐', onPress: () => router.push('/plus') },
           ],
         );
         return;
@@ -677,7 +653,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
         <View style={styles.permission}>
           <Text style={styles.permissionEmoji}>📸</Text>
           <Text style={styles.permissionTitle}>Let&apos;s take some photos!</Text>
-          <Text style={styles.permissionText}>Peekaboo needs your camera to take photos.</Text>
+          <Text style={styles.permissionText}>Glimpse needs your camera to take photos.</Text>
           {!permission.canAskAgain ? (
             <Button title="Open Settings" icon="settings-outline" onPress={() => Linking.openSettings()} />
           ) : (
@@ -713,24 +689,14 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
           )}
           {/* 📍 Checking in: what the photo is for */}
           {checkIn ? (
-            <View style={styles.forfeitNote}>
-              <Text style={[styles.forfeitLabel, styles.checkInLabel]}>📍 CHECK IN</Text>
-              <Text style={styles.forfeitText}>What are you up to?</Text>
+            <View style={styles.noteBox}>
+              <Text style={[styles.noteLabel, styles.checkInLabel]}>📍 CHECK IN</Text>
+              <Text style={styles.noteText}>What are you up to?</Text>
             </View>
           ) : null}
-          {/* Paying a forfeit: a reminder of what you owe */}
-          {forfeit ? (
-            <View style={styles.forfeitNote}>
-              <Text style={styles.forfeitLabel}>💀 YOUR FORFEIT</Text>
-              <Text style={styles.forfeitText}>{forfeitText}</Text>
-            </View>
-          ) : null}
-          {/* Taking your drop photo: the countdown, and today's dare in case you'd rather do that */}
+          {/* Taking your drop photo: the countdown */}
           {drop || autoDrop ? <DropTimer /> : null}
           {lateDrop ? <DropPill /> : null}
-          {drop ? <DarePill done={null} /> : null}
-          {/* Taking the dare photo: a quick reminder of what the dare is */}
-          {dare && !bannerGone ? <DareBanner onDismiss={hideBanner} /> : null}
         </View>
         <View style={styles.tools}>
           <IconButton icon="camera-reverse" label="Flip camera" size={40} onPress={flipCamera} />
@@ -746,19 +712,18 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
 
       {/* Bottom: gallery · the big shutter button · friend map (on the home screen, just above the tab bar) */}
       <SafeEdge edge="bottom" style={[styles.bottom, isHome && styles.bottomAboveTabs]} pointerEvents="box-none">
-        {/* Home camera: what you're posting (Dare · Drop · Googly · Guess Who). Swipe the bubbles or tap one – no words on screen. */}
+        {/* Home camera: what you're posting (Googly · Guess Who · filters). Swipe the bubbles or tap one – no words on screen. */}
         {/* …except 🌆 Main Character: a card says what it is, and a tap on it opens the screen. */}
         {mainCharacterOn ? <MainCharacterCaption /> : null}
         {isHome ? (
           <ModeDial
             mode={homeMode}
             onChange={changeMode}
-            dots={{ dare: dareDone === false }}
             locked={plusAnswer === 'no'}
             live={liveBubble}
           />
         ) : lensesHere ? (
-          // In a chat: just the lenses. In a group chat (not a dare proof), Guess Who too.
+          // In a chat: just the lenses. In a group chat, Guess Who too.
           <>
             {groupGuessOn ? <GroupGuessCaption /> : null}
             <ModeDial mode={homeMode} onChange={changeMode} lensesOnly withGuess={groupGuessHere} locked={plusAnswer === 'no'} />
@@ -773,8 +738,8 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
           {liveOn || mainCharacterOn || rollIsInChat ? (
             <View style={styles.shutterSpacer} />
           ) : (
-            // 🖼️ Your phone's Photos (the camera roll).
-            <IconButton emoji="🖼️" label="Pick from gallery" onPress={pickFromGallery} />
+            // Your phone's Photos (the camera roll).
+            <IconButton glyph="roll" label="Pick from gallery" onPress={pickFromGallery} />
           )}
           {/* The big shutter button: tap for a photo, hold for a video. It squishes when you press it. */}
           <Bouncy
@@ -791,7 +756,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
                 : mainCharacterOn
                   ? 'Open Main Character Mode'
                   : autoDrop
-                    ? 'Take your Peekaboo drop photo'
+                    ? 'Take your Glimpse drop photo'
                     : groupGuessOn
                       ? 'Take your Guess Who photo'
                       : checkIn
@@ -808,7 +773,7 @@ export function CameraPage({ active, warm = false, sendTo, chatDare, sendToGroup
           </Bouncy>
           {isHome ? (
             // 🌍 The friend map (a globe: it's the world map now).
-            <IconButton emoji="🌍" label="Friend map" onPress={() => router.push('/map')} />
+            <IconButton icon="earth" label="Friend map" onPress={() => router.push('/map')} />
           ) : (
             <View style={styles.shutterSpacer} />
           )}
@@ -876,23 +841,23 @@ const styles = StyleSheet.create({
     gap: space.md,
     marginRight: space.lg,
   },
-  forfeitNote: {
+  noteBox: {
     alignSelf: 'stretch',
     backgroundColor: 'rgba(0,0,0,0.55)',
     borderRadius: radius.md,
     padding: space.md,
     gap: 2,
   },
-  forfeitLabel: {
+  noteLabel: {
     color: colors.purple,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
   checkInLabel: {
     color: colors.pink,
   },
-  forfeitText: {
+  noteText: {
     color: colors.white,
     fontSize: 15,
     fontWeight: '700',
@@ -912,7 +877,7 @@ const styles = StyleSheet.create({
   badgeText: {
     color: colors.white,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   tools: {
     flexDirection: 'row',

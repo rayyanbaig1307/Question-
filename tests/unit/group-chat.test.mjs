@@ -82,7 +82,7 @@ it('a failed group capture never leaves successful uploads after a rejected mess
   expect(remove).toHaveBeenCalledExactlyOnceWith(['A/group/p.mp4', 'A/group/p.jpg', 'A/group/p.png']);
 });
 
-it('group proof messages retain the target group and dare instead of trusting an invented sender', async () => {
+it('group photo messages keep the target group instead of trusting an invented sender', async () => {
   const insert = vi.fn();
   const chain = query({ error: null });
   chain.insert = (row) => { insert(row); return chain; };
@@ -90,8 +90,9 @@ it('group proof messages retain the target group and dare instead of trusting an
     supabase: { from: () => chain },
     mocks: { './media': { uploadCapture: async () => ({ fields: { media_path: 'A/group/a.jpg', media_type: 'photo', poster_path: null, overlay_path: null } }) } },
   });
-  await lib.sendGroupCapture('A', 'test-group', { kind: 'photo', uri: 'file:///photo.jpg' }, 'test-dare');
-  expect(insert.mock.calls[0][0]).toMatchObject({ group_id: 'test-group', dare_id: 'test-dare', kind: 'proof', media_path: 'A/group/a.jpg' });
+  await lib.sendGroupCapture('A', 'test-group', { kind: 'photo', uri: 'file:///photo.jpg' });
+  expect(insert.mock.calls[0][0]).toMatchObject({ group_id: 'test-group', kind: 'photo', media_path: 'A/group/a.jpg' });
+  expect(insert.mock.calls[0][0]).not.toHaveProperty('dare_id');
   expect(insert.mock.calls[0][0]).not.toHaveProperty('sender_id');
 });
 
@@ -178,94 +179,6 @@ it('deleting a group message claims every distinct file before removing it', asy
 });
 
 // Group dares: the group votes Legit 🔥 or Cap 🧢 on each proof (supabase/migrations/20261216000000_group_dare_votes.sql).
-it('a vote on a proof sends the account on screen, the proof and the choice (null takes it back)', async () => {
-  const sent = [];
-  const lib = loadLibrary('groupChat', {
-    supabase: { rpc: async (name, args) => { sent.push([name, args]); return { data: { legit: 2, cap: 1, mine: args.legit }, error: null }; } },
-    mocks: { './media': {} },
-  });
-  expect(await lib.voteGroupProof('A', 'proof-1', false)).toEqual({ legit: 2, cap: 1, mine: false });
-  expect(await lib.voteGroupProof('A', 'proof-1', null)).toEqual({ legit: 2, cap: 1, mine: null });
-  expect(sent).toEqual([
-    ['vote_group_proof', { proof: 'proof-1', legit: false, expected_user_id: 'A' }],
-    ['vote_group_proof', { proof: 'proof-1', legit: null, expected_user_id: 'A' }],
-  ]);
-});
-
-it('a vote also says whether the proof still counts as one from before voting (the server sends it)', async () => {
-  const lib = loadLibrary('groupChat', {
-    supabase: { rpc: async () => ({ data: { legit: 0, cap: 1, mine: false, legacy: false }, error: null }) },
-    mocks: { './media': {} },
-  });
-  expect(await lib.voteGroupProof('A', 'proof-1', false)).toEqual({ legit: 0, cap: 1, mine: false, legacy: false });
-});
-
-it('a vote the server refuses keeps the real reason', async () => {
-  const failure = { message: "You can't vote on your own proof", code: 'P0001' };
-  const lib = loadLibrary('groupChat', { supabase: { rpc: async () => ({ data: null, error: failure }) }, mocks: { './media': {} } });
-  await expect(lib.voteGroupProof('A', 'proof-1', true)).rejects.toMatchObject(failure);
-});
-
-it('your own votes are read in one request for the proofs on screen, and none are asked for when there are no proofs', async () => {
-  const filters = [];
-  const from = vi.fn((table) => {
-    const chain = query({ data: [{ proof_id: 'p1', legit: true }, { proof_id: 'p2', legit: false }], error: null });
-    chain.select = (columns) => { filters.push(['select', table, columns]); return chain; };
-    chain.eq = (column, value) => { filters.push(['eq', column, value]); return chain; };
-    chain.in = (column, values) => { filters.push(['in', column, values]); return chain; };
-    return chain;
-  });
-  const lib = loadLibrary('groupChat', { supabase: { from }, mocks: { './media': {} } });
-  expect([...(await lib.fetchMyProofVotes('A', ['p1', 'p2']))]).toEqual([['p1', true], ['p2', false]]);
-  expect(filters).toEqual([['select', 'group_proof_votes', 'proof_id, legit'], ['eq', 'user_id', 'A'], ['in', 'proof_id', ['p1', 'p2']]]);
-  expect((await lib.fetchMyProofVotes('A', [])).size).toBe(0);
-  expect(from).toHaveBeenCalledTimes(1);
-});
-
-it('if your votes can\'t be read, the error comes back (so the screen keeps the votes it shows)', async () => {
-  const failure = { message: 'Network request failed' };
-  const from = vi.fn(() => {
-    const chain = query({ data: null, error: failure });
-    chain.select = () => chain;
-    chain.eq = () => chain;
-    chain.in = () => chain;
-    return chain;
-  });
-  const lib = loadLibrary('groupChat', { supabase: { from }, mocks: { './media': {} } });
-  await expect(lib.fetchMyProofVotes('A', ['p1'])).rejects.toMatchObject(failure);
-});
-
-it('the app\'s "does this proof count?" rule (tests/unit/group-proof-parity.test.mjs checks it against the database)', () => {
-  const lib = loadLibrary('groupChat', { mocks: { './media': {} } });
-  const cases = [
-    [{ proof_legit: 0, proof_cap: 0, proof_legacy: false }, 'waiting', false],
-    [{ proof_legit: 0, proof_cap: 0, proof_legacy: true }, 'legacy', true],
-    [{ proof_legit: 1, proof_cap: 0, proof_legacy: false }, 'counts', true],
-    [{ proof_legit: 1, proof_cap: 1, proof_legacy: true }, 'tie', false],
-    [{ proof_legit: 0, proof_cap: 1, proof_legacy: true }, 'cap', false],
-    [{ proof_legit: 3, proof_cap: 2, proof_legacy: false }, 'counts', true],
-    [{}, 'legacy', true], // a server without votes yet: the old rule
-  ];
-  for (const [proof, outcome, counts] of cases) {
-    expect(lib.proofOutcome(proof)).toBe(outcome);
-    expect(lib.proofCounts(proof)).toBe(counts);
-  }
-});
-
-it('only people who were in the group when a proof was posted get to vote on it, and never on their own', () => {
-  const lib = loadLibrary('groupChat', { mocks: { './media': {} } });
-  const proof = { sender_id: 'B', created_at: '2026-11-04T12:00:00.123456+00:00' };
-  expect(lib.canVoteOnProof(proof, 'A', '2026-11-01T00:00:00+00:00')).toBe(true);    // joined before
-  expect(lib.canVoteOnProof(proof, 'A', '2026-11-04T12:00:00.123+00:00')).toBe(true); // the same moment
-  expect(lib.canVoteOnProof(proof, 'A', '2026-11-04T12:00:01+00:00')).toBe(false);    // joined after
-  expect(lib.canVoteOnProof(proof, 'A', '2026-11-04T13:00:00+01:00')).toBe(true);     // another time zone, same moment
-  expect(lib.canVoteOnProof(proof, 'B', '2026-11-01T00:00:00+00:00')).toBe(false);    // your own proof
-  // Join time not known (still loading, or it couldn't be read): the buttons show and the server decides.
-  expect(lib.canVoteOnProof(proof, 'A', null)).toBe(true);
-  expect(lib.canVoteOnProof(proof, 'A', 'not a time')).toBe(true);
-  expect(lib.canVoteOnProof(proof, 'B', null)).toBe(false);
-});
-
 it('your join time is read from your own row in that group; null if you are not in it; errors come back', async () => {
   const filters = [];
   let answer = { data: { joined_at: '2026-11-01T09:00:00.5+00:00' }, error: null };

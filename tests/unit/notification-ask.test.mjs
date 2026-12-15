@@ -176,7 +176,6 @@ describe('when our own question is shown', () => {
   it('the words fit the moment', () => {
     const { lib } = asker();
     expect(lib.askWords('message', 'ask')).toMatchObject({ title: 'Want to know when they reply? 👀', yes: 'Yes, tell me', no: 'Not now' });
-    expect(lib.askWords('dare', 'ask').title).toBe('Want to know when they reply? 👀');
     expect(lib.askWords('friend_request', 'ask').title).toBe('Want to know when they follow you back? 👀');
     expect(lib.askWords('message', 'settings')).toMatchObject({ yes: 'Open Settings', no: 'Not now' });
     expect(lib.askWords('message', 'settings').body).toMatch(/phone's Settings/);
@@ -232,15 +231,14 @@ describe('meaningful moments', () => {
     const stop = lib.onMoment((moment) => heard.push(moment));
     lib.onMoment(() => { throw new Error('broken'); });
     lib.noteMoment('friend_request');
-    lib.noteMoment('dare');
+    lib.noteMoment('message');
     stop();
     lib.noteMoment('message');
-    expect(heard).toEqual(['friend_request', 'dare']);
+    expect(heard).toEqual(['friend_request', 'message']);
   });
-  it('sending a friend request and sending a dare are moments; nothing in the app asks on the first launch', () => {
+  it('sending a friend request is a moment; nothing in the app asks on the first launch', () => {
     const read = (path) => readFileSync(path, 'utf8');
     expect(read('src/lib/friends.ts')).toMatch(/noteMoment\('friend_request'\);\n  return data === 'accepted'/);
-    expect(read('src/lib/chat.ts')).toMatch(/noteMoment\('dare'\);/);
     // moments.ts stays free of imports (friends.ts and chat.ts must not pull the notification code in).
     expect(read('src/lib/moments.ts')).not.toMatch(/^import /m);
     // The phone's popup is only reached through askSystemForNotifications.

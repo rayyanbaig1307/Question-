@@ -41,3 +41,27 @@ export function movePostItem<T>(items: T[], index: number, by: -1 | 1): T[] {
   [moved[index], moved[target]] = [moved[target], moved[index]];
   return moved;
 }
+
+// ---------------------------------------------------------------------------
+// ✏️ "Add stickers & text" on one photo of a new post: the editor puts the finished photo here, and the
+// "New post" screen swaps it in for the one that was opened (found by its file, so moving tiles meanwhile is fine).
+// ---------------------------------------------------------------------------
+
+type EditedItem = { from: string; to: Capture };
+let edited: EditedItem | null = null;
+
+export function giveEditedPostItem(from: string, to: Capture): void {
+  edited = { from, to };
+}
+
+// The finished photo, if there is one (and forgets it).
+export function takeEditedPostItem(): EditedItem | null {
+  const taken = edited;
+  edited = null;
+  return taken;
+}
+
+// Puts the finished photo where the old one was. Nothing changes if the old one was removed meanwhile.
+export function swapPostItem(items: Capture[], change: EditedItem): Capture[] {
+  return items.map((item) => (item.uri === change.from ? change.to : item));
+}

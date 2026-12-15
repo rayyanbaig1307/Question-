@@ -1,4 +1,4 @@
-// RevenueCat webhook: RevenueCat calls this whenever someone buys, renews or stops Peekaboo+ ⭐, and it keeps
+// RevenueCat webhook: RevenueCat calls this whenever someone buys, renews or stops Glimpse+ ⭐, and it keeps
 // public.plus_members up to date (that table decides who has Plus on the server, and who gets the ⭐ badge).
 // Every message is also kept in private.plus_events, handy when someone says "I paid but I don't have Plus".
 //
@@ -39,7 +39,7 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-// The RevenueCat entitlement for Peekaboo+. Messages about anything else change nothing.
+// The RevenueCat entitlement for Glimpse+. Messages about anything else change nothing.
 const ENTITLEMENT = 'plus';
 
 // Plus that never runs out (for example a "lifetime" gift from the RevenueCat dashboard). The table needs a
@@ -102,7 +102,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-// Only real Peekaboo accounts count: the RevenueCat id must be a Supabase user id with a profile.
+// Only real Glimpse accounts count: the RevenueCat id must be a Supabase user id with a profile.
 // (RevenueCat's own "anonymous" ids, or anything made up, are ignored.)
 async function realPeople(ids: unknown[]): Promise<string[]> {
   const candidates = [
@@ -127,7 +127,7 @@ function timeOf(ms: unknown): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-// Is this message about Peekaboo+? (A product that isn't linked to the "plus" entitlement doesn't count.)
+// Is this message about Glimpse+? (A product that isn't linked to the "plus" entitlement doesn't count.)
 function aboutPlus(event: RevenueCatEvent): boolean {
   const ids = Array.isArray(event.entitlement_ids)
     ? event.entitlement_ids
@@ -180,7 +180,7 @@ async function endNow(people: string[], notLaterThan?: string): Promise<string[]
   return (data ?? []).map((row: { user_id: string }) => row.user_id);
 }
 
-// The subscription moved to another Peekaboo account (same Apple Account, someone pressed "Restore" while
+// The subscription moved to another Glimpse account (same Apple Account, someone pressed "Restore" while
 // logged in to a different account). The new account gets the old one's Plus (unless it already has a later
 // end date), then the old account's Plus ends. Doing it twice changes nothing more.
 async function transfer(event: RevenueCatEvent): Promise<Outcome> {

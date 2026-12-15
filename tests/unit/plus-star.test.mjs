@@ -185,11 +185,11 @@ describe('where the star is, and what it looks like', () => {
     walk('src');
     expect(withPill).toEqual(users);
     const star = read('src/components/PlusStar.tsx');
-    // Never a bare star any more: always the gold "⭐ Plus" pill, and a tap opens the sheet that leads to Peekaboo+.
+    // Never a bare star any more: always the gold "⭐ Plus" pill, and a tap opens the sheet that leads to Glimpse+.
     expect(star).toContain('<PlusPill');
     expect(star).not.toContain('PLUS_GOLD');
     expect(star).toContain("onPress: () => router.push('/plus')");
-    expect(star).toContain('Get Peekaboo+ ⭐');
+    expect(star).toContain('Get Glimpse+ ⭐');
     // On a map pin the star takes no tap (a tap there belongs to the pin).
     expect(read('src/app/(app)/map.tsx')).toMatch(/<PlusStar [^>]*plain/);
   });

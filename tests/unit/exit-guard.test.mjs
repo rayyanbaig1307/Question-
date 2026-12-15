@@ -3,9 +3,9 @@ import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
 
-// Pictures and videos leave Peekaboo through ONE door: src/lib/shareOut.ts (the share sheet and Save to Photos).
-// That is where photos get the small Peekaboo wordmark (lib/watermark.ts), so a new button somewhere else can't
-// send a clean copy out by mistake – and the copies that stay inside Peekaboo (stories, posts, peeks, Keeps) are
+// Pictures and videos leave Glimpse through ONE door: src/lib/shareOut.ts (the share sheet and Save to Photos).
+// That is where photos get the small Glimpse wordmark (lib/watermark.ts), so a new button somewhere else can't
+// send a clean copy out by mistake – and the copies that stay inside Glimpse (stories, posts, peeks, Keeps) are
 // never marked. These checks read every file in src with TypeScript (comments don't count):
 // - saveToPhotos (lib/keeps.ts) is used only by lib/shareOut.ts;
 // - react-native's Share is used with a file (`url`, or anything that isn't plain words) only in lib/shareOut.ts.
@@ -126,7 +126,7 @@ export async function leak(uri: string, content: { url: string }) {
   await watermarkPhoto(uri);
   await Sharing.shareAsync(uri);
   // Fine: words only, and the answer words. (saveToPhotos in a comment is fine too.)
-  await Sheet.share({ message: 'Come to Peekaboo', title: 'Peekaboo' });
+  await Sheet.share({ message: 'Come to Glimpse', title: 'Glimpse' });
   await RN.Share.share({ message: 'words' });
   return [Sheet.dismissedAction, Platform.OS, sheet];
 }`;
@@ -166,11 +166,11 @@ it('lib/shareOut.ts really is the door: it saves to Photos, shares files and add
   expect(asIfElsewhere.some((p) => p.endsWith('watermarkPhoto'))).toBe(true);
 });
 
-it('the words-only share sheets (invites, dare a friend, copying a message\'s words) are still there and still allowed', () => {
+it('the words-only share sheets (invites, copying a message\'s words) are still there and still allowed', () => {
   const wordsOnly = files.filter(({ name, text }) => name !== SHARE_OUT && /\bShare\.share\(/.test(text)).map(({ name }) => name).sort();
   // lib/copyText.ts (1 Dec): on an app build without the clipboard part, "Copy" opens the share sheet with the
   // message's words only – never a picture.
-  expect(wordsOnly).toEqual(['src/lib/copyText.ts', 'src/lib/dareChain.ts', 'src/lib/invite.ts']);
+  expect(wordsOnly).toEqual(['src/lib/copyText.ts', 'src/lib/invite.ts']);
   for (const name of wordsOnly) expect(exitProblems(name, readFileSync(join(root, name), 'utf8'))).toEqual([]);
 });
 

@@ -26,9 +26,6 @@ export function pendingWords(job: Pick<Job, 'what'>): string {
     case 'text':
     case 'groupText':
       return what.body;
-    case 'dare':
-    case 'groupDare':
-      return `🎯 ${what.body}`;
     case 'sticker':
     case 'groupSticker':
       return what.body;
@@ -40,7 +37,7 @@ export function pendingWords(job: Pick<Job, 'what'>): string {
     case 'groupVoice':
       return `🎤 Sending voice note… ${length(what.durationMs)}`;
     case 'groupMedia':
-      return what.snap ? '👀 Sending snap…' : what.dareId ? '🎯 Sending proof…' : '📸 Sending…';
+      return what.snap ? '👀 Sending snap…' : '📸 Sending…';
     case 'groupGuess':
       return '🕵️ Sending Guess Who…';
     case 'groupPoll':
@@ -120,7 +117,7 @@ const styles = StyleSheet.create({
     color: colors.onAccent,
   },
   // A bubble that couldn't be sent is on the card colour, so its words use the normal text colour (white words on
-  // it were almost invisible in the light theme, and dark on dark in the gold and blue Peekaboo+ themes).
+  // it were almost invisible in the light theme, and dark on dark in the gold and blue Glimpse+ themes).
   wordsFailed: {
     color: colors.text,
   },

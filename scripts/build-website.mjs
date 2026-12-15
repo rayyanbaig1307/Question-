@@ -1,4 +1,4 @@
-// Builds Peekaboo's small public website (website/) from the legal documents in legal/*.md:
+// Builds Glimpse's small public website (website/) from the legal documents in legal/*.md:
 // the home page (the glass landing page from glass/), Support, Privacy Policy, Terms of Service, Community Guidelines and Dare Safety Rules.
 // Apple and Google both need the Privacy Policy (and Support) at a public web address.
 // It also makes the invite page (invite.html): where personal invite links go (…/invite?c=<code>).
@@ -28,7 +28,8 @@ const pages = [
   { file: 'privacy.html', md: 'PRIVACY_POLICY.md', title: 'Privacy Policy' },
   { file: 'terms.html', md: 'TERMS_OF_SERVICE.md', title: 'Terms of Service' },
   { file: 'guidelines.html', md: 'COMMUNITY_GUIDELINES.md', title: 'Community Guidelines' },
-  { file: 'dare-safety.html', md: 'DARE_SAFETY_RULES.md', title: 'Dare Safety Rules', cut: '## The "I understand" screen' },
+  // Dares were removed from the app (Dec 2026): the old rules stay online as a record (Terms 4.9), out of the menu.
+  { file: 'dare-safety.html', md: 'DARE_SAFETY_RULES.md', title: 'Dare Safety Rules', cut: '## The "I understand" screen', hidden: true },
 ];
 // Links between the documents point at the .md files – on the website they go to the pages.
 const linkFor = Object.fromEntries(pages.map((page) => [page.md, page.file]));
@@ -75,7 +76,7 @@ blockquote{margin:1em 0;padding:4px 16px;border-left:4px solid var(--pink);backg
 code{background:var(--card);padding:2px 5px;border-radius:5px}
 footer{border-top:1px solid var(--line);padding:24px 20px;text-align:center;color:var(--muted);font-size:14px}
 footer a{color:var(--muted)}
-.hero{background:linear-gradient(135deg,#fe59a5,#e469c7 50%,#8650db);color:#fff;text-align:center;padding:72px 20px 80px}
+.hero{background:#000;color:#fff;text-align:center;padding:72px 20px 80px}
 .hero img{width:190px;max-width:60%;height:auto}
 .hero h1{margin:14px 0 6px;font-size:56px;letter-spacing:-2px;line-height:1}
 .hero p{margin:0 auto;max-width:520px;font-size:20px;font-weight:700;opacity:.92}
@@ -93,12 +94,12 @@ footer a{color:var(--muted)}
 .invite .missing{background:var(--card);border-radius:14px;padding:12px 16px}
 .buttons{display:flex;flex-direction:column;gap:12px;margin:8px 0}
 .btn{display:block;padding:15px 20px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--text);font-weight:800;text-decoration:none}
-.btn.primary{background:linear-gradient(135deg,#fe59a5,#8650db);border:0;color:#fff}
+.btn.primary{background:#000;border:0;color:#fff}
 .steps li{margin-bottom:10px}
 `;
 
 const nav = (current) =>
-  pages.map((page) => `<a href="${page.file}"${page.file === current ? ' class="on"' : ''}>${page.title}</a>`).join('');
+  pages.filter((page) => !page.hidden).map((page) => `<a href="${page.file}"${page.file === current ? ' class="on"' : ''}>${page.title}</a>`).join('');
 
 const layout = ({ title, current, body, home = false, head = '', script = '' }) => `<!doctype html>
 <html lang="en">
@@ -106,12 +107,12 @@ const layout = ({ title, current, body, home = false, head = '', script = '' }) 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<meta name="description" content="Peekaboo – a camera-first app for close friends: stories, disappearing peeks, chat and a daily dare.">
+<meta name="description" content="Glimpse – a camera-first app for close friends and communities: stories, disappearing peeks, chat and the daily drop.">
 ${head}<link rel="icon" href="favicon.png">
 <style>${css}</style>
 </head>
 <body>
-<header class="bar"><a class="brand" href="index.html"><img src="logo-eyes.png" alt="">peekaboo</a><nav>${nav(current)}</nav></header>
+<header class="bar"><a class="brand" href="index.html"><img src="favicon.png" alt="">glimpse</a><nav>${nav(current)}</nav></header>
 ${home ? body : `<main>${body}</main>`}
 <footer>© ${year} 2865113 Ontario Inc. · <a href="mailto:${contact}">${contact}</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="support.html">Support</a></footer>
 ${script ? `<script>${script}</script>\n` : ''}</body>
@@ -126,50 +127,50 @@ copyFileSync(join(root, 'assets/images/favicon.png'), join(out, 'favicon.png'));
 for (const page of pages) {
   const text = page.cut ? cutFrom(read(page.md), page.cut) : read(page.md);
   const body = fixLinks(marked.parse(text, { breaks: true }));
-  writeFileSync(join(out, page.file), layout({ title: `${page.title} – Peekaboo`, current: page.file, body }));
+  writeFileSync(join(out, page.file), layout({ title: `${page.title} – Glimpse`, current: page.file, body }));
 }
 
 writeFileSync(
   join(out, 'index.html'),
   layout({
-    title: 'Peekaboo',
+    title: 'Glimpse',
     home: true,
-    body: `<section class="hero"><img src="logo-eyes.png" alt="Peekaboo eyes"><h1>peekaboo</h1>
+    body: `<section class="hero"><img src="logo-eyes.png" alt="Glimpse eyes"><h1>glimpse</h1>
 <p>Peek it. Share it. Gone in 24h – or forever on your profile.</p></section>
 <section class="features">
 <div><b>👀 Peeks</b><span>Photos and videos for your friends that disappear after they're seen.</span></div>
-<div><b>🎯 Daily dare</b><span>A new dare every day. Do it, post it, see who else did.</span></div>
+<div><b>👥 Communities</b><span>Join a community for what you're into – or start your own – and post with people who get it.</span></div>
 <div><b>⏰ The drop</b><span>Once a day, everyone gets 2 minutes to show what they're doing.</span></div>
 <div><b>🕵️ Guess Who</b><span>Post a mystery photo and let your friends guess who it is.</span></div>
 </section>
 <main><h2>For close friends only</h2>
 <p>Your stories, peeks and chats go to the people you choose. No ads, and we never sell your data.
-Peekaboo is for ages 13 and up.</p>
+Glimpse is for ages 13 and up.</p>
 <p>Questions? See <a href="support.html">Support</a> or email <a href="mailto:${contact}">${contact}</a>.</p></main>`,
   }),
 );
 
 // The invite page: personal invite links (…/invite?c=<code>, or …/invite#<code>) open this.
 // On purpose it shows NO name and asks no server anything: just the code, the download buttons and
-// "Open in Peekaboo" (peekaboo://invite/<code>). The app shows who the invite is from once you're logged in.
+// "Open in Glimpse" (peekaboo://invite/<code>). The app shows who the invite is from once you're logged in.
 // noindex: search engines don't list it. no-referrer: the code isn't passed on to the App Store or anyone else.
 const invitePage = `<section class="invite">
-<img src="logo-eyes.png" alt="Peekaboo eyes">
-<h1>You're invited to Peekaboo 👀</h1>
-<p class="lead">A friend wants to add you on Peekaboo – stories, peeks, chat and a daily dare, just for close friends.</p>
+<img src="favicon.png" alt="Glimpse">
+<h1>You're invited to Glimpse 👀</h1>
+<p class="lead">A friend wants to add you on Glimpse – stories, peeks, chat and communities.</p>
 <div id="has-code" hidden><p class="label">Invite code</p><p class="code" id="code"></p></div>
 <p class="missing" id="no-code" hidden>This link is missing its invite code. Ask your friend to send their link again.</p>
 <div class="buttons">
-<a class="btn primary" id="open" hidden>Open in Peekaboo</a>
-<a class="btn" href="${appStoreLink}">Get Peekaboo on the App Store</a>
-${androidLink ? `<a class="btn" href="${androidLink}">Get Peekaboo for Android</a>\n` : ''}</div>
+<a class="btn primary" id="open" hidden>Open in Glimpse</a>
+<a class="btn" href="${appStoreLink}">Get Glimpse on the App Store</a>
+${androidLink ? `<a class="btn" href="${androidLink}">Get Glimpse for Android</a>\n` : ''}</div>
 </section>
 <main><h2>How it works</h2>
 <ol class="steps">
-<li><b>Already have Peekaboo?</b> Tap <b>Open in Peekaboo</b>, then tap <b>Add</b>.</li>
-<li><b>New to Peekaboo?</b> Get the app and make your account. Then come back to this page and tap <b>Open in Peekaboo</b>.</li>
-<li><b>Button not working?</b> Open Peekaboo and ask your friend for their username – search it and add them.</li>
-<li>If Peekaboo says it can't find the page, close the app completely and open it again so it updates, then tap <b>Open in Peekaboo</b> again.</li>
+<li><b>Already have Glimpse?</b> Tap <b>Open in Glimpse</b>, then tap <b>Add</b>.</li>
+<li><b>New to Glimpse?</b> Get the app and make your account. Then come back to this page and tap <b>Open in Glimpse</b>.</li>
+<li><b>Button not working?</b> Open Glimpse and ask your friend for their username – search it and add them.</li>
+<li>If Glimpse says it can't find the page, close the app completely and open it again so it updates, then tap <b>Open in Glimpse</b> again.</li>
 </ol>
 <p>Only add people you know in real life.</p></main>`;
 
@@ -212,13 +213,13 @@ const inviteScript = `
 writeFileSync(
   join(out, 'invite.html'),
   layout({
-    title: "You're invited to Peekaboo 👀",
+    title: "You're invited to Glimpse 👀",
     home: true,
     head: `<meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta property="og:type" content="website">
-<meta property="og:title" content="You're invited to Peekaboo 👀">
-<meta property="og:description" content="A friend wants to add you on Peekaboo – the camera app for close friends.">
+<meta property="og:title" content="You're invited to Glimpse 👀">
+<meta property="og:description" content="A friend wants to add you on Glimpse – the camera app for close friends.">
 <meta property="og:image" content="${site}/logo-eyes.png">
 `,
     body: invitePage,
@@ -227,7 +228,7 @@ writeFileSync(
 );
 
 // A missing page says so instead of showing the host's default error.
-writeFileSync(join(out, '404.html'), layout({ title: 'Not found – Peekaboo', body: '<h1>Page not found</h1><p><a href="index.html">Go to the home page</a></p>' }));
+writeFileSync(join(out, '404.html'), layout({ title: 'Not found – Glimpse', body: '<h1>Page not found</h1><p><a href="index.html">Go to the home page</a></p>' }));
 // The home page is the glass landing page (glass/): its index.html replaces the plain home page above, and
 // its css, js, fonts and three.js folders come along. The plain one stays as the fallback if glass/ is missing.
 const glass = join(root, 'glass');

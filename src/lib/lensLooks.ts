@@ -27,18 +27,18 @@ export type LensLookInfo = {
   // Shown nowhere on the camera (no words there) – only read out by VoiceOver.
   label: string;
   hint: string;
-  // Peekaboo+ only.
+  // Glimpse+ only.
   plus: boolean;
   // Needs the camera's own pixels (lib/frameAccess.ts). Only shown on downloads that have them.
   needsFrames?: true;
 };
 
-// In the order they sit on the mode row, after Dare, Guess Who and Googly. The new ones follow the
+// In the order they sit on the mode row, after Guess Who and Googly. The new ones follow the
 // owner's concept sheet.
 export const LENS_LOOKS: readonly LensLookInfo[] = [
   { key: 'glow', emoji: '✨', label: 'Soft Glow', hint: 'Golden light on your face', plus: false },
   { key: 'golden', emoji: '🌅', label: 'Golden Hour', hint: 'Your face shines like gold in the evening sun', plus: false },
-  { key: 'peekabooEyes', emoji: '👀', label: 'Peekaboo Eyes', hint: 'Raise your brows to make them pop', plus: true },
+  { key: 'peekabooEyes', emoji: '👀', label: 'Glimpse Eyes', hint: 'Raise your brows to make them pop', plus: true },
   { key: 'tinyFace', emoji: '🫥', label: 'Tiny Face', hint: 'Just talk to shrink it more', plus: true, needsFrames: true },
   { key: 'gigachin', emoji: '🗿', label: 'Gigachin', hint: 'Pout to power up your chin', plus: true, needsFrames: true },
   { key: 'brainBuffering', emoji: '🧠', label: 'Brain Buffering', hint: 'Hold still to load your brain, shake your head to restart', plus: true },
@@ -53,7 +53,7 @@ export function isLensLook(mode: string): mode is LensLook {
   return LENS_LOOKS.some((look) => look.key === mode);
 }
 
-// The modes only Peekaboo+ can use (CameraPage asks before switching to one).
+// The modes only Glimpse+ can use (CameraPage asks before switching to one).
 export function isPlusMode(mode: string): boolean {
   return LENS_LOOKS.some((look) => look.key === mode && look.plus);
 }

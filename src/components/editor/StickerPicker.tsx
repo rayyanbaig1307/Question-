@@ -17,7 +17,7 @@ export function StickerPicker({ visible, onClose, onPickEmoji, onPickWord, onPic
   onPickSpecial: (id: string) => void;
 }) {
   const plus = usePlus();
-  // A locked Peekaboo+ sticker: close the stickers and show the Peekaboo+ screen.
+  // A locked Glimpse+ sticker: close the stickers and show the Glimpse+ screen.
   const openPlus = () => {
     onClose();
     router.push('/plus');
@@ -35,7 +35,7 @@ export function StickerPicker({ visible, onClose, onPickEmoji, onPickWord, onPic
             <View style={styles.handle} />
             <Text style={styles.title}>Stickers</Text>
             <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-              <Text style={styles.section}>Peekaboo originals 👀</Text>
+              <Text style={styles.section}>Glimpse originals 👀</Text>
               <View style={styles.specials}>
                 {SPECIAL_STICKERS.map((id) => (
                   <Pressable
@@ -51,14 +51,14 @@ export function StickerPicker({ visible, onClose, onPickEmoji, onPickWord, onPic
                 <View key={pack.id} style={styles.pack}>
                   <View style={styles.packHead}>
                     <Text style={styles.section}>{pack.name}</Text>
-                    {plus ? null : <Text style={styles.plusTag}>⭐ Peekaboo+</Text>}
+                    {plus ? null : <Text style={styles.plusTag}>⭐ Glimpse+</Text>}
                   </View>
                   <View style={[styles.specials, !plus && styles.locked]}>
                     {pack.stickers.map((sticker) => (
                       <Pressable
                         key={sticker.id}
                         onPress={() => (plus ? onPickSpecial(sticker.id) : openPlus())}
-                        accessibilityLabel={`${plusStickerLabel(sticker.id)} sticker${plus ? '' : ', Peekaboo+ only'}`}
+                        accessibilityLabel={`${plusStickerLabel(sticker.id)} sticker${plus ? '' : ', Glimpse+ only'}`}
                         style={({ pressed }) => [styles.special, styles.plusCell, pressed && styles.pressed]}>
                         <SpecialSticker id={sticker.id} small />
                       </Pressable>

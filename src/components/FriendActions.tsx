@@ -9,6 +9,7 @@ import { friendlyError } from '@/lib/errors';
 import { UNFOLLOW_FRIEND_WORDS, unfollowPerson } from '@/lib/follows';
 import { usePullUps } from '@/lib/pullUp';
 import { colors, font, radius, space } from '@/theme';
+import { thinIcon } from '@/lib/thinIcon';
 
 // The row of small buttons on a FRIEND's profile (the owner, 6 Dec 2026: "add the send a message button here as well
 // as pin as a bestie button… small and not super big… super simple and symmetrical"):
@@ -103,7 +104,7 @@ function Tile({ icon, word, label, on = false, disabled = false, onPress }: {
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: on, disabled }}>
-      <Ionicons name={icon} size={20} color={colors.accent} />
+      <Ionicons name={thinIcon(icon)} size={20} color={colors.accent} />
       {/* One word, on one line: it gets a little smaller before it is ever cut, and grows only a little with very
           big text, so four buttons always fit side by side (also on a 320-wide phone). */}
       <Text style={styles.word} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.3}>

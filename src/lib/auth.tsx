@@ -133,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionUser.current = null;
       setSession(null);
       setProfile(null);
-      // Let other parts of the app tidy up too (Peekaboo+ payments stop using this account on this phone).
+      // Let other parts of the app tidy up too (Glimpse+ payments stop using this account on this phone).
       // A problem there never stops the logout.
       if (target) {
         tidied = true;
@@ -158,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 // Things to do after someone logs out on this phone (or their login ends by itself). lib/plus.ts adds one:
-// RevenueCat (Peekaboo+ payments) logs out of that account too, so the next person's purchase can never go to
+// RevenueCat (Glimpse+ payments) logs out of that account too, so the next person's purchase can never go to
 // them. lib/invite.ts adds one too. They're added from there (instead of this file importing those files), so
 // the files don't import each other.
 const afterSignOut = new Set<(userId: string) => void>();

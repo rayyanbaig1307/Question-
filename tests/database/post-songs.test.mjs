@@ -5,11 +5,11 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { asUser, createLocalDatabase, friend, seedUsers } from './local-db.mjs';
+import { asUser, createLocalDatabase, friend, seedUsers, wordFilterOn } from './local-db.mjs';
 
 let db;
 let users;
-before(async () => { db = await createLocalDatabase(); });
+before(async () => { db = await createLocalDatabase(); await wordFilterOn(db); });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
   await db.exec('truncate auth.users cascade; truncate storage.objects restart identity;');

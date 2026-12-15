@@ -6,7 +6,7 @@ import type { LensFace } from '../lensPaint';
 import { addDigits, addPill, clamp01, faceGeom, faceOk, fillPaint, hash01, num, radialPaint, rgba, strokePaint } from './kit';
 
 // ---------------------------------------------------------------------------
-// 🧠 Brain Buffering (Peekaboo+): a loading spinner floats above your forehead. Hold still and your brain
+// 🧠 Brain Buffering (Glimpse+): a loading spinner floats above your forehead. Hold still and your brain
 // slowly loads to 100 % (about 9 seconds); move and it drains again. At 100 % the ring turns green, a tick
 // shows and the picture flashes green for a moment. Shake your head to restart. How far it has loaded
 // (face.progress), the flash (face.flash) and whether you hold still (face.still) are worked out in

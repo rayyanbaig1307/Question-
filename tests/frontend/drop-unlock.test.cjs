@@ -7,7 +7,7 @@ const ts = require('typescript');
 const { React, renderer, loadScreen, act, unmount, host, textOf, liveAccessMock, livesMock } = require('./harness.cjs');
 
 // "Give a peek to get a peek" on Home and on profiles, with the app's real drop rules (src/lib/drop.ts).
-// The owner posted his drop, but a friend's older drop still said "Post your Peekaboo drop to see Prab's":
+// The owner posted his drop, but a friend's older drop still said "Post your Glimpse drop to see Prab's":
 // a drop only opened if you had posted your own drop that SAME day. Now posting your drop opens every drop
 // (friends' and everyone's, old ones too) until the next day's drop goes off (drops from your drop's day and
 // before: an hour longer, for the clocks going back). The database has the same rule
@@ -114,7 +114,7 @@ function loadHome(state, posts, extra = {}, { needsAPost = true } = {}) {
     '@/lib/notifications': { onNotificationArrived: () => () => {} },
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: (paths) => Object.fromEntries(paths.map((p) => [p, `https://example.invalid/${p}`])) },
-    '@/lib/posts': { deletePost: async () => {} },
+    '@/lib/posts': { onPostEdited: () => () => {}, deletePost: async () => {} },
     '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [] }) },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },

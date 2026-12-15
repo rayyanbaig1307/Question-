@@ -134,7 +134,7 @@ export default function Comments() {
       .flatMap((top) => [top, ...all.filter((comment) => comment.parent_id === top.id)]);
   }, [comments]);
 
-  // ⭐ Who has Peekaboo+ among the people who commented: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Glimpse+ among the people who commented: one question for all of them (lib/plus.ts).
   usePlusFor((comments ?? []).map((comment) => comment.user_id));
   const nameOf = (comment: Comment) => (comment.author ? comment.author.display_name || comment.author.username : 'Someone');
   const myName = profile ? profile.display_name || profile.username : 'You';
@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
   },
   title: {
     ...font.body,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   loading: {
     flex: 1,

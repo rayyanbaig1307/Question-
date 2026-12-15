@@ -2,7 +2,7 @@ import { colors } from '@/theme';
 
 export type OverlayItem = {
   id: string;
-  // 'special' = one of Peekaboo's own drawn stickers (content is its name, see SpecialSticker.tsx)
+  // 'special' = one of Glimpse's own drawn stickers (content is its name, see SpecialSticker.tsx)
   kind: 'text' | 'sticker' | 'special';
   content: string;
   color: string;
@@ -55,7 +55,7 @@ export const TEXT_COLORS = [
   colors.black,
 ];
 
-// A few extra Peekaboo colours for the text tool's colour row.
+// A few extra Glimpse colours for the text tool's colour row.
 export const BRAND_TEXT_COLORS = ['#FFD6EA', '#E2D2FF', '#FFB86B', '#1B1428'];
 
 // Light colours get dark text on top of them.

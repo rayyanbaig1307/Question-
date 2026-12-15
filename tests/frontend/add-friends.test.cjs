@@ -244,7 +244,7 @@ test('nobody to show (no birthday saved, or an older server): a friendly note, a
   try {
     await flush();
     assert.equal(tree.root.findAllByType('PersonRow').length, 0);
-    assert.match(said(tree), /Know someone on Peekaboo\? Type their username above/);
+    assert.match(said(tree), /Know someone on Glimpse\? Type their username above/);
     assert.match(said(tree), /@alice/);
     // Opened from Home's card (not the first time): the normal back arrow is there.
     assert.equal(tree.root.findByType('ScreenHeader').props.showBack, true);
@@ -309,13 +309,13 @@ test('Home: with fewer than 3 friends the card shows up to 3 people you may know
   } finally { await unmount(empty.tree); }
 });
 
-test('Home: with Quick Add the card still shows 3 only; people your age you have not added say "On Peekaboo"', async () => {
+test('Home: with Quick Add the card still shows 3 only; people your age you have not added say "On Glimpse"', async () => {
   const card = await renderCard({
     suggestions: [suggestion('bob', 1), suggestion('gus', 0, 'new'), suggestion('hal', 0, 'new'), suggestion('ivy', 0, 'new')],
   });
   try {
     assert.deepEqual(card.calls.asked, [[ALICE, 23]]);
-    assert.deepEqual(rows(card.tree), [['bob', '1 friend in common', 'none'], ['gus', 'On Peekaboo', 'none'], ['hal', 'On Peekaboo', 'none']]);
+    assert.deepEqual(rows(card.tree), [['bob', '1 friend in common', 'none'], ['gus', 'On Glimpse', 'none'], ['hal', 'On Glimpse', 'none']]);
   } finally { await unmount(card.tree); }
 });
 

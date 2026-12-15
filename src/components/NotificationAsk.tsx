@@ -12,14 +12,14 @@ import { colors, font, radius, space } from '@/theme';
 
 // Sends that count as "you'll want to know when they answer": anything you send a friend or a group.
 const SENDS = new Set([
-  'peek', 'chatPhoto', 'text', 'sticker', 'dare', 'voice',
-  'groupText', 'groupSticker', 'groupDare', 'groupMedia', 'groupVoice',
+  'peek', 'chatPhoto', 'text', 'sticker', 'voice',
+  'groupText', 'groupSticker', 'groupMedia', 'groupVoice',
 ]);
 // The card comes up a moment after the send, once the "sent" toast and the screen have settled.
 const SHOW_AFTER_MS = 1200;
 
 // "Want to know when they reply? 👀" – our own friendly question, shown right after you sent a friend request, a
-// message, a peek or a dare, INSTEAD of the phone's popup on the first launch (lib/notificationAsk.ts).
+// message or a peek, INSTEAD of the phone's popup on the first launch (lib/notificationAsk.ts).
 // "Yes, tell me" → the phone's popup. "Not now" → nothing else is shown, and we ask again another day.
 // Mounted once for the whole app (src/app/(app)/_layout.tsx).
 export function NotificationAsk({ me }: { me: string }) {
@@ -57,7 +57,7 @@ export function NotificationAsk({ me }: { me: string }) {
     const stopMoments = onMoment(consider);
     const stopOutbox = onOutboxDone((job) => {
       if (job.owner !== me || job.state !== 'sent' || !SENDS.has(job.what.kind)) return;
-      consider(job.what.kind === 'dare' || job.what.kind === 'groupDare' ? 'dare' : 'message');
+      consider('message');
     });
     return () => {
       live = false;

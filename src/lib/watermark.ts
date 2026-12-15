@@ -4,8 +4,8 @@ import { Platform, TurboModuleRegistry } from 'react-native';
 import type { SkImage, SkSurface } from '@shopify/react-native-skia';
 
 // ---------------------------------------------------------------------------
-// The small white Peekaboo wordmark on pictures that LEAVE the app (the share sheet and Save to Photos, see
-// lib/shareOut.ts). Pictures that stay inside Peekaboo (stories, posts, peeks, Keeps) stay clean.
+// The small white Glimpse wordmark on pictures that LEAVE the app (the share sheet and Save to Photos, see
+// lib/shareOut.ts). Pictures that stay inside Glimpse (stories, posts, peeks, Keeps) stay clean.
 //
 // Nothing runs when this file loads. Skia is only loaded when a picture is marked, and only if this download has
 // it (the same check as lib/media.ts): the editor uses this file too, and the editor runs on every download.
@@ -104,17 +104,17 @@ function makeSurface(Skia: SkiaModule['Skia'], w: number, h: number): SkSurface 
   return Skia.Surface.Make(w, h);
 }
 
-// A new, unused file in the phone's cache: peekaboo-<time>.jpg (the name people see if they AirDrop it).
+// A new, unused file in the phone's cache: glimpse-<time>.jpg (the name people see if they AirDrop it).
 function newFile(notThis: string): File {
   const stamp = Date.now();
   for (let n = 0; n < 100; n++) {
-    const file = new File(Paths.cache, n === 0 ? `peekaboo-${stamp}.jpg` : `peekaboo-${stamp}-${n}.jpg`);
+    const file = new File(Paths.cache, n === 0 ? `glimpse-${stamp}.jpg` : `glimpse-${stamp}-${n}.jpg`);
     if (!file.exists && file.uri !== notThis) return file;
   }
   throw new Error('No free file name for the marked picture');
 }
 
-// A NEW JPEG in the phone's cache (quality 92) with the small white Peekaboo wordmark on it. The file it was given
+// A NEW JPEG in the phone's cache (quality 92) with the small white Glimpse wordmark on it. The file it was given
 // is never changed. Returns null when it can't (no Skia on this download, or anything goes wrong): the caller
 // then uses the clean file, so Save and Share always work. Never throws.
 export async function watermarkPhoto(uri: string): Promise<string | null> {
@@ -164,7 +164,7 @@ export async function watermarkPhoto(uri: string): Promise<string | null> {
     await file.write(bytes);
     return file.uri;
   } catch (error) {
-    console.warn('Could not put the Peekaboo wordmark on the picture, so the clean one is used', error);
+    console.warn('Could not put the Glimpse wordmark on the picture, so the clean one is used', error);
     return null;
   } finally {
     trash.forEach(letGo);

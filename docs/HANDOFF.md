@@ -39,7 +39,146 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 14 Dec – RENAMED TO GLIMPSE + new eye icon (the owner: "Yes, centre the icon and rename everything to Glimpse")
+- Icon: `assets/brand/glimpse-icon.png` (the owner's picture) → `python3 -I scripts/make-glimpse-assets.py` centres it
+  and writes every `assets/images/*` file (iOS icon, Android layers on black, splash on black, favicon, notification
+  icon, `logo-eyes.png`, a plain "glimpse" wordmark in Inter Display ExtraBold). Welcome, Glimpse+ and the QR middle are
+  black now. The old pink icon is a FREE alternate icon "Peekaboo" (`assets/icons/peekaboo.png`, app.json + appIcons).
+- Name: every word people see says Glimpse (app.json `name` + permission texts, src, legal pages, website, glass page).
+  NOT changed on purpose: bundle id `com.rbaig18.peekaboo`, scheme `peekaboo://`, EAS slug, saved-on-phone keys, the
+  website address `peekaboo-4gz.pages.dev`, `@noemail.peekaboo.invalid`, the feature word "peek", the PEEKABOO sticker.
+- Server: `20270210000000_glimpse_name.sql` (swaps "Peekaboo" → "Glimpse" in the 13 functions that had it) – LIVE.
+  Edge functions: only comments + the old sign-up message changed; not redeployed (no need).
+- Terms "Last updated" says Peekaboo is now called Glimpse. TERMS_VERSION not bumped (nothing to agree to again).
+- Version 1.2.1. OTA `testing` group `f76a8925-e250-42ac-a76c-35aea3eee7a2`. iOS build `8de67cf9-6cf7-4460-9687-a83d75c4707e`
+  (profile `testflight-testing`) = TestFlight BUILD 16 (1.2.1), sent with EAS submission
+  `87ac25c1-c78b-4972-adaf-7a2fecac448d` (uploaded to Apple 14 Dec). NOT on `production` yet – the icon/name need the App Store 1.2.1 update; the owner
+  also changes the App Store name and Glimpse+ subscription display name in App Store Connect.
+
+## 14 Dec – Dares out of the legal pages and the website (the owner: "Yes I want those changes")
+
+- Terms (section 4 is now "Drops and other challenges"; 4.9 keeps the old Terms and Dare Safety Rules for dares
+  done before; new 3.9 Communities), Guidelines (new Communities section, no dares), Privacy (Communities row and
+  who sees community posts; old dare data named as "from before dares were removed"), Support. `TERMS_VERSION`
+  NOT bumped: nothing new to agree to. `legal/DARE_SAFETY_RULES.md` has a note at the top; its website page
+  stays as a record, out of the menu (`hidden: true` in `scripts/build-website.mjs`). Glass home page: the dares
+  section is now Communities (same ids/classes), App Store links are `https://apps.apple.com/app/id6829561855`.
+- Commit `becac93`. **`claude/festive-dirac-6bcgh2` fast-forwarded to it** (the owner said yes) → the website
+  is live (Cloudflare Pages run succeeded; `/terms` shows "Dares are gone").
+- OTA on `testing`: `9b1e5ad3-706a-486a-a2c0-6b50a12ddcef`, copied to **`production`** (the owner: "Yes push it live";
+  nothing in Apple review) → group `a1c607f2-a93b-4fe1-96b3-ad4fc9e0caf2` (iOS `01a27678-0400-711b-8f76-532523d8448a`,
+  Android `01a27678-0400-72eb-acf7-21942f3e1bba`). `production` and `testing` run the same code.
+- **The App Store name** is still "Peekaboo: Dare Your Friends": the owner chose "Wait for now". It needs a new
+  App Store version (new build + review). Suggested: "Peekaboo: Friends & Communities".
+
+## 14 Dec – LIVE ON THE APP STORE APP (`production`), the owner: "Push the new UI features to live app"
+
+- The exact `testing` update `de7aa364-f3b2-4380-996b-e66579b11463` (commit `7930723`) copied with
+  `eas update:republish` → `production` group `f77e8fae-8d1d-490d-9068-f698005e0281` (iOS
+  `01a27631-a126-7f96-b851-a3c5c0ab1105`, Android `01a27631-a126-75a6-89c8-2ecbe283ee04`). `production` and
+  `testing` run the same code again: the X look, no dares, Communities (photos, replies, moderators, add people),
+  word filter off, typed places + places as you type, music and place stickers, stickers per photo, edit posts.
+- Checked first with the App Store Connect API: nothing in review (1.2.0, 1.1.0, 1.0 all READY_FOR_DISTRIBUTION).
+  The key was pulled with `eas env:pull production` (it lands in the gitignored `.eas/.env/`) and deleted right after.
+- Lives stay off on the store app (`LIVE_FOR_EVERYONE = false`). The Terms still mention dares; the App Store name
+  still says "Dare Your Friends" (not changed – the owner hasn't decided).
+
+## 14 Dec – Word filter OFF, community photos not cut off – on `testing`, migration live
+
+- The owner: "Don't put filters allow all written words to be typed and sent", and chose **"Remove every filter"**
+  after being told Apple's rule 1.2 asks for filtering and that teens use Communities.
+- One switch in the app (`WORD_FILTER_ON` in `src/lib/cleanWords.ts`) and one on the server
+  (`private.word_filter_on()`, `20270209000000_word_filter_off.sql`, live as `word_filter_off`). The real check is
+  kept as `private.blocked_word_always`. To bring the filter back: make both say true (server: one
+  `create or replace` of `word_filter_on`; app: an OTA).
+- Still on: Communities refuse links and phone numbers (`private.link_or_number`, `linkOrNumber` in
+  `lib/dareSafety.ts`), place rules for locations, reports, blocks, hiding after 3 reports, the dare rules.
+- Tests: the filter's own tests switch it back on (`wordFilterOn` in `tests/database/local-db.mjs`,
+  `wordFilter: true` in `tests/unit/libHarness.mjs`, `cleanWordsOn()` in `tests/frontend/harness.cjs`);
+  `word-filter-off.test.mjs` (database and unit) check it is off by default.
+- Apple risk noted in `legal/APPLE_APP_STORE_CHECKLIST.md` (1.2 and the age rating).
+- Community photos show whole and open full screen when tapped (`components/communities/CommunityPhoto.tsx`),
+  OTA `5b57600e-0026-4052-847c-39f3b89e244a`.
+- OTA on `testing`: `fa3285e4-9ba4-4db9-bbed-5869aa6549ae` (commit `a30a92e`).
+- Community New post screen: the words and photo scroll; swipe down or the ⌄ button puts the keyboard away
+  (owner's screenshot: long words pushed the photo under the keyboard). OTA `392ee4c2-d00e-4f41-924a-e37f2ac8cd74`
+  (commit `3bff1fe`).
+- Community photos are shown at their exact shape (no grey filled-in edges): full width, or narrower when very tall
+  (`photoBox` in `CommunityPhoto.tsx`). OTA `de7aa364-f3b2-4380-996b-e66579b11463` (commit `7930723`).
+
+## 14 Dec – Communities part 2 – on `testing`, migration live
+
+The owner: "Put it Peekaboo's own words … add images from camera roll, take pictures and post it from here, reply to
+other people's comments and posts in communities. Allow me to add a gym community display pic. As well as add
+moderators and add people to the community if I want."
+
+- `20270208000000_community_photos.sql` (**applied live 14 Dec** as `community_photos`): `community_posts.photo_path`
+  and `communities.photo_path` (public "avatars" storage, like group pictures; old ones go to the daily cleanup via
+  `queue_old_group_photo` + `avatar_in_use`), `post_in_community(…, photo, …)` (the 4-argument one still works),
+  replies to replies, `set_community_photo` (owner/mods), `add_to_community` (owner/mods add their own FRIENDS only;
+  lifts a removal). Photos are 18+ only (`age_group = 'adult'`) – communities are open to strangers; under-18s post words.
+- App: `communities/compose.tsx` ("What's new with you?" / "Write a reply…", Photos + Camera buttons via
+  expo-image-picker), `CommunityPostCard` (photo, reply button on replies), `post/[id].tsx` (a reply opens with its own
+  replies; "Show what this replies to"), `CommunityPicture`, community page (tap the picture; ••• Add people /
+  Moderators / Change picture), `communities/add/[id].tsx`, members screen help line.
+- OTA on `testing`: `578201d5-cad3-435c-a05a-eff4bb896b22` (commit `57942ed`).
+
+## 14 Dec – Home top, Settings colours, places, stickers per photo, edit posts – on `testing`, migration live
+
+The owner (two screenshots): "Fix the UI … where the friends and besties sit under the friends and communities. … make
+the colours fit the theme colours. Also add the option to add geotags and stickers to posts and peeks, and allow the
+option to go back and edit posts."
+
+- Home: more room around the Friends/Besties pills (`home/FeedPills.tsx`); the plans button is a line icon.
+- Settings: plain line icons with no coloured squares, switches in `switchTrack` (`src/theme.ts`), and no emoji in the
+  row titles. `legal/` and the support docs still name the switches with emoji ("Friends going live 🔴").
+- 📍 Places: `posts.place` (`20270207000000_post_places.sql`, **applied live 14 Dec** as `post_places`) – the same
+  safety rules as check-ins; under 18s get the area only. `AddPlace` on share/post-new/post-compose, `PlaceLine` on the
+  feed and post page. Peeks: a 📍 location sticker button in the editor (on the photo only, nothing saved).
+- Stickers per photo on a post with several: post-new tile menu "Add stickers & text" → editor `postItem=1` → Done hands
+  the photo back (`giveEditedPostItem` / `takeEditedPostItem` in `lib/newPost.ts`).
+- Edit posts: "Edit post" in the own-post menu on Home and on the post page → `post-compose?post=` (caption + place);
+  `onPostEdited` in `lib/posts.ts` updates Home straight away.
+- OTA on `testing`: update group `934f796b-667f-4129-9d5d-a6cec06b0a58` (commit `a4f3ed1`). Not on `production` yet.
+- Follow-up (owner: "It doesn't allow me to type the location in … Or add music to it"): `add-place.tsx` – adults
+  type a place (`typedPlaceProblem` in `lib/geotag.ts`, same rules as the server) or tap one near them; under-18s
+  pick their area only. The editor's 📍 and new 🎵 buttons put the place / song name on the photo as a sticker
+  (`song.tsx?for=sticker`; answers travel through `lib/handBack.ts`). The peek sticker has no sound. OTA on
+  `testing`: `4f23cb89-0083-4984-8841-9b8e7cb7799e` (commit `265ce00`).
+- Places as you type (owner: "every single location that starts with that letter"): `lib/placeSearch.ts` asks
+  Photon (photon.komoot.io, free, no key, OpenStreetMap) from the first letter, with the area rounded to ~10 km
+  (`roughly`). Never addresses, streets, schools, daycares, playgrounds, hospitals or clinics (`placeHits`). Photon is
+  free under fair use – if Peekaboo grows a lot, it may need its own Photon server. Privacy policy names komoot
+  (effective date 14 Dec; no re-accept needed). OTA on `testing`: `909c44a5-21d9-470d-bea3-80937fb1b313` (`3af9964`).
+
 ## Status right now (28 Nov, owner: "Push to TestFlight")
+
+- **NEW LOOK LIKE X + NO DARES + COMMUNITIES (12 Dec, the owner: "feel like X (Twitter): clean, black, simple
+  and grown-up … Remove dares completely … Add Communities").** On branch `claude/sweet-tesla-drx3n0` (made from
+  `claude/festive-dirac-6bcgh2`). **On `testing` (TestFlight) since 13 Dec:** update group
+  `bc5c9d6c-8f89-4b0c-981f-fa76a8c1099e` (commit `8224c3e`). **The communities migration is LIVE** (13 Dec, applied
+  as `communities`). NOT on `production`. (Also 13 Dec: App Store 1.2.0 build 15 with Import contacts was approved –
+  READY_FOR_DISTRIBUTION, released to everyone at once – so `production` updates are allowed again.)
+  - **Dares are gone from the app** (screens, buttons, the dare camera mode, Peek-a-Save, dare streaks, the
+    Dare Mode sticker pack is hidden). The SERVER keeps every dare table and function, because the App Store app
+    (1.2.0, build 15) still uses them; a dare push from an App Store user just opens Home in the new app.
+    `lib/dareSafety.ts` stays: Communities use its word checks. Still to do (the owner didn't answer yet): the
+    Terms/legal words and the App Store name ("Peekaboo: Dare Your Friends") still mention dares.
+  - **New look**: `src/theme.ts` is black and white like X (dark: #000 / #E7E9EA, accent = white with black
+    text on it – `colors.onAccent`; light: white / #0F1419), lighter fonts, blue for badges, pink only for likes and
+    live. Logo colours are `gradients.logo` (QR code). Thin line icons everywhere through `lib/thinIcon.ts`
+    (`-outline` when there is one). `IconButton` has `glyph="roll"` (camera roll: an image outline in a rounded
+    square) and `glyph="sticker"` (MaterialCommunityIcons `sticker-outline`). Plus themes are unchanged.
+  - **Communities 👥**: `supabase/migrations/20270206000000_communities.sql` (tables `communities`,
+    `community_members`, `community_posts`, `community_likes`, private bans and reports; everything goes through
+    server functions; word filters; 3 new communities a day, 20 posts per 10 minutes; 3 reports hide a post; blocks
+    hide people both ways; one space for all ages, anyone can make one). App: Home's top switch Friends |
+    Communities (`components/home/HomeSwitch.tsx`), `components/communities/*`, `lib/communities.ts`, screens in
+    `app/(app)/communities/` (`new` = make/edit, `[id]` = the community, `compose`, `post/[id]`, `members/[id]`).
+    Text posts only for now (no photos). The topic list is in both `lib/communities.ts` and
+    `private.community_topics` – `tests/unit/communities-client.test.mjs` checks they match.
+  - **To put it on the App Store app**: the same commit as an OTA on `production`, once the owner has tried it on
+    TestFlight. The Terms still mention dares (the owner hasn't decided).
 
 - **9 DEC STATUS CHECK (the owner: "what is on TestFlight … what hasn't been pushed").** Checked from EAS, git and
   the live database (read-only), then a cross-check of these notes (4 readers + skeptics + a completeness critic):

@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadLibrary } from './libHarness.mjs';
 
-// The small white Peekaboo wordmark on pictures that leave the app (src/lib/watermark.ts):
+// The small white Glimpse wordmark on pictures that leave the app (src/lib/watermark.ts):
 // - where it goes (top left, 20 % wide, 5 % in; 11.5 % down on tall pictures, else 5 %);
 // - it makes a NEW file and never touches (or returns) the one it was given;
 // - without Skia (Expo Go, web, old downloads) or when anything fails it says null, so Save and Share use the
@@ -229,7 +229,7 @@ describe('watermarkPhoto with a pretend Skia', () => {
     const files = new Map([[PHOTO, photoBytes()], [WORDMARK_URI, markBytes()]]);
     const { lib, log } = loadWatermark({ skia, files });
     const out = await lib.watermarkPhoto(PHOTO);
-    expect(out).toBe(`file:///cache/peekaboo-${NOW}.jpg`);
+    expect(out).toBe(`file:///cache/glimpse-${NOW}.jpg`);
     expect(out).not.toBe(PHOTO);
     // The original is only read, never written.
     expect(log.filter(([what, uri]) => what === 'write' && uri === PHOTO)).toEqual([]);
@@ -271,18 +271,18 @@ describe('watermarkPhoto with a pretend Skia', () => {
     expect(log.filter(([what]) => what === 'asset')).toHaveLength(1);
     expect(calls.filter(([what, kind]) => what === 'decode' && kind === 'mark')).toHaveLength(1);
     // Two pictures in the same millisecond still get two different files.
-    expect(first).toBe(`file:///cache/peekaboo-${NOW}.jpg`);
-    expect(second).toBe(`file:///cache/peekaboo-${NOW}-1.jpg`);
+    expect(first).toBe(`file:///cache/glimpse-${NOW}.jpg`);
+    expect(second).toBe(`file:///cache/glimpse-${NOW}-1.jpg`);
   });
 
   it('never hands back the file it was given, even if that has the name it would pick', async () => {
-    const same = `file:///cache/peekaboo-${NOW}.jpg`;
+    const same = `file:///cache/glimpse-${NOW}.jpg`;
     const { skia } = recordingSkia();
     const files = new Map([[same, photoBytes()], [WORDMARK_URI, markBytes()]]);
     const { lib, log } = loadWatermark({ skia, files });
     const out = await lib.watermarkPhoto(same);
     expect(out).not.toBe(same);
-    expect(out).toBe(`file:///cache/peekaboo-${NOW}-1.jpg`);
+    expect(out).toBe(`file:///cache/glimpse-${NOW}-1.jpg`);
     expect(Array.from(files.get(same))).toEqual(Array.from(photoBytes()));
     expect(log.filter(([what, uri]) => what === 'write' && uri === same)).toEqual([]);
   });
@@ -311,7 +311,7 @@ describe('watermarkPhoto with a pretend Skia', () => {
     const { skia, calls, made } = recordingSkia();
     const { lib } = loadWatermark({ skia, os: 'ios', files: new Map([[PHOTO, photoBytes()], [WORDMARK_URI, markBytes()]]) });
     const out = await lib.watermarkPhoto(PHOTO);
-    expect(out).toBe(`file:///cache/peekaboo-${NOW}.jpg`);
+    expect(out).toBe(`file:///cache/glimpse-${NOW}.jpg`);
     // Only the P3 surface, the same size as the photo; the photo, then the wordmark, are drawn on it.
     expect(calls.filter(([what]) => what.endsWith('surface'))).toEqual([['p3 surface', 1080, 1920, { colorSpace: 'display-p3' }]]);
     expect(calls.find(([what]) => what === 'drawImage')).toEqual(['drawImage', 'photo', 0, 0, 'p3 surface']);
@@ -326,7 +326,7 @@ describe('watermarkPhoto with a pretend Skia', () => {
   ])('on an iPhone whose Skia %s, it uses the plain surface (the wordmark still goes on)', async (_what, p3) => {
     const { skia, calls } = recordingSkia({ p3 });
     const { lib } = loadWatermark({ skia, os: 'ios', files: new Map([[PHOTO, photoBytes()], [WORDMARK_URI, markBytes()]]) });
-    await expect(lib.watermarkPhoto(PHOTO)).resolves.toBe(`file:///cache/peekaboo-${NOW}.jpg`);
+    await expect(lib.watermarkPhoto(PHOTO)).resolves.toBe(`file:///cache/glimpse-${NOW}.jpg`);
     expect(calls.find(([what]) => what === 'drawImage')).toEqual(['drawImage', 'photo', 0, 0, 'surface']);
     expect(calls.filter(([what]) => what === 'surface')).toEqual([['surface', 1080, 1920]]);
   });
@@ -344,7 +344,7 @@ describe('watermarkPhoto with a pretend Skia', () => {
     const { lib } = loadWatermark({ skia, files });
     await expect(lib.watermarkPhoto(PHOTO)).resolves.toBeNull();
     files.set(WORDMARK_URI, markBytes());
-    await expect(lib.watermarkPhoto(PHOTO)).resolves.toMatch(/^file:\/\/\/cache\/peekaboo-\d+\.jpg$/);
+    await expect(lib.watermarkPhoto(PHOTO)).resolves.toMatch(/^file:\/\/\/cache\/glimpse-\d+\.jpg$/);
   });
 });
 
@@ -445,7 +445,7 @@ describe('watermarkPhoto drawn for real (CanvasKit)', () => {
     ]);
     const { lib } = loadWatermark({ skia: canvasKitSkia(asked), files });
     const out = await lib.watermarkPhoto(PHOTO);
-    expect(out).toMatch(/^file:\/\/\/cache\/peekaboo-/);
+    expect(out).toMatch(/^file:\/\/\/cache\/glimpse-/);
     expect(asked).toEqual([['jpeg', 92]]);
     const before = pixelsOf(files.get(PHOTO));
     const after = pixelsOf(files.get(out));
@@ -483,7 +483,7 @@ describe('watermarkPhoto on an iPhone, drawn for real (CanvasKit)', () => {
     ]);
     const { lib } = loadWatermark({ skia: canvasKitSkia(asked, surfaces), files, os: 'ios' });
     const out = await lib.watermarkPhoto(PHOTO);
-    expect(out).toMatch(/^file:\/\/\/cache\/peekaboo-/);
+    expect(out).toMatch(/^file:\/\/\/cache\/glimpse-/);
     expect(surfaces).toEqual(['p3']);
     // The new file carries its colour profile (a PNG here, a JPEG on the phone).
     expect(Buffer.from(files.get(out)).includes(Buffer.from('iCCP'))).toBe(true);

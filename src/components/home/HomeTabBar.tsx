@@ -97,9 +97,9 @@ export function HomeTabBar({ page, onSelect, unread, requests, homeDot }: {
           accessibilityState={{ selected: false }}
           aria-selected={false}
           accessibilityLabel="Camera">
-          {/* Peekaboo's pink → purple, like the logo, with a white camera on it. */}
+          {/* A plain round button in the main color (white, black in Light) with a thin camera on it. */}
           <LinearGradient style={styles.cameraButton} colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
-            <Ionicons name="camera" size={26} color={colors.white} />
+            <Ionicons name="camera-outline" size={26} color={colors.onAccent} />
           </LinearGradient>
         </Bouncy>
       )}
@@ -120,7 +120,7 @@ function TabButton({ tab, active, overCamera, count, dot, spoken, onPress }: {
   spoken: string;
   onPress: () => void;
 }) {
-  // Over the camera everything is white. Elsewhere the page you're on is in Peekaboo pink (the owner, 8 Dec), the
+  // Over the camera everything is white. Elsewhere the page you're on is in Glimpse pink (the owner, 8 Dec), the
   // rest is grey.
   const color = overCamera ? colors.white : active ? colors.accent : colors.textMuted;
 
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     flexDirection: 'row',
   },
-  // Solid, with a thin line on top. Over a Peekaboo+ theme's moving picture it is a little see-through, so
+  // Solid, with a thin line on top. Over a Glimpse+ theme's moving picture it is a little see-through, so
   // the picture runs underneath.
   background: {
     ...StyleSheet.absoluteFill,
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     minHeight: 18,
     borderRadius: 9,
     paddingHorizontal: 4,
-    backgroundColor: colors.pink,
+    backgroundColor: colors.blue,
     // A thin ring in the bar's color keeps the pink number apart from a pink (chosen) icon.
     borderWidth: 2,
     borderColor: colors.bg,
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   badgeText: {
     color: colors.white,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   dot: {
     position: 'absolute',
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colors.pink,
+    backgroundColor: colors.blue,
     borderWidth: 2,
     borderColor: colors.bg,
   },

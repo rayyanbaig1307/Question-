@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { loadScreen } = require('./harness.cjs');
 
 const APP_STORE = 'https://apps.apple.com/app/id6829561855';
-const ALICE_MESSAGE = `Add me on Peekaboo 👀 My username is @alice\n${APP_STORE}`;
+const ALICE_MESSAGE = `Add me on Glimpse 👀 My username is @alice\n${APP_STORE}`;
 const inviteCode = loadScreen('src/lib/inviteCode.ts').exports;
 
 // Loads lib/invite.ts as if it ran on a phone (`os`) with an update channel (`channel`, null = Expo Go).
@@ -60,8 +60,8 @@ test('every phone and every channel sends the same invite: your username, then t
 
 test('the invite works without a username, and an @ or spaces in the username are tidied', async () => {
   const { invite } = loadInvite({ os: 'ios', channel: 'production' });
-  assert.equal(invite.inviteMessage(null), `Come hang out with me on Peekaboo 👀\n${APP_STORE}`);
-  assert.equal(invite.inviteMessage(''), `Come hang out with me on Peekaboo 👀\n${APP_STORE}`);
+  assert.equal(invite.inviteMessage(null), `Come hang out with me on Glimpse 👀\n${APP_STORE}`);
+  assert.equal(invite.inviteMessage(''), `Come hang out with me on Glimpse 👀\n${APP_STORE}`);
   assert.equal(invite.inviteMessage('  @alice '), ALICE_MESSAGE);
   assert.equal(invite.withAppLink('Hello  \n'), `Hello\n${APP_STORE}`);
   assert.equal(invite.TESTFLIGHT_LINK, undefined, 'the TestFlight link is gone from the app');

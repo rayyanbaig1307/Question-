@@ -54,10 +54,10 @@ export function friendlyError(error: unknown): string {
     return 'Usernames can only use lowercase letters, numbers, dots and underscores (3–20 characters).';
   }
   if (lower.includes('posts_one_drop_per_day')) {
-    return "You've already posted today's Peekaboo drop. See you at tomorrow's! 👀";
+    return "You've already posted today's Glimpse drop. See you at tomorrow's! 👀";
   }
   if (lower.includes("drop hasn't happened yet")) {
-    return "Today's Peekaboo drop hasn't happened yet – wait for the notification! 👀";
+    return "Today's Glimpse drop hasn't happened yet – wait for the notification! 👀";
   }
   // The store said no because a file is over its size limit (30 MB).
   if (lower.includes('exceeded the maximum allowed size') || lower.includes('payload too large')) {

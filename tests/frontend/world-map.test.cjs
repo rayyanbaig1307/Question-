@@ -581,7 +581,7 @@ test('the spot bar: under 18 asks for areas only; no permission opens Settings; 
   const denied = spotBar({ here: null });
   tree = await renderBar(denied);
   try {
-    await act(() => byLabel(tree, /Allow location for Peekaboo to check in/).props.onPress());
+    await act(() => byLabel(tree, /Allow location for Glimpse to check in/).props.onPress());
     assert.equal(denied.calls.settingsOpened, 1);
   } finally { await unmount(tree); }
   let answer = { latitude: 1, longitude: 2, choices: [] };

@@ -47,7 +47,7 @@ test('The hole is closed: last opened 7 calendar days ago but less than 7 × 24 
   const { sent, pushes } = await runFor(0, '7 days -2 hours');
   assert.equal(sent, 1);
   assert.equal(pushes[0].to, 'ExponentPushToken[qa0]');
-  assert.equal(pushes[0].title, '⏰ Peekaboo drop!');
+  assert.equal(pushes[0].title, '⏰ Glimpse drop!');
   assert.deepEqual(pushes[0].data, { type: 'drop' });
 });
 

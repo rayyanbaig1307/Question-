@@ -124,7 +124,7 @@ export default function FindYourFriends() {
   const mayKnow = (suggestions ?? []).filter((suggestion) => !askedMe.has(suggestion.person.id));
 
   const searchResults = results && results.query === trimmed ? results.people : null;
-  // ⭐ Who has Peekaboo+ among everyone on this screen: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Glimpse+ among everyone on this screen: one question for all of them (lib/plus.ts).
   usePlusFor([
     ...askedMe,
     ...(searchResults ?? []).map((person) => person.id),
@@ -158,7 +158,7 @@ export default function FindYourFriends() {
           <View style={styles.intro}>
             <BubbleWall people={wallPeople} width={width - space.lg * 2} rows={height < SHORT_PHONE ? 2 : 3} />
             <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
-              Find your friends on Peekaboo
+              Find your friends on Glimpse
             </Text>
             <Text style={styles.subtitle} maxFontSizeMultiplier={1.5}>
               Follow the people you know. When they follow you back, you&apos;re friends!
@@ -173,7 +173,7 @@ export default function FindYourFriends() {
             <ActivityIndicator color={colors.accent} style={styles.loading} />
           ) : searchResults.length === 0 ? (
             <Text style={styles.note} maxFontSizeMultiplier={1.5}>
-              Nobody called @{trimmed}. Check the spelling – or they&apos;re not on Peekaboo yet. You can invite
+              Nobody called @{trimmed}. Check the spelling – or they&apos;re not on Glimpse yet. You can invite
               them on the next step.
             </Text>
           ) : (

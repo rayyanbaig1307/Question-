@@ -7,7 +7,7 @@ import { eyeOf, faceGeom, faceOk, fillPaint, num, radialPaint, rgba } from './ki
 import { eyesTrigger, levelOf } from './triggers';
 
 // ---------------------------------------------------------------------------
-// 👀 Peekaboo Eyes (Peekaboo+): giant glossy googly eyes over your own eyes. Raise your brows and they pop out
+// 👀 Glimpse Eyes (Glimpse+): giant glossy googly eyes over your own eyes. Raise your brows and they pop out
 // bigger. The purple irises look where you really look (your own irises), and they wobble when you move your
 // head. The pop and the wobble are bouncy springs worked out in faceTrack.ts (face.pop, face.wobbleX/Y); this
 // file only draws them. Each eye is 6 simple draws and no blurs.

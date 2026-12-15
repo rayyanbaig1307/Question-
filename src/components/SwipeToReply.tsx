@@ -110,7 +110,7 @@ export function SwipeToReply({ onReply, enabled = true, children }: {
           <View style={styles.icon}>
             <Ionicons name="arrow-undo" size={16} color={colors.text} />
             <Animated.View style={[styles.ready, readyStyle]}>
-              <Ionicons name="arrow-undo" size={16} color={colors.white} />
+              <Ionicons name="arrow-undo" size={16} color={colors.onAccent} />
             </Animated.View>
           </View>
         </Animated.View>

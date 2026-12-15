@@ -10,7 +10,7 @@ function setup({ rpc } = {}) {
   const calls = { rpc: [], opened: [] };
   const supabase = { rpc: async (name, args) => { calls.rpc.push([name, args]); return rpc?.(name, args) ?? { data: null, error: null, status: 200 }; } };
   const mocks = { 'react-native': { Linking: { openURL: async (url) => { calls.opened.push(url); } } } };
-  const lib = loadLibrary('profileLink', { supabase, mocks });
+  const lib = loadLibrary('profileLink', { wordFilter: true, supabase, mocks });
   return { lib, calls };
 }
 
@@ -78,7 +78,7 @@ describe('saving', () => {
 describe('with the social links', () => {
   const socialsWith = (data) => {
     const supabase = { rpc: async () => ({ data, error: null, status: 200 }) };
-    return loadLibrary('socials', { supabase, mocks: { 'react-native': { Linking: { openURL: async () => {} } } } });
+    return loadLibrary('socials', { wordFilter: true, supabase, mocks: { 'react-native': { Linking: { openURL: async () => {} } } } });
   };
   it('the link arrives with the social links; one the app may not open is dropped', async () => {
     expect(await socialsWith({ snapchat: null, instagram: null, tiktok: null, link: 'https://example.com/shop', shown: true }).fetchSocials('ray'))

@@ -191,3 +191,10 @@ export async function applyMigrationFile(session, name) {
 export async function remainingMigrations() {
   return (await migrationFiles()).filter(name => name >= FIRST_FIX_MIGRATION);
 }
+
+// The word filter is switched off on the real server since 14 Dec 2026 (the owner:
+// "allow all written words"). Tests of the filter itself switch it back on with this.
+export async function wordFilterOn(db) {
+  await db.exec(`create or replace function private.word_filter_on() returns boolean
+    language sql stable set search_path = '' as $$ select true $$;`);
+}

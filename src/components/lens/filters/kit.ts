@@ -15,7 +15,7 @@ import { MESH } from '@/lib/faceMesh';
 import type { LensFace } from '../lensPaint';
 
 // ---------------------------------------------------------------------------
-// Little drawing helpers shared by the Peekaboo+ face filters (the other files in this folder).
+// Little drawing helpers shared by the Glimpse+ face filters (the other files in this folder).
 //
 // Rules for everything in this folder (each one broke the live camera once):
 // - every function starts with 'worklet', because it also runs on the drawing thread;

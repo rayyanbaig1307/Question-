@@ -79,10 +79,10 @@ export function OnlineNoticeCard({ me, watch, onShowing }: {
       <Text style={styles.title}>
         {shownFor?.kind === 'again'
           ? '🟢 New: friends can see how long ago you were on'
-          : "🟢 New: friends can see when you're on Peekaboo"}
+          : "🟢 New: friends can see when you're on Glimpse"}
       </Text>
       <Text style={styles.text}>
-        Your friends see a green dot on your picture while you have Peekaboo open, and how long ago you were on (like
+        Your friends see a green dot on your picture while you have Glimpse open, and how long ago you were on (like
         &quot;Active 3h ago&quot;) for up to 2 days. You can turn it off any time in Settings → Privacy &amp; safety –
         then you won&apos;t see theirs either.
       </Text>

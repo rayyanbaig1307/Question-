@@ -5,7 +5,7 @@ const { React, renderer, loadScreen, act, unmount, host } = require('./harness.c
 // 🕵️ The group chat camera (src/components/home/CameraPage.tsx with sendToGroup): its dial has a Guess Who bubble
 // when the chat says Guess Who can work there (groupGuessOk: at least 3 people, and a server that has it).
 // In that mode the shutter only takes photos and the editor is told it's a group Guess Who (groupGuess=1) – never
-// the friends' Guess Who (guess=1). A group dare proof camera has no Guess Who.
+// the friends' Guess Who (guess=1).
 const plain = value => JSON.parse(JSON.stringify(value));
 
 // picked: what the phone's Photos picker gives back (by default you cancel it). A list: several were picked.
@@ -29,11 +29,9 @@ function loadCamera({ picked = null, os = 'android' } = {}) {
     'react-native-gesture-handler': { GestureDetector: host('GestureDetector'), usePinchGesture: () => ({}), useSimultaneousGestures: () => ({}), useTapGesture: () => ({}) },
     'react-native-worklets': { scheduleOnRN: noop },
     '@/components/Bouncy': { Bouncy: host('Bouncy') },
-    '@/components/DareBanner': { DareBanner: host('DareBanner'), DarePill: host('DarePill') },
     '@/components/DropPill': { DropPill: host('DropPill'), DropTimer: host('DropTimer') },
     '@/components/IconButton': { IconButton: host('IconButton') },
     '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
-    '@/lib/dares': { todayDareDay: () => '2026-11-04', useDareDone: () => null },
     '@/lib/drop': { useDropDone: () => null, useDropStatus: () => ({ kind: 'waiting' }) },
     '@/lib/faceLens': { FACE_LENS_AVAILABLE: false },
     '@/lib/faceMesh': { FACE_MESH_AVAILABLE: false },
@@ -94,16 +92,6 @@ test('the normal group camera still sends a normal group photo, and can record v
   } finally { await unmount(tree); }
 });
 
-test('a group dare proof camera has no Guess Who bubble, even if asked to start in Guess Who mode', async () => {
-  const { tree, calls, shutter, dial } = await renderCamera({ sendToGroup: 'squad', groupDare: 'dare1', groupGuess: true, groupGuessOk: true });
-  try {
-    assert.equal(dial().props.withGuess, false);
-    assert.equal(dial().props.mode, 'photo');
-    await act(() => shutter().props.onPress());
-    assert.deepEqual(plain(calls.pushed[0].params), { uri: 'file:///qa-shot.jpg', fit: 'cover', group: 'squad', groupDare: 'dare1' });
-  } finally { await unmount(tree); }
-});
-
 test('a one-to-one chat camera has no Guess Who bubble', async () => {
   const { tree, dial } = await renderCamera({ sendTo: 'bob' });
   try {
@@ -161,22 +149,22 @@ test('a photo picked from Photos in a group chat camera tells the editor it came
   } finally { await unmount(tree); }
 });
 
-test('a video picked from Photos says roll=1 too; a dare\'s proof camera in a 1:1 chat does the same', async () => {
-  const { tree, calls } = await renderCamera({ sendTo: 'bob', chatDare: 'dare1' }, { picked: { uri: 'file:///qa-roll.mp4', type: 'video', duration: 3000, fileSize: 1000 } });
+test('a video picked from Photos says roll=1 too', async () => {
+  const { tree, calls } = await renderCamera({ sendToGroup: 'squad' }, { picked: { uri: 'file:///qa-roll.mp4', type: 'video', duration: 3000, fileSize: 1000 } });
   try {
     await act(() => gallery(tree).props.onPress());
-    assert.deepEqual(plain(calls.pushed[0].params), { uri: 'file:///qa-roll.mp4', fit: 'cover', video: '1', roll: '1', to: 'bob', chatDare: 'dare1' });
+    assert.deepEqual(plain(calls.pushed[0].params), { uri: 'file:///qa-roll.mp4', fit: 'cover', video: '1', roll: '1', group: 'squad' });
   } finally { await unmount(tree); }
 });
 
 // 🖼️ The owner (30 Nov): in a 1-on-1 chat the camera roll button is next to the message box, not on the camera
 // (components/chat/RollButton.tsx – tests/frontend/roll-button.test.cjs).
-test('the 1:1 chat camera has no camera roll button any more; group chat cameras and a dare\'s proof camera keep theirs', async () => {
+test('the 1:1 chat camera has no camera roll button any more; group chat cameras and the home camera keep theirs', async () => {
   const direct = await renderCamera({ sendTo: 'bob' });
   try {
     assert.equal(gallery(direct.tree), undefined);
   } finally { await unmount(direct.tree); }
-  for (const props of [{ sendToGroup: 'squad' }, { sendTo: 'bob', chatDare: 'dare1' }, {}]) {
+  for (const props of [{ sendToGroup: 'squad' }, {}]) {
     const kept = await renderCamera(props);
     try {
       assert.ok(gallery(kept.tree), JSON.stringify(props));
@@ -185,7 +173,7 @@ test('the 1:1 chat camera has no camera roll button any more; group chat cameras
 });
 
 test('a picture taken with the shutter never says roll=1 (it goes as a peek in a chat)', async () => {
-  for (const props of [{ sendToGroup: 'squad' }, { sendTo: 'bob' }, { sendToGroup: 'squad', groupDare: 'dare1' }]) {
+  for (const props of [{ sendToGroup: 'squad' }, { sendTo: 'bob' }]) {
     const { tree, calls, shutter } = await renderCamera(props);
     try {
       await act(() => shutter().props.onPress());
@@ -206,7 +194,7 @@ const tapAlert = (screen, text) => lastAlert(screen)[2].find(choice => choice.te
 // (📸📸 The home camera picks up to 10 too – for one post with several; see the tests at the bottom.)
 test('the group chat cameras and the home camera let you pick up to 10; every other camera picks one', async () => {
   const many = [{ sendToGroup: 'squad' }, { sendToGroup: 'squad', groupGuessOk: true }, {}];
-  const one = [{ dare: true }, { drop: true }, { guess: true }, { forfeit: 'f1' }, { sendTo: 'bob', chatDare: 'dare1' }, { sendToGroup: 'squad', groupDare: 'dare1' }];
+  const one = [{ drop: true }, { guess: true }];
   for (const [list, several] of [[many, true], [one, false]]) {
     for (const props of list) {
       const { tree, calls } = await renderCamera(props);
@@ -317,7 +305,7 @@ test('the check-in camera: its words, the spot bar, photos only (also from Photo
 });
 
 test('every other camera has no spot bar and no check-in words', async () => {
-  for (const props of [{}, { sendTo: 'bob' }, { sendToGroup: 'squad' }, { dare: true }, { drop: true }]) {
+  for (const props of [{}, { sendTo: 'bob' }, { sendToGroup: 'squad' }, { drop: true }]) {
     const { tree, calls, shutter } = await renderCamera(props);
     try {
       assert.equal(tree.root.findAllByType('CheckInSpotBar').length, 0, JSON.stringify(props));
@@ -359,8 +347,8 @@ test('one picked on the home camera still opens the editor, as before', async ()
   } finally { await unmount(tree); }
 });
 
-test('the home camera in dare or Guess Who mode picks one only (those are always one picture)', async () => {
-  for (const mode of ['dare', 'guess']) {
+test('the home camera in Guess Who mode picks one only (it is always one picture)', async () => {
+  for (const mode of ['guess']) {
     const { tree, calls, dial } = await renderCamera({});
     try {
       await act(() => dial().props.onChange(mode));

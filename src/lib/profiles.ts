@@ -66,7 +66,7 @@ export async function updateMyProfile(
 // Deletes your account for good: your photo files, your login, and with it your profile, posts, stories,
 // chats, friends and likes. Done by the "delete-account" server helper (supabase/functions/delete-account),
 // which only ever deletes the person who's logged in.
-// Accounts made with Apple: Apple asks once more (Face ID), so the server can also disconnect Peekaboo from
+// Accounts made with Apple: Apple asks once more (Face ID), so the server can also disconnect Glimpse from
 // the person's Apple ID – Apple's rules require that.
 export async function deleteMyAccount(expectedUserId?: string): Promise<void> {
   const { data: current, error: sessionError } = await supabase.auth.getSession();

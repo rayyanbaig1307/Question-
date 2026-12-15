@@ -87,7 +87,7 @@ function loadHome({ available, lives = [] }) {
     '@/lib/notifications': { onNotificationArrived: (type, run) => { arrived.set(type, run); return () => arrived.delete(type); } },
     '@/lib/peeks': { noteDropSeen() {} },
     '@/lib/media': { useMediaUrls: () => ({}) },
-    '@/lib/posts': { deletePost: async () => {} },
+    '@/lib/posts': { onPostEdited: () => () => {}, deletePost: async () => {} },
     '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [] }) },
     '@/lib/storyRings': { setStoryRings() {}, storyRingsTicket: () => 1 },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },
@@ -112,7 +112,7 @@ test('a friend who is live shows on Home even when there are no stories or posts
     const row = tree.root.findAllByType('StoryRow');
     assert.equal(row.length, 1, 'the circles show');
     assert.deepEqual(row[0].props.lives.map((l) => l.live_id), [LIVE_A]);
-    assert.equal(tree.root.findAllByType('EmptyState').some((e) => e.props.title === 'Welcome to Peekaboo!'), false);
+    assert.equal(tree.root.findAllByType('EmptyState').some((e) => e.props.title === 'Welcome to Glimpse!'), false);
     assert.equal(setup.access.calls.isLiveAvailable, 0, 'Home never runs the real LiveKit check');
   } finally { await unmount(tree); }
 
@@ -121,7 +121,7 @@ test('a friend who is live shows on Home even when there are no stories or posts
   const tree2 = await renderHome(empty);
   try {
     assert.equal(tree2.root.findAllByType('StoryRow').length, 0);
-    assert.equal(tree2.root.findAllByType('EmptyState')[0].props.title, 'Welcome to Peekaboo!');
+    assert.equal(tree2.root.findAllByType('EmptyState')[0].props.title, 'Welcome to Glimpse!');
   } finally { await unmount(tree2); }
 });
 
@@ -151,7 +151,7 @@ test('older downloads never ask who is live; newer ones ask again every 30 secon
 });
 
 // ---------------------------------------------------------------------------
-// Settings → Notifications → "Friends going live 🔴"
+// Settings → Notifications → "Friends going live"
 // ---------------------------------------------------------------------------
 
 function loadSettings(available) {
@@ -183,7 +183,7 @@ function loadSettings(available) {
   return { screen, saved };
 }
 
-test('Settings shows "Friends going live 🔴" only on downloads that can do lives, and saves it', async () => {
+test('Settings shows "Friends going live" only on downloads that can do lives, and saves it', async () => {
   let setup = loadSettings(false);
   let tree;
   await act(async () => { tree = renderer.create(React.createElement(setup.screen.Component)); });
@@ -195,8 +195,8 @@ test('Settings shows "Friends going live 🔴" only on downloads that can do liv
   await act(async () => { tree = renderer.create(React.createElement(setup.screen.Component)); });
   await act(async () => {});
   try {
-    assert.ok(textOf(tree.toJSON()).includes('Friends going live 🔴'));
-    const row = tree.root.findAll((node) => node.props?.title === 'Friends going live 🔴')[0];
+    assert.ok(textOf(tree.toJSON()).includes('Friends going live'));
+    const row = tree.root.findAll((node) => node.props?.title === 'Friends going live')[0];
     const toggle = row.findAllByType('Switch')[0];
     assert.equal(toggle.props.value, true);
     await act(() => toggle.props.onValueChange(false));

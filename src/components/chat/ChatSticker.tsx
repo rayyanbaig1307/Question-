@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
   },
   wordText: {
     color: colors.white,
-    fontWeight: '900',
+    fontWeight: '700',
     fontSize: 22,
   },
 });

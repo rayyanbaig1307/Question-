@@ -29,7 +29,7 @@ function fixture({ comments = [] } = {}) {
       deleteComment: async () => {},
       setCommentLiked: async (...args) => { liked.push(args); },
     },
-    '@/lib/posts': { fetchPost: async () => ({ user_id: 'bob' }) },
+    '@/lib/posts': { onPostEdited: () => () => {}, fetchPost: async () => ({ user_id: 'bob' }) },
     '@/lib/time': { timeAgo: () => 'now' },
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {} }) },
     '@/lib/outbox': store,

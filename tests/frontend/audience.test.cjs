@@ -254,9 +254,9 @@ test('Send to…: a peek to a friend only (no story, no post) has no "Who sees t
   } finally { await unmount(tree); }
 });
 
-test('Send to…: a dare, drop or forfeit for specific people keeps that audience on the post', async () => {
-  for (const mode of ['dare', 'drop', 'forfeit']) {
-    const { screen } = loadShare({ params: { [mode]: mode === 'forfeit' ? 'qa-forfeit' : '1' } });
+test('Send to…: a drop for specific people keeps that audience on the post', async () => {
+  for (const mode of ['drop']) {
+    const { screen } = loadShare({ params: { [mode]: '1' } });
     const tree = await renderScreen(screen);
     try {
       await flush();
@@ -323,7 +323,7 @@ test('story → post: the same picker, and the post is saved with the list and t
     '@/lib/audience': audienceMock({ audiencePeopleAvailable: async () => true }),
     '@/lib/friends': { fetchFriends: async () => FRIENDS, cachedFriends: () => FRIENDS },
     '@/lib/media': { useMediaUrl: () => null },
-    '@/lib/posts': { fetchPost: async () => null, updatePostCaption: async () => {}, postFromStory: async (...args) => { saved.push(plain(args)); return { id: 'p1' }; } },
+    '@/lib/posts': { onPostEdited: () => () => {}, fetchPost: async () => null, updatePostCaption: async () => {}, postFromStory: async (...args) => { saved.push(plain(args)); return { id: 'p1' }; } },
     '@/lib/stories': { fetchStory: async () => story },
   });
   const tree = await renderScreen(screen);

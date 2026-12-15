@@ -10,12 +10,10 @@ import { StatusBar } from 'expo-status-bar';
 import { Button } from '@/components/Button';
 import { PostCarousel } from '@/components/PostCarousel';
 import { SongLine, SongSound } from '@/components/FeedSong';
+import { PlaceLine } from '@/components/PlaceLine';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { Bouncy, usePop } from '@/components/Bouncy';
-import { DareBackButton } from '@/components/DareBackButton';
-import { DareTag, ForfeitTag } from '@/components/DareBanner';
-import { HypeRating } from '@/components/HypeRating';
 import { DropBadge } from '@/components/DropPill';
 import { commentsLabel, DropLockAction, HEART_HIT_SLOP, LIKES_HIT_SLOP, likesLabel } from '@/components/FeedCard';
 import { EmptyState } from '@/components/EmptyState';
@@ -27,7 +25,6 @@ import { StoryAvatar } from '@/components/StoryAvatar';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { fetchPostStats, setLiked, type PostStats } from '@/lib/feed';
-import { fetchRelation } from '@/lib/friends';
 import { fetchPostScreenshots, useContentScreenshots } from '@/lib/insights';
 import { postMedia, useMyDrops } from '@/lib/drop';
 import { isPostKept } from '@/lib/keeps';
@@ -101,17 +98,6 @@ export default function PostViewer() {
     }, [id]),
   );
 
-  // Hype rating: only the poster's friends can rate a dare.
-  const [isFriend, setIsFriend] = useState(false);
-  const posterId = post?.user_id ?? null;
-  const hasVerdict = !!post?.dare_hype;
-  useEffect(() => {
-    if (!posterId || posterId === userId || !hasVerdict) return;
-    fetchRelation(userId, posterId)
-      .then((relation) => setIsFriend(relation.kind === 'friends'))
-      .catch(() => {});
-  }, [posterId, userId, hasVerdict]);
-
   // Likes and comment count – refreshed when you come back from the comments. While this screen is on top, a comment
   // you wrote that finished sending after you closed the comments (a slow signal) makes the 💬 number catch up too.
   // Only the newest ask counts, so an older answer never puts an older number back.
@@ -181,10 +167,10 @@ export default function PostViewer() {
   const isMine = post?.user_id === userId;
   const author = post?.author;
 
-  // 📸 A screenshot of someone else's post is recorded (they get a push; Peekaboo+ shows them who).
+  // 📸 A screenshot of someone else's post is recorded (they get a push; Glimpse+ shows them who).
   useContentScreenshots('post', post?.id, !!post && !isMine && !locked);
 
-  // On your own post: how many screenshots (tap to see who, with Peekaboo+).
+  // On your own post: how many screenshots (tap to see who, with Glimpse+).
   const [screenshots, setScreenshots] = useState(0);
   useFocusEffect(
     useCallback(() => {
@@ -206,7 +192,7 @@ export default function PostViewer() {
         options: [
           keepOption(post.id, kept, setKept),
           {
-            label: 'Edit caption',
+            label: 'Edit post',
             onPress: () => router.push({ pathname: '/post-compose', params: { post: post.id } }),
           },
           {
@@ -266,6 +252,7 @@ export default function PostViewer() {
               </View>
               {/* 🎵 The post's song, right under the name (as on Home). */}
               {song ? <SongLine song={song} onDark /> : null}
+              {post.place ? <PlaceLine place={post.place} onDark /> : null}
               <Text style={styles.authorMeta} numberOfLines={1}>
                 @{author.username} · {post ? timeAgo(post.created_at) : ''}
               </Text>
@@ -304,7 +291,7 @@ export default function PostViewer() {
                 <Text style={styles.lockedEmoji}>🙈</Text>
                 <Text style={styles.lockedTitle}>Give a peek to get a peek 👀</Text>
                 <DropLockAction
-                  text="Post your Peekaboo drop to see this one."
+                  text="Post your Glimpse drop to see this one."
                   waitingText="Post today's drop when it goes off to see this one."
                 />
               </>
@@ -342,7 +329,7 @@ export default function PostViewer() {
         </Animated.View>
       </View>
 
-      {/* Under the photo, in its own panel: ❤️ and 💬, dare tags, then the caption (like Instagram). */}
+      {/* Under the photo, in its own panel: ❤️ and 💬, then the caption (like Instagram). */}
       {post ? (
         <SafeEdge edge="bottom" style={styles.panel}>
           {stats ? (
@@ -381,20 +368,6 @@ export default function PostViewer() {
                 <Text style={styles.count}>{stats.commentCount}</Text>
               </Pressable>
             </View>
-          ) : null}
-          {post.dare_day ? <DareTag day={post.dare_day} /> : null}
-          {post.dare_day && isFriend && post.user_id !== userId && post.author ? (
-            <DareBackButton person={{ id: post.user_id, name: post.author.display_name || post.author.username }} />
-          ) : null}
-          {post.forfeit_text ? <ForfeitTag text={post.forfeit_text} /> : null}
-          {post.dare_hype ? (
-            <HypeRating
-              key={`${isFriend}`}
-              postId={post.id}
-              hype={post.dare_hype}
-              canVote={isFriend && post.user_id !== userId}
-              onDark
-            />
           ) : null}
           {post.caption ? (
             <Text
@@ -461,7 +434,7 @@ const styles = StyleSheet.create({
   lockedTitle: {
     color: colors.white,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     textAlign: 'center',
     marginTop: space.sm,
   },
@@ -547,6 +520,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   captionName: {
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

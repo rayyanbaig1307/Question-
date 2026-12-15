@@ -457,7 +457,7 @@ export default function FriendMap() {
       const updated = await setLocationSharing(userId, !sharing);
       if (!updated) {
         Alert.alert(
-          'Location is turned off for Peekaboo',
+          'Location is turned off for Glimpse',
           'To share your spot with friends, allow location in your phone settings.',
           [
             { text: 'Not now', style: 'cancel' },
@@ -479,7 +479,7 @@ export default function FriendMap() {
   }
 
   const friendSpots = (spots ?? []).filter((spot) => spot.user_id !== userId);
-  // ⭐ Who has Peekaboo+ among the people on the map: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Glimpse+ among the people on the map: one question for all of them (lib/plus.ts).
   usePlusFor((spots ?? []).map((spot) => spot.user_id));
   // 🌍 Everyone for the globe: you first (so your bubble leads when friends are right next to you).
   const mySpot = (spots ?? []).find((spot) => spot.user_id === userId);
@@ -1001,7 +1001,7 @@ const styles = StyleSheet.create({
   // The pill is always dark (on a dark map), so its words are always white (also in Light).
   title: {
     ...font.body,
-    fontWeight: '900',
+    fontWeight: '700',
     color: colors.white,
   },
   subtitleRow: {

@@ -14,7 +14,7 @@ import { colors, gradients, radius, space } from '@/theme';
 // ---------------------------------------------------------------------------
 // Your groups on the Chat page: one row of square tiles that you slide sideways.
 // A tile is the group's photo, or its first letters on a color picked from its name, with the name under it.
-// A pink dot on the corner means there is something new in that group's chat. Pinned groups (Peekaboo+) come
+// A pink dot on the corner means there is something new in that group's chat. Pinned groups (Glimpse+) come
 // first, with a small 📌. The last tile, "+", makes a new group (with no groups yet it is the only tile).
 // Tap a tile to open the group chat. Hold it for its menu.
 // ---------------------------------------------------------------------------
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   letters: {
     color: colors.white,
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     paddingHorizontal: 4,
   },
   // Something new in this group: a pink dot on the top right corner, with a thin edge in the page color.

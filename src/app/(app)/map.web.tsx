@@ -62,7 +62,7 @@ export default function FriendMapWeb() {
 
       <ScrollView contentContainerStyle={styles.list}>
         <Text style={styles.note}>
-          🗺️ The map itself works in the Peekaboo phone app. That&apos;s also where you choose to show or hide your spot.
+          🗺️ The map itself works in the Glimpse phone app. That&apos;s also where you choose to show or hide your spot.
         </Text>
         <PullUpButton />
         <PlansRow />
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   // The pill is always dark, so its words are always white (also in Light).
   title: {
     ...font.body,
-    fontWeight: '900',
+    fontWeight: '700',
     color: colors.white,
   },
   subtitleRow: {
