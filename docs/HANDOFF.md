@@ -50,6 +50,9 @@ and the owner's standing preferences.
   build for 1.2.1 is EAS `c1b41eef-1728-4b94-ae6e-fe3031815739` (profile `production`, channel `production`,
   commit `bad281e`: Glimpse name + icon, music off, own sound). The owner picks it on the 1.2.1 page, sets the
   name "Glimpse: Friends & Moments" in App Information and presses Add for Review.
+- **15 Dec, the owner: "submitted for review" – App Store 1.2.1 (build 18) is WITH APPLE. No `production`
+  update while Apple is reviewing (check with the App Store Connect API first).** When it is approved, older
+  App Store versions (1.2.0) still say Peekaboo and still show songs until people update.
 - Needs a native build (the file picker): the "Add a sound" buttons only show in a build made after this.
 - The owner was told: people could upload real songs this way → Terms 3.10 "only sound that is yours";
   copyright complaints go through 3.6. A reported post's sound file is not kept as evidence by the server
