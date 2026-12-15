@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddPlace } from '@/components/AddPlace';
 import { AddSong } from '@/components/AddSong';
+import { AddSound } from '@/components/AddSound';
 import { AudiencePicker } from '@/components/AudiencePicker';
 import { Button } from '@/components/Button';
 import { useOverlays } from '@/components/Overlays';
@@ -34,6 +35,7 @@ import { pickMoreForPost } from '@/lib/pickForPost';
 import { usePlus } from '@/lib/plus';
 import { MAX_POST_ITEMS } from '@/lib/postItems';
 import { setPostSong, usePostSong } from '@/lib/postSong';
+import { sentPostSound, usePostSound } from '@/lib/postSound';
 import { createMultiPost, discardMultiPost, planMultiPost, type MultiPostPlan } from '@/lib/posts';
 import type { Profile } from '@/lib/types';
 import { colors, font, radius, space } from '@/theme';
@@ -54,6 +56,8 @@ export default function NewPost() {
   const [caption, setCaption] = useState('');
   // 🎵 The song for this post, if one is picked.
   const song = usePostSong();
+  // 🔊 Your own sound for this post, if one is picked.
+  const sound = usePostSound();
   // 📍 The place shown under your name on the post (optional).
   const [place, setPlace] = useState<string | null>(null);
   const [choice, setChoice] = useState<AudienceChoice>(ALL_FRIENDS);
@@ -177,11 +181,13 @@ export default function NewPost() {
         audience: who.audience,
         people: who.people,
         song,
+        sound: sound?.path ?? null,
         place,
         onProgress: (done, total) => mounted.current && setProgress({ done, total }),
       });
       posted.current = true;
       setPostSong(null);
+      sentPostSound();
       rememberAudience(userId, choice);
       noteMyAudience(who.audience, who.people);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -269,6 +275,7 @@ export default function NewPost() {
           {/* 🎵📍 A song and a place on the post (optional). Not changed while it's uploading. */}
           <View pointerEvents={busy ? 'none' : 'auto'} style={styles.extras}>
             <AddSong />
+            <AddSound userId={userId} />
             <AddPlace value={place} onChange={setPlace} />
           </View>
           <AudiencePicker

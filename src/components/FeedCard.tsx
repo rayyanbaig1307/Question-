@@ -19,6 +19,7 @@ import { Button } from '@/components/Button';
 import { Bouncy, usePop } from '@/components/Bouncy';
 import { PostCarousel } from '@/components/PostCarousel';
 import { SongLine, SongSound } from '@/components/FeedSong';
+import { SoundButton } from '@/components/SoundButton';
 import { PlaceLine } from '@/components/PlaceLine';
 import { Audio } from '@/lib/voice';
 import { VideoClip } from '@/components/VideoClipSafe';
@@ -28,6 +29,7 @@ import { dropNotYetAt, dropStatus, lateLabel, type DropLock } from '@/lib/drop';
 import type { FeedPost } from '@/lib/feed';
 import { isMultiPost } from '@/lib/postItems';
 import { songOf } from '@/lib/songs';
+import { soundOf } from '@/lib/sounds';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
 
@@ -83,6 +85,8 @@ export function FeedCard({
   const [muted, setMuted] = useState(true);
   // 🎵 The song picked for this post, if any (not shown on a post you can't see yet).
   const song = locked ? null : songOf(post);
+  // 🔊 The poster's own sound, if any. It plays only when you tap it.
+  const sound = locked ? null : soundOf(post);
   // The song has the sound: the post's own video stays silent, and the speaker on the photo is the song's.
   const songSound = !!song && !!Audio;
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
@@ -153,6 +157,7 @@ export function FeedCard({
             </View>
             {/* 🎵 The post's song, right under the name. */}
             {song ? <SongLine song={song} /> : null}
+            {sound ? <SoundButton path={sound} active={active} /> : null}
             {/* 📍 Where it was posted, if the poster added a place. */}
             {post.place ? <PlaceLine place={post.place} /> : null}
             <View style={styles.meta}>

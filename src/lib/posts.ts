@@ -6,6 +6,7 @@ import { serverFailure } from './errors';
 import { deleteMedia, makeBlurPreview, mediaFiles, planCapturePaths, uploadCapture, uploadMedia, type Capture, type CapturePaths } from './media';
 import { MAX_POST_ITEMS, moreFiles } from './postItems';
 import { songFields, type Song } from './songs';
+import { deleteSounds } from './sounds';
 import { supabase } from './supabase';
 import type { Audience, MediaFields, Post, PostWithAuthor, Story } from './types';
 
@@ -22,6 +23,8 @@ export type NewPost = {
   rewind?: boolean;
   // 🎵 The song picked for this post (optional). Left out when there is none.
   song?: Song | null;
+  // 🔊 Your own sound for this post: its file in the "sounds" store (lib/sounds.ts). Left out when there is none.
+  sound?: string | null;
   // 📍 The place shown under your name (lib/geotag.ts). Left out when there is none.
   place?: string | null;
 };
@@ -36,6 +39,7 @@ function postRow(userId: string, post: NewPost) {
     ...(post.drop ? { drop_offset_minutes: timeZoneOffsetMinutes(), blur_path: post.blurPath ?? null } : {}),
     ...(post.drop && post.rewind ? { drop_rewound: true } : {}),
     ...(post.song ? songFields(post.song) : {}),
+    ...(post.sound ? { sound_path: post.sound } : {}),
     ...(post.place ? { place: post.place } : {}),
   };
 }
@@ -107,7 +111,7 @@ export async function createMultiPost(
   captures: Capture[],
   caption: string,
   plan: MultiPostPlan,
-  options: { audience?: Audience; people?: string[]; song?: Song | null; place?: string | null; onProgress?: (done: number, total: number) => void } = {},
+  options: { audience?: Audience; people?: string[]; song?: Song | null; sound?: string | null; place?: string | null; onProgress?: (done: number, total: number) => void } = {},
 ): Promise<Post> {
   const items = captures.slice(0, MAX_POST_ITEMS);
   if (items.length === 0 || plan.paths.length < items.length) throw new Error('Pick a photo or video first.');
@@ -122,7 +126,7 @@ export async function createMultiPost(
   await prepareAudience(userId, audience, options.people);
   const [first, ...more] = saved;
   try {
-    return await insertPost(userId, { id: plan.id, fields: first, more, caption, audience, song: options.song, place: options.place });
+    return await insertPost(userId, { id: plan.id, fields: first, more, caption, audience, song: options.song, sound: options.sound, place: options.place });
   } catch (error) {
     // "Already there": an earlier try did save it, only its answer got lost.
     if ((error as { code?: string } | null)?.code === '23505') {
@@ -167,6 +171,8 @@ export async function deletePost(post: Post): Promise<void> {
   if (post.drop_day) forgetMyDrop(post.user_id, post.drop_day);
   // Every file: the first photo/video and, for a post with several, the others too.
   await deleteMedia([...mediaFiles(post), ...moreFiles(post)]).catch((cleanupError) => console.warn('Post removed; its files could not be cleaned up yet', cleanupError));
+  // 🔊 Its sound file too (it lives in its own store).
+  await deleteSounds([post.sound_path]);
 }
 
 // Change one of your own posts after it's posted: its caption, and its 📍 place (null takes the place off;

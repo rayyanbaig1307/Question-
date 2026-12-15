@@ -10,6 +10,8 @@ export type Profile = {
   location_sharing: boolean;
   created_at: string;
   updated_at: string;
+  // 🔊 Your own sound: a file in the "sounds" store (lib/sounds.ts).
+  sound_path?: string | null;
   // Profile song: just its details and Apple links (a 30-second preview + the full song on Apple Music).
   song_title?: string | null;
   song_artist?: string | null;
@@ -50,6 +52,8 @@ export type Post = MediaFields & {
   // 📸📸 A post with several photos and videos: the ones AFTER the first (read them with lib/postItems.ts).
   // Missing or empty for a normal post.
   more?: MediaFields[] | null;
+  // 🔊 Your own sound: a file in the "sounds" store (lib/sounds.ts).
+  sound_path?: string | null;
   // 🎵 A song on the post: just its details and Apple links, like a profile song (read it with songOf, lib/songs.ts).
   song_title?: string | null;
   song_artist?: string | null;

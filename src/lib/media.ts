@@ -237,6 +237,11 @@ export async function uploadMedia(
   return path;
 }
 
+// 🔊 Uploads a sound file you picked (lib/sounds.ts) to the private "sounds" store, under the name given.
+export async function uploadSoundFile(path: string, localUri: string, contentType: string): Promise<void> {
+  await uploadWithRetries('sounds', path, await readBytes(localUri), contentType);
+}
+
 // Is this video over the store's 30 MB? Checked on the phone before sending, so it's said at once (not after the
 // screen has closed). If the size can't be read, it isn't stopped here (the upload checks again).
 export function videoTooBig(uri: string): boolean {
@@ -267,7 +272,7 @@ export async function uploadAvatar(userId: string, localUri: string, options: { 
 export const UPLOAD_RETRY_WAITS_MS = [700, 1800];
 
 async function uploadWithRetries(
-  bucket: 'media' | 'avatars',
+  bucket: 'media' | 'avatars' | 'sounds',
   path: string,
   bytes: ArrayBuffer,
   contentType: string,

@@ -14,6 +14,7 @@ import { ProfilePhotoZoom, zoomBuzz } from '@/components/ProfilePhotoZoom';
 import { BrandIconButton, RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { SocialPills } from '@/components/SocialPills';
 import { SongCard } from '@/components/SongCard';
+import { SoundButton } from '@/components/SoundButton';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { useMe } from '@/lib/auth';
 import { pinBestie, TOO_MANY_BESTIES, unpinBestie, useBesties } from '@/lib/besties';
@@ -34,6 +35,7 @@ import { fetchUserPosts } from '@/lib/posts';
 import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
 import { fetchSocials, socialPills, type ProfileSocials } from '@/lib/socials';
 import { profileSong, songOf, SONGS_ON } from '@/lib/songs';
+import { pickSound, saveProfileSound, SOUND_PICKER_AVAILABLE, soundOf, soundProblem, uploadSound } from '@/lib/sounds';
 import { fetchStoryRing } from '@/lib/stories';
 import type { StoryBadge } from '@/lib/storyRings';
 import type { Post, Profile } from '@/lib/types';
@@ -214,6 +216,44 @@ export function ProfilePage({ id, active, tab }: {
   // The bio and song: from the server's rule when it has one, else from the profile. Nothing when locked.
   const bio = locked ? '' : about ? about.bio : (profile?.bio ?? '');
   const song = locked ? null : about ? songOf(about.song) : profileSong(profile);
+  // 🔊 Their own sound (lib/sounds.ts). The server only hands the file to people who may hear it.
+  const sound = locked ? null : soundOf(profile);
+  const [soundBusy, setSoundBusy] = useState(false);
+  // Pick a sound file for your profile (it replaces the one before).
+  async function addSound() {
+    if (soundBusy) return;
+    try {
+      const file = await pickSound();
+      if (!file) return;
+      const problem = soundProblem(file);
+      if (problem) {
+        showToast(problem);
+        return;
+      }
+      setSoundBusy(true);
+      const path = await uploadSound(userId, file);
+      await saveProfileSound(userId, path, sound);
+      await load();
+      showToast('Sound added 🔊');
+    } catch (error) {
+      showToast(error instanceof Error && error.message ? error.message : "That sound couldn't be added. Try again.");
+    } finally {
+      setSoundBusy(false);
+    }
+  }
+  async function removeSound() {
+    if (soundBusy) return;
+    setSoundBusy(true);
+    try {
+      await saveProfileSound(userId, null, sound);
+      await load();
+      showToast('Sound removed');
+    } catch {
+      showToast("That didn't work. Try again.");
+    } finally {
+      setSoundBusy(false);
+    }
+  }
   // 💗 Your pinned besties (only you see them; not needed on your own profile).
   const besties = useBesties(userId, active && !isMe);
   // 🔗 Only for the person shown right now (never someone else's from a moment ago).
@@ -423,6 +463,24 @@ export function ProfilePage({ id, active, tab }: {
         ) : isMe && SONGS_ON ? (
           <Button title="Add a profile song 🎵" variant="secondary" small onPress={() => router.push('/song')} />
         ) : null}
+        {/* 🔊 Their own sound: plays only when you tap it. On your own profile: add one, or take it off. */}
+        {sound ? (
+          <View style={styles.soundRow}>
+            <SoundButton key={songTake} path={sound} label="Profile sound" active={active} />
+            {isMe ? (
+              <Button title="Remove" variant="secondary" small loading={soundBusy} accessibilityLabel="Remove your profile sound" onPress={removeSound} />
+            ) : null}
+          </View>
+        ) : isMe && SOUND_PICKER_AVAILABLE ? (
+          <Button
+            title="Add a profile sound"
+            icon="volume-medium-outline"
+            variant="secondary"
+            small
+            loading={soundBusy}
+            onPress={addSound}
+          />
+        ) : null}
       </View>
 
       {isMe ? (
@@ -604,6 +662,11 @@ const styles = StyleSheet.create({
     ...font.small,
   },
   // A little room between your social links and the button under them.
+  soundRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
   share: {
     marginTop: space.xs,
   },

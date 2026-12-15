@@ -39,6 +39,22 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 15 Dec – Your own sound 🔊 (the owner: "add an option for users to upload their own sound" → "pick a file")
+
+- Built: a sound file on your profile or a post, picked from the phone's files. Plays only on a tap. See the
+  "Your own sound" bullet in `CLAUDE.md` for the map of the code.
+- **STILL TO DO on the live server (the owner's approval prompt timed out once):**
+  1. apply `supabase/migrations/20270211000000_own_sounds.sql` with the Supabase tool (name `own_sounds`);
+  2. deploy `supabase/functions/delete-account` again (it now also empties the person's `sounds` folder;
+     keep its JWT setting as it is live).
+  Until 1 is done, picking a sound in a new build says "couldn't be uploaded". Older builds don't show the
+  buttons at all (no file picker inside), so nothing breaks for them.
+- Needs a native build (the file picker): the "Add a sound" buttons only show in a build made after this.
+- The owner was told: people could upload real songs this way → Terms 3.10 "only sound that is yours";
+  copyright complaints go through 3.6. A reported post's sound file is not kept as evidence by the server
+  (only the `media` store has that) – worth adding if sounds get reported often.
+- Not built from the owner's first long ask: recording with the microphone, and built-in sound effects.
+
 ## 15 Dec – Music OFF + full check (security / bugs / speed) – report given, NOTHING from the report fixed yet
 - Music: `SONGS_ON = false` in `src/lib/songs.ts` (see CLAUDE.md). App only; song data kept. Terms 3.7 and Privacy say songs are
   switched off. Still to do (the owner asked): a music-free "own sound" on profiles and posts (voice clip up to 15 s was

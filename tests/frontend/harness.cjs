@@ -48,6 +48,19 @@ function realProfileLink(checkClean = () => null) {
 // (the owner: "allow all written words"); the tests of the filter itself use this.
 // Music is switched off in the app (SONGS_ON = false in src/lib/songs.ts). The screens' song tests check the
 // song code behind that switch, so they load it switched back on; songs-off.test.cjs checks it switched off.
+// 🔊 Your own sound (src/lib/sounds.ts) for screens that don't test it: no file picker, nothing uploaded.
+const soundsStub = {
+  SOUND_PICKER_AVAILABLE: false,
+  MAX_SOUND_SECONDS: 30,
+  soundOf: (row) => (row && row.sound_path) || null,
+  soundLabel: (name) => name,
+  soundProblem: () => null,
+  pickSound: async () => null,
+  uploadSound: async () => { throw new Error('no upload in this test'); },
+  saveProfileSound: async () => {},
+  deleteSounds: async () => {},
+  soundUrl: async () => null,
+};
 const songsOn = (text) => text.replace('export const SONGS_ON: boolean = false;', 'export const SONGS_ON: boolean = true;');
 
 function cleanWordsOn() {
@@ -860,6 +873,13 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/PostSong': { PostSong: host('PostSong') },
     '@/components/FeedSong': { SongLine: host('SongLine'), SongSound: host('SongSound') },
     '@/lib/voice': { Audio: null },
+    // 🔊 Your own sound (src/lib/sounds.ts): an app without the file picker unless a test brings its own; stand-ins
+    // for the "Add a sound" row and the small play button; the real in-memory store for the post's sound.
+    '@/lib/sounds': soundsStub,
+    './sounds': soundsStub,
+    '@/lib/postSound': loadPure('src/lib/postSound.ts', { react: React, './sounds': soundsStub }),
+    '@/components/AddSound': { AddSound: host('AddSound') },
+    '@/components/SoundButton': { SoundButton: host('SoundButton') },
     // Sending pictures out of the app (share sheet, Save to Photos): not possible here unless a test says so.
     '@/lib/shareOut': { CAN_SHARE_FILES: false, saveOut: async () => 'not-possible', shareOut: async () => 'not-possible' },
     // The camera's own pixels for the 4 stretchy face filters: not on this download by default (like App Store
@@ -946,5 +966,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, songsOn, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, songsOn, soundsStub, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 
