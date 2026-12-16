@@ -42,7 +42,33 @@ export type AppIcon = {
   preview: number;
 };
 
-export const APP_ICONS: AppIcon[] = [
+// App builds before the rename to Glimpse (build 15 and older, version 1.2.0) still have the pink icon as their
+// normal one, and have no extra icon called "Peekaboo" – asking the iPhone for it fails with "Resource temporarily
+// unavailable". An update can't change which icons a build holds, so on those builds the list is as it was:
+// Classic shows the pink picture and there is no separate Peekaboo choice.
+const FIRST_GLIMPSE_BUILD = 16;
+export function isBuildBeforeGlimpse(build: string | null | undefined): boolean {
+  const number = Number(build);
+  return Number.isFinite(number) && number > 0 && number < FIRST_GLIMPSE_BUILD;
+}
+const BEFORE_GLIMPSE = (() => {
+  try {
+    return isBuildBeforeGlimpse(requireOptionalNativeModule<{ nativeBuildVersion?: string | null }>('ExpoApplication')?.nativeBuildVersion);
+  } catch {
+    return false;
+  }
+})();
+
+// The icons this build really has.
+export function iconsFor(all: AppIcon[], beforeGlimpse: boolean): AppIcon[] {
+  if (!beforeGlimpse) return all;
+  const pink = all.find((icon) => icon.key === 'peekaboo');
+  return all
+    .filter((icon) => icon.key !== 'peekaboo')
+    .map((icon) => (icon.key === 'classic' && pink ? { ...icon, preview: pink.preview } : icon));
+}
+
+const ALL_ICONS: AppIcon[] = [
   { key: 'classic', name: null, label: 'Classic', plus: false, preview: require('../../assets/icons/preview/classic.png') },
   // The old pink Peekaboo icon, free for everyone who liked it (from the rename to Glimpse, Dec 2026).
   { key: 'peekaboo', name: 'Peekaboo', label: 'Peekaboo', plus: false, preview: require('../../assets/icons/preview/peekaboo.png') },
@@ -62,6 +88,8 @@ export const APP_ICONS: AppIcon[] = [
   { key: 'fx-candy', name: 'FxCandy', label: 'Candy Stripe', plus: true, preview: require('../../assets/icons/preview/fx-candy.png') },
   { key: 'fx-galaxy', name: 'FxGalaxy', label: 'Galaxy', plus: true, preview: require('../../assets/icons/preview/fx-galaxy.png') },
 ];
+
+export const APP_ICONS: AppIcon[] = iconsFor(ALL_ICONS, BEFORE_GLIMPSE);
 
 // The icon on the home screen right now (Classic when it can't be changed, or when the phone says an icon
 // we don't know).
