@@ -13,8 +13,8 @@ const SEEN = (me) => `peekaboo-profile-shots-seen:${me}`;
 const HOUR = 60 * 60 * 1000;
 
 // A pretend phone and server. `answers`: what the server says to each call, in order (the last one repeats):
-// 'ok', 'fail' (an error comes back), 'throw' (no connection at all), 'old-server', or a number (how many
-// screenshots of your profile there are).
+// 'ok', 'fail' (an error comes back), 'throw' (no connection at all), 'old-server', a number (that many people
+// took one screenshot of your profile each), { people, screenshots }, or a promise of one of these (a slow answer).
 function setup({ answers = ['ok'], saved = {}, broken = false } = {}) {
   const memory = new Map(Object.entries(saved));
   const calls = { rpc: [], set: [], removed: [] };
@@ -28,11 +28,12 @@ function setup({ answers = ['ok'], saved = {}, broken = false } = {}) {
     supabase: {
       rpc: async (name, args) => {
         calls.rpc.push(args ? [name, args.person] : [name]);
-        const answer = answers[Math.min(turn++, answers.length - 1)];
+        const answer = await answers[Math.min(turn++, answers.length - 1)];
         if (answer === 'throw') throw new Error('Network request failed');
         if (answer === 'fail') return { data: null, error: { message: 'Network request failed' } };
         if (answer === 'old-server') return { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
-        if (typeof answer === 'number') return { data: { plus: false, people: 1, screenshots: answer, takers: [] }, error: null };
+        if (typeof answer === 'number') return { data: { plus: false, people: answer, screenshots: answer, takers: [] }, error: null };
+        if (typeof answer === 'object') return { data: { plus: false, takers: [], ...answer }, error: null };
         return { data: null, error: null };
       },
     },
@@ -92,6 +93,32 @@ describe('telling the server about a screenshot of a profile', () => {
     await lib.recordProfileScreenshot('me', 'cara');
     await lib.sendWaitingProfileScreenshots('me');
     expect(waiting().map((item) => item.person)).toEqual(['bob', 'cara']);
+  });
+
+  it('a pass stops at the first one that gets no answer, and what was told is saved straight away', async () => {
+    const { lib, calls, waiting, setAnswers } = setup({ answers: ['fail'] });
+    for (const person of ['bob', 'cara', 'dan']) await lib.recordProfileScreenshot('me', person);
+    calls.rpc.length = 0;
+    setAnswers(['ok', 'fail', 'ok']);
+    await lib.sendWaitingProfileScreenshots('me');
+    expect(calls.rpc.map((call) => call[1])).toEqual(['bob', 'cara'], 'dan is not tried while there is no signal');
+    expect(waiting().map((item) => item.person)).toEqual(['cara', 'dan']);
+  });
+
+  it('coming back to the app again and again while a pass is running starts no second pass', async () => {
+    let give;
+    const slow = new Promise((resolve) => { give = resolve; });
+    const { lib, calls, waiting, setAnswers } = setup({ answers: ['fail'] });
+    await lib.recordProfileScreenshot('me', 'bob');
+    calls.rpc.length = 0;
+    setAnswers([slow]);
+    const first = lib.sendWaitingProfileScreenshots('me');
+    await lib.sendWaitingProfileScreenshots('me');
+    await lib.sendWaitingProfileScreenshots('me');
+    give('ok');
+    await first;
+    expect(calls.rpc.length).toBe(1);
+    expect(waiting()).toEqual([]);
   });
 
   it('only the account that took the screenshot sends it', async () => {
@@ -161,10 +188,30 @@ describe('new screenshots of your own profile', () => {
     expect(memory.get(SEEN('me'))).toBe('3');
   });
 
-  it('a later screenshot is new again; the phone remembers what you saw after a restart', async () => {
+  it('a new person is new; the phone remembers who you saw after a restart', async () => {
     const { lib } = setup({ answers: [5], saved: { [SEEN('me')]: '3' } });
     await lib.refreshProfileScreenshots('me');
     expect(numbers(lib)).toEqual({ total: 5, fresh: 2 });
+  });
+
+  // One notification per person (the owner, 16 Dec 2026) – the same inside the app.
+  it('the same person again: the number of screenshots goes up, but nobody is new', async () => {
+    const { lib, setAnswers } = setup({ answers: [{ people: 1, screenshots: 1 }] });
+    await lib.refreshProfileScreenshots('me');
+    expect(numbers(lib)).toEqual({ total: 1, fresh: 1 });
+    lib.markProfileScreenshotsSeen('me');
+    setAnswers([{ people: 1, screenshots: 4 }]);
+    await lib.refreshProfileScreenshots('me');
+    expect(numbers(lib)).toEqual({ total: 4, fresh: 0 });
+    setAnswers([{ people: 2, screenshots: 5 }]);
+    await lib.refreshProfileScreenshots('me');
+    expect(numbers(lib)).toEqual({ total: 5, fresh: 1 });
+  });
+
+  it('an answer without the numbers (an older server) changes nothing', async () => {
+    const { lib } = setup({ answers: [{ screenshots: 3 }] });
+    await lib.refreshProfileScreenshots('me');
+    expect(numbers(lib)).toEqual({ total: 0, fresh: 0 });
   });
 
   it('fewer than you had seen (an account was deleted): counts from there, so the next one is new', async () => {
@@ -206,13 +253,14 @@ describe('new screenshots of your own profile', () => {
   it('an older answer that comes in late never covers a newer one', async () => {
     let give;
     const slow = new Promise((resolve) => { give = resolve; });
-    const { lib } = setup({ answers: [2] });
+    // The first ask is answered late with 2, the second at once with 5.
+    const { lib } = setup({ answers: [slow, 5] });
     const first = lib.refreshProfileScreenshots('me');
     await lib.refreshProfileScreenshots('me');
-    give();
-    await slow;
+    expect(numbers(lib)).toEqual({ total: 5, fresh: 5 });
+    give(2);
     await first;
-    expect(numbers(lib)).toEqual({ total: 2, fresh: 2 });
+    expect(numbers(lib)).toEqual({ total: 5, fresh: 5 });
   });
 });
 

@@ -443,7 +443,7 @@ test('Settings: the switch is in Privacy & safety, OFF unless you turned it on, 
     assert.ok(!text.includes('Add your birthday first'));
     assert.ok(text.indexOf('Privacy & safety') < text.indexOf(TITLE) && text.indexOf(TITLE) < text.indexOf('Notifications'), 'under Privacy & safety');
     assert.equal(birthdaySwitch(tree).props.value, false);
-    // The Birthday row is just the word (the owner, 17 Dec 2026): no date on it.
+    // The Birthday row is just the word (the owner, 16 Dec 2026): no date on it.
     assert.ok(!text.includes('2005-03-14'));
   } finally { await unmount(tree); }
 });
@@ -468,7 +468,7 @@ test('Settings: turning it on saves it for this account straight away; a save th
     assert.deepEqual(birthdays.calls.saves, [[ALICE, true]]);
     assert.equal(birthdaySwitch(tree).props.value, true);
     assert.deepEqual(toasts.at(-1), ['🎂 On your birthday, your friends see 🎂 next to your name']);
-    assert.ok(!textOf(tree.toJSON()).includes('2005-03-14'), 'the Birthday row is just the word (the owner, 17 Dec)');
+    assert.ok(!textOf(tree.toJSON()).includes('2005-03-14'), 'the Birthday row is just the word (the owner, 16 Dec)');
     await act(() => birthdaySwitch(tree).props.onValueChange(false));
     assert.deepEqual(toasts.at(-1), ['🙈 Your birthday stays hidden']);
   } finally { await unmount(tree); }

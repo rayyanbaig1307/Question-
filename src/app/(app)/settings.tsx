@@ -653,7 +653,7 @@ export default function Settings() {
           <Row icon="person" title="Edit profile" onPress={() => router.push('/edit-profile')} />
           <Row
             icon="gift"
-            // Just the word (the owner, 17 Dec 2026: "Make birthday button just have birthday on it"). The date and who
+            // Just the word (the owner, 16 Dec 2026: "Make birthday button just have birthday on it"). The date and who
             // sees it are on the screen it opens.
             title="Birthday"
             // No birthday yet: add it. One saved: typed it wrong? Change it (the owner, 1 Dec).

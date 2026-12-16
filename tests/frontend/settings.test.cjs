@@ -407,7 +407,7 @@ test('Settings: under 18 the switch is on and can\'t be changed, and it says why
 });
 
 // The owner (1 Dec): "allow users to change their date of birth if they made a mistake when first signing up".
-// The owner (17 Dec): "Make birthday button just have birthday on it" – only the word, with or without a date saved.
+// The owner (16 Dec): "Make birthday button just have birthday on it" – only the word, with or without a date saved.
 test('Birthday row: just the word "Birthday"; with a date saved it opens the change screen, with none "add your birthday"', async () => {
   const saved = settingsHarness();
   Object.assign(saved.screen.modules['@/lib/birthday'], { fetchMyBirthday: async () => '2005-03-04' });

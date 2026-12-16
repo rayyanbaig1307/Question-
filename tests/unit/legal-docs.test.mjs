@@ -836,7 +836,10 @@ describe('legal documents', () => {
     expect(readme).toContain('before that, 29 November 2026 – a wording fix in 6.2 for Friends\' birthdays 🎂; nothing new to agree to');
     expect(file('src/app/(app)/birthday.tsx')).toContain('Only you see the date (friends only see 🎂 on the day, if you turn that on).');
     expect(file('src/components/HitUpButton.tsx')).toContain('Only you see the date.');
-    expect(settings).toContain("'Add your birthday – only you see the date'");
+    // The Settings row is just the word "Birthday" since 16 Dec 2026 (the owner); who sees the date is said on the
+    // screen it opens (the line above), and nothing on the row itself can contradict the Terms.
+    expect(settings).not.toContain('only you see the date');
+    expect(settings).not.toContain('friends only see 🎂 on the day');
     for (const words of ['Only you see it. It helps', 'Only you see your birthday', 'Add your birthday – only you see it\'']) {
       for (const place of ['src/app/(app)/birthday.tsx', 'src/components/HitUpButton.tsx', 'src/app/(app)/settings.tsx']) expect(file(place)).not.toContain(words);
     }

@@ -12,9 +12,9 @@ import { supabase } from './supabase';
 //
 // 1. On the phone that TOOK the screenshot: if telling the server didn't work (no signal, plane mode), the
 //    screenshot is kept on the phone and sent the next time the app is opened – for one day at most.
-// 2. On the OWNER's phone: the app remembers how many screenshots you have already looked at, so new ones show
-//    in your Inbox 🔔 and on Profile views even when you missed the notification (opening the app clears
-//    notifications off the lock screen, and a banner that comes while the app is open isn't kept).
+// 2. On the OWNER's phone: the app remembers how many people's screenshots you have already looked at, so a new
+//    person shows in your Inbox 🔔 and on Profile views even when you missed the notification (opening the app
+//    clears notifications off the lock screen, and a banner that comes while the app is open isn't kept).
 //
 // The server sends one notification per person (20270213000000_profile_screenshots_once.sql); it never says who.
 // ---------------------------------------------------------------------------
@@ -85,19 +85,28 @@ export async function recordProfileScreenshot(me: string, person: string): Promi
 
 // Sends the screenshots that are still waiting on this phone (only the ones taken with this account).
 // Called when the app opens and when it comes back to the front. Never throws.
+// One pass at a time, and a pass stops at the first one that doesn't get through (still no signal: the rest
+// would only wait for nothing). The list is saved after each one that was told, so closing the app in the
+// middle never sends the same one twice.
+let sending = false;
 export async function sendWaitingProfileScreenshots(me: string): Promise<void> {
-  if (!me) return;
-  await withList(async () => {
-    const now = Date.now();
-    const list = await readWaiting(now);
-    if (list.length === 0) return;
-    const left: Waiting[] = [];
-    for (const item of list) {
-      if (item.from !== me || !(await tell(item.person))) left.push(item);
-    }
-    if (left.length === 0) await AsyncStorage.removeItem(WAITING_KEY).catch(() => {});
-    else await AsyncStorage.setItem(WAITING_KEY, JSON.stringify(left)).catch(() => {});
-  }).catch(() => {});
+  if (!me || sending) return;
+  sending = true;
+  try {
+    await withList(async () => {
+      let list = await readWaiting(Date.now());
+      for (const item of list.filter((waiting) => waiting.from === me)) {
+        if (!(await tell(item.person))) break;
+        list = list.filter((waiting) => waiting !== item);
+        if (list.length === 0) await AsyncStorage.removeItem(WAITING_KEY).catch(() => {});
+        else await AsyncStorage.setItem(WAITING_KEY, JSON.stringify(list)).catch(() => {});
+      }
+    });
+  } catch {
+    // Nothing to do: they stay on the phone for the next time.
+  } finally {
+    sending = false;
+  }
 }
 
 // On someone else's profile (`onTop` = it is the screen you are looking at): a screenshot is recorded once the
@@ -112,11 +121,16 @@ export function useProfileScreenshots(me: string, person: string | null | undefi
 
 // --- 2. New screenshots of YOUR profile since you last looked ---------------------------------------------
 
-// `total`: screenshots of your profile in all (null = not known yet). `seen`: how many you had already looked at
-// (null = not read from the phone yet).
-type Shots = { owner: string; total: number | null; seen: number | null };
+// `total`: screenshots of your profile in all, for the "📸 N profile screenshots" line. `people`: how many
+// different people took them. `seen`: how many people you had already looked at (null = not read from the phone
+// yet). All null until the server has answered once.
+//
+// "New" counts PEOPLE, like the notification (one per person): someone who screenshots your profile again makes
+// the number of screenshots go up, but is not "new" again.
+type Shots = { owner: string; total: number | null; people: number | null; seen: number | null };
 
-let shots: Shots = { owner: '', total: null, seen: null };
+const NOTHING: Shots = { owner: '', total: null, people: null, seen: null };
+let shots: Shots = NOTHING;
 const watchers = new Set<() => void>();
 const seenKey = (me: string) => `peekaboo-profile-shots-seen:${me}`;
 
@@ -131,10 +145,10 @@ function watch(watcher: () => void) {
   };
 }
 
-// How many are new. Nothing counts as new until both numbers are known.
-export function newProfileScreenshots(total: number | null, seen: number | null): number {
-  if (total === null || seen === null) return 0;
-  return Math.max(0, total - seen);
+// How many people are new. Nothing counts as new until both numbers are known.
+export function newProfileScreenshots(people: number | null, seen: number | null): number {
+  if (people === null || seen === null) return 0;
+  return Math.max(0, people - seen);
 }
 
 async function readSeen(me: string): Promise<number> {
@@ -146,45 +160,54 @@ async function readSeen(me: string): Promise<number> {
   }
 }
 
+// A whole number of 0 or more from the server's answer, or null when it isn't one.
+function count(value: unknown): number | null {
+  const number = Number(value);
+  return value !== null && value !== undefined && Number.isFinite(number) ? Math.max(0, Math.floor(number)) : null;
+}
+
 let asked = 0;
-// Asks the server how many screenshots of your profile there are. Quietly keeps the old number when it can't.
+// Asks the server how many screenshots of your profile there are. Quietly keeps the old numbers when it can't.
 export async function refreshProfileScreenshots(me: string): Promise<void> {
   if (!me) return;
   const ticket = ++asked;
-  if (shots.owner !== me) setShots({ owner: me, total: null, seen: null });
+  if (shots.owner !== me) setShots({ ...NOTHING, owner: me });
   let total: number | null = null;
+  let people: number | null = null;
   try {
     const { data, error } = await supabase.rpc('profile_screenshots');
-    const count = Number((data as { screenshots?: unknown } | null)?.screenshots);
-    if (!error && data && Number.isFinite(count)) total = Math.max(0, Math.floor(count));
+    if (!error && data) {
+      total = count((data as { screenshots?: unknown }).screenshots);
+      people = count((data as { people?: unknown }).people);
+    }
   } catch {
     total = null;
   }
   const stored = shots.owner === me && shots.seen !== null ? shots.seen : await readSeen(me);
   // A newer ask (or another account) came in meanwhile: leave it to that one.
   if (ticket !== asked || shots.owner !== me) return;
-  if (total === null) {
+  if (total === null || people === null) {
     if (shots.seen === null) setShots({ ...shots, seen: stored });
     return;
   }
-  // Fewer than you had seen (someone deleted their account, or you blocked them): count from the new number,
-  // so the next screenshot is new again.
-  const seen = Math.min(stored, total);
+  // Fewer people than you had seen (someone deleted their account, or you blocked them): count from the new
+  // number, so the next person is new again.
+  const seen = Math.min(stored, people);
   if (seen !== stored) AsyncStorage.setItem(seenKey(me), String(seen)).catch(() => {});
-  setShots({ owner: me, total, seen });
+  setShots({ owner: me, total, people, seen });
 }
 
-// You have looked: nothing is new any more (until the next screenshot).
+// You have looked: nobody is new any more (until the next person).
 export function markProfileScreenshotsSeen(me: string) {
-  if (!me || shots.owner !== me || shots.total === null) return;
-  if (shots.seen === shots.total) return;
-  AsyncStorage.setItem(seenKey(me), String(shots.total)).catch(() => {});
-  setShots({ ...shots, seen: shots.total });
+  if (!me || shots.owner !== me || shots.people === null) return;
+  if (shots.seen === shots.people) return;
+  AsyncStorage.setItem(seenKey(me), String(shots.people)).catch(() => {});
+  setShots({ ...shots, seen: shots.people });
 }
 
-// Screenshots of your profile: how many in all, and how many are new since you last looked. Fresh whenever
-// `active` turns on, the app comes back to the front, or the notification about one arrives.
-// Every screen that uses this shows the same numbers.
+// Screenshots of your profile: how many in all (`total`), and how many people are new since you last looked
+// (`fresh`). Fresh whenever `active` turns on, the app comes back to the front, or the notification about one
+// arrives. Every screen that uses this shows the same numbers.
 export function useNewProfileScreenshots(me: string, active: boolean): { total: number; fresh: number } {
   const now = useSyncExternalStore(watch, () => shots, () => shots);
   useEffect(() => {
@@ -200,12 +223,13 @@ export function useNewProfileScreenshots(me: string, active: boolean): { total: 
     };
   }, [me, active]);
   if (now.owner !== me) return { total: 0, fresh: 0 };
-  return { total: now.total ?? 0, fresh: newProfileScreenshots(now.total, now.seen) };
+  return { total: now.total ?? 0, fresh: newProfileScreenshots(now.people, now.seen) };
 }
 
 // For tests: start again with nothing known.
 export function forgetProfileScreenshots() {
   asked++;
-  shots = { owner: '', total: null, seen: null };
+  shots = NOTHING;
   listWork = Promise.resolve();
+  sending = false;
 }
