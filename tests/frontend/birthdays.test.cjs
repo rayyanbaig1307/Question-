@@ -443,8 +443,8 @@ test('Settings: the switch is in Privacy & safety, OFF unless you turned it on, 
     assert.ok(!text.includes('Add your birthday first'));
     assert.ok(text.indexOf('Privacy & safety') < text.indexOf(TITLE) && text.indexOf(TITLE) < text.indexOf('Notifications'), 'under Privacy & safety');
     assert.equal(birthdaySwitch(tree).props.value, false);
-    // The Birthday row still says only you see the date.
-    assert.ok(text.includes('🎂 2005-03-14 · only you see this'));
+    // The Birthday row is just the word (the owner, 17 Dec 2026): no date on it.
+    assert.ok(!text.includes('2005-03-14'));
   } finally { await unmount(tree); }
 });
 
@@ -468,7 +468,7 @@ test('Settings: turning it on saves it for this account straight away; a save th
     assert.deepEqual(birthdays.calls.saves, [[ALICE, true]]);
     assert.equal(birthdaySwitch(tree).props.value, true);
     assert.deepEqual(toasts.at(-1), ['🎂 On your birthday, your friends see 🎂 next to your name']);
-    assert.ok(textOf(tree.toJSON()).includes('🎂 2005-03-14 · friends only see 🎂 on the day'));
+    assert.ok(!textOf(tree.toJSON()).includes('2005-03-14'), 'the Birthday row is just the word (the owner, 17 Dec)');
     await act(() => birthdaySwitch(tree).props.onValueChange(false));
     assert.deepEqual(toasts.at(-1), ['🙈 Your birthday stays hidden']);
   } finally { await unmount(tree); }
@@ -492,7 +492,7 @@ test('Settings: with no birthday saved yet, the help line says to add it first, 
   try {
     const text = textOf(tree.toJSON());
     assert.ok(text.includes(`${HELP} Add your birthday first (Account → Birthday).`));
-    assert.ok(text.includes('Add your birthday – only you see the date'));
+    assert.ok(!text.includes('Add your birthday – only you see the date'), 'the Birthday row is just the word');
     await act(() => birthdaySwitch(tree).props.onValueChange(true));
     // Nothing saved, the switch stays off, no "friends see 🎂" toast – it asks you to add your birthday.
     assert.deepEqual(birthdays.calls.saves, []);

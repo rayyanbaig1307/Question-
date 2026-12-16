@@ -5,7 +5,6 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { formatBirthday } from '@/components/BirthdayForm';
 import { DeleteAccountCheck } from '@/components/DeleteAccountCheck';
 import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -654,16 +653,9 @@ export default function Settings() {
           <Row icon="person" title="Edit profile" onPress={() => router.push('/edit-profile')} />
           <Row
             icon="gift"
+            // Just the word (the owner, 17 Dec 2026: "Make birthday button just have birthday on it"). The date and who
+            // sees it are on the screen it opens.
             title="Birthday"
-            subtitle={
-              birthday === undefined
-                ? undefined
-                : birthday
-                  ? shareBirthday
-                    ? `🎂 ${formatBirthday(birthday)} · friends only see 🎂 on the day · tap to change`
-                    : `🎂 ${formatBirthday(birthday)} · only you see this · tap to change`
-                  : 'Add your birthday – only you see the date'
-            }
             // No birthday yet: add it. One saved: typed it wrong? Change it (the owner, 1 Dec).
             onPress={
               birthday === undefined

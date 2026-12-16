@@ -103,11 +103,33 @@ export function currentAppIcon(): AppIconKey {
   }
 }
 
+// The iPhone sometimes answers "Resource temporarily unavailable" when it is still busy with the icon (its own
+// "You have changed the icon" message is still going away, or the app was only just opened). Asking again a moment
+// later usually works, so that one answer is tried again a few times before giving up.
+export const ICON_BUSY_TRIES = 3;
+export const ICON_BUSY_WAIT_MS = 1200;
+export function iconIsBusy(error: unknown): boolean {
+  return /temporarily unavailable/i.test(String((error as { message?: unknown } | null)?.message ?? error ?? ''));
+}
+export const ICON_STILL_BUSY = 'Your iPhone is still busy with the app icon. Wait a few seconds and try again.';
+
 // Changes the home-screen icon. The iPhone shows its own little "You have changed the icon" message.
 // Throws if it can't be done here, or if the phone said no.
-export async function setAppIcon(key: AppIconKey): Promise<void> {
+export async function setAppIcon(
+  key: AppIconKey,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<void> {
   const icon = APP_ICONS.find((item) => item.key === key);
   if (!icon) throw new Error("That icon doesn't exist.");
   if (!AltIcons || !CAN_CHANGE_APP_ICON) throw new Error('Changing the app icon needs the newest Glimpse on an iPhone.');
-  await AltIcons.setAlternateAppIcon(icon.name);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await AltIcons.setAlternateAppIcon(icon.name);
+      return;
+    } catch (error) {
+      if (!iconIsBusy(error)) throw error;
+      if (attempt >= ICON_BUSY_TRIES) throw new Error(ICON_STILL_BUSY);
+      await wait(ICON_BUSY_WAIT_MS);
+    }
+  }
 }
