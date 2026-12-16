@@ -2,6 +2,7 @@
 // never the key. Needs EXPO_ASC_API_KEY_PATH, EXPO_ASC_KEY_ID and EXPO_ASC_ISSUER_ID (EAS "production" environment:
 // pull them into the scratchpad, run this, then delete the pulled files again).
 import { readFileSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
 import { createSign } from 'node:crypto';
 const path = process.env.EXPO_ASC_API_KEY_PATH;
 let key;
