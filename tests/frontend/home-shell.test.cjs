@@ -45,6 +45,8 @@ function loadHome({ os = 'android', theme = {} } = {}) {
     '@/lib/friends': { useIncomingRequestCount: () => world.requests },
     '@/lib/hitups': { useHitUps: () => ({ hitUps: world.hitUps, reload: reloadHitUps }) },
     '@/lib/notifications': { useClearNotificationsWhenOpen() {} },
+    // 📸 New screenshots of your profile (lib/profileShots.ts): `world.newShots` of them.
+    '@/lib/profileShots': { useNewProfileScreenshots: () => ({ total: world.newShots ?? 0, fresh: world.newShots ?? 0 }), refreshProfileScreenshots: async () => {} },
     '@/lib/pullUp': { usePullUps: () => ({ available: true, checked: true, list: [], waiting: world.pullUps, callingOff: [] }), refreshPullUps: async () => true },
     '@/theme': { colors: { bg: 'bg', black: 'black' }, isDark: false, themeScene: null, ...theme },
   });
@@ -395,9 +397,15 @@ test('badge maths: unread → Chat tab, friend requests → Friends tab, everyth
     assert.equal(home.pageProps(HOME).inboxCount, 7); // 1 hit up + 2 requests + 3 activity + 1 pull up
     assert.equal(home.pageProps(CHAT).inboxCount, 7);
 
+    // 📸 New screenshots of your profile: one more on the bell, however many there are.
+    setup.world.newShots = 4;
+    await home.redraw();
+    assert.equal(home.pageProps(HOME).inboxCount, 8);
+    assert.equal(home.pageProps(CHAT).inboxCount, 8);
+
     // Each one alone lights the dot.
-    for (const only of [{ hitUps: [{ id: 'h1' }] }, { activity: 1 }, { pullUps: 1 }]) {
-      Object.assign(setup.world, { requests: 5, hitUps: [], activity: 0, pullUps: 0 }, only);
+    for (const only of [{ hitUps: [{ id: 'h1' }] }, { activity: 1 }, { pullUps: 1 }, { newShots: 1 }]) {
+      Object.assign(setup.world, { requests: 5, hitUps: [], activity: 0, pullUps: 0, newShots: 0 }, only);
       await home.redraw();
       assert.equal(home.bar().homeDot, true, JSON.stringify(only));
       assert.equal(home.bar().requests, 5);

@@ -49,6 +49,15 @@ function realProfileLink(checkClean = () => null) {
 // Music is switched off in the app (SONGS_ON = false in src/lib/songs.ts). The screens' song tests check the
 // song code behind that switch, so they load it switched back on; songs-off.test.cjs checks it switched off.
 // 🔊 Your own sound (src/lib/sounds.ts) for screens that don't test it: no file picker, nothing uploaded.
+// 📸 Screenshots of a profile (src/lib/profileShots.ts) for screens that don't test them: nothing new, nothing sent.
+const profileShotsStub = {
+  useProfileScreenshots() {},
+  useNewProfileScreenshots: () => ({ total: 0, fresh: 0 }),
+  markProfileScreenshotsSeen() {},
+  refreshProfileScreenshots: async () => {},
+  sendWaitingProfileScreenshots: async () => {},
+  recordProfileScreenshot: async () => {},
+};
 const soundsStub = {
   SOUND_PICKER_AVAILABLE: false,
   MAX_SOUND_SECONDS: 30,
@@ -706,7 +715,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/chatPins': { MAX_PINS: 3, pinKeyForFriend: id => `friend:${id}`, pinKeyForGroup: id => `group:${id}`, sortByPins: items => items, useChatPins: () => ({ pins: [], plus: false, toggle: async () => 'needs-plus' }) },
     // Glimpse+ insights (profile views, rewatches, screenshots): nothing to show, and the setting is unknown.
     '@/lib/insights': {
-      recordProfileView: async () => {}, fetchProfileScreenshots: async () => null, useProfileScreenshots() {}, fetchMyProfileViews: async () => null, fetchShowInProfileViews: async () => null,
+      recordProfileView: async () => {}, fetchProfileScreenshots: async () => null, fetchMyProfileViews: async () => null, fetchShowInProfileViews: async () => null,
       setShowInProfileViews: async () => {}, recordStoryView: async () => {}, fetchStoryInsights: async () => null,
       recordScreenshot: async () => {}, useContentScreenshots: () => {}, fetchPostScreenshots: async () => null,
     },
@@ -875,6 +884,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/voice': { Audio: null },
     // 🔊 Your own sound (src/lib/sounds.ts): an app without the file picker unless a test brings its own; stand-ins
     // for the "Add a sound" row and the small play button; the real in-memory store for the post's sound.
+    '@/lib/profileShots': profileShotsStub,
     '@/lib/sounds': soundsStub,
     './sounds': soundsStub,
     '@/lib/postSound': loadPure('src/lib/postSound.ts', { react: React, './sounds': soundsStub }),
@@ -966,5 +976,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, songsOn, soundsStub, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, songsOn, soundsStub, profileShotsStub, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

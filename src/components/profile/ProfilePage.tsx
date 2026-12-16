@@ -30,8 +30,9 @@ import {
   type FollowRelation,
   type ProfileAbout,
 } from '@/lib/follows';
-import { recordProfileView, useProfileScreenshots } from '@/lib/insights';
+import { recordProfileView } from '@/lib/insights';
 import { fetchUserPosts } from '@/lib/posts';
+import { useNewProfileScreenshots, useProfileScreenshots } from '@/lib/profileShots';
 import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
 import { fetchSocials, socialPills, type ProfileSocials } from '@/lib/socials';
 import { profileSong, songOf, SONGS_ON } from '@/lib/songs';
@@ -216,8 +217,10 @@ export function ProfilePage({ id, active, tab }: {
   // The bio and song: from the server's rule when it has one, else from the profile. Nothing when locked.
   const bio = locked ? '' : about ? about.bio : (profile?.bio ?? '');
   const song = locked ? null : about ? songOf(about.song) : profileSong(profile);
-  // 📸 A screenshot while someone else's profile is on screen tells them (a push; Glimpse+ shows them who).
-  useProfileScreenshots(id, active && !isMe && !!profile);
+  // 📸 A screenshot while someone else's profile is on screen tells them (one push per person; Glimpse+ shows
+  // them who). On your own profile: how many new screenshots of it wait in Profile views.
+  useProfileScreenshots(userId, profile ? id : null, active && !isMe);
+  const newShots = useNewProfileScreenshots(userId, active && isMe).fresh;
   // 🔊 Their own sound (lib/sounds.ts). The server only hands the file to people who may hear it.
   const sound = locked ? null : soundOf(profile);
   const [soundBusy, setSoundBusy] = useState(false);
@@ -507,7 +510,12 @@ export function ProfilePage({ id, active, tab }: {
         </View>
       ) : null}
       {isMe ? (
-        <Button title="👀 Profile views" variant="secondary" small onPress={() => router.push('/profile-views')} />
+        <Button
+          title={newShots > 0 ? `👀 Profile views · 📸 ${newShots} new` : '👀 Profile views'}
+          variant="secondary"
+          small
+          onPress={() => router.push('/profile-views')}
+        />
       ) : data.relation.kind === 'friends' ? (
         // A friend (you follow each other): one tidy row of small buttons – Message, Bestie, Pull up, Friends.
         <FriendActions

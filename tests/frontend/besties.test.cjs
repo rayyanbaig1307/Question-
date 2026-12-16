@@ -128,7 +128,7 @@ function profileScreen({ besties = [], available = true, relation = 'friends', p
       unpinBestie: async (me, friend) => { calls.unpinned.push([me, friend]); },
     }),
     '@/lib/friends': { fetchRelation: async () => ({ kind: relation }) },
-    '@/lib/insights': { recordProfileView() {}, fetchProfileScreenshots: async () => null, useProfileScreenshots() {} },
+    '@/lib/insights': { recordProfileView() {} },
     '@/lib/posts': { onPostEdited: () => () => {}, fetchUserPosts: async () => [] },
     '@/lib/profiles': { fetchProfile: async () => ({ id: 'bob', username: 'bob', display_name: 'Bob', bio: '', avatar_path: null }), fetchProfileStats: async () => ({ posts: 0, friends: 1 }) },
     '@/lib/songs': { profileSong: () => null },

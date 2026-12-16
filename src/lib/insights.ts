@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { useScreenshotDetector } from './screenshots';
+import { profileOnTop, useScreenshotDetector } from './screenshots';
 import { markStorySeen } from './stories';
 import { supabase } from './supabase';
 import type { Profile } from './types';
@@ -213,6 +213,9 @@ export async function recordScreenshot(kind: ScreenshotKind, target: string): Pr
 // screenshots – see screenshots.ts.)
 export function useContentScreenshots(kind: ScreenshotKind, target: string | null | undefined, enabled: boolean) {
   const onScreenshot = useCallback(() => {
+    // Someone's profile was opened from this post or story and is the screen on top: the screenshot is of the
+    // profile (lib/profileShots.ts), not of the post or story still open underneath.
+    if (profileOnTop()) return;
     if (target) recordScreenshot(kind, target);
   }, [kind, target]);
   useScreenshotDetector(enabled && !!target, onScreenshot);
@@ -228,25 +231,6 @@ export type PostScreenshots = {
   // Newest first. Empty without Glimpse+.
   takers: PostScreenshotTaker[];
 };
-
-// 📸 A screenshot taken while someone else's profile is open (20270212000000_profile_screenshots.sql). The owner
-// gets a push ("📸 Someone screenshotted your profile") – it never says who; Glimpse+ shows them who.
-export async function recordProfileScreenshot(person: string): Promise<void> {
-  try {
-    await supabase.rpc('record_profile_screenshot', { person });
-  } catch {
-    // Not important enough to bother anyone.
-  }
-}
-
-// While `enabled`, a screenshot of this person's profile is recorded. (Skipped where the phone can't detect
-// screenshots – see screenshots.ts.)
-export function useProfileScreenshots(person: string | null | undefined, enabled: boolean) {
-  const onScreenshot = useCallback(() => {
-    if (person) recordProfileScreenshot(person);
-  }, [person]);
-  useScreenshotDetector(enabled && !!person, onScreenshot);
-}
 
 // Screenshots of YOUR profile, or null if it can't be loaded right now (also on a server without them).
 export async function fetchProfileScreenshots(): Promise<PostScreenshots | null> {

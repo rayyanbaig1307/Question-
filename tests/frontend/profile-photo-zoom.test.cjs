@@ -20,7 +20,7 @@ function screen({ story = null } = {}) {
     '@/components/StoryAvatar': { StoryAvatar: host('StoryAvatar') },
     '@/components/ProfilePhotoZoom': { ProfilePhotoZoom: host('ProfilePhotoZoom'), zoomBuzz() {} },
     '@/lib/friends': { fetchRelation: async () => ({ kind: 'friends' }) },
-    '@/lib/insights': { recordProfileView() {}, fetchProfileScreenshots: async () => null, useProfileScreenshots() {} },
+    '@/lib/insights': { recordProfileView() {} },
     '@/lib/posts': { onPostEdited: () => () => {}, fetchUserPosts: async () => [] },
     '@/lib/profiles': { fetchProfile: async () => bob, fetchProfileStats: async () => ({ posts: 0, friends: 1 }) },
     '@/lib/songs': { profileSong: () => null },

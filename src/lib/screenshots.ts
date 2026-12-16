@@ -53,3 +53,19 @@ export function useScreenshotDetector(enabled: boolean, onScreenshot: () => void
     return () => subscription.remove();
   }, [enabled]);
 }
+
+// While someone else's profile is the screen on top, a screenshot is of that profile – not of the post or story
+// screen that is still open underneath it (both screens hear about the screenshot).
+let profilesOnTop = 0;
+export function profileOnTop(): boolean {
+  return profilesOnTop > 0;
+}
+export function useProfileOnTop(onTop: boolean) {
+  useEffect(() => {
+    if (!onTop) return;
+    profilesOnTop++;
+    return () => {
+      profilesOnTop--;
+    };
+  }, [onTop]);
+}

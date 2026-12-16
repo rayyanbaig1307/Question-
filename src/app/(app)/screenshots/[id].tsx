@@ -7,8 +7,10 @@ import { EmptyState } from '@/components/EmptyState';
 import { HiddenPersonRow } from '@/components/HiddenPersonRow';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { useMe } from '@/lib/auth';
 import { fetchPostScreenshots, fetchProfileScreenshots, type PostScreenshots } from '@/lib/insights';
 import { refreshServerPlus, useServerPlus, useStorePlus } from '@/lib/plus';
+import { markProfileScreenshotsSeen, refreshProfileScreenshots } from '@/lib/profileShots';
 import { timeAgo } from '@/lib/time';
 import { colors, font, space } from '@/theme';
 
@@ -19,6 +21,7 @@ import { colors, font, space } from '@/theme';
 export default function PostScreenshotsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const ofProfile = id === 'profile';
+  const { userId } = useMe();
   const load = useCallback(() => (ofProfile ? fetchProfileScreenshots() : fetchPostScreenshots(id)), [ofProfile, id]);
   // undefined = loading, null = couldn't load.
   const [shots, setShots] = useState<PostScreenshots | null | undefined>(undefined);
@@ -39,6 +42,22 @@ export default function PostScreenshotsScreen() {
         current = false;
       };
     }, [load, storePlus, serverPlus]),
+  );
+
+  // Your profile's list: opening it (also from the notification) counts the screenshots as seen, so the Inbox 🔔
+  // and Profile views stop saying "new".
+  useFocusEffect(
+    useCallback(() => {
+      if (!ofProfile) return;
+      let current = true;
+      refreshProfileScreenshots(userId).then(() => {
+        if (current) markProfileScreenshotsSeen(userId);
+      });
+      return () => {
+        current = false;
+        markProfileScreenshotsSeen(userId);
+      };
+    }, [ofProfile, userId]),
   );
 
   // Pull down to refresh.

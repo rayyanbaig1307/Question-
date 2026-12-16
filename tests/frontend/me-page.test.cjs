@@ -90,8 +90,11 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
     '@/lib/stories': { fetchStoryRing: (viewer, id) => { calls.story.push([viewer, id]); return answer('story', () => state.story); } },
     '@/lib/insights': {
       recordProfileView: (id) => { calls.viewed.push(id); },
-      fetchProfileScreenshots: async () => calls.profileShots ?? null,
-      useProfileScreenshots: (person, enabled) => { calls.shotWatch = [person, enabled]; },
+    },
+    // 📸 lib/profileShots.ts: `state.newShots` new screenshots of your profile; what the page asks is kept.
+    '@/lib/profileShots': {
+      useProfileScreenshots: (me, person, onTop) => { calls.shotWatch = [me, person, onTop]; },
+      useNewProfileScreenshots: (me, active) => { calls.newShotsWatch = [me, active]; return { total: state.newShots ?? 0, fresh: state.newShots ?? 0 }; },
     },
     '@/lib/socials': realSocials((id) => { calls.socials.push(id); return answer('socials', () => state.socials); }),
     '@/lib/besties': {
@@ -295,6 +298,17 @@ test('Me tab: Share profile opens your QR invite card; every other button goes w
     const following = tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'People I follow: 134')[0];
     assert.deepEqual(await goes(setup, following), [['push', { pathname: '/follows/[id]', params: { id: ALICE, list: 'following' } }]]);
     assert.equal(button(tree, 'Change').props.accessibilityLabel, 'Change your profile song');
+  } finally { await unmount(tree); }
+});
+
+test('Me tab: new screenshots of your profile show on the Profile views button, which still opens Profile views', async () => {
+  const setup = world();
+  setup.state.newShots = 2;
+  const tree = await setup.me();
+  try {
+    assert.equal(button(tree, '👀 Profile views'), undefined);
+    assert.deepEqual(await goes(setup, button(tree, '👀 Profile views · 📸 2 new')), [['push', '/profile-views']]);
+    assert.deepEqual(setup.calls.newShotsWatch, [ALICE, true], 'asked for your own profile while the tab shows');
   } finally { await unmount(tree); }
 });
 

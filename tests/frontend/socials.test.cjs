@@ -81,7 +81,7 @@ function profileScreen({ id = 'bob', me = 'alice', sent = null, fails = false } 
     '@/components/ProfilePhotoZoom': { ProfilePhotoZoom: host('ProfilePhotoZoom'), zoomBuzz() {} },
     '@/lib/auth': { useMe: () => ({ userId: me, profile: { id: me, username: me } }) },
     '@/lib/friends': { fetchRelation: async () => ({ kind: 'friends' }) },
-    '@/lib/insights': { recordProfileView() {}, fetchProfileScreenshots: async () => null, useProfileScreenshots() {} },
+    '@/lib/insights': { recordProfileView() {} },
     '@/lib/posts': { onPostEdited: () => () => {}, fetchUserPosts: async () => [] },
     '@/lib/profiles': { fetchProfile: async () => ({ ...bob, id, username: id }), fetchProfileStats: async () => ({ posts: 0, friends: 1 }) },
     '@/lib/songs': { profileSong: () => null },

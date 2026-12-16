@@ -19,6 +19,7 @@ import { useIncomingRequestCount } from '@/lib/friends';
 import { useHitUps } from '@/lib/hitups';
 import { CAMERA, CHAT, FRIENDS, HOME, ME, START_PAGE, tabFromName } from '@/lib/homeTabs';
 import { useClearNotificationsWhenOpen } from '@/lib/notifications';
+import { refreshProfileScreenshots, useNewProfileScreenshots } from '@/lib/profileShots';
 import { refreshPullUps, usePullUps } from '@/lib/pullUp';
 import { noteHomeDrawn, useStartupDone } from '@/lib/startup';
 import { colors, isDark, themeScene } from '@/theme';
@@ -55,7 +56,9 @@ export default function Home() {
   const pullUps = usePullUps(userId, badges);
   // Everything waiting in the Inbox 🔔. Home and Chat are both given this number: for the bell, and for Chat's
   // "new in your Inbox" row.
-  const inboxCount = hitUps.length + requestCount + activity.unseen + pullUps.waiting;
+  // 📸 New screenshots of your profile count as one more thing on the bell (they have a row in the Inbox).
+  const newShots = useNewProfileScreenshots(userId, badges).fresh;
+  const inboxCount = hitUps.length + requestCount + activity.unseen + pullUps.waiting + (newShots > 0 ? 1 : 0);
   // The Home tab gets a small dot when something other than friend requests waits there (those are already the
   // number on the Friends tab).
   const homeDot = inboxCount - requestCount > 0;
@@ -64,6 +67,7 @@ export default function Home() {
     reloadHitUps();
     reloadActivity();
     void refreshPullUps(userId, true);
+    void refreshProfileScreenshots(userId);
   }, [reloadHitUps, reloadActivity, userId]);
   // Opening the app clears Glimpse's old notifications off the lock screen and the app icon's number.
   useClearNotificationsWhenOpen(focused);
