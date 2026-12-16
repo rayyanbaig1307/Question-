@@ -39,6 +39,15 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 16 Dec – APP STORE 1.2.1 (build 18) APPROVED AND LIVE as Glimpse; `production` updated
+
+- Apple status of 1.2.1: Ready for Distribution (checked with `scripts/asc-review-status.mjs`).
+- The owner asked on 16 Dec: "push the profile screenshots to the live app". Done after approval: testing group
+  `04252fec-e12a-4f19-98bd-9a4fe9ef1cb4` republished to `production` as group
+  `dabb0acf-15a6-444a-b8ef-a5dea7de6ae4`. So the live channel now has: Glimpse wording, music off, own sound
+  (buttons only in build 18+), profile screenshot alerts.
+- Not live yet: the website (new Terms 3.10 / Privacy lines). Nothing from the audit list is fixed.
+
 ## 15 Dec – Profile screenshot alerts 📸 (the owner: "when someone screenshots my profile i dont get a notification")
 
 - It was never built (only stories, posts, chats, peeks). Built now – see the "Screenshots of a profile" bullet in
