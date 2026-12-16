@@ -49,7 +49,7 @@ const { viewHintText } = loadScreen('src/lib/insights.ts', {
   './supabase': { supabase: {} },
 }).exports;
 
-function profileViews(plus, { serverPlus, routes, hints, people } = {}) {
+function profileViews(plus, { serverPlus, routes, hints, people, shots = 0 } = {}) {
   const loads = { count: 0 };
   // What the server answers: names only once it knows about your Plus.
   const fetchMyProfileViews = async () => {
@@ -61,7 +61,12 @@ function profileViews(plus, { serverPlus, routes, hints, people } = {}) {
     'expo-router': router(routes),
     '@/components/HiddenPersonRow': { HiddenPersonRow: host('HiddenPersonRow') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
-    '@/lib/insights': { fetchMyProfileViews, viewHintText },
+    '@/lib/insights': {
+      fetchMyProfileViews,
+      viewHintText,
+      // 📸 Screenshots of your profile: `shots` of them (null = the server couldn't say).
+      fetchProfileScreenshots: async () => (shots === null ? null : { plus: false, people: shots ? 1 : 0, screenshots: shots, takers: [] }),
+    },
     '@/lib/plus': plus.mock,
     '@/lib/time': { timeAgo: (iso) => (iso === 'now' ? 'now' : '1h') },
   });
@@ -170,6 +175,33 @@ test('The words for a clue, and a clue with a missing piece falls back to "Someo
   assert.equal(viewHintText({ kind: 'count', visits: 2 }), 'Someone viewed you 2 times 👀');
   for (const hint of [{ kind: 'letter' }, { kind: 'friend' }, { kind: 'count', visits: 1 }, { kind: 'someone' }]) {
     assert.equal(viewHintText(hint), 'Someone viewed you 👀');
+  }
+});
+
+// 📸 Screenshots of your profile live on this screen (the owner, 16 Dec 2026: "put profile screenshots in profile views").
+test('Profile views shows "📸 N profile screenshots" on top, and a tap opens who took them', async () => {
+  const plus = plusState();
+  const routes = [];
+  const { screen } = profileViews(plus, { routes, shots: 3 });
+  const tree = await renderScreen(screen);
+  try {
+    assert.ok(texts(tree).includes('📸 3 profile screenshots'));
+    const row = tree.root.findByProps({ accessibilityLabel: 'See who took screenshots of your profile' });
+    await act(() => row.props.onPress());
+    assert.equal(JSON.stringify(routes), JSON.stringify([{ pathname: '/screenshots/[id]', params: { id: 'profile' } }]));
+  } finally { await unmount(tree); }
+});
+
+test('Profile views: one screenshot says "screenshot", and with none (or no answer) there is no row', async () => {
+  const one = await renderScreen(profileViews(plusState(), { shots: 1 }).screen);
+  try {
+    assert.ok(texts(one).includes('📸 1 profile screenshot'));
+  } finally { await unmount(one); }
+  for (const shots of [0, null]) {
+    const tree = await renderScreen(profileViews(plusState(), { shots }).screen);
+    try {
+      assert.ok(!texts(tree).some((text) => text.includes('profile screenshot')));
+    } finally { await unmount(tree); }
   }
 });
 

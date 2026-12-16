@@ -1,13 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { HiddenPersonRow } from '@/components/HiddenPersonRow';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { fetchMyProfileViews, viewHintText, type ProfileViews, type ViewHint } from '@/lib/insights';
+import { fetchMyProfileViews, fetchProfileScreenshots, viewHintText, type ProfileViews, type ViewHint } from '@/lib/insights';
 import { refreshServerPlus, useServerPlus, useStorePlus } from '@/lib/plus';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
@@ -20,6 +20,8 @@ export default function ProfileViewsScreen() {
   // undefined = loading, null = couldn't load.
   const [views, setViews] = useState<ProfileViews | null | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
+  // 📸 How many screenshots of your profile (tap to see who, with Glimpse+). Not shown when there are none.
+  const [shots, setShots] = useState(0);
   const storePlus = useStorePlus();
   const serverPlus = useServerPlus();
 
@@ -32,6 +34,9 @@ export default function ProfileViewsScreen() {
       fetchMyProfileViews().then((loaded) => {
         if (current) setViews(loaded);
       });
+      fetchProfileScreenshots().then((found) => {
+        if (current && found) setShots(found.screenshots);
+      });
       return () => {
         current = false;
       };
@@ -41,8 +46,9 @@ export default function ProfileViewsScreen() {
   // Pull down to refresh.
   async function refresh() {
     setRefreshing(true);
-    const [loaded] = await Promise.all([fetchMyProfileViews(), refreshServerPlus()]);
+    const [loaded, found] = await Promise.all([fetchMyProfileViews(), fetchProfileScreenshots(), refreshServerPlus()]);
     setViews(loaded);
+    if (found) setShots(found.screenshots);
     setRefreshing(false);
   }
 
@@ -123,6 +129,18 @@ export default function ProfileViewsScreen() {
   return (
     <View style={styles.fill}>
       <ScreenHeader title="👀 Profile views" />
+      {shots > 0 ? (
+        <Pressable
+          style={styles.shots}
+          onPress={() => router.push({ pathname: '/screenshots/[id]', params: { id: 'profile' } })}
+          accessibilityRole="button"
+          accessibilityLabel="See who took screenshots of your profile">
+          <Text style={styles.shotsText}>
+            📸 {shots} profile {shots === 1 ? 'screenshot' : 'screenshots'}
+          </Text>
+          <Text style={styles.shotsText}>›</Text>
+        </Pressable>
+      ) : null}
       {body}
     </View>
   );
@@ -168,6 +186,22 @@ const styles = StyleSheet.create({
   },
   loading: {
     marginTop: space.xxl,
+  },
+  // The "📸 N profile screenshots ›" row above the views.
+  shots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: space.lg,
+    marginTop: space.sm,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+  },
+  shotsText: {
+    ...font.body,
+    fontWeight: '800',
   },
   list: {
     padding: space.lg,
