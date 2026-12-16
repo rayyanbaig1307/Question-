@@ -39,6 +39,29 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 16 Dec (later) – Profile screenshots: in Profile views, one alert per person, never a missed one
+
+The owner: "Can you put profile screenshots in profile views", "make sure users get notifications when someone
+does it", "Put a limit on the screenshots though to one notification per user".
+
+- **Row moved**: "📸 N profile screenshots ›" is at the top of Profile views now (not on Me).
+- **One alert per person** (`20270213000000_profile_screenshots_once.sql`): only a person's first screenshot of
+  your profile sends a push, ever. Later ones are counted but silent. If the owner has no phone signed up, the one
+  push is kept for later. If the owner wants "once a day" instead, it is one line in that function.
+- **Checked on the live server (read only)**: the one real screenshot so far (16 Dec, 19:22 UTC) sent one push,
+  and both Expo and Apple accepted it. So pushes do go out. What could lose an alert was on the phones:
+  - opening the app clears notifications off the lock screen, and a banner that comes while the app is open is not
+    kept – and nothing in the app showed a profile screenshot afterwards. Now: a row in the Inbox, +1 on the bell,
+    "· 📸 N new" on Me's Profile views button and "N new" in Profile views (`lib/profileShots.ts`, remembered on
+    the phone; looking counts them as seen);
+  - a phone with notifications off gets no push at all (many accounts): Profile views now has a "🔔 Turn on" row;
+  - no signal at the moment of the screenshot: the report was thrown away. Now kept for a day and sent again;
+  - a profile opened from a post or story also sent a wrong "screenshotted your post/story" alert. Fixed.
+- **Not done (found, left for later)**: screen RECORDING is not noticed (needs native code); Android 13 and older
+  need a photo permission for screenshot detection that the app never asks for; the `preview` channel (old APK,
+  old TestFlight) has none of this code; the followers/following lists of a profile don't count as "the profile".
+- Not tried on a real phone.
+
 ## 16 Dec – APP STORE 1.2.1 (build 18) APPROVED AND LIVE as Glimpse; `production` updated
 
 - Apple status of 1.2.1: Ready for Distribution (checked with `scripts/asc-review-status.mjs`).
