@@ -1930,6 +1930,8 @@ then reviewed (screenshots and a bug check) and fixed in a second round – the 
   `expires_at` 2099-12-31; `private.is_plus` says yes.
 - **The owner (@coolname)** (15 Dec, owner: "give my profile free peekaboo plus"): their old test-purchase row turned
   into a `gift` row, `expires_at` 2099-12-31; `private.is_plus` says yes.
+- **Ayaan (@ayaan, the owner's brother)** (17 Dec, owner: "Give ayaan username glimpse plus"): the same – a `gift`
+  row, `expires_at` 2099-12-31; `private.is_plus` says yes.
 - **Prab (@xeoni)** (29 Nov, owner: "give peekaboo plus to xeoni prab"): the same – a `gift` row, `expires_at`
   2099-12-31; `private.is_plus` says yes.
 
