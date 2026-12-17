@@ -57,6 +57,11 @@ and the owner's standing preferences.
 - **It only does anything on the live App Store app** (`production`): the owner's TestFlight phone (build 16)
   never shows it, and TestFlight downloads are left out on purpose. So it can't be seen on `testing` – it has
   NOT been tried on a real phone. It is waiting for the owner's yes to go to `production`.
+  On `testing`: update group `27c8e894-2b88-4be9-bba0-65e68f8217ff` (commit `1b33b9a`; it also holds the
+  "turn your iPhone off and on" icon message from `97e65064`). To put it live:
+  `eas update:republish --group 27c8e894-2b88-4be9-bba0-65e68f8217ff --destination-branch production`.
+  Checked before building it: the older App Store downloads (builds 10, 12, 15) all hold `ExpoApplication` and
+  expo-updates (their Xcode logs), so they can say their build number and channel.
 - **When 1.2.2 or later comes out** and people should be asked again: raise the number the card compares with
   (today it is `FIRST_GLIMPSE_BUILD` = 16 – give the card its own number then, the icon list must keep 16) and
   change the words. Never ask for a version that isn't live in the App Store yet.
