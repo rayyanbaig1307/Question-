@@ -39,28 +39,49 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
-## 16 Dec (later) – Profile screenshots: in Profile views, one alert per person, never a missed one
+## 16–17 Dec – Profile screenshots: in Profile views, one alert per person, never a missed one (LIVE)
 
 The owner: "Can you put profile screenshots in profile views", "make sure users get notifications when someone
-does it", "Put a limit on the screenshots though to one notification per user".
+does it", "Put a limit on the screenshots though to one notification per user", "Make birthday button just have
+birthday on it", "Push it to the live app".
+
+**Status: all live.** Migration `profile_screenshots_once` is applied on the live server (checked: the function has
+the new rule, visitors can't run it). App update: `testing` group `1e8d316e-fa69-4b0e-a462-001a447356c6`, the same
+one on `production` as `c352f1cb-ef99-4cf3-b97f-da8ec2987548` (commit 6f6ee58). Not tried on a real phone.
 
 - **Row moved**: "📸 N profile screenshots ›" is at the top of Profile views now (not on Me).
 - **One alert per person** (`20270213000000_profile_screenshots_once.sql`): only a person's first screenshot of
-  your profile sends a push, ever. Later ones are counted but silent. If the owner has no phone signed up, the one
-  push is kept for later. If the owner wants "once a day" instead, it is one line in that function.
-- **Checked on the live server (read only)**: the one real screenshot so far (16 Dec, 19:22 UTC) sent one push,
-  and both Expo and Apple accepted it. So pushes do go out. What could lose an alert was on the phones:
+  your profile sends a push, ever. Later ones are counted but silent, in the app too ("new" counts people).
+  If the owner has no phone signed up, the one push is kept for later. If the owner wants "once a day" instead,
+  it is one line in that function.
+- **Checked on the live server (read only)**: the one real screenshot (16 Dec, 19:22 UTC) sent one push, and both
+  Expo and Apple accepted it. So pushes do go out. What could lose an alert was on the phones:
   - opening the app clears notifications off the lock screen, and a banner that comes while the app is open is not
     kept – and nothing in the app showed a profile screenshot afterwards. Now: a row in the Inbox, +1 on the bell,
     "· 📸 N new" on Me's Profile views button and "N new" in Profile views (`lib/profileShots.ts`, remembered on
     the phone; looking counts them as seen);
   - a phone with notifications off gets no push at all (many accounts): Profile views now has a "🔔 Turn on" row;
   - no signal at the moment of the screenshot: the report was thrown away. Now kept for a day and sent again;
-  - a profile opened from a post or story also sent a wrong "screenshotted your post/story" alert. Fixed.
+  - a profile opened straight from a post or story also sent a wrong "screenshotted your post/story" alert.
+    Fixed for that case (`profileOnTop`).
+- **Birthday row** in Settings is just the word "Birthday" (the date and who sees it are on the screen it opens).
+- **App icon**: the owner's phone was on 1.2.1 (16) when "Resource temporarily unavailable" came up, so the
+  "old build" guess (`iconsFor`) was not the cause there. `setAppIcon` now asks the iPhone again up to 3 times on
+  that answer. This is a guess at the cause – still to be confirmed by the owner (do other icons switch?).
+- **Review** (3 of 4 reviewers finished; the screens reviewer and the second-opinion pass ran out of usage, so
+  the screens were only checked by tests and by hand). **Left open, all small:**
+  - a post or story two screens down still reports (story → profile → a post in the grid → screenshot = also
+    "screenshotted your story"). Fix: add `focused &&` to `useContentScreenshots` in `post/[id].tsx` and
+    `stories/[user].tsx` – but then a screenshot with the comments sheet open no longer counts as the post;
+  - `recordProfileScreenshot` saves to the phone only after the server call failed (up to 20 s on a weak signal);
+    closing the app before that loses it. Fix: save first, take it off when told;
+  - a phone that once allowed notifications and then switched them off in the phone's Settings still has its
+    address on the server, so the one push is "used" without being seen (the in-app row still shows it);
+  - a lost answer can count one screenshot twice; a push that could not be queued still uses up the one push.
+  - Checked live on 17 Dec: no row was marked "told" for an owner without a phone, so nothing to repair.
 - **Not done (found, left for later)**: screen RECORDING is not noticed (needs native code); Android 13 and older
   need a photo permission for screenshot detection that the app never asks for; the `preview` channel (old APK,
   old TestFlight) has none of this code; the followers/following lists of a profile don't count as "the profile".
-- Not tried on a real phone.
 
 ## 16 Dec – APP STORE 1.2.1 (build 18) APPROVED AND LIVE as Glimpse; `production` updated
 
