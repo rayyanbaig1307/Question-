@@ -39,7 +39,7 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
-## 17 Dec – "The updated icon and glimpse name isn't showing for existing users" (the owner) – Update card, on `testing` only
+## 17 Dec – "The updated icon and glimpse name isn't showing for existing users" (the owner) – Update card, LIVE
 
 - **Why they don't see it:** the eye icon and the name Glimpse under it are part of the App Store download
   (1.2.1, build 18). An update over the air can't change them. Everyone still on 1.2.0 or older keeps the pink
@@ -54,14 +54,24 @@ and the owner's standing preferences.
   `NEEDS_STORE_UPDATE` = iPhone + build below 16 + the `production` channel; the link; the 3 days),
   `components/home/UpdateCard.tsx`, drawn by `HomePage.tsx` under the follow-requests banner. Tests:
   `tests/unit/update-nudge.test.mjs`, `tests/frontend/update-card.test.cjs`, one in `home-page.test.cjs`.
-- **It only does anything on the live App Store app** (`production`): the owner's TestFlight phone (build 16)
-  never shows it, and TestFlight downloads are left out on purpose. So it can't be seen on `testing` – it has
-  NOT been tried on a real phone. It is waiting for the owner's yes to go to `production`.
-  On `testing`: update group `27c8e894-2b88-4be9-bba0-65e68f8217ff` (commit `1b33b9a`; it also holds the
-  "turn your iPhone off and on" icon message from `97e65064`). To put it live:
-  `eas update:republish --group 27c8e894-2b88-4be9-bba0-65e68f8217ff --destination-branch production`.
-  Checked before building it: the older App Store downloads (builds 10, 12, 15) all hold `ExpoApplication` and
-  expo-updates (their Xcode logs), so they can say their build number and channel.
+- **LIVE on the App Store app** (17 Dec, the owner: "Yes push it to the live app"): `production` update group
+  `9fda1de3-c7d1-450c-aa51-d425d1c6cc9d` (commit `1b33b9a`), a republish of the `testing` group
+  `27c8e894-2b88-4be9-bba0-65e68f8217ff`. It also carries the "turn your iPhone off and on" icon message. To go
+  back: republish the group before it, `c352f1cb-ef99-4cf3-b97f-da8ec2987548` (commit `6f6ee58`).
+- **Not seen on a real phone by us:** the card only shows for people on an old App Store download, and the
+  owner's phone (TestFlight build 16) never shows it. Ask the owner whether a friend on the old download sees it.
+- Checked before it went live: Apple was not reviewing anything (1.2.1 Ready for Sale, nothing waiting); the
+  older App Store downloads (builds 10, 12, 15) all hold `ExpoApplication` and expo-updates (their Xcode logs),
+  so they can say their build number and channel; and a second review from three angles (can it crash an older
+  download · who sees it · how the card behaves) found nothing to hold it for. Small things it noted, all
+  harmless, none fixed:
+  - `updateCardResting` has no slack: if the phone's clock is set BACK after "Not now", the card shows again
+    before the 3 days are over (a few minutes of slack in that comparison would fix it).
+  - After "Not now" the card stays away until the app is fully restarted, even past 3 days (`saidNotNow`).
+  - Builds 10/12/15 installed from TestFlight (they were in the internal group before release) also say channel
+    `production`, so they get the card too. The App Store is the right next download for them anyway.
+  - A Glimpse+ member who picked another icon on the old download most likely keeps that icon after updating;
+    only the name changes. The card's words don't say that.
 - **When 1.2.2 or later comes out** and people should be asked again: raise the number the card compares with
   (today it is `FIRST_GLIMPSE_BUILD` = 16 – give the card its own number then, the icon list must keep 16) and
   change the words. Never ask for a version that isn't live in the App Store yet.
@@ -73,8 +83,8 @@ and the owner's standing preferences.
   - Right after a release the App Store page can say **Open** instead of **Update** (thread 52767). Fix: App
     Store → your picture → pull down on the list of updates. No kind of link avoids it.
   - A dismissible card is fine with Apple; a wall that forces the update is what Apple staff advise against.
-- Small things left: the card can sit above the "Find your friends" card for someone with fewer than 3 friends
-  (two cards with "Not now"); if the App Store can't be opened the phone may open Safari instead of showing the
+- Also small: the card can sit above the "Find your friends" card for someone with fewer than 3 friends (two
+  cards with "Not now"); if the App Store can't be opened the phone may open Safari instead of showing the
   card's own message.
 
 ## 17 Dec – "None of the app icons work" (the owner) – the iPhone is stuck, not the app
