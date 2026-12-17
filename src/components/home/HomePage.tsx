@@ -40,6 +40,7 @@ import { HomeSwitch, type HomeView } from './HomeSwitch';
 import { useTabBarSpace } from './HomeTabBar';
 import { FriendRequestsBanner } from './FriendRequestsBanner';
 import { FriendSuggestionsCard } from './FriendSuggestionsCard';
+import { UpdateCard } from './UpdateCard';
 import { StoryRow, type Rings } from './StoryRow';
 
 // How long Home waits for a drop you just sent before loading again anyway.
@@ -571,6 +572,8 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
             <View style={styles.top}>
               {/* 👀 Friend requests waiting for your answer (nothing at all when there are none). */}
               <FriendRequestsBanner me={userId} watch={visible} />
+              {/* 👀 An old App Store download (pink icon, old name): "update the app" (nothing at all otherwise). */}
+              <UpdateCard watch={visible} />
               {/* 👯 Fewer than 3 friends: people you may know, and a way to add more (nothing at all otherwise). */}
               <FriendSuggestionsCard me={userId} watch={visible} />
               {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}

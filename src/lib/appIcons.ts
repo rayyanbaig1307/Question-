@@ -1,6 +1,10 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
+import { isBuildBeforeGlimpse, nativeBuild } from './appBuild';
+
+export { isBuildBeforeGlimpse } from './appBuild';
+
 // ---------------------------------------------------------------------------
 // App icons 📱 (Glimpse+): pick a different picture for Glimpse on your home screen.
 //
@@ -46,18 +50,8 @@ export type AppIcon = {
 // normal one, and have no extra icon called "Peekaboo" – asking the iPhone for it fails with "Resource temporarily
 // unavailable". An update can't change which icons a build holds, so on those builds the list is as it was:
 // Classic shows the pink picture and there is no separate Peekaboo choice.
-const FIRST_GLIMPSE_BUILD = 16;
-export function isBuildBeforeGlimpse(build: string | null | undefined): boolean {
-  const number = Number(build);
-  return Number.isFinite(number) && number > 0 && number < FIRST_GLIMPSE_BUILD;
-}
-const BEFORE_GLIMPSE = (() => {
-  try {
-    return isBuildBeforeGlimpse(requireOptionalNativeModule<{ nativeBuildVersion?: string | null }>('ExpoApplication')?.nativeBuildVersion);
-  } catch {
-    return false;
-  }
-})();
+// (Which download this is: lib/appBuild.ts.)
+const BEFORE_GLIMPSE = isBuildBeforeGlimpse(nativeBuild());
 
 // The icons this build really has.
 export function iconsFor(all: AppIcon[], beforeGlimpse: boolean): AppIcon[] {

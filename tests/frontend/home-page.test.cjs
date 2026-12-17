@@ -797,6 +797,29 @@ test('Home shows the drop card under the stories, tells it when Home is on scree
   assert.equal(setup.screen.calls.intervals.size, 0);
 });
 
+test('Home draws the "update the app" card in its top part, under the follow requests, and tells it when Home is on screen', async () => {
+  const setup = loadHome({
+    posts: [feedPost('a1', 'ann', 1)],
+    mocks: {
+      './UpdateCard': { UpdateCard: host('UpdateCard') },
+      './FriendRequestsBanner': { FriendRequestsBanner: host('FriendRequestsBanner') },
+      './FriendSuggestionsCard': { FriendSuggestionsCard: host('FriendSuggestionsCard') },
+    },
+  });
+  const { tree, redraw } = await renderHome(setup);
+  try {
+    const card = () => tree.root.findByType('UpdateCard');
+    // Only `watch`: the card works out by itself whether this phone has an old download.
+    assert.deepEqual(plain(card().props), { watch: true });
+    const order = tree.root
+      .findAll((node) => ['FriendRequestsBanner', 'UpdateCard', 'FriendSuggestionsCard', 'StoryRow', 'FeedCard'].includes(node.type))
+      .map((node) => node.type);
+    assert.deepEqual(order, ['FriendRequestsBanner', 'UpdateCard', 'FriendSuggestionsCard', 'StoryRow', 'FeedCard']);
+    await redraw({ visible: false });
+    assert.equal(card().props.watch, false);
+  } finally { await unmount(tree); }
+});
+
 test('the word "unblur" is nowhere on Home (drops are open to everyone)', () => {
   for (const file of [
     'src/components/home/DropLiveCard.tsx', 'src/components/home/HomePage.tsx', 'src/components/home/FeedPills.tsx',

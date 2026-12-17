@@ -39,6 +39,39 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 17 Dec – "The updated icon and glimpse name isn't showing for existing users" (the owner) – Update card, on `testing` only
+
+- **Why they don't see it:** the eye icon and the name Glimpse under it are part of the App Store download
+  (1.2.1, build 18). An update over the air can't change them. Everyone still on 1.2.0 or older keeps the pink
+  icon and the old name until their iPhone installs 1.2.1 – by itself that can take days, and never with
+  automatic updates off. Checked in App Store Connect (read-only): 1.2.1 is Ready for Sale, released to
+  everyone at once (no phased release); build 18 is named Glimpse and has the eye icon.
+  The server does not record which download each person has, so nobody can count who is still on the old one.
+- **Built (JS only): a card at the top of Home** for exactly those people – "👀 Glimpse has a new icon · Update
+  the app to get the new icon and the name Glimpse on your home screen." **Update** opens Glimpse in the App
+  Store; **Not now** puts it away for 3 days. Files: `lib/appBuild.ts` (which download is this: `nativeBuild`,
+  `isBuildBeforeGlimpse`, also used by `lib/appIcons.ts`), `lib/updateNudge.ts` (who is asked:
+  `NEEDS_STORE_UPDATE` = iPhone + build below 16 + the `production` channel; the link; the 3 days),
+  `components/home/UpdateCard.tsx`, drawn by `HomePage.tsx` under the follow-requests banner. Tests:
+  `tests/unit/update-nudge.test.mjs`, `tests/frontend/update-card.test.cjs`, one in `home-page.test.cjs`.
+- **It only does anything on the live App Store app** (`production`): the owner's TestFlight phone (build 16)
+  never shows it, and TestFlight downloads are left out on purpose. So it can't be seen on `testing` – it has
+  NOT been tried on a real phone. It is waiting for the owner's yes to go to `production`.
+- **When 1.2.2 or later comes out** and people should be asked again: raise the number the card compares with
+  (today it is `FIRST_GLIMPSE_BUILD` = 16 – give the card its own number then, the icon list must keep 16) and
+  change the words. Never ask for a version that isn't live in the App Store yet.
+- **Read on Apple's developer forums (17 Dec), good to know when people ask:**
+  - After updating, an iPhone can keep the OLD icon on **notifications** until it is turned off and on again.
+    Apple staff call this "known behavior" (threads 775787 and 808387); the home screen icon can lag the same way
+    on some phones (thread 842674, iOS 26.5). Nothing in an app or on the server can refresh it. Tell people:
+    restart the iPhone.
+  - Right after a release the App Store page can say **Open** instead of **Update** (thread 52767). Fix: App
+    Store → your picture → pull down on the list of updates. No kind of link avoids it.
+  - A dismissible card is fine with Apple; a wall that forces the update is what Apple staff advise against.
+- Small things left: the card can sit above the "Find your friends" card for someone with fewer than 3 friends
+  (two cards with "Not now"); if the App Store can't be opened the phone may open Safari instead of showing the
+  card's own message.
+
 ## 17 Dec – "None of the app icons work" (the owner) – the iPhone is stuck, not the app
 
 - **What was checked (all read-only):**
@@ -50,13 +83,15 @@ and the owner's standing preferences.
   - `npx expo prebuild --platform ios --no-install` in a scratch copy gives the right icon sets and build setting.
   - The app asks the plain way (`UIApplication.setAlternateIconName`, on the main thread, with the right names).
 - **The cause, as far as can be told from here:** "Resource temporarily unavailable" (POSIX error 35) comes from
-  the iPhone's own `LSIconAlertManager`. Since iOS 26.1 other developers report it on real iPhones (Apple
-  developer forums threads 812125 and 809474): after ONE refused change, every later change for that app fails
-  until the iPhone is restarted. Before `iconsFor` (16 Dec) the app offered "Peekaboo" on builds that didn't
+  the iPhone's own `LSIconAlertManager`. Since iOS 26.1 other developers report it (Apple developer forums
+  thread 809474; thread 812125 could not be opened from here): after ONE refused change, every later change for
+  that app fails until the iPhone is restarted. Apple has not answered there. Before `iconsFor` (16 Dec) the app offered "Peekaboo" on builds that didn't
   have it – exactly such a refused change. NOT proven on the owner's phone: nothing here can read a phone.
 - **What to tell people:** turn the iPhone off and on, open Glimpse, pick the icon again.
 - **Changed (JS only):** the message after the three tries now says that (`ICON_STILL_BUSY` in
   `lib/appIcons.ts`) instead of "wait a few seconds".
+- 17 Dec, late: the owner tried again (still "busy") but had NOT restarted the iPhone yet, and hasn't said the
+  iOS version.
 - **If a restart does NOT fix it** on the owner's phone: ask for the iOS version and try the icon on another
   iPhone with the App Store app. Then it is something about this app on iOS 26/27, and finding it needs a test
   build – there is no known fix inside the app for a stuck iPhone.

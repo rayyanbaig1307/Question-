@@ -806,6 +806,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     './FriendSuggestionsCard': { FriendSuggestionsCard: () => null },
     // 👀 The "friend requests waiting" banner at the top of Home (its own test is in add-friends.test.cjs).
     './FriendRequestsBanner': { FriendRequestsBanner: () => null },
+    // 👀 The "update the app" card for old App Store downloads at the top of Home (its own test is update-card.test.cjs).
+    './UpdateCard': { UpdateCard: () => null },
     // 👀 The "Today's drop is live" card and the Friends | Besties pills on Home: stand-ins that keep what they
     // were given (find one by its type; the pills' onChange picks a pill). Their own test is home-page.test.cjs.
     './DropLiveCard': { DropLiveCard: host('DropLiveCard') },
