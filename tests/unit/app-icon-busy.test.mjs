@@ -48,6 +48,9 @@ it('still busy after every try: it gives up with words that say what to do', asy
   const { lib, asked, set } = setup([BUSY, BUSY, BUSY, BUSY]);
   await expect(set('midnight')).rejects.toThrow(lib.ICON_STILL_BUSY);
   expect(asked.length).toBe(lib.ICON_BUSY_TRIES);
+  // A stuck iPhone only lets go after a restart (iOS 26.1+), so the words must say that – not "wait and try again".
+  expect(lib.ICON_STILL_BUSY).toMatch(/off and on again/);
+  expect(lib.ICON_STILL_BUSY).not.toMatch(/wait/i);
 });
 
 it('any other answer from the iPhone is not asked again', async () => {

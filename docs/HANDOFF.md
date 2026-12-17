@@ -39,6 +39,30 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 17 Dec – "None of the app icons work" (the owner) – the iPhone is stuck, not the app
+
+- **What was checked (all read-only):**
+  - The icons ARE in the app. App Store Connect lists them inside the builds: `GET /v1/builds/{id}/icons` shows
+    16 `ALTERNATE_EXPERIMENT` icons (Peekaboo + the 15 Plus ones) in builds 16 and 18, and 15 in build 13.
+    That call is the quick way to check a build's icons – the build file itself can't be downloaded from a cloud
+    session (`wf-artifacts.eascdn.net` is not an allowed host), but the Xcode log can (`eas build:view --json` →
+    `artifacts.xcodeBuildLogsUrl`, fetch with `curl --compressed`): it shows every `--alternate-app-icon` name.
+  - `npx expo prebuild --platform ios --no-install` in a scratch copy gives the right icon sets and build setting.
+  - The app asks the plain way (`UIApplication.setAlternateIconName`, on the main thread, with the right names).
+- **The cause, as far as can be told from here:** "Resource temporarily unavailable" (POSIX error 35) comes from
+  the iPhone's own `LSIconAlertManager`. Since iOS 26.1 other developers report it on real iPhones (Apple
+  developer forums threads 812125 and 809474): after ONE refused change, every later change for that app fails
+  until the iPhone is restarted. Before `iconsFor` (16 Dec) the app offered "Peekaboo" on builds that didn't
+  have it – exactly such a refused change. NOT proven on the owner's phone: nothing here can read a phone.
+- **What to tell people:** turn the iPhone off and on, open Glimpse, pick the icon again.
+- **Changed (JS only):** the message after the three tries now says that (`ICON_STILL_BUSY` in
+  `lib/appIcons.ts`) instead of "wait a few seconds".
+- **If a restart does NOT fix it** on the owner's phone: ask for the iOS version and try the icon on another
+  iPhone with the App Store app. Then it is something about this app on iOS 26/27, and finding it needs a test
+  build – there is no known fix inside the app for a stuck iPhone.
+- Never ask the iPhone for an icon name the build doesn't have (keep `iconsFor` right when icons are added: a
+  new icon needs a new build, and the list must hide it on older builds).
+
 ## 16–17 Dec – Profile screenshots: in Profile views, one alert per person, never a missed one (LIVE)
 
 The owner: "Can you put profile screenshots in profile views", "make sure users get notifications when someone
@@ -67,7 +91,7 @@ one on `production` as `c352f1cb-ef99-4cf3-b97f-da8ec2987548` (commit 6f6ee58). 
 - **Birthday row** in Settings is just the word "Birthday" (the date and who sees it are on the screen it opens).
 - **App icon**: the owner's phone was on 1.2.1 (16) when "Resource temporarily unavailable" came up, so the
   "old build" guess (`iconsFor`) was not the cause there. `setAppIcon` now asks the iPhone again up to 3 times on
-  that answer. This is a guess at the cause – still to be confirmed by the owner (do other icons switch?).
+  that answer. That did not help – see "17 Dec – None of the app icons work" above.
 - **Review** (3 of 4 reviewers finished; the screens reviewer and the second-opinion pass ran out of usage, so
   the screens were only checked by tests and by hand). **Left open, all small:**
   - a post or story two screens down still reports (story → profile → a post in the grid → screenshot = also

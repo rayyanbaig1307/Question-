@@ -105,13 +105,20 @@ export function currentAppIcon(): AppIconKey {
 
 // The iPhone sometimes answers "Resource temporarily unavailable" when it is still busy with the icon (its own
 // "You have changed the icon" message is still going away, or the app was only just opened). Asking again a moment
-// later usually works, so that one answer is tried again a few times before giving up.
+// later can work, so that one answer is tried again a few times before giving up.
+//
+// If it keeps saying it, the iPhone's own icon changer is stuck for Glimpse (17 Dec 2026, the owner: "None of the
+// app icons work"). Since iOS 26.1, one refused change – like asking an older build for an icon it didn't have – can
+// make the iPhone refuse EVERY icon until it is restarted (Apple's developer forums, threads 809474 and 812125).
+// The icons are in the app: Apple lists all 16 inside builds 16 and 18. Nothing in the app can un-stick it, so the
+// message tells people the one thing that does: turn the iPhone off and on.
 export const ICON_BUSY_TRIES = 3;
 export const ICON_BUSY_WAIT_MS = 1200;
 export function iconIsBusy(error: unknown): boolean {
   return /temporarily unavailable/i.test(String((error as { message?: unknown } | null)?.message ?? error ?? ''));
 }
-export const ICON_STILL_BUSY = 'Your iPhone is still busy with the app icon. Wait a few seconds and try again.';
+export const ICON_STILL_BUSY =
+  "Your iPhone isn't letting Glimpse change its icon right now. Turn your iPhone off and on again, then pick the icon once more.";
 
 // Changes the home-screen icon. The iPhone shows its own little "You have changed the icon" message.
 // Throws if it can't be done here, or if the phone said no.
