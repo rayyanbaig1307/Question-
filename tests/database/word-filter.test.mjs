@@ -348,7 +348,7 @@ async function filteredColumns() {
   const { rows } = await db.query(`
     select c.relname as table, encode(t.tgargs, 'escape') as args
     from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
-    where t.tgname = 'word_filter' and n.nspname = 'public' order by 1`);
+    where t.tgname in ('word_filter', 'plan_place_word_filter') and n.nspname = 'public' order by 1, (t.tgname <> 'word_filter')`);
   return rows.flatMap(({ table, args }) => {
     const list = args.split('\\000').filter(Boolean);
     const pairs = [];
@@ -396,6 +396,8 @@ test('Each public column is checked in the right place: only usernames block swe
     { table: 'mystery_posts', column: 'caption', place: 'content' },
     { table: 'peek_groups', column: 'name', place: 'content' },
     { table: 'plans', column: 'note', place: 'content' },
+    // A plan's place (the Plans tab update, 18 Dec) – its own trigger, plan_place_word_filter.
+    { table: 'plans', column: 'place', place: 'content' },
     { table: 'posts', column: 'caption', place: 'content' },
     { table: 'profiles', column: 'username', place: 'name' },
     { table: 'profiles', column: 'display_name', place: 'content' },
@@ -408,7 +410,7 @@ test('Each public column is checked in the right place: only usernames block swe
 test('Every filtered column refuses text over 2000 characters, even padded with spaces', async () => {
   // The filter skips texts over 2000 characters, so each filtered column must refuse them by itself.
   const columns = await filteredColumns();
-  assert.equal(columns.length, 16, JSON.stringify(columns));
+  assert.equal(columns.length, 17, JSON.stringify(columns));
   await adult(0); await adult(1);
   const id = await post(0);
   const ids = {

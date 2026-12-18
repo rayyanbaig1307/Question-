@@ -13,6 +13,12 @@ import {
 } from './local-db.mjs';
 
 const MIGRATION = '20270106000000_plans.sql';
+// The Plans tab update (18 Dec) is on top of this file on the real server. It leaves post_plan exactly as it is
+// (tested here), changes only the WORDS of the "is in" notification, lets the table also hold the new app's plans
+// (a place; gone 3 hours after the start – tests/database/plans-tab.test.mjs) and adds a second rule per table that
+// can only hide rows. So whenever a test runs this file again, it puts the Plans tab update back on top after it.
+const PLANS_TAB = '20270214000000_plans_tab.sql';
+const runAgain = async () => { await applyMigrationFile(db, MIGRATION); await applyMigrationFile(db, PLANS_TAB); };
 // Not live yet when this update goes out, so this file must work without them.
 const NOT_LIVE = ['20261231000000_main_character.sql', '20270102000000_public_chat_text.sql', '20270104000000_down_now.sql',
   '20270105000000_pull_up.sql'];
@@ -125,18 +131,21 @@ test('Running the migration again changes nothing: the tables, rules, rights, li
   await join(1, id);
   const before = [await stored(id), await storedJoins(id), await posts(0), await count('private.plan_join_pushes')];
   await applyMigrationFile(db, MIGRATION);
-  await applyMigrationFile(db, MIGRATION);
+  await runAgain();
   assert.deepEqual([await stored(id), await storedJoins(id), await posts(0), await count('private.plan_join_pushes')], before, 'what was posted stays');
   for (const [schema, table] of [['public', 'plans'], ['public', 'plan_joins'], ['private', 'plan_post_log'], ['private', 'plan_join_pushes']]) {
     assert.equal(await count('pg_tables where schemaname = $1 and tablename = $2', [schema, table]), 1, table);
   }
-  // Row-level security is on, with exactly one rule each, for reading only.
+  // Row-level security is on, with this file's one rule each, for reading only – and the Plans tab update's extra
+  // rule each ("Real friends only"), which can only hide rows and is still there after this file ran again.
   for (const table of ['plans', 'plan_joins']) {
     assert.equal((await one(`select relrowsecurity as on from pg_class where oid = 'public.${table}'::regclass`)).on, true, table);
   }
-  assert.deepEqual((await db.query("select tablename, policyname, cmd, roles::text from pg_policies where schemaname = 'public' and tablename in ('plans', 'plan_joins') order by 1")).rows, [
-    { tablename: 'plan_joins', policyname: 'Friends can see who is in', cmd: 'SELECT', roles: '{authenticated}' },
-    { tablename: 'plans', policyname: 'Friends can see plans', cmd: 'SELECT', roles: '{authenticated}' },
+  assert.deepEqual((await db.query("select tablename, policyname, permissive, cmd, roles::text from pg_policies where schemaname = 'public' and tablename in ('plans', 'plan_joins') order by 1, 2")).rows, [
+    { tablename: 'plan_joins', policyname: 'Friends can see who is in', permissive: 'PERMISSIVE', cmd: 'SELECT', roles: '{authenticated}' },
+    { tablename: 'plan_joins', policyname: 'Real friends only', permissive: 'RESTRICTIVE', cmd: 'SELECT', roles: '{public}' },
+    { tablename: 'plans', policyname: 'Friends can see plans', permissive: 'PERMISSIVE', cmd: 'SELECT', roles: '{authenticated}' },
+    { tablename: 'plans', policyname: 'Real friends only', permissive: 'RESTRICTIVE', cmd: 'SELECT', roles: '{public}' },
   ]);
   // App users may only read; visitors get nothing; the private tables are for nobody.
   const rights = async (role, table) => {
@@ -172,15 +181,17 @@ test('Running the migration again changes nothing: the tables, rules, rights, li
     [{ schedule: '53 * * * *', command: 'select private.plan_tidy()' }]);
   // Every function it adds runs as the server, with a fixed search path.
   const fns = (await db.query(`select p.oid::regprocedure::text as fn, p.prosecdef, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where (n.nspname = 'private' and p.proname like '%plan%') or (n.nspname = 'public' and p.proname in ('post_plan', 'join_plan', 'delete_plan', 'report_plan', 'set_plans_push_ok'))
+    where (n.nspname = 'private' and p.proname like '%plan%') or (n.nspname = 'public' and p.proname in ('post_plan', 'make_plan', 'join_plan', 'delete_plan', 'report_plan', 'set_plans_push_ok'))
     order by 1`)).rows;
   assert.deepEqual(fns.map((f) => f.fn), [
     'delete_plan(uuid,uuid)',
     'join_plan(uuid,boolean,uuid)',
+    'make_plan(uuid,text,text,timestamp with time zone,uuid)',          // the Plans tab update
     'post_plan(uuid,text,timestamp with time zone,uuid)',
     'private.can_see_plan(uuid)',
     'private.can_see_plan_join(uuid,uuid)',
     'private.lock_plans_of_account()',
+    'private.meet_up_plan_ok(uuid)',                                    // the Plans tab update
     'private.plan_count_change(uuid,uuid)',
     'private.plan_friends(uuid,uuid)',
     'private.plan_joins_recount()',
@@ -190,6 +201,7 @@ test('Running the migration again changes nothing: the tables, rules, rights, li
     'private.plan_unfriended()',
     'private.plan_when(timestamp with time zone,uuid)',
     'private.push_new_plan(uuid)',
+    'private.push_plan_invite(uuid)',                                   // the Plans tab update
     'report_plan(uuid,text,uuid)',
     'set_plans_push_ok(text,boolean)',
   ]);
@@ -206,15 +218,17 @@ test('Running the migration again changes nothing: the tables, rules, rights, li
   for (const role of ['authenticated', 'anon']) {
     assert.equal((await one("select has_function_privilege($1, 'private.mark_reporter_words()', 'EXECUTE') as ok", [role])).ok, false, role);
   }
-  // App users can run the four actions, the phone's switch and the two read checks; nothing else. Visitors nothing.
+  // App users can run the four actions (and the new app's make_plan), the phone's switch and the read checks;
+  // nothing else. Visitors nothing.
   const runnable = [];
   for (const f of fns) {
     const can = async (role) => (await one('select has_function_privilege($1, $2::regprocedure, \'EXECUTE\') as ok', [role, f.fn])).ok;
     assert.equal(await can('anon'), false, `anon ${f.fn}`);
     if (await can('authenticated')) runnable.push(f.fn);
   }
-  assert.deepEqual(runnable, ['delete_plan(uuid,uuid)', 'join_plan(uuid,boolean,uuid)', 'post_plan(uuid,text,timestamp with time zone,uuid)',
-    'private.can_see_plan(uuid)', 'private.can_see_plan_join(uuid,uuid)', 'report_plan(uuid,text,uuid)', 'set_plans_push_ok(text,boolean)']);
+  assert.deepEqual(runnable, ['delete_plan(uuid,uuid)', 'join_plan(uuid,boolean,uuid)', 'make_plan(uuid,text,text,timestamp with time zone,uuid)',
+    'post_plan(uuid,text,timestamp with time zone,uuid)', 'private.can_see_plan(uuid)', 'private.can_see_plan_join(uuid,uuid)',
+    'private.meet_up_plan_ok(uuid)', 'report_plan(uuid,text,uuid)', 'set_plans_push_ok(text,boolean)']);
   // The notification switch: on unless turned off (also for people who saved other switches before). Phones can't
   // open a plan until the app says so.
   assert.deepEqual(await one(`select column_default, is_nullable from information_schema.columns
@@ -235,7 +249,7 @@ test('The emergency off switches in the header work (code 42501), and running th
     await db.exec('revoke execute on function public.post_plan(uuid, text, timestamptz, uuid) from authenticated;');
     assert.equal((await failure(post(0)))?.code, '42501');
   } finally {
-    await applyMigrationFile(db, MIGRATION);
+    await runAgain();
   }
   assert.deepEqual(await seenIds(1), [id]);
   // Only the "posted a plan" notifications.
@@ -246,7 +260,7 @@ test('The emergency off switches in the header work (code 42501), and running th
     assert.deepEqual(await seenIds(1), [id, quiet.id], 'posting still works');
     assert.equal((await pushesTo(token)).length, 1, 'nothing new was sent');
   } finally {
-    await applyMigrationFile(db, MIGRATION);
+    await runAgain();
   }
   // The phone says so again the next time the app opens.
   await rpc(1, 'select set_plans_push_ok($1, true)', [token]);
@@ -335,14 +349,16 @@ test('Posting returns when it disappears: 24 hours after posting with no time, o
   const timed = await post(0, { starts: "now() + interval '90 minutes'" });
   const t = await one("select expires_at = starts_at as at_its_time, starts_at = created_at + interval '90 minutes' as ninety, expires_at as e from plans where id = $1", [timed.id]);
   assert.deepEqual({ ...t, e: t.e.getTime() }, { at_its_time: true, ninety: true, e: timed.expires.getTime() });
-  // Even the owner in the dashboard can't save one that breaks the rules.
+  // Even the owner in the dashboard can't save one that breaks the rules. (The checks have new names since the
+  // Plans tab update: they also let through the new app's shape – gone 3 hours after its time – and nothing else.)
   const insert = (fields) => failure(db.query(`insert into plans(user_id, note, starts_at, expires_at) values($1, ${fields}) returning id`, [users[0]]));
   for (const [fields, rule] of [
-    ["'Hi', null, now() + interval '25 hours'", 'plans_gone_by'],
-    ["'Hi', null, now() + interval '23 hours'", 'plans_gone_by'],
-    ["'Hi', now() + interval '1 hour', now() + interval '2 hours'", 'plans_gone_by'],
-    ["'Hi', now() + interval '25 hours', now() + interval '24 hours'", 'plans_time_window'],
-    ["'Hi', now() - interval '1 minute', now() - interval '1 minute'", 'plans_time_window'],
+    ["'Hi', null, now() + interval '25 hours'", 'plans_end_time'],
+    ["'Hi', null, now() + interval '23 hours'", 'plans_end_time'],
+    ["'Hi', now() + interval '1 hour', now() + interval '2 hours'", 'plans_end_time'],
+    ["'Hi', now() + interval '25 hours', now() + interval '24 hours'", 'plans_end_time'],
+    ["'Hi', now() + interval '25 hours', now() + interval '25 hours'", 'plans_start_window'],
+    ["'Hi', now() - interval '1 minute', now() - interval '1 minute'", 'plans_start_window'],
     ["'', null, now() + interval '24 hours'", 'plans_note_length'],
     [`'${'x'.repeat(101)}', null, now() + interval '24 hours'`, 'plans_note_length'],
   ]) {
@@ -352,9 +368,10 @@ test('Posting returns when it disappears: 24 hours after posting with no time, o
   }
   // A made-up longer life (moving the end, or the time and the end) is refused too.
   for (const [change, rule] of [
-    ["expires_at = expires_at + interval '1 hour'", 'plans_gone_by'],
-    ["starts_at = starts_at + interval '23 hours', expires_at = expires_at + interval '23 hours'", 'plans_gone_by'],
-    ["starts_at = created_at + interval '30 hours', expires_at = created_at + interval '24 hours'", 'plans_time_window'],
+    ["expires_at = expires_at + interval '1 hour'", 'plans_end_time'],
+    ["starts_at = starts_at + interval '23 hours', expires_at = expires_at + interval '23 hours'", 'plans_start_window'],
+    ["starts_at = created_at + interval '30 hours', expires_at = created_at + interval '24 hours'", 'plans_end_time'],
+    ["starts_at = created_at + interval '30 hours', expires_at = created_at + interval '30 hours'", 'plans_start_window'],
   ]) {
     const error = await failure(db.query(`update plans set ${change} where id = $1`, [timed.id]));
     assert.equal(error?.code, '23514', change);
@@ -627,7 +644,7 @@ test('A banned poster\'s plans are hidden, also from themselves, and can\'t be j
   await remove(0, id);
   assert.equal(await stored(id), undefined);
   assert.equal(await count('plan_joins'), 0);
-  assert.deepEqual((await pushesTo(token)).map((p) => p.title), ['🙌 QA 1 is in'], 'nothing about a banned account');
+  assert.deepEqual((await pushesTo(token)).map((p) => p.body), ['QA 1 is in for Gym at 6'], 'nothing about a banned account');
 });
 
 // ---------------------------------------------------------------------------
@@ -748,7 +765,8 @@ test('At most 10 "I\'m in" changes in 10 minutes per person and plan: the 11th s
   assert.deepEqual(await line(1), { changes: 1, fresh: true });
   assert.equal(await joined(id), 2);
   // All the toggling sent the poster only the first "is in" for each plan (person 2's came within 10 minutes).
-  assert.deepEqual((await pushesTo(poster)).map((p) => [p.title, p.data.plan]), [['🙌 QA 1 is in', id], ['🙌 QA 1 is in', other.id]]);
+  assert.deepEqual((await pushesTo(poster)).map((p) => [p.title, p.body, p.data.plan]),
+    [['🙌 Your plan', 'QA 1 is in for Gym at 6', id], ['🙌 Your plan', 'QA 1 is in for Gym at 6', other.id]]);
 });
 
 test('Who\'s in: the poster sees everyone; a friend sees themselves and joiners who are their friends too, otherwise only the count', async () => {
@@ -941,7 +959,8 @@ test('"Is in": the poster hears once per friend, at most once every 10 minutes p
   const heard = async () => (await pushesTo(poster)).map((p) => [p.title, p.body, p.data]);
   assert.deepEqual(await heard(), []);
   await join(1, id);
-  assert.deepEqual(await heard(), [['🙌 QA 1 is in', 'Gym at 6 · 1 in so far', { type: 'plan', plan: id }]]);
+  // (The words since the Plans tab update, 18 Dec: "Sam is in for 🍔 Food". Who hears, and how often, is unchanged.)
+  assert.deepEqual(await heard(), [['🙌 Your plan', 'QA 1 is in for Gym at 6', { type: 'plan', plan: id }]]);
   // A second friend within 10 minutes: no new notification (the screen still updates).
   await join(2, id);
   assert.equal((await heard()).length, 1);
@@ -950,10 +969,10 @@ test('"Is in": the poster hears once per friend, at most once every 10 minutes p
   await later(9);
   await join(3, id);
   assert.equal((await heard()).length, 1, 'after 9 minutes');
-  // 11 minutes after the first one, a fourth friend: one more, with the count so far.
+  // 11 minutes after the first one, a fourth friend: one more.
   await later(2);
   await join(4, id);
-  assert.deepEqual((await heard()).at(-1), ['🙌 QA 4 is in', 'Gym at 6 · 4 in so far', { type: 'plan', plan: id }]);
+  assert.deepEqual((await heard()).at(-1), ['🙌 Your plan', 'QA 4 is in for Gym at 6', { type: 'plan', plan: id }]);
   assert.equal((await heard()).length, 2);
   // And straight after that one, a fifth: none again (the 10 minutes start from the last one sent).
   await join(5, id);
@@ -988,7 +1007,7 @@ test('"Is in" respects the poster\'s switch and mutes, a skipped one doesn\'t st
   await join(2, id);
   assert.deepEqual(await pushesTo(poster), []);
   await join(3, id);
-  assert.deepEqual((await pushesTo(poster)).map((p) => p.title), ['🙌 QA 3 is in']);
+  assert.deepEqual((await pushesTo(poster)).map((p) => p.body), ['QA 3 is in for Gym at 6']);
   // A banned friend can't join; a friend the poster blocked (friendship row kept) can't either.
   await db.query("update private.plan_join_pushes set pushed_at = pushed_at - interval '11 minutes' where plan_id = $1", [id]);
   await ban(4);

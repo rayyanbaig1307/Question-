@@ -13,6 +13,12 @@ import { fetchLocationSettings } from './worldMap';
 // why at once.
 // ---------------------------------------------------------------------------
 
+// 👥 HIDDEN since 18 Dec 2026 (the owner, with the Plans tab: "hide the Communities top tab"). While this is false
+// Home shows no Friends | Communities switch and nothing in the app opens a community. Only the app's screens are
+// hidden: the tables, the server functions and this file all stay as they are. To bring it back: set this to true
+// (one line, an app update is enough).
+export const COMMUNITIES_SHOWN: boolean = false;
+
 // The topics, in the order they are shown. The server has the same list (private.community_topics) – change both.
 export const COMMUNITY_TOPICS = [
   { key: 'gaming', label: 'Gaming' },

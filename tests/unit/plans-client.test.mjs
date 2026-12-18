@@ -146,7 +146,7 @@ it('reads exactly the app\'s columns with all three foreign-key hints, the soone
   const t = setup();
   const rows = t.lib.fetchPlans('me');
   expect(t.loads[0].columns).toBe(
-    'id,user_id,note,starts_at,expires_at,created_at,joined_count,'
+    'id,user_id,note,place,starts_at,expires_at,created_at,joined_count,'
     + 'poster:profiles!plans_user_id_fkey(*),'
     + 'joins:plan_joins!plan_joins_plan_id_fkey(id,user_id,created_at,person:profiles!plan_joins_user_id_fkey(*))',
   );
@@ -788,6 +788,165 @@ it('the time lines: "⏰ Today at … · in 2h", only the day and time far ahead
   expect(lib.planGoneLine(timed(t0 + 30_000), now)).toBe('⌛ Disappears when it starts');
   expect(lib.planGoneLine(untimed(t0 - 2 * HOUR), now)).toBe('⌛ Disappears in 22h');
   expect(lib.planGoneLine(untimed(t0 - 24 * HOUR + 40 * MINUTE), now)).toBe('⌛ Disappears in 40m');
+
+  // A plan made on the Plans tab stays 3 hours after it starts: it says "Started at …", not "Starting now" for 3
+  // hours, and "Stays up until …", not "Disappears when it starts".
+  const stays = (ms) => ({ ...plan(), starts_at: iso(ms), expires_at: iso(ms + 3 * HOUR), created_at: iso(t0 - 4 * HOUR) });
+  expect(lib.planTimeLine(stays(t0 + 25 * MINUTE), now)).toBe(`⏰ Today at ${at(t0 + 25 * MINUTE)} · in 25m`);
+  expect(lib.planTimeLine(stays(t0 - 30_000), now)).toBe('⏰ Starting now');
+  expect(lib.planTimeLine(stays(t0 - 70 * MINUTE), now)).toBe(`⏰ Started at ${at(t0 - 70 * MINUTE)} · happening now`);
+  expect(lib.planGoneLine(stays(t0 + HOUR), now)).toBe(`⌛ Stays up until ${at(t0 + 4 * HOUR)}`);
+  expect(lib.planGoneLine(stays(t0 - 70 * MINUTE), now)).toBe(`⌛ Stays up until ${at(t0 - 70 * MINUTE + 3 * HOUR)}`);
+  // The one line for a card in "Today's plans" (both kinds of plan use it).
+  expect(lib.planWhenLine(iso(t0 + 25 * MINUTE), now)).toBe(`Today at ${at(t0 + 25 * MINUTE)} · in 25m`);
+  expect(lib.planWhenLine(iso(t0 - 70 * MINUTE), now)).toBe(`Started at ${at(t0 - 70 * MINUTE)} · happening now`);
+  expect(lib.planWhenLine(iso(t0), now)).toBe('Starting now');
+  expect(lib.planWhenLine(null, now)).toBe('Any time');
+});
+
+// ---------------------------------------------------------------------------
+// The Plans tab (18 Dec 2026): makePlan, the place, and the "Make a plan" sheet
+// ---------------------------------------------------------------------------
+
+it('makePlan sends exactly the five arguments of make_plan; an empty place is empty text and "now" is no time at all', async () => {
+  const t = setup();
+  const make = t.lib.makePlan('me', { id: 'p1', note: ' 🍔 Food ', place: '  Tim Hortons ', startsAt: new Date(START + HOUR) });
+  t.taps[0].answer(iso(START + 4 * HOUR));
+  await expect(make).resolves.toBe(iso(START + 4 * HOUR)); // when it disappears: 3 hours after the start
+  const now = t.lib.makePlan('me', { id: 'p2', note: '🎮 Chill', place: '', startsAt: null });
+  t.taps[1].answer(iso(START + 3 * HOUR));
+  await now;
+  expect(t.taps.map((tap) => [tap.name, plain(tap.args)])).toEqual([
+    ['make_plan', { plan: 'p1', note_text: '🍔 Food', place_text: 'Tim Hortons', starts: iso(START + HOUR), expected_user_id: 'me' }],
+    ['make_plan', { plan: 'p2', note_text: '🎮 Chill', place_text: '', starts: null, expected_user_id: 'me' }],
+  ]);
+  expect(t.lib.PLAN_PLACE_MAX).toBe(60);
+  expect(t.lib.PLAN_STAYS_HOURS).toBe(3);
+  expect(t.lib.PLAN_NOW_SLACK_MINUTES).toBe(5);
+});
+
+it('makePlan: a clear "no" throws the server\'s words; a lost answer asks the server, and the plan being there means it was made', async () => {
+  const t = setup();
+  await loaded(t, []);
+  const refused = t.lib.makePlan('me', { id: 'p1', note: 'Food', place: '12 Main St', startsAt: null });
+  t.taps[0].answer(null, { code: 'P0001', message: 'Name a spot, not an address.' });
+  await expect(refused).rejects.toMatchObject({ message: 'Name a spot, not an address.', code: 'P0001' });
+  expect(t.lib.plansNotAvailable(await refused.catch((e) => e))).toBe(false);
+  expect(t.lib.usePlans('me', false).canMake).toBe(true);
+
+  const lost = t.lib.makePlan('me', { id: 'p2', note: 'Food', place: '', startsAt: null });
+  t.taps[1].fail(new TypeError('Network request failed'));
+  await flush();
+  const mine = { ...plan({ id: 'p2', poster: 'me', startsIn: 0 }), place: '', expires_at: iso(START + 3 * HOUR) };
+  t.loads.at(-1).answer([mine]);
+  await expect(lost).resolves.toBe(iso(START + 3 * HOUR));
+
+  const unknown = t.lib.makePlan('me', { id: 'p3', note: 'Food', place: '', startsAt: null });
+  t.taps[2].fail(new TypeError('Network request failed'));
+  await flush();
+  t.loads.at(-1).answer([mine]);
+  const error = await unknown.catch((thrown) => thrown);
+  expect(t.lib.maybePosted(error)).toBe(true);
+});
+
+it.each([
+  ['PGRST202', 404],
+  ['42883', 404],
+  [undefined, 404],
+])('a server without make_plan (%s, %s): "not available", the tab hides "Make a plan", and it NEVER posts the old kind instead', async (code, status) => {
+  const t = setup();
+  await loaded(t, []);
+  expect(t.lib.usePlans('me', false)).toMatchObject({ available: true, canMake: true });
+  const make = t.lib.makePlan('me', { id: 'p1', note: 'Food', place: '', startsAt: null });
+  t.taps[0].answer(null, { ...(code ? { code } : {}), message: 'Could not find the function public.make_plan' }, status);
+  const error = await make.catch((thrown) => thrown);
+  expect(error).toMatchObject({ message: "Plans aren't available right now.", notAvailable: true });
+  expect(t.lib.plansNotAvailable(error)).toBe(true);
+  await flush();
+  expect(t.taps.map((tap) => tap.name)).toEqual(['make_plan']); // no quiet post_plan
+  // Friends' plans still show; only making one is hidden.
+  expect(t.lib.usePlans('me', false)).toMatchObject({ available: true, canMake: false });
+});
+
+it('a server from before the Plans tab (no place column): it asks once more without the place, remembers it, gives every plan an empty place and hides "Make a plan"', async () => {
+  const t = setup();
+  const first = t.lib.refreshPlans('me', true);
+  expect(t.loads[0].columns).toBe(t.lib.PLAN_COLUMNS);
+  t.loads[0].answer(null, { code: '42703', message: 'column plans.place does not exist' }, 400);
+  await flush();
+  expect(t.loads).toHaveLength(2);
+  expect(t.loads[1].columns).toBe(t.lib.PLAN_COLUMNS_NO_PLACE);
+  expect(t.loads[1].mine.columns).toBe(t.lib.PLAN_COLUMNS_NO_PLACE);
+  expect(t.lib.PLAN_COLUMNS_NO_PLACE).toBe(t.lib.PLAN_COLUMNS.replace('note,place,', 'note,'));
+  t.loads[1].answer([plan({ id: 'old' })]);
+  await expect(first).resolves.toBe(true);
+  const view = t.lib.usePlans('me', false);
+  expect(view).toMatchObject({ available: true, canMake: false });
+  expect(view.list.map((p) => [p.id, p.place])).toEqual([['old', '']]);
+  // The next load goes straight to the columns the server has.
+  t.clock.now += 31_000;
+  void t.lib.refreshPlans('me');
+  expect(t.loads).toHaveLength(3);
+  expect(t.loads[2].columns).toBe(t.lib.PLAN_COLUMNS_NO_PLACE);
+  t.loads[2].answer([]);
+  await flush();
+});
+
+it('the place comes back as text: trimmed, and empty when the server sends nothing', async () => {
+  const t = setup();
+  const rows = t.lib.fetchPlans('me');
+  t.loads[0].answer([{ ...plan({ id: 'a' }), place: ' Tim Hortons ' }, { ...plan({ id: 'b' }), place: null }, plan({ id: 'c' })]);
+  const answer = await rows;
+  expect(Object.fromEntries(answer.map((p) => [p.id, p.place]))).toEqual({ a: 'Tim Hortons', b: '', c: '' });
+  expect(t.lib.placeLine('Tim Hortons')).toBe('📍 Tim Hortons');
+  expect(t.lib.placeLine('  ')).toBe(null);
+  expect(t.lib.placeLine('')).toBe(null);
+  expect(t.lib.placeLine(null)).toBe(null);
+  expect(t.lib.placeLine(undefined)).toBe(null);
+});
+
+it('the quick picks are the owner\'s six, in his order, and write "emoji + word" as the note', () => {
+  const { lib } = setup();
+  expect(lib.PLAN_QUICK_PICKS.map((pick) => lib.quickPickNote(pick))).toEqual(['🍔 Food', '🏋️ Gym', '🎮 Chill', '📚 Study', '🎉 Party', '🚗 Drive']);
+  expect(lib.PLAN_QUICK_PICKS.map((pick) => pick.key)).toEqual(['food', 'gym', 'chill', 'study', 'party', 'drive']);
+  for (const pick of lib.PLAN_QUICK_PICKS) expect(lib.quickPickNote(pick).length).toBeLessThanOrEqual(lib.PLAN_NOTE_MAX);
+});
+
+it('the "When?" choices: Now · In 1 hour · Tonight (9 PM, until 8:30 PM) · Pick a time – built on the shared time helpers', () => {
+  const { lib } = setup();
+  const evening = new Date(2026, 10, 27, 18, 0);
+  expect(plain(lib.planWhenChoices(evening))).toEqual([
+    { key: 'now', label: 'Now' }, { key: '1h', label: 'In 1 hour' }, { key: 'tonight', label: 'Tonight' }, { key: 'pick', label: 'Pick a time' },
+  ]);
+  expect(lib.planWhenChoices(new Date(2026, 10, 27, 20, 29)).map((c) => c.key)).toContain('tonight');
+  expect(lib.planWhenChoices(new Date(2026, 10, 27, 20, 30)).map((c) => c.key)).toEqual(['now', '1h', 'pick']);
+
+  const pick = { tomorrow: true, minutes: 8 * 60 };
+  expect(lib.planWhenStartsAt('now', pick, evening)).toBe(null); // the server's own "now"
+  expect(lib.planWhenStartsAt('1h', pick, evening).getTime()).toBe(evening.getTime() + HOUR);
+  expect(lib.planWhenStartsAt('tonight', pick, evening).getTime()).toBe(new Date(2026, 10, 27, 21, 0).getTime());
+  expect(lib.planWhenStartsAt('pick', pick, evening).getTime()).toBe(new Date(2026, 10, 28, 8, 0).getTime());
+  // A sheet left open past midnight still means the day it was picked on.
+  expect(lib.planWhenStartsAt('tonight', pick, new Date(2026, 10, 28, 0, 5), evening).getTime()).toBe(new Date(2026, 10, 27, 21, 0).getTime());
+
+  const at = (date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  expect(lib.planWhenWords(null, evening)).toBe('Now');
+  expect(lib.planWhenWords(new Date(2026, 10, 27, 21, 0), evening)).toBe(`Today at ${at(new Date(2026, 10, 27, 21, 0))}`);
+  expect(lib.planWhenWords(new Date(2026, 10, 28, 8, 0), evening)).toBe(`Tomorrow at ${at(new Date(2026, 10, 28, 8, 0))}`);
+});
+
+it('planWhenProblem: "now" is always fine, a passed time is "soon", more than 24 hours is "far" only for all friends', () => {
+  const { lib } = setup();
+  const t0 = START;
+  expect(lib.planWhenProblem(null, t0)).toBe(null);
+  expect(lib.planWhenProblem(new Date(t0 + 30_000), t0)).toBe(null); // a plan may start right now (no 5-minute wait)
+  expect(lib.planWhenProblem(new Date(t0 - 30_000), t0)).toBe(null); // the server counts it as now
+  expect(lib.planWhenProblem(new Date(t0 - 2 * MINUTE), t0)).toBe('soon');
+  expect(lib.planWhenProblem(new Date(t0 + 23 * HOUR), t0)).toBe(null);
+  expect(lib.planWhenProblem(new Date(t0 + 24 * HOUR), t0)).toBe('far');
+  expect(lib.planWhenProblem(new Date(t0 + 30 * HOUR), t0, false)).toBe(null); // picked friends may be further ahead
+  expect(lib.planWhenProblem(new Date(t0 - 2 * MINUTE), t0, false)).toBe('soon');
+  expect(lib.PLAN_WHEN_WORDS).toEqual({ soon: 'That time has passed – pick a later one.', far: 'Pick a time in the next 24 hours.' });
 });
 
 // ---------------------------------------------------------------------------
@@ -863,4 +1022,16 @@ it('tapping a Plans notification opens that plan; a broken one does nothing', ()
   const sql = readFileSync(MIGRATION, 'utf8');
   expect(sql).toContain("jsonb_build_object('type', 'plan', 'plan', plan)");
   expect(sql).toContain("'data', jsonb_build_object('type', 'plan', 'plan', p.id)");
+});
+
+it('the words Settings shows for the two Plans switches: "Plan invites" and "Friends\' plans" (the saved names stay)', () => {
+  const { lib } = loadPrefs({});
+  expect(lib.PLAN_PREF_WORDS.pull_ups.title).toBe('Plan invites');
+  expect(lib.PLAN_PREF_WORDS.plans.title).toBe("Friends' plans");
+  expect(Object.keys(lib.PLAN_PREF_WORDS)).toEqual(['pull_ups', 'plans']);
+  for (const words of Object.values(lib.PLAN_PREF_WORDS)) {
+    expect(words.subtitle.length).toBeGreaterThan(10);
+    expect(`${words.title} ${words.subtitle}`.toLowerCase()).not.toContain('pull up');
+  }
+  expect(Object.keys(lib.ALL_ON)).toEqual(expect.arrayContaining(['pull_ups', 'plans']));
 });

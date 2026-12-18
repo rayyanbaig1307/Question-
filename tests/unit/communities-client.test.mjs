@@ -194,3 +194,18 @@ describe('photos, pictures and adding people (14 Dec)', () => {
     expect(await setup({ adult: false }).lib.canPostCommunityPhotos()).toBe(false);
   });
 });
+
+// Hidden since 18 Dec 2026 (the owner, with the Plans tab): only the app's screens – nothing on the server.
+describe('the switch', () => {
+  it('COMMUNITIES_SHOWN is off, written the way the other switches are (one line to bring it back)', () => {
+    const { lib } = setup();
+    expect(lib.COMMUNITIES_SHOWN).toBe(false);
+    expect(readFileSync('src/lib/communities.ts', 'utf8')).toContain('export const COMMUNITIES_SHOWN: boolean = false;');
+  });
+
+  it('the library itself still works while hidden (the code stays, so switching back on is safe)', () => {
+    const { lib } = setup();
+    expect(lib.COMMUNITY_TOPICS.length).toBeGreaterThan(0);
+    expect(lib.topicLabel('gaming')).toBe('Gaming');
+  });
+});

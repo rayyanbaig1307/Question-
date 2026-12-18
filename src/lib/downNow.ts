@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import { isClearRefusal } from './errors';
 import { supabase } from './supabase';
@@ -7,9 +8,10 @@ import type { DownNow } from './types';
 // ---------------------------------------------------------------------------
 // Down now 🟢: one tap tells your friends you're free to hang out right now.
 //
-// The server (supabase/migrations/20270104000000_down_now.sql) does all the real work: it sets the times, it turns
-// it off by itself after 1 hour, and it only ever sends you your own status and your friends' (never anyone who
-// blocked you or who you blocked, and never one that has ended). This file keeps one shared copy for every screen
+// The server (supabase/migrations/20270104000000_down_now.sql, and 20270214000000_plans_tab.sql for the Plans tab)
+// does all the real work: it sets the times, it turns it off by itself (after 3 hours from the Plans tab, 1 hour
+// from the old button), and it only ever sends you your own status and your friends' (never anyone who blocked you
+// or who you blocked, and never one that has ended). This file keeps one shared copy for every screen
 // (your own status, and which friends are down until when), loads it again now and then, and hides the whole
 // feature quietly when the server doesn't have it yet (an app update that arrives before the database change).
 // ---------------------------------------------------------------------------
@@ -21,10 +23,27 @@ import type { DownNow } from './types';
 // it back: set this to true (one line, an app update is enough).
 export const DOWN_NOW_SHOWN: boolean = false;
 
+// 🙋 "I'm down" on the Plans tab (18 Dec 2026, the owner asked for the Plans tab): one big button, a row of friends
+// who are down, and the thin bar on Home ("3 friends are down"). This switch is only for those. The old places above
+// stay off: they use the old names in this file (useDownNow, setDownNow, listenForDownNow, refreshDownNow), which
+// do nothing while DOWN_NOW_SHOWN is false. The Plans tab uses the new names (useDown, setDown, listenForDown,
+// refreshDown). It needs no location and sends nobody a notification.
+export const DOWN_ON_PLANS_TAB: boolean = true;
+
+// How long it stays on before it turns off by itself. The Plans tab turns it on with the server's `set_down`
+// (3 hours, supabase/migrations/20270214000000_plans_tab.sql); the old button used `set_down_now` (1 hour).
+export const DOWN_HOURS = 3;
+export const DOWN_NOW_HOURS = 1;
+
 // You can turn it on at most this many times an hour (the server checks it).
 export const DOWN_NOW_LIMIT = 10;
 
-const ONE_HOUR_MS = 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+// The two ways to turn it on, each with its own length. The app never mixes them up: the time it shows straight
+// away, and the check of the phone's clock, always use the length of the one that was really asked.
+type DownWay = { fn: 'set_down' | 'set_down_now'; lengthMs: number };
+const PLANS_TAB_WAY: DownWay = { fn: 'set_down', lengthMs: DOWN_HOURS * HOUR_MS };
+const OLD_WAY: DownWay = { fn: 'set_down_now', lengthMs: DOWN_NOW_HOURS * HOUR_MS };
 // A screen that opens loads it again only if the copy is older than this (unless it says "force").
 const REFRESH_EVERY_MS = 30_000;
 // While the friend map or the friends list is open, it's loaded again this often anyway (in case a live update
@@ -53,6 +72,9 @@ let loadedAt = 0;
 let loading: Promise<void> | null = null;
 // Turning it on or off right now (a second tap waits for the first one).
 let changing = false;
+// The server answered that it has no `set_down` (the database change for the Plans tab isn't there yet). The Plans
+// tab then hides its "I'm down" button. The app never turns it on for 1 hour instead without saying so.
+let noSetDown = false;
 // Live updates waiting to make their one load.
 let changeTimer: ReturnType<typeof setTimeout> | null = null;
 // Every change gets the next number; an answer older than the one on screen is dropped, so a slow old answer
@@ -94,15 +116,18 @@ export function serverNow(): number {
   return Date.now() + clockFix;
 }
 
-// The server just turned yours on until `until`, for 1 hour from its own "now" (or a little less, if it was already
-// on). If the phone's clock can't be right – it says that time has already passed, or that more than an hour is
-// left – go by the server's clock from now on. Otherwise the phone's clock is fine. Without this, a phone whose clock
-// is an hour or more ahead would show Down now as off straight away, and every tap would turn it on again – it could
-// never be turned off.
-function learnClock(until: string, sent: number, got: number) {
+// The server just turned yours on until `until`: `lengthMs` from its own "now" (3 hours from the Plans tab, 1 hour
+// from the old button – or a little less, if it was already on). If the phone's clock can't be right – it says that
+// time has already passed, or that more than that length is left – go by the server's clock from now on. Otherwise
+// the phone's clock is fine. Without this, a phone whose clock is far ahead would show it as off straight away, and
+// every tap would turn it on again – it could never be turned off. The length must be the real one: checking a
+// 3-hour answer against 1 hour would "learn" a clock that is 2 hours wrong.
+// (A clock that is ahead by less than the length can't be told from "it was already on, with less time left", so
+// it is left alone: the status then only looks shorter on that one phone.)
+function learnClock(until: string, sent: number, got: number, lengthMs: number) {
   const ends = Date.parse(until);
   if (!Number.isFinite(ends)) return;
-  clockFix = ends <= got - CLOCK_SLACK_MS || ends > sent + ONE_HOUR_MS + CLOCK_SLACK_MS ? ends - ONE_HOUR_MS - sent : 0;
+  clockFix = ends <= got - CLOCK_SLACK_MS || ends > sent + lengthMs + CLOCK_SLACK_MS ? ends - lengthMs - sent : 0;
 }
 
 // Is this status still on? (`until` is when it turns off by itself.)
@@ -116,6 +141,15 @@ export function downTimeLeft(until: string): string {
   const minutes = Math.max(1, Math.floor((Date.parse(until) - serverNow()) / 60000));
   if (minutes < 60) return `${minutes}m left`;
   return `${Math.floor(minutes / 60)}h left`;
+}
+
+// For the big button on the Plans tab, where 3 hours is a long time: "2h 15m left", "2h left" or "45m left" (by the
+// server's clock). The last minute says "1m left".
+export function downTimeLeftLong(until: string): string {
+  const minutes = Math.max(1, Math.floor((Date.parse(until) - serverNow()) / 60000));
+  if (minutes < 60) return `${minutes}m left`;
+  const rest = minutes % 60;
+  return rest === 0 ? `${Math.floor(minutes / 60)}h left` : `${Math.floor(minutes / 60)}h ${rest}m left`;
 }
 
 // "🟢 Down now · 45m left" (or the short "🟢 Down · 45m left" for the map's little name tags).
@@ -149,11 +183,11 @@ function fromRows(me: string, rows: DownNow[]): DownState {
 
 // Load it again (only if the copy is older than 30 seconds, unless `force`). Never throws: when the server doesn't
 // have Down now, it's quietly hidden; on any other failure the screens keep what they show.
-export function refreshDownNow(me: string, force = false): Promise<void> {
+function loadDown(me: string, force: boolean): Promise<void> {
   if (!me) return Promise.resolve();
   if (state.owner !== me) startOver(me);
-  // Switched off: the same as a server without Down now (every screen hides it), and nothing is asked.
-  if (!DOWN_NOW_SHOWN) {
+  // Switched off everywhere: the same as a server without Down now (every screen hides it), and nothing is asked.
+  if (!DOWN_NOW_SHOWN && !DOWN_ON_PLANS_TAB) {
     if (state.available !== false) {
       publish({ owner: me, available: false, mine: null, friends: EMPTY_FRIENDS, ids: EMPTY_IDS }, ++requests);
     }
@@ -184,30 +218,50 @@ export function refreshDownNow(me: string, force = false): Promise<void> {
   return request;
 }
 
-// Turn your own Down now on (for 1 hour) or off. Shows the change straight away, then what the server says. Gives
-// back when it turns off by itself (null when it's off). On a "no", the screen goes back to how it was and the
-// error is thrown (with the server's own words and code). When the answer got lost (no signal, or it took too
+// The old places (Home's button, the friend map, the friends list): they load only while DOWN_NOW_SHOWN is on.
+// While it is off this asks nothing and leaves the Plans tab's copy alone.
+export function refreshDownNow(me: string, force = false): Promise<void> {
+  if (!DOWN_NOW_SHOWN && DOWN_ON_PLANS_TAB) return Promise.resolve();
+  return loadDown(me, force);
+}
+
+// The Plans tab and Home's thin bar: the same load, on their own switch.
+export function refreshDown(me: string, force = false): Promise<void> {
+  if (!DOWN_ON_PLANS_TAB) return Promise.resolve();
+  return loadDown(me, force);
+}
+
+// Is this error "I'm down isn't on this server yet"? (Thrown by setDown; the Plans tab then hides the button –
+// `canTurnOn` in useDown says the same.)
+export function downNotAvailable(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { notAvailable?: unknown }).notAvailable === true;
+}
+
+// Only "the function isn't there" (not the off switch, which hides the whole feature).
+const NO_FUNCTION = new Set(['PGRST202', '42883']);
+
+// Turn your own status on or off, one of the two ways. Shows the change straight away, then what the server says.
+// Gives back when it turns off by itself (null when it's off). On a "no", the screen goes back to how it was and
+// the error is thrown (with the server's own words and code). When the answer got lost (no signal, or it took too
 // long), the server may have made the change anyway, so it goes back to how it was and then asks the server what's
 // true.
-export async function setDownNow(me: string, on: boolean): Promise<string | null> {
-  // Switched off: there is no button for it, so this never changes anything.
-  if (!DOWN_NOW_SHOWN) return null;
+async function change(me: string, on: boolean, way: DownWay): Promise<string | null> {
   if (changing) return state.owner === me ? state.mine : null;
   if (state.owner !== me) startOver(me);
   changing = true;
   const before = state.mine;
-  publish({ ...state, mine: on ? new Date(serverNow() + ONE_HOUR_MS).toISOString() : null }, ++requests);
+  publish({ ...state, mine: on ? new Date(serverNow() + way.lengthMs).toISOString() : null }, ++requests);
   const putBack = (lost: boolean) => {
     if (state.owner !== me) return;
     publish({ ...state, mine: before }, ++requests);
     changing = false;
-    if (lost) void refreshDownNow(me, true);
+    if (lost) void loadDown(me, true);
   };
   try {
     const sent = Date.now();
     let answer;
     try {
-      answer = await supabase.rpc('set_down_now', { turn_on: on, expected_user_id: me });
+      answer = await supabase.rpc(way.fn, { turn_on: on, expected_user_id: me });
     } catch (thrown) {
       // No answer at all.
       putBack(true);
@@ -215,28 +269,52 @@ export async function setDownNow(me: string, on: boolean): Promise<string | null
     }
     const { data, error, status } = answer;
     if (error) {
+      // The Plans tab's way isn't on this server yet (its database change hasn't been run). Go back to how it was
+      // and say so – never turn it on the old 1-hour way instead. Friends who are down still show.
+      if (way.fn === 'set_down' && (NO_FUNCTION.has(error.code ?? '') || (status === 404 && !error.code))) {
+        noSetDown = true;
+        putBack(false);
+        throw Object.assign(new Error("I'm down isn't available right now."), { code: error.code, notAvailable: true });
+      }
       if (serverHasNoDownNow(error, status)) {
         if (state.owner === me) {
           publish({ owner: me, available: false, mine: null, friends: EMPTY_FRIENDS, ids: EMPTY_IDS }, ++requests);
         }
-        throw Object.assign(new Error("Down now isn't available right now."), { code: error.code });
+        throw Object.assign(new Error(way.fn === 'set_down' ? "I'm down isn't available right now." : "Down now isn't available right now."), {
+          code: error.code,
+          notAvailable: true,
+        });
       }
       // A clear "no" from the server (it has a code, or a 4xx answer), or an answer that got lost on the way.
       putBack(!isClearRefusal(error, status));
       throw Object.assign(new Error(error.message), { code: error.code });
     }
     const until = on && typeof data === 'string' ? data : null;
-    if (until) learnClock(until, sent, Date.now());
+    if (until) learnClock(until, sent, Date.now(), way.lengthMs);
     changing = false;
     if (state.owner === me) {
       publish({ ...state, available: true, mine: until }, ++requests);
       // Turned on: load once more, so the app knows the new row (a live "deleted" update only carries its id).
-      if (on) void refreshDownNow(me, true);
+      if (on) void loadDown(me, true);
     }
     return until;
   } finally {
     changing = false;
   }
+}
+
+// The old button (Home's 🙋, the friend map's row): on for 1 hour, or off.
+export function setDownNow(me: string, on: boolean): Promise<string | null> {
+  // Switched off: there is no button for it, so this never changes anything.
+  if (!DOWN_NOW_SHOWN) return Promise.resolve(null);
+  return change(me, on, OLD_WAY);
+}
+
+// "I'm down" on the Plans tab: on for 3 hours (it turns off by itself), or off. On a server that doesn't have it
+// yet, the error says so (see downNotAvailable) and useDown's `canTurnOn` goes false, so the tab hides the button.
+export function setDown(me: string, on: boolean): Promise<string | null> {
+  if (!DOWN_ON_PLANS_TAB) return Promise.resolve(null);
+  return change(me, on, PLANS_TAB_WAY);
 }
 
 // A live update about Down now (someone turned theirs on or off). A removed row only carries its random id, so one
@@ -251,7 +329,7 @@ export function downNowChanged(me: string, payload: { eventType?: string; old?: 
   if (changeTimer) return;
   changeTimer = setTimeout(() => {
     changeTimer = null;
-    void refreshDownNow(me, true);
+    void loadDown(me, true);
   }, CHANGE_WAIT_MS);
 }
 
@@ -259,12 +337,22 @@ export function downNowChanged(me: string, payload: { eventType?: string; old?: 
 // if the server doesn't have the table, a shared channel would stop the screen's other live updates too), and load
 // again every minute anyway. Gives back the way to stop.
 export function listenForDownNow(me: string): () => void {
-  if (!me) return () => {};
   // Switched off: nothing to listen to (no channel, no loads every minute).
   if (!DOWN_NOW_SHOWN) {
-    void refreshDownNow(me);
+    if (me) void refreshDownNow(me);
     return () => {};
   }
+  return listen(me);
+}
+
+// The same, for the Plans tab while it is the page on screen.
+export function listenForDown(me: string): () => void {
+  if (!DOWN_ON_PLANS_TAB) return () => {};
+  return listen(me);
+}
+
+function listen(me: string): () => void {
+  if (!me) return () => {};
   let stopped = false;
   let channel: ReturnType<typeof supabase.channel> | null = null;
   const openChannel = () => {
@@ -276,10 +364,10 @@ export function listenForDownNow(me: string): () => void {
       .subscribe();
   };
   // A load that's already on its way for this account (a screen that just opened) is shared, not asked twice.
-  const first = loading && state.owner === me ? loading : refreshDownNow(me, true);
+  const first = loading && state.owner === me ? loading : loadDown(me, true);
   void first.then(openChannel);
   const timer = setInterval(() => {
-    void refreshDownNow(me, true).then(openChannel);
+    void loadDown(me, true).then(openChannel);
   }, LISTEN_REFRESH_MS);
   return () => {
     stopped = true;
@@ -306,9 +394,21 @@ type DownNowView = {
 const NOTHING: DownNowView = { available: false, checked: false, mine: null, friends: EMPTY_FRIENDS };
 const NOT_HERE: DownNowView = { available: false, checked: true, mine: null, friends: EMPTY_FRIENDS };
 
-// For screens: does the server have Down now, when does yours turn off (null: off), and which friends are down
-// until when. Only ones still on. Loads when the screen opens (if `load` – Home's button loads by itself), and
-// counts down every 30 seconds while anyone is down.
+// What a screen gets from the shared copy right now: only statuses that are still on, by the server's clock.
+function viewOf(current: DownState, me: string): DownNowView {
+  if (!me || current.owner !== me || current.available === null) return NOTHING;
+  if (current.available !== true) return NOT_HERE;
+  const now = serverNow();
+  const friends = new Map<string, string>();
+  for (const [id, until] of current.friends) if (isDownActive(until, now)) friends.set(id, until);
+  return { available: true, checked: true, mine: isDownActive(current.mine, now) ? current.mine : null, friends };
+}
+
+// For the OLD places (Home's button, the friend map, the friends list, the invite screen): does the server have
+// Down now, when does yours turn off (null: off), and which friends are down until when. Only ones still on. Loads
+// when the screen opens (if `load` – Home's button loads by itself), and counts down every 30 seconds while anyone
+// is down. While DOWN_NOW_SHOWN is off it always says "not here" and asks nothing – also when the Plans tab has
+// its own copy loaded.
 export function useDownNow(me: string, load = true): DownNowView {
   // The answer depends on the clock and a shared copy that changes behind the scenes, so the React Compiler must
   // not keep an old one.
@@ -316,7 +416,7 @@ export function useDownNow(me: string, load = true): DownNowView {
   const current = useSyncExternalStore(subscribe, read, read);
   // Only there to draw again every 30 seconds (the time itself is read fresh below, by the server's clock).
   const [, setTick] = useState(0);
-  const anything = current.owner === me && (current.mine !== null || current.friends.size > 0);
+  const anything = DOWN_NOW_SHOWN && current.owner === me && (current.mine !== null || current.friends.size > 0);
 
   useEffect(() => {
     if (me && load) void refreshDownNow(me);
@@ -328,10 +428,54 @@ export function useDownNow(me: string, load = true): DownNowView {
     return () => clearInterval(timer);
   }, [anything]);
 
-  if (!me || current.owner !== me || current.available === null) return NOTHING;
-  if (current.available !== true) return NOT_HERE;
-  const now = serverNow();
-  const friends = new Map<string, string>();
-  for (const [id, until] of current.friends) if (isDownActive(until, now)) friends.set(id, until);
-  return { available: true, checked: true, mine: isDownActive(current.mine, now) ? current.mine : null, friends };
+  if (!DOWN_NOW_SHOWN && DOWN_ON_PLANS_TAB) return me ? NOT_HERE : NOTHING;
+  return viewOf(current, me);
+}
+
+export type DownView = DownNowView & {
+  // May the "I'm down" button be shown? False when the server has no Down now at all, and after the server said it
+  // has no 3-hour `set_down` yet (the row of friends who are down can still show).
+  canTurnOn: boolean;
+};
+const DOWN_NOTHING: DownView = { ...NOTHING, canTurnOn: false };
+const DOWN_NOT_HERE: DownView = { ...NOT_HERE, canTurnOn: false };
+
+// For the Plans tab and Home's thin bar (works while DOWN_NOW_SHOWN is off): your own "I'm down" (when it turns
+// off by itself, null: off) and which friends are down until when. With `load` (pass "this page is on screen"), it
+// loads when the page opens and when you come back to the app (at most every 30 seconds). It counts down every 30
+// seconds while anyone is down.
+export function useDown(me: string, load = true): DownView {
+  'use no memo';
+  const current = useSyncExternalStore(subscribe, read, read);
+  const [, setTick] = useState(0);
+  const anything = DOWN_ON_PLANS_TAB && current.owner === me && (current.mine !== null || current.friends.size > 0);
+
+  useEffect(() => {
+    if (!me || !load || !DOWN_ON_PLANS_TAB) return;
+    void refreshDown(me);
+    const app = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void refreshDown(me);
+    });
+    return () => app.remove();
+  }, [me, load]);
+
+  useEffect(() => {
+    if (!anything) return;
+    const timer = setInterval(() => setTick((tick) => tick + 1), TICK_MS);
+    return () => clearInterval(timer);
+  }, [anything]);
+
+  if (!DOWN_ON_PLANS_TAB) return me ? DOWN_NOT_HERE : DOWN_NOTHING;
+  const view = viewOf(current, me);
+  if (view === NOTHING) return DOWN_NOTHING;
+  if (view === NOT_HERE) return DOWN_NOT_HERE;
+  return { ...view, canTurnOn: !noSetDown };
+}
+
+// The friends who are down, for the "Who's down" row: the one with the most time left first (so the row doesn't
+// jump about as people run out), then by id.
+export function downFriendList(friends: ReadonlyMap<string, string>): { id: string; until: string }[] {
+  return [...friends]
+    .map(([id, until]) => ({ id, until }))
+    .sort((a, b) => Date.parse(b.until) - Date.parse(a.until) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }

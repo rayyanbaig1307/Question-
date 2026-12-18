@@ -122,7 +122,8 @@ export type PullUp = {
   invitees: PullUpInvitee[];
 };
 
-// Plans 📋 (20270106000000_plans.sql). The server sets expires_at (its time, or 24 h after posting) and never sends one that is over.
+// Plans 📋 (20270106000000_plans.sql). The server sets expires_at and never sends one that is over: a plan made on
+// the Plans tab stays until 3 hours after its start; one from the older app goes at its time, or 24 h after posting.
 // Who's in: the poster sees everyone; a friend sees their own row, and other people only if they're friends with them
 // too. `person` is null for someone you can't see any more (for example they blocked you) – the app skips those.
 export type PlanJoin = { id: string; user_id: string; created_at: string; person: Profile | null };
@@ -133,6 +134,9 @@ export type Plan = {
   id: string;
   user_id: string;
   note: string;
+  // Where (20270214000000_plans_tab.sql). Empty text = no place. On a server from before the Plans tab the column
+  // isn't there; the app then fills in empty text (src/lib/plans.ts), so this is always text.
+  place: string;
   starts_at: string | null;
   expires_at: string;
   created_at: string;

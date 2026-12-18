@@ -790,3 +790,71 @@ it('tapping a Pull up notification opens that pull up; a broken one does nothing
   // The server sends exactly that shape.
   expect(readFileSync(MIGRATION, 'utf8')).toContain("jsonb_build_object('type', 'pull_up', 'pull_up', pull_up)");
 });
+
+// ---------------------------------------------------------------------------
+// The Plans tab (18 Dec 2026): a plan for picked friends is sent with inviteToPlan and saved as a pull up
+// ---------------------------------------------------------------------------
+
+it('inviteToPlan sends exactly the six arguments of invite_to_plan; the place may be empty text and "now" is no time at all', async () => {
+  const t = setup();
+  const send = t.lib.inviteToPlan('me', { id: 'p1', friends: ['bob', 'cara'], note: ' 🍔 Food ', place: ' Tim Hortons ', startsAt: new Date(START + HOUR) });
+  t.taps[0].answer(2);
+  await expect(send).resolves.toBe(2);
+  const bare = t.lib.inviteToPlan('me', { id: 'p2', friends: ['bob'], note: '🎮 Chill', place: '', startsAt: null });
+  t.taps[1].answer(1);
+  await expect(bare).resolves.toBe(1);
+  expect(t.taps.map((tap) => [tap.name, plain(tap.args)])).toEqual([
+    ['invite_to_plan', { invite_id: 'p1', friend_ids: ['bob', 'cara'], note_text: '🍔 Food', place_text: 'Tim Hortons', starts: iso(START + HOUR), expected_user_id: 'me' }],
+    ['invite_to_plan', { invite_id: 'p2', friend_ids: ['bob'], note_text: '🎮 Chill', place_text: '', starts: null, expected_user_id: 'me' }],
+  ]);
+  expect(t.lib.INVITE_HOURS).toBe(3);
+  expect(t.lib.PULL_UP_HOURS).toBe(6); // the older way is unchanged
+});
+
+it('inviteToPlan: a clear "no" throws the server\'s words; a lost answer asks the server, and the invite being there means it was sent', async () => {
+  const t = setup();
+  const refused = t.lib.inviteToPlan('me', { id: 'p1', friends: ['bob'], note: 'Hi', place: '12 Main St', startsAt: null });
+  t.taps[0].answer(null, { code: 'P0001', message: 'Name a spot, not an address.' });
+  const no = await refused.catch((thrown) => thrown);
+  expect(no).toMatchObject({ message: 'Name a spot, not an address.', code: 'P0001' });
+  expect(t.lib.inviteNotAvailable(no)).toBe(false);
+
+  const lost = t.lib.inviteToPlan('me', { id: 'p2', friends: ['bob', 'cara'], note: 'Hi', place: '', startsAt: null });
+  t.taps[1].fail(new TypeError('Network request failed'));
+  await flush();
+  t.loads.at(-1).answer([{ ...pullUp({ id: 'p2', sender: 'me', invitees: [guest('i1', 'bob'), guest('i2', 'cara')] }), place: '' }]);
+  await expect(lost).resolves.toBe(2);
+});
+
+it.each([
+  ['PGRST202', 404],
+  ['42883', 404],
+  [undefined, 404],
+])('a server without invite_to_plan (%s, %s): "not available", the tab hides picking friends, and it NEVER sends the old kind instead', async (code, status) => {
+  const t = setup();
+  const load = t.lib.refreshPullUps('me', true);
+  t.loads[0].answer([pullUp()]);
+  await load;
+  expect(t.lib.usePullUps('me', false)).toMatchObject({ available: true, canInvite: true });
+  const send = t.lib.inviteToPlan('me', { id: 'p9', friends: ['bob'], note: 'Hi', place: 'Park', startsAt: null });
+  t.taps[0].answer(null, { ...(code ? { code } : {}), message: 'Could not find the function public.invite_to_plan' }, status);
+  const error = await send.catch((thrown) => thrown);
+  expect(error).toMatchObject({ message: "Plans aren't available right now.", notAvailable: true });
+  expect(t.lib.inviteNotAvailable(error)).toBe(true);
+  await flush();
+  expect(t.taps.map((tap) => tap.name)).toEqual(['invite_to_plan']); // no quiet send_pull_up
+  // Invites you already have still show; only sending a new one is hidden.
+  const view = t.lib.usePullUps('me', false);
+  expect(view).toMatchObject({ available: true, canInvite: false });
+  expect(view.list.map((p) => p.id)).toEqual(['p1']);
+});
+
+it('an empty place is always empty text (never null), and placeLine draws nothing for it', async () => {
+  const t = setup();
+  const rows = t.lib.fetchPullUps();
+  t.loads[0].answer([{ ...pullUp({ id: 'a' }), place: '' }, { ...pullUp({ id: 'b' }), place: null }, { ...pullUp({ id: 'c' }), place: '  Park ' }]);
+  const answer = await rows;
+  expect(Object.fromEntries(answer.map((p) => [p.id, p.place]))).toEqual({ a: '', b: '', c: 'Park' });
+  expect(answer.map((p) => t.lib.placeLine(p.place))).toEqual([null, null, '📍 Park']);
+  expect(t.lib.placeLine(undefined)).toBe(null);
+});

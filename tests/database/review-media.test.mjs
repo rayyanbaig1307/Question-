@@ -558,6 +558,10 @@ const AUTHENTICATED_ALLOWED = [
   'private.is_group_member(grp uuid, person uuid)',
   'private.is_sharing_location(target uuid)',
   'private.media_deletion_deferred(path_value text)',
+  // Plans tab (18 Dec): the three checks behind the extra "Real friends only" rules. They only answer yes or no.
+  'private.meet_up_invite_ok(pull_up uuid)',
+  'private.meet_up_ok(owner uuid)',
+  'private.meet_up_plan_ok(plan uuid)',
   'private.post_owner(target_post uuid)',
   'private.safe_dare_text(words text)',
   'private.sound_room_left()',
@@ -625,6 +629,8 @@ const AUTHENTICATED_ALLOWED = [
   'public.i_am_here()',
   'public.invite_cohost(live uuid, guest uuid)',
   'public.invite_preview(invite_code text)',
+  // Plans tab (18 Dec): a plan for picked friends.
+  'public.invite_to_plan(invite_id uuid, friend_ids uuid[], note_text text, place_text text, starts timestamp with time zone, expected_user_id uuid)',
   'public.is_plus(person uuid)',
   'public.join_community(community uuid, expected_user_id uuid)',
   'public.join_plan(plan uuid, joining boolean, expected_user_id uuid)',
@@ -638,6 +644,8 @@ const AUTHENTICATED_ALLOWED = [
   'public.live_state()',
   'public.live_status(live uuid)',
   'public.live_viewers_list(live uuid)',
+  // Plans tab (18 Dec): a plan for all friends, with an optional place.
+  'public.make_plan(plan uuid, note_text text, place_text text, starts timestamp with time zone, expected_user_id uuid)',
   'public.mark_chat_read(friend uuid)',
   'public.mark_drop_seen(post uuid, did_reveal boolean)',
   'public.mark_group_chat_read(grp uuid)',
@@ -707,6 +715,8 @@ const AUTHENTICATED_ALLOWED = [
   'public.set_birthday_sharing(turn_on boolean, expected_user_id uuid)',
   'public.set_community_photo(community uuid, photo text, expected_user_id uuid)',
   'public.set_community_role(community uuid, person uuid, role text, expected_user_id uuid)',
+  // Plans tab (18 Dec): "I'm down" for 3 hours.
+  'public.set_down(turn_on boolean, expected_user_id uuid)',
   'public.set_down_now(turn_on boolean, expected_user_id uuid)',
   'public.set_follows_push_ok(push_token text, follows_ok boolean)',
   'public.set_group_chat_muted(grp uuid, muted boolean)',

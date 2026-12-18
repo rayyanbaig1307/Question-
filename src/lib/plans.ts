@@ -4,14 +4,14 @@ import { AppState } from 'react-native';
 
 import { isClearRefusal } from './errors';
 import { onNotificationArrived } from './notifications';
-import { startsAtFor, startsIn, whenLabel, type TimePick } from './pullUp';
+import { clockTime, startsAtFor, startsIn, timeLine, timePassed, whenLabel, type TimePick } from './pullUp';
 import { reportContent } from './safety';
 import { supabase } from './supabase';
 import type { Plan, PlanJoin, Profile } from './types';
 
 // The time helpers this file shares with Pull up (only the phone's own clock – nothing from the Pull up server part),
 // so the Plans screens can take everything from this one file.
-export { clockTime, defaultPick, stepPick, whenLabel, startsIn, startOfLocalDay, pickDaysAhead, PICK_STEP_MINUTES } from './pullUp';
+export { clockTime, defaultPick, stepPick, whenLabel, startsIn, startOfLocalDay, pickDaysAhead, timeLine, placeLine, PICK_STEP_MINUTES } from './pullUp';
 export type { TimePick } from './pullUp';
 
 // ---------------------------------------------------------------------------
@@ -24,6 +24,12 @@ export type { TimePick } from './pullUp';
 // who are in are only sent to people who are friends with them too, and it sends the notifications. This file keeps
 // one shared copy for every screen, loads it again now and then, and hides the whole feature quietly when the server
 // doesn't have it yet (an app update that arrives before the database change).
+//
+// The Plans tab (18 Dec 2026, supabase/migrations/20270214000000_plans_tab.sql) makes plans a new way – `makePlan`:
+// a note, a place if you want, and a start time that may be "now". Such a plan stays up until 3 hours after it
+// starts. The older way (`postPlan`: gone at its start, or after 24 hours with no time) is still here for the old
+// screens and for phones that haven't updated. On a server without the new part, plans are read without the place
+// and the tab hides "Make a plan" (`canMake` in usePlans) – it never quietly posts the old kind instead.
 // ---------------------------------------------------------------------------
 
 // The server's limits (it checks them too).
@@ -36,6 +42,11 @@ export const PLAN_PUSHES_PER_DAY = 3;
 export const PLAN_HOURS = 24;
 // A plan's time must be at least this many minutes away.
 export const PLAN_MIN_LEAD_MINUTES = 5;
+// A plan made on the Plans tab: the place is up to this long (it may be empty), the plan stays this many hours after
+// it starts, and a start time up to this many minutes either side of now counts as "now".
+export const PLAN_PLACE_MAX = 60;
+export const PLAN_STAYS_HOURS = 3;
+export const PLAN_NOW_SLACK_MINUTES = 5;
 // At most this many "I'm in"s and take-backs on one plan in 10 minutes (taking it back always works).
 export const PLAN_CHANGES_MAX = 10;
 
@@ -66,10 +77,12 @@ const MY_PLANS_MAX = 10;
 
 // Exactly what the app reads. The "who's in" table links plans and profiles, so every link is named (otherwise the
 // server can't tell which one is meant).
-export const PLAN_COLUMNS =
-  'id,user_id,note,starts_at,expires_at,created_at,joined_count,' +
+const PLAN_LINKS =
   'poster:profiles!plans_user_id_fkey(*),' +
   'joins:plan_joins!plan_joins_plan_id_fkey(id,user_id,created_at,person:profiles!plan_joins_user_id_fkey(*))';
+export const PLAN_COLUMNS = 'id,user_id,note,place,starts_at,expires_at,created_at,joined_count,' + PLAN_LINKS;
+// The same without the place, for a server from before the Plans tab (it has no `place` column yet).
+export const PLAN_COLUMNS_NO_PLACE = 'id,user_id,note,starts_at,expires_at,created_at,joined_count,' + PLAN_LINKS;
 
 // Your own "I'm in" while the server hasn't answered yet (the real row has a random id the app doesn't know yet).
 const PENDING_JOIN_ID = 'mine-pending';
@@ -100,6 +113,10 @@ let seenAt = 0;
 // Plans opened on their own screen that weren't in the list (with more than 200 friends' plans up): every load asks
 // for them by id too, until they're over.
 const opened = new Set<string>();
+// What this server is missing from the Plans tab's database change, learned from its answers (the server is the same
+// for every account, so these stay when the account changes): no `place` column on plans, and no `make_plan`.
+let noPlaceColumn = false;
+let noMakePlan = false;
 let loadedAt = 0;
 let loading: Promise<boolean> | null = null;
 // Live updates waiting to make their one load.
@@ -171,17 +188,31 @@ export function serverHasNoPlans(error: { code?: string } | null | undefined, st
   return status === 404 || NO_PLANS.has(error?.code ?? '');
 }
 
+// "This table has no such column": the database's own code, and PostgREST's.
+const NO_COLUMN = new Set(['42703', 'PGRST204']);
+// Only "the function isn't there" (not the off switch, which hides the whole feature).
+const NO_FUNCTION = new Set(['PGRST202', '42883']);
+
 // Every plan you may see right now (yours, and your friends'), the soonest to disappear first – or null when this
 // server has no Plans. Three asks at once: your friends' plans (the newest 200), your own (always all of them), and
 // `extra` (plans asked for by id, see findPlan). The server never sends one that is over. Someone you can't see any
 // more (for example they blocked you) comes back without a profile, and is left out.
+// On a server from before the Plans tab (no `place` column) it asks once more without the place, remembers that,
+// and every plan gets an empty place.
 export async function fetchPlans(me: string, extra: string[] = []): Promise<Plan[] | null> {
-  const asks = [
-    supabase.from('plans').select(PLAN_COLUMNS).neq('user_id', me).order('created_at', { ascending: false }).limit(MOST_PLANS),
-    supabase.from('plans').select(PLAN_COLUMNS).eq('user_id', me).order('expires_at', { ascending: true }).limit(MY_PLANS_MAX),
-  ];
-  if (extra.length > 0) asks.push(supabase.from('plans').select(PLAN_COLUMNS).in('id', extra).limit(extra.length));
-  const answers = await Promise.all(asks);
+  const ask = (columns: string) => {
+    const asks = [
+      supabase.from('plans').select(columns).neq('user_id', me).order('created_at', { ascending: false }).limit(MOST_PLANS),
+      supabase.from('plans').select(columns).eq('user_id', me).order('expires_at', { ascending: true }).limit(MY_PLANS_MAX),
+    ];
+    if (extra.length > 0) asks.push(supabase.from('plans').select(columns).in('id', extra).limit(extra.length));
+    return Promise.all(asks);
+  };
+  let answers = await ask(noPlaceColumn ? PLAN_COLUMNS_NO_PLACE : PLAN_COLUMNS);
+  if (!noPlaceColumn && answers.some(({ error }) => NO_COLUMN.has(error?.code ?? ''))) {
+    noPlaceColumn = true;
+    answers = await ask(PLAN_COLUMNS_NO_PLACE);
+  }
   for (const { error, status } of answers) {
     if (!error) continue;
     if (serverHasNoPlans(error, status)) return null;
@@ -196,7 +227,11 @@ export async function fetchPlans(me: string, extra: string[] = []): Promise<Plan
   }
   return [...byId.values()]
     .sort((a, b) => Date.parse(a.expires_at) - Date.parse(b.expires_at))
-    .map((plan) => ({ ...plan, joins: (plan.joins ?? []).filter((join) => join && join.person) }));
+    .map((plan) => ({
+      ...plan,
+      place: typeof plan.place === 'string' ? plan.place.trim() : '',
+      joins: (plan.joins ?? []).filter((join) => join && join.person),
+    }));
 }
 
 // Load it again (only if the copy is older than 30 seconds, unless `force`). Never throws: when the server doesn't
@@ -326,35 +361,37 @@ export function maybePosted(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { maybePosted?: unknown }).maybePosted === true;
 }
 
-// Posts a plan. Gives back when it disappears (the server's time). `startsAt` null means no set time. On a clear
+// Saves a plan with one of the two server functions. Gives back when it disappears (the server's time). On a clear
 // "no" the server's own words are thrown. When the answer got lost (no signal, or it took too long), the server may
 // have saved it anyway, so it asks the server: if the plan is there, it was posted.
-export async function postPlan(me: string, plan: { id: string; note: string; startsAt: Date | null }): Promise<string> {
+async function savePlan(me: string, id: string, fn: 'post_plan' | 'make_plan', args: Record<string, unknown>): Promise<string> {
   if (state.owner !== me) startOver(me);
   const lost = async (original: unknown): Promise<string> => {
     await refreshPlans(me, true);
-    const posted = state.owner === me ? state.list.find((item) => item.id === plan.id && item.user_id === me) : undefined;
+    const posted = state.owner === me ? state.list.find((item) => item.id === id && item.user_id === me) : undefined;
     if (posted) return posted.expires_at;
     throw Object.assign(typeof original === 'object' && original !== null ? original : new Error(String(original)), { maybePosted: true });
   };
   let answer;
   try {
-    answer = await supabase.rpc('post_plan', {
-      plan: plan.id,
-      note_text: plan.note,
-      starts: plan.startsAt ? plan.startsAt.toISOString() : null,
-      expected_user_id: me,
-    });
+    answer = await supabase.rpc(fn, args);
   } catch (thrown) {
     // No answer at all.
     return lost(thrown);
   }
   const { data, error, status } = answer;
   if (error) {
+    // The Plans tab's way isn't on this server yet (its database change hasn't been run): say so, and the tab hides
+    // "Make a plan". It never posts the old kind of plan instead (that one disappears when it starts).
+    if (fn === 'make_plan' && (NO_FUNCTION.has(error.code ?? '') || (status === 404 && !error.code))) {
+      noMakePlan = true;
+      if (state.owner === me) publish();
+      throw Object.assign(notHere(error.code), { notAvailable: true });
+    }
     if (serverHasNoPlans(error, status)) {
       // Not on this server (or switched off): the table itself says whether to hide Plans everywhere.
       void refreshPlans(me, true);
-      throw notHere(error.code);
+      throw Object.assign(notHere(error.code), { notAvailable: true });
     }
     const failure = Object.assign(new Error(error.message), { code: error.code });
     if (isClearRefusal(error, status)) throw failure;
@@ -362,6 +399,35 @@ export async function postPlan(me: string, plan: { id: string; note: string; sta
   }
   void refreshPlans(me, true);
   return typeof data === 'string' ? data : String(data ?? '');
+}
+
+// The older way (the old post screen): posts a plan that disappears at its time. `startsAt` null means no set time
+// (it then stays 24 hours).
+export function postPlan(me: string, plan: { id: string; note: string; startsAt: Date | null }): Promise<string> {
+  return savePlan(me, plan.id, 'post_plan', {
+    plan: plan.id,
+    note_text: plan.note,
+    starts: plan.startsAt ? plan.startsAt.toISOString() : null,
+    expected_user_id: me,
+  });
+}
+
+// The Plans tab's way: a plan for all your friends, with a place if you want (empty text = none). `startsAt` null
+// means now (the server's own clock). It stays up until 3 hours after it starts. Gives back when it disappears.
+// Keep the same `id` for every try (newPlanId), so trying again after a lost answer can never make it twice.
+export function makePlan(me: string, plan: { id: string; note: string; place: string; startsAt: Date | null }): Promise<string> {
+  return savePlan(me, plan.id, 'make_plan', {
+    plan: plan.id,
+    note_text: plan.note.trim(),
+    place_text: plan.place.trim(),
+    starts: plan.startsAt ? plan.startsAt.toISOString() : null,
+    expected_user_id: me,
+  });
+}
+
+// Is this error "making plans isn't on this server yet"? (Thrown by makePlan; `canMake` in usePlans says the same.)
+export function plansNotAvailable(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { notAvailable?: unknown }).notAvailable === true;
 }
 
 // Tap "I'm in" on a friend's plan (joining = true), or take it back. Shows straight away, the count too. On a "no",
@@ -474,9 +540,10 @@ export type PlansView = {
   fresh: number; // friends' plans posted since you last looked at the board that you're not in (the Home dot)
   deleting: Plan[]; // your plans you're deleting right now (no longer in `list`; the plan's own screen keeps
   // showing it until it goes back, instead of flashing "This plan is over")
+  canMake: boolean; // the server has the Plans tab's way to make a plan (makePlan, with a place). False: hide "Make a plan"
 };
-const NOTHING: PlansView = { available: false, checked: false, list: [], mine: [], friends: [], fresh: 0, deleting: [] };
-const NOT_HERE: PlansView = { available: false, checked: true, list: [], mine: [], friends: [], fresh: 0, deleting: [] };
+const NOTHING: PlansView = { available: false, checked: false, list: [], mine: [], friends: [], fresh: 0, deleting: [], canMake: false };
+const NOT_HERE: PlansView = { available: false, checked: true, list: [], mine: [], friends: [], fresh: 0, deleting: [], canMake: false };
 
 // Does the server have Plans, and which plans you may see (only ones that aren't over). With `load`, it loads when
 // the screen opens, when you come back to the app (at most every 30 seconds) and when a Plans notification arrives
@@ -516,7 +583,7 @@ export function usePlans(me: string, load = true): PlansView {
   const mine = sortPlans(list.filter((plan) => plan.user_id === me));
   const friends = sortPlans(list.filter((plan) => plan.user_id !== me));
   const fresh = friends.filter((plan) => Date.parse(plan.created_at) > current.seenAt && !isIn(plan, me)).length;
-  return { available: true, checked: true, list, mine, friends, fresh, deleting: current.leaving };
+  return { available: true, checked: true, list, mine, friends, fresh, deleting: current.leaving, canMake: !noPlaceColumn && !noMakePlan };
 }
 
 // Are you in on this plan?
@@ -610,19 +677,92 @@ function postedAgo(createdAt: string, now: number): string {
 }
 
 // The time line on a plan: "⏰ Today at 6:00 PM · in 2h", "⏰ Tomorrow at 8:00 AM" (more than 12 hours away),
-// "⏰ Starting now", or for a plan with no set time "🙌 Any time · posted 5m ago".
+// "⏰ Starting now", "⏰ Started at 7:00 PM · happening now" (a plan from the Plans tab stays 3 hours after it
+// starts), or for a plan with no set time "🙌 Any time · posted 5m ago".
 export function planTimeLine(plan: Plan, now: Date = new Date()): string {
   if (!plan.starts_at) return `🙌 Any time · ${postedAgo(plan.created_at, now.getTime())}`;
   const diff = Date.parse(plan.starts_at) - now.getTime();
   if (diff > FAR_AHEAD_MS) return `⏰ ${whenLabel(plan.starts_at, now)}`;
   if (diff > MINUTE_MS) return `⏰ ${whenLabel(plan.starts_at, now)} · ${startsIn(plan.starts_at, now.getTime())}`;
-  return '⏰ Starting now';
+  if (diff > -MINUTE_MS) return '⏰ Starting now';
+  return `⏰ Started at ${clockTime(plan.starts_at)} · happening now`;
 }
 
-// When it disappears: "⌛ Disappears when it starts" (a plan with a time goes at that time, and the line above already
-// says the time), or "⌛ Disappears in 22h" / "in 40m" (no set time).
+// When it disappears: "⌛ Stays up until 10:00 PM" (a plan from the Plans tab: 3 hours after it starts),
+// "⌛ Disappears when it starts" (a plan from the older app goes at its time, and the line above already says the
+// time), or "⌛ Disappears in 22h" / "in 40m" (no set time).
 export function planGoneLine(plan: Plan, now: Date = new Date()): string {
-  if (plan.starts_at) return '⌛ Disappears when it starts';
+  if (plan.starts_at) {
+    const staysOn = Date.parse(plan.expires_at) - Date.parse(plan.starts_at) > MINUTE_MS;
+    return staysOn ? `⌛ Stays up until ${clockTime(plan.expires_at)}` : '⌛ Disappears when it starts';
+  }
   const minutes = Math.max(1, Math.ceil((Date.parse(plan.expires_at) - now.getTime()) / MINUTE_MS));
   return minutes < 60 ? `⌛ Disappears in ${minutes}m` : `⌛ Disappears in ${Math.floor(minutes / 60)}h`;
+}
+
+// ---------------------------------------------------------------------------
+// The "Make a plan" sheet on the Plans tab: what, when, where
+// ---------------------------------------------------------------------------
+
+// The quick picks under "What?". Tapping one writes its note ("🍔 Food") into the box; the card shows the note.
+export const PLAN_QUICK_PICKS = [
+  { key: 'food', emoji: '🍔', label: 'Food' },
+  { key: 'gym', emoji: '🏋️', label: 'Gym' },
+  { key: 'chill', emoji: '🎮', label: 'Chill' },
+  { key: 'study', emoji: '📚', label: 'Study' },
+  { key: 'party', emoji: '🎉', label: 'Party' },
+  { key: 'drive', emoji: '🚗', label: 'Drive' },
+] as const;
+export type PlanQuickPick = (typeof PLAN_QUICK_PICKS)[number];
+
+// "🍔 Food" – what a quick pick writes as the plan's note.
+export function quickPickNote(pick: { emoji: string; label: string }): string {
+  return `${pick.emoji} ${pick.label}`;
+}
+
+// The "When?" choices on the sheet: Now · In 1 hour · Tonight (9 PM, only offered until 8:30 PM) · Pick a time.
+export type PlanWhenChoice = 'now' | '1h' | 'tonight' | 'pick';
+
+export function planWhenChoices(now: Date = new Date()): { key: PlanWhenChoice; label: string }[] {
+  const choices: { key: PlanWhenChoice; label: string }[] = [
+    { key: 'now', label: 'Now' },
+    { key: '1h', label: 'In 1 hour' },
+  ];
+  if (now.getHours() * 60 + now.getMinutes() < 20 * 60 + 30) choices.push({ key: 'tonight', label: 'Tonight' });
+  choices.push({ key: 'pick', label: 'Pick a time' });
+  return choices;
+}
+
+// When a choice starts (null: now – the server's own clock). "Tonight" and "Pick a time" are counted from `day`, the
+// day they were picked on (see startsAtFor in src/lib/pullUp.ts). Both makePlan and inviteToPlan take the answer.
+export function planWhenStartsAt(choice: PlanWhenChoice, pick: TimePick, now: Date = new Date(), day: Date = now): Date | null {
+  return startsAtFor(choice, pick, now, day);
+}
+
+// The words under the choices, so people see the real time: "Now", "Today at 9:00 PM", "Tomorrow at 8:00 AM".
+export function planWhenWords(startsAt: Date | null, now: Date = new Date()): string {
+  return startsAt ? whenLabel(startsAt, now) : 'Now';
+}
+
+// The app's own words for a time that can't be used on the sheet.
+export const PLAN_WHEN_WORDS = {
+  soon: 'That time has passed – pick a later one.',
+  far: 'Pick a time in the next 24 hours.',
+} as const;
+
+// Why a time can't be used on the sheet: 'soon' (it has clearly passed), 'far' (a plan for all friends can be at
+// most 24 hours ahead), or null when it's fine ("now" always is). A plan for picked friends may be further ahead
+// (`allFriends` false), so only a passed time stops it.
+export function planWhenProblem(at: Date | null, now: number = Date.now(), allFriends = true): 'soon' | 'far' | null {
+  if (!at) return null;
+  if (timePassed(at, now)) return 'soon';
+  if (allFriends && at.getTime() > now + PLAN_HOURS * HOUR_MS - MINUTE_MS) return 'far';
+  return null;
+}
+
+// The time line on a card in "Today's plans", the same words for both kinds of plan: "Today at 9:00 PM · in 2h",
+// "Tomorrow at 8:00 AM", "Starting now", "Started at 7:00 PM · happening now" – or "Any time" for a plan from the
+// older app that has no set time.
+export function planWhenLine(startsAt: string | null, now: Date = new Date()): string {
+  return startsAt ? timeLine(startsAt, now) : 'Any time';
 }
