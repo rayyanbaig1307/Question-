@@ -203,7 +203,7 @@ export async function registerForPush(): Promise<void> {
       .then(({ error: capabilityError }) => {
         if (capabilityError) console.warn('Could not save whether this phone can open lives', capabilityError);
       }, () => {});
-    // Plans 📋: this phone can open a plan, so the server may send it "… posted a plan" (phones without this app
+    // Plans 📋: this phone can open a plan, so the server may send it "… invited you: …" (phones without this app
     // update never say so, and get none). A server from before Plans doesn't have this yet and just answers with an
     // error, which is fine – nothing to say then. (src/lib/plans.ts isn't loaded here, so the two files never need
     // each other in a loop.)
@@ -353,11 +353,13 @@ function openScreenFor(data: Record<string, unknown> | undefined) {
       router.dismissTo({ pathname: '/', params: { page: 'chat' } });
       break;
     case 'pull_up':
-      // "📍 Sam invited you to pull up", "✅ Sam is coming", "❌ Sam called off the pull up": open the pull up.
+      // A plan for picked friends (saved as a pull up): "Sam invited you: 🍔 Food at 7", "Sam is in for 🍔 Food",
+      // "❌ Sam called off the pull up" – and the older app's "📍 Sam invited you to pull up": open that plan.
       if (typeof data.pull_up === 'string') router.push(`/pull-up/${data.pull_up}`);
       break;
     case 'plan':
-      // "📋 Sam posted a plan" (to friends), and "🙌 Sam is in" (to the person who posted it): open the plan.
+      // A plan for all friends: "Sam invited you: 🍔 Food at 7" (to friends), and "Sam is in for 🍔 Food" (to the
+      // person who made it): open the plan.
       if (typeof data.plan === 'string') router.push(`/plans/${data.plan}`);
       break;
   }

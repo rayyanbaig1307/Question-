@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bouncy } from '@/components/Bouncy';
-import { CAMERA, CHAT, FRIENDS, HOME, ME } from '@/lib/homeTabs';
+import { CAMERA, CHAT, HOME, ME, PLANS } from '@/lib/homeTabs';
 import { colors, gradients, themeScene } from '@/theme';
 
 // Height of the tab bar, not counting the phone's home-bar area below it.
@@ -18,9 +18,10 @@ export function useTabBarSpace(): number {
 type IconName = keyof typeof Ionicons.glyphMap;
 type Tab = { page: number; label: string; on: IconName; off: IconName };
 
-// The four tabs with a word under them. The round camera button sits between Friends and Chat.
+// The four tabs with a word under them. The round camera button sits between Plans and Chat.
 const HOME_TAB: Tab = { page: HOME, label: 'Home', on: 'home', off: 'home-outline' };
-const FRIENDS_TAB: Tab = { page: FRIENDS, label: 'Friends', on: 'people', off: 'people-outline' };
+// 📅 Plans (the owner, 18 Dec 2026): the second tab, where Friends was. Everything the Friends tab had is on it too.
+const PLANS_TAB: Tab = { page: PLANS, label: 'Plans', on: 'calendar', off: 'calendar-outline' };
 const CHAT_TAB: Tab = { page: CHAT, label: 'Chat', on: 'chatbubble', off: 'chatbubble-outline' };
 const ME_TAB: Tab = { page: ME, label: 'Me', on: 'person', off: 'person-outline' };
 
@@ -39,22 +40,37 @@ const FADE_FULL_AT = 12;
 const FADE_COLORS = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.55)'] as const;
 
 // ---------------------------------------------------------------------------
-// The bar at the bottom of the home screen: Home · Friends · (camera) · Chat · Me.
+// The bar at the bottom of the home screen: Home · Plans · (camera) · Chat · Me.
 // Five slots of the same width, so nothing moves when you change page (it fits a 320-wide phone: 64 each).
 // On the Camera page the bar is see-through with white icons on a soft dark fade, and the round camera button
 // is not drawn: the shutter sits right above that gap. Everywhere else the bar is solid with a thin line on top.
-// Pink marks: Chat shows how many unread, Friends how many friend requests are waiting, and Home a small
-// dot when something else is new in your Inbox.
+// Marks: Chat shows how many unread, Plans how many things wait for your answer there (follow requests + plan
+// invites, one number), and Home a small dot when something else is new in your Inbox.
 // ---------------------------------------------------------------------------
-export function HomeTabBar({ page, onSelect, unread, requests, homeDot }: {
+
+// "2 follow requests", "1 plan invite"
+const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+// What a screen reader says for the Plans tab: "Plans", "Plans, 2 follow requests", "Plans, 1 plan invite" or
+// "Plans, 2 follow requests, 1 plan invite" – the two kinds are said apart, with the real numbers.
+function plansSpoken(requests: number, invites: number): string {
+  const parts = ['Plans'];
+  if (requests > 0) parts.push(counted(requests, 'follow request', 'follow requests'));
+  if (invites > 0) parts.push(counted(invites, 'plan invite', 'plan invites'));
+  return parts.join(', ');
+}
+
+export function HomeTabBar({ page, onSelect, unread, requests, invites = 0, homeDot }: {
   // The page that is showing (the numbers in lib/homeTabs.ts).
   page: number;
   onSelect: (page: number) => void;
   // Unread chats and unopened peeks.
   unread: number;
-  // Friend requests waiting for your answer.
+  // Follow requests waiting for your answer.
   requests: number;
-  // Something other than friend requests is new in your Inbox.
+  // Plans friends invited you to that you haven't answered yet.
+  invites?: number;
+  // Something else (not counted on the Plans tab) is new in your Inbox.
   homeDot: boolean;
 }) {
   const insets = useSafeAreaInsets();
@@ -62,6 +78,11 @@ export function HomeTabBar({ page, onSelect, unread, requests, homeDot }: {
   // Where the fade reaches its full strength, as a part of the bar's whole height, the phone's home-bar area
   // included (0 = the bar's top edge, 1 = the bottom of the screen).
   const fadeFullAt = FADE_FULL_AT / (TAB_BAR_HEIGHT + insets.bottom);
+
+  // Never less than nothing, whatever it is given.
+  const requestCount = Math.max(0, requests || 0);
+  const inviteCount = Math.max(0, invites || 0);
+  const waiting = requestCount + inviteCount;
 
   const tab = (item: Tab, count = 0, dot = false, spoken = item.label) => (
     <TabButton
@@ -84,7 +105,7 @@ export function HomeTabBar({ page, onSelect, unread, requests, homeDot }: {
         <View style={styles.background} pointerEvents="none" />
       )}
       {tab(HOME_TAB, 0, homeDot, homeDot ? 'Home, new in your Inbox' : 'Home')}
-      {tab(FRIENDS_TAB, requests, false, requests > 0 ? `Friends, ${requests} friend ${requests === 1 ? 'request' : 'requests'}` : 'Friends')}
+      {tab(PLANS_TAB, waiting, false, plansSpoken(requestCount, inviteCount))}
       {overCamera ? (
         // An empty slot keeps the other four where they are.
         <View style={styles.slot} pointerEvents="none" />

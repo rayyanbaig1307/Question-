@@ -9,16 +9,18 @@ import { Button } from '@/components/Button';
 import { useOverlays } from '@/components/Overlays';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { isIn, joinedLine, joinPlan, planPeople, planTimeLine, refreshPlans, usePlans } from '@/lib/plans';
+import { isIn, joinedLine, joinPlan, placeLine, planPeople, planTimeLine, refreshPlans, usePlans } from '@/lib/plans';
 import { useStartupDone } from '@/lib/startup';
 import type { Plan, Profile } from '@/lib/types';
 import { colors, font, radius, space } from '@/theme';
 
-// Plans board 📋: post a quick plan ("gym at 6", "anyone down for food?"), and friends tap "I'm in". The pieces other
-// screens use:
-// - PlansHomeButton: the 📋 at the top left of Home (a dot when friends posted plans you haven't seen yet).
-// - PlansRow: the "Plans board" row on the web map.
-// - PlanCard: a plan on the board, with the "I'm in" button.
+// Plans 📋: make a quick plan ("gym at 6", "anyone down for food?"), and friends tap "I'm in". Since 18 Dec 2026 the
+// plans live on the Plans tab (the second tab of the home screen); the old Plans board screen sends people there.
+// The pieces other screens use:
+// - PlansHomeButton: the 📋 at the top of Home (a dot when friends posted plans you haven't seen yet). It opens the
+//   Plans tab.
+// - PlansRow: the "Plans" row on the web map. It opens the Plans tab too.
+// - PlanCard: a plan as a card, with the "I'm in" button.
 // - PlanJoinButton and usePlanJoin: the "I'm in" button and its tap, shared with the plan's own screen.
 // Everything stays hidden until the server has Plans.
 //
@@ -34,11 +36,18 @@ const HOME_REFRESH_MS = 60_000;
 
 const personName = (person: Profile | null | undefined, fallback = 'A friend') => person?.display_name || person?.username || fallback;
 
-// The clipboard at the top of Home: opens the Plans board. A ring and a dot when friends posted plans since you last
+// Opens the Plans tab from a screen that sits on top of the home screen (or from a link): back to the home screen,
+// on its Plans page.
+export function openPlansTab() {
+  router.dismissTo({ pathname: '/', params: { page: 'plans' } });
+}
+
+// The clipboard at the top of Home: opens the Plans tab (`onOpen`, from the home screen – without it, the same
+// through the address). A ring and a dot when friends posted plans since you last
 // looked (that you're not in). It loads once the app has finished opening (so it never slows the start), then again
 // each time Home comes back on screen, each time you come back to the app (at most every 30 seconds), when a Plans
 // notification arrives, and every minute while Home stays on screen. `visible`: Home is the page on screen.
-export function PlansHomeButton({ visible = true }: { visible?: boolean }) {
+export function PlansHomeButton({ visible = true, onOpen = openPlansTab }: { visible?: boolean; onOpen?: () => void }) {
   'use no memo';
   const ready = useStartupDone();
   const { userId } = useMe();
@@ -61,12 +70,12 @@ export function PlansHomeButton({ visible = true }: { visible?: boolean }) {
     <Pressable
       onPress={() => {
         Haptics.selectionAsync();
-        router.push('/plans');
+        onOpen();
       }}
       style={[styles.homeButton, fresh > 0 && styles.homeButtonNew]}
       hitSlop={6}
       accessibilityRole="button"
-      accessibilityLabel={fresh > 0 ? `Plans board, ${fresh} new from friends` : 'Plans board'}>
+      accessibilityLabel={fresh > 0 ? `Plans, ${fresh} new from friends` : 'Plans'}>
       {/* A thin clipboard, like the bell next to it. */}
       <Ionicons name="clipboard-outline" size={22} color={colors.text} />
       {fresh > 0 ? <View style={styles.dot} /> : null}
@@ -74,7 +83,7 @@ export function PlansHomeButton({ visible = true }: { visible?: boolean }) {
   );
 }
 
-// The "Plans board" row on My friends and the web map: how many plans friends have up, and a tap opens the board.
+// The "Plans" row on the web map: how many plans friends have up, and a tap opens the Plans tab.
 export function PlansRow() {
   'use no memo';
   const { userId } = useMe();
@@ -84,13 +93,13 @@ export function PlansRow() {
   const subtitle =
     count > 0
       ? `${count} ${count === 1 ? 'plan' : 'plans'} from friends right now`
-      : 'Post a plan, like “gym at 6” or “anyone down for food?”';
+      : 'Make a plan, like “gym at 6” or “anyone down for food?”';
   return (
-    <Pressable style={styles.row} onPress={() => router.push('/plans')} accessibilityRole="button" accessibilityLabel={`Plans board. ${subtitle}`}>
+    <Pressable style={styles.row} onPress={openPlansTab} accessibilityRole="button" accessibilityLabel={`Plans. ${subtitle}`}>
       <Text style={styles.emoji}>📋</Text>
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={1}>
-          Plans board
+          Plans
         </Text>
         <Text style={styles.subtitle} numberOfLines={2}>
           {subtitle}
@@ -150,7 +159,8 @@ export function PlanJoinButton({ plan, me, big = false }: { plan: Plan; me: stri
   );
 }
 
-// A plan on the board: who posted it (or "Your plan"), when, the plan itself, who's in, and the "I'm in" button.
+// A plan as a card: who made it (or "Your plan"), when, the plan itself, the place (only when it has one), who's in,
+// and the "I'm in" button.
 // Tap the top part to open the plan. The button sits outside that tap area, so screen readers (VoiceOver, TalkBack)
 // can reach it.
 export function PlanCard({ plan, me }: { plan: Plan; me: string }) {
@@ -159,6 +169,7 @@ export function PlanCard({ plan, me }: { plan: Plan; me: string }) {
   const name = personName(plan.poster);
   const owner = mine ? 'Your plan' : name;
   const when = planTimeLine(plan);
+  const where = placeLine(plan.place);
   const joined = joinedLine(plan, me);
   const faces = planPeople(plan, me).named.slice(0, 3);
 
@@ -168,7 +179,7 @@ export function PlanCard({ plan, me }: { plan: Plan; me: string }) {
         style={styles.cardOpen}
         onPress={() => router.push(`/plans/${plan.id}`)}
         accessibilityRole="button"
-        accessibilityLabel={`${owner}: ${plan.note}, ${when}, ${joined}`}>
+        accessibilityLabel={`${owner}: ${plan.note}, ${where ? `${where}, ` : ''}${when}, ${joined}`}>
         <View style={styles.cardTop}>
           <Avatar path={plan.poster?.avatar_path} name={name} size={44} />
           <View style={styles.text}>
@@ -183,6 +194,12 @@ export function PlanCard({ plan, me }: { plan: Plan; me: string }) {
           <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
         </View>
         <Text style={styles.note}>{plan.note}</Text>
+        {/* The place, only when the plan has one (never a lone 📍). */}
+        {where ? (
+          <Text style={styles.place} numberOfLines={2}>
+            {where}
+          </Text>
+        ) : null}
       </Pressable>
       <View style={styles.cardBottom}>
         {faces.length > 0 ? (
@@ -280,6 +297,10 @@ const styles = StyleSheet.create({
     ...font.body,
     fontSize: 18,
     fontWeight: '800',
+  },
+  place: {
+    ...font.body,
+    color: colors.textMuted,
   },
   cardBottom: {
     flexDirection: 'row',

@@ -47,7 +47,7 @@ function setup({ broken = false, saved = {}, plans = [], pullUps = [], down = {}
     static now() { return clock.now; }
   }
   const memory = new Map(Object.entries(saved));
-  const calls = { join: [], answer: [], loads: [] };
+  const calls = { join: [], answer: [], loads: [], refresh: [] };
   const react = {
     useSyncExternalStore: (_subscribe, read) => read(),
     useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
@@ -74,14 +74,19 @@ function setup({ broken = false, saved = {}, plans = [], pullUps = [], down = {}
       './plans': {
         isIn: realPlans.isIn,
         joinPlan: async (me, id, joining, profile) => { calls.join.push([me, id, joining, profile?.id ?? null]); if (state.fail) throw state.fail; return joining; },
+        plansTabHere: () => state.tabHere ?? true, // the plans list has shown the server has the Plans tab's change
+        refreshPlans: async (me, force) => { calls.refresh.push(['plans', me, force ?? false]); if (state.refreshFails) throw new Error('no signal'); return true; },
         usePlans: (me, load) => { calls.loads.push(['plans', me, load]); return { available: true, checked: true, list: state.plans, canMake: true, ...views.plans }; },
       },
       './pullUp': {
         myAnswer: realPullUp.myAnswer,
+        planError: realPullUp.planError, // the real word swap
+        refreshPullUps: async (me, force) => { calls.refresh.push(['pullUps', me, force ?? false]); return true; },
         answerPullUp: async (me, id, coming) => { calls.answer.push([me, id, coming]); if (state.fail) throw state.fail; return coming ? 'going' : 'cant'; },
         usePullUps: (me, load) => { calls.loads.push(['pullUps', me, load]); return { available: true, checked: true, list: state.pullUps, waiting: 0, canInvite: true, ...views.pullUps }; },
       },
       './downNow': {
+        refreshDown: async (me, force) => { calls.refresh.push(['down', me, force ?? false]); },
         useDown: (me, load) => { calls.loads.push(['down', me, load]); return { available: true, checked: true, canTurnOn: true, mine: null, friends: new Map(Object.entries(state.down)) }; },
       },
     },
@@ -209,6 +214,22 @@ describe('the thin bar on Home', () => {
     expect(source).not.toMatch(/setInterval|setTimeout/);
     // It never talks to the server itself: only through plans.ts, pullUp.ts and downNow.ts.
     expect(source).not.toMatch(/from '\.\/supabase'/);
+    // The warning for whoever draws the bar: only inside the small PlansBar component, never in Home's page.
+    const comment = source.slice(source.indexOf('// The thin bar on Home. `text`'), source.indexOf('export function usePlansBar'));
+    expect(comment).toMatch(/ONLY inside the small PlansBar component/);
+    expect(comment).toMatch(/never in Home's page/);
+    expect(comment).toMatch(/every 30 seconds/);
+  });
+
+  it('refreshPlansBar (Home came on screen) asks for all three again the gentle way – who is down too – and never throws', async () => {
+    const t = setup();
+    await expect(t.lib.refreshPlansBar('me')).resolves.toBeUndefined();
+    // Never forced: each of the three keeps its own "at most every 30 seconds".
+    expect(t.calls.refresh).toEqual([['down', 'me', false], ['plans', 'me', false], ['pullUps', 'me', false]]);
+    await t.lib.refreshPlansBar('');
+    expect(t.calls.refresh).toHaveLength(3);
+    t.state.refreshFails = true;
+    await expect(t.lib.refreshPlansBar('me')).resolves.toBeUndefined();
   });
 
   it('"Who\'s down": friends whose profile the phone has, the most time left first', () => {
@@ -319,6 +340,47 @@ describe('the buttons on a card', () => {
     expect([...t.lib.useCantPlans('me')]).toEqual([]); // never the phone's list
   });
 
+  it('says whether anything was saved: "Change" on a plan for picked friends saves NOTHING (false), so the card keeps its own "both buttons" state', async () => {
+    const t = setup();
+    // A plan for picked friends: an answer is saved; "Change" is not, whatever the answer was.
+    expect(await t.lib.answerPlanItem('me', card(t.lib, invite()), 'in')).toBe(true);
+    expect(await t.lib.answerPlanItem('me', card(t.lib, invite({ answers: { me: 'going' } })), 'cant')).toBe(true);
+    const sent = t.calls.answer.length;
+    for (const mine of ['going', 'cant', 'waiting']) {
+      expect(await t.lib.answerPlanItem('me', card(t.lib, invite({ answers: { me: mine } })), 'waiting'), mine).toBe(false);
+    }
+    expect(t.calls.answer).toHaveLength(sent);
+    expect(t.calls.join).toEqual([]);
+    expect([...t.lib.useCantPlans('me')]).toEqual([]);
+    // The card's answer is still the saved one – nothing here pretends it went back to "not answered".
+    expect(t.lib.inviteItem(invite({ answers: { me: 'going' } }), 'me').myAnswer).toBe('in');
+    // A plan for all friends: every button saves something (on the server or on this phone), "Change" too.
+    expect(await t.lib.answerPlanItem('me', card(t.lib, plan()), 'in')).toBe(true);
+    expect(await t.lib.answerPlanItem('me', card(t.lib, plan({ id: 'p2' })), 'cant')).toBe(true);
+    expect(await t.lib.answerPlanItem('me', card(t.lib, plan({ id: 'p2' }), new Set(['p2'])), 'waiting')).toBe(true);
+    expect(await t.lib.answerPlanItem('me', card(t.lib, plan({ id: 'p3', joins: ['me'] })), 'waiting')).toBe(true);
+    // My own plan, or nobody logged in: nothing.
+    expect(await t.lib.answerPlanItem('me', card(t.lib, plan({ poster: 'me' })), 'in')).toBe(false);
+    expect(await t.lib.answerPlanItem('', card(t.lib, plan()), 'in')).toBe(false);
+    // The comment tells whoever builds the card.
+    const source = readFileSync('src/lib/todaysPlans.ts', 'utf8');
+    const comment = source.slice(source.indexOf("// Your answer on someone else's plan"), source.indexOf('export async function answerPlanItem'));
+    expect(comment).toMatch(/false – nothing was saved/);
+    expect(comment).toMatch(/card must then keep its own/);
+  });
+
+  it('a "no" from the server on a card never says "pull up": the sentence comes out in plan words, with its code', async () => {
+    const t = setup();
+    t.state.fail = Object.assign(new Error('This pull up has ended or was called off.'), { code: 'P0001' });
+    const over = await t.lib.answerPlanItem('me', card(t.lib, invite()), 'in').catch((thrown) => thrown);
+    expect(over).toMatchObject({ message: 'This plan is over or was called off.', code: 'P0001' });
+    t.state.fail = Object.assign(new Error("Pull ups aren't available on your account right now."), { code: 'P0001' });
+    await expect(t.lib.answerPlanItem('me', card(t.lib, invite()), 'cant')).rejects.toMatchObject({ message: "Plans aren't available on your account right now." });
+    // A plan for all friends keeps the server's words (they never said "pull up").
+    t.state.fail = Object.assign(new Error('Slow down – try again in a few minutes.'), { code: 'P0001' });
+    await expect(t.lib.answerPlanItem('me', card(t.lib, plan()), 'in')).rejects.toMatchObject({ message: 'Slow down – try again in a few minutes.', code: 'P0001' });
+  });
+
   it('my own plan has no answer buttons, and a "no" from the server is thrown and changes nothing on the phone', async () => {
     const t = setup({ saved: { [KEY('me')]: JSON.stringify(['p1']) } });
     await t.lib.loadCantPlans('me');
@@ -357,5 +419,18 @@ describe('useTodaysPlans', () => {
     expect(none.lib.useTodaysPlans('me', false)).toMatchObject({ available: false, canMakeForAll: false, canMakeForPicked: false });
     const waiting = setup({ views: { plans: { checked: false } } });
     expect(waiting.lib.useTodaysPlans('me', false).checked).toBe(false);
+  });
+
+  it('a server without the Plans tab\'s database change: "Pick friends" is hidden UP FRONT (the plans list showed it), though no send ever failed', () => {
+    // What usePullUps knows by itself: nothing failed, so canInvite is still true. The plans list knows better.
+    const t = setup({ plans: [plan()], pullUps: [invite()], views: { plans: { canMake: false }, pullUps: { canInvite: true } } });
+    t.state.tabHere = false;
+    const view = t.lib.useTodaysPlans('me', false);
+    expect(view).toMatchObject({ available: true, canMakeForAll: false, canMakeForPicked: false });
+    expect(view.items).toHaveLength(2); // the plans that are there still show
+    expect(t.calls.answer).toEqual([]); // nobody had to tap and fail
+    // The server gets the change (the plans list answers with the place): both come back.
+    t.state.tabHere = true;
+    expect(t.lib.useTodaysPlans('me', false)).toMatchObject({ canMakeForAll: false, canMakeForPicked: true });
   });
 });

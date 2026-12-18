@@ -12,7 +12,7 @@ import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PillButton } from '@/components/ui/PillButton';
 import { useMe } from '@/lib/auth';
-import { canPostCommunityPhotos, checkCommunityText, POST_MAX, postInCommunity } from '@/lib/communities';
+import { canPostCommunityPhotos, checkCommunityText, POST_MAX, postInCommunity, COMMUNITIES_SHOWN } from '@/lib/communities';
 import { friendlyError } from '@/lib/errors';
 import { colors, font, keyboardAppearance, space } from '@/theme';
 
@@ -20,7 +20,7 @@ import { colors, font, keyboardAppearance, space } from '@/theme';
 // @username you're answering). Up to 280 characters: the number left shows near the end and turns red past it.
 // 📷 18 and over can add a photo from Photos or take one with the camera (words are then optional).
 // Post goes back to where you were.
-export default function ComposeCommunityPost() {
+function ComposeCommunityPost() {
   const { community, reply, to } = useLocalSearchParams<{ community: string; reply?: string; to?: string }>();
   const { userId, profile } = useMe();
   const { showToast } = useOverlays();
@@ -241,3 +241,12 @@ const styles = StyleSheet.create({
     color: colors.red,
   },
 });
+
+// 👥 Communities are hidden for now (COMMUNITIES_SHOWN in lib/communities.ts). While they are, this screen is never
+// drawn: an old link that still leads here goes back to Home instead. Nothing is deleted – one switch brings it back.
+export default function ComposeCommunityPostRoute() {
+  useEffect(() => {
+    if (!COMMUNITIES_SHOWN) router.dismissTo('/');
+  }, []);
+  return COMMUNITIES_SHOWN ? <ComposeCommunityPost /> : null;
+}

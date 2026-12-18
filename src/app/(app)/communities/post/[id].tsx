@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,6 +15,7 @@ import {
   fetchMyCommunityLikes,
   type CommunityPost,
   type CommunityRole,
+  COMMUNITIES_SHOWN,
 } from '@/lib/communities';
 import { friendlyError } from '@/lib/errors';
 import { colors, font, space } from '@/theme';
@@ -22,7 +23,7 @@ import { colors, font, space } from '@/theme';
 // One community post with its replies under it (oldest first), and a "Write a reply…" bar at the bottom for
 // members. A reply can be answered too: its reply button writes to it, and tapping it opens it with its own replies.
 // Deleting the post itself goes back.
-export default function CommunityThread() {
+function CommunityThread() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useMe();
   const insets = useSafeAreaInsets();
@@ -191,3 +192,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 });
+
+// 👥 Communities are hidden for now (COMMUNITIES_SHOWN in lib/communities.ts). While they are, this screen is never
+// drawn: an old link that still leads here goes back to Home instead. Nothing is deleted – one switch brings it back.
+export default function CommunityThreadRoute() {
+  useEffect(() => {
+    if (!COMMUNITIES_SHOWN) router.dismissTo('/');
+  }, []);
+  return COMMUNITIES_SHOWN ? <CommunityThread /> : null;
+}

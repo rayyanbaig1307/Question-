@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
@@ -13,6 +13,7 @@ import {
   setCommunityRole,
   type CommunityMember,
   type CommunityRole,
+  COMMUNITIES_SHOWN,
 } from '@/lib/communities';
 import { friendlyError } from '@/lib/errors';
 import { colors, font, space } from '@/theme';
@@ -23,7 +24,7 @@ const ROLE_WORD: Record<CommunityRole, string> = { owner: 'Owner', mod: 'Mod', m
 // owner and mods also get Make mod / Remove mod / Make owner / Remove from community (what they're allowed).
 // `mods=1` (••• → Moderators): titled "Moderators", with a line saying how to make someone a mod.
 // The owner and mods also get an "Add people" button at the top.
-export default function CommunityMembers() {
+function CommunityMembers() {
   const { id, mods } = useLocalSearchParams<{ id: string; mods?: string }>();
   const { userId } = useMe();
   const { showOptions, showToast } = useOverlays();
@@ -199,3 +200,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+
+// 👥 Communities are hidden for now (COMMUNITIES_SHOWN in lib/communities.ts). While they are, this screen is never
+// drawn: an old link that still leads here goes back to Home instead. Nothing is deleted – one switch brings it back.
+export default function CommunityMembersRoute() {
+  useEffect(() => {
+    if (!COMMUNITIES_SHOWN) router.dismissTo('/');
+  }, []);
+  return COMMUNITIES_SHOWN ? <CommunityMembers /> : null;
+}

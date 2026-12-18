@@ -16,7 +16,10 @@ const START = Date.parse('2026-11-27T18:00:00.000Z');
 const MINUTE = 60_000;
 const iso = (ms) => new Date(ms).toISOString();
 
-function setup({ shown = true, tab = true } = {}) {
+// `server`: what the plans list has shown about the Plans tab's database change (the note at the top of
+// src/lib/plans.ts) – 'here' (the usual case), 'missing' (the server hasn't got it yet) or 'unknown' (the plans list
+// hasn't answered yet).
+function setup({ shown = true, tab = true, server = 'here' } = {}) {
   const clock = { now: START };
   class FakeDate extends Date {
     constructor(...args) { super(...(args.length ? args : [clock.now])); }
@@ -70,8 +73,19 @@ function setup({ shown = true, tab = true } = {}) {
     AppState: { addEventListener: (_kind, callback) => { appListeners.add(callback); return { remove() { appListeners.delete(callback); } }; } },
   };
   const rewrite = (source, path) => tabSwitch(shown ? switchedOn(source, path) : source, path, tab);
-  const lib = loadLibrary('downNow', { supabase, mocks: { react, 'react-native': reactNative }, globals, rewrite });
-  return { lib, clock, timers, intervals, loads, taps, channels, removed, appListeners };
+  // A stand-in for the note in src/lib/plans.ts with the same four names downNow.ts reads (the real one is checked
+  // in plans-client.test.mjs). `plansTab.answer(true | false)` is the plans list answering.
+  const plansTab = {
+    state: server,
+    rechecks: 0,
+    answer(here) { this.state = here ? 'here' : 'missing'; },
+    plansTabHere: () => plansTab.state === 'here',
+    plansTabVersion: () => plansTab.state,
+    subscribePlansTab: () => () => {},
+    recheckPlansTab: () => { plansTab.rechecks += 1; if (plansTab.state !== 'missing') return false; plansTab.state = 'unknown'; return true; },
+  };
+  const lib = loadLibrary('downNow', { supabase, mocks: { react, 'react-native': reactNative, './plans': plansTab }, globals, rewrite });
+  return { lib, clock, timers, intervals, loads, taps, channels, removed, appListeners, plansTab };
 }
 
 const TAB_ON = 'export const DOWN_ON_PLANS_TAB: boolean = true;';
@@ -738,6 +752,75 @@ it('the off switch on the server (42501) or a missing table hides the whole thin
   missing.loads[0].answer(null, { code: 'PGRST205', message: 'no table' }, 404);
   await load;
   expect(missing.lib.useDown('me', false)).toMatchObject({ available: false, checked: true, canTurnOn: false });
+});
+
+it('a server without the Plans tab\'s database change: "I\'m down" is hidden up front (no tap needed), also before the plans list has answered; friends who are down still show', async () => {
+  for (const server of ['missing', 'unknown']) {
+    const { lib, taps, loads } = setup({ shown: false, server });
+    const before = lib.refreshDown('me', true);
+    loads[0].answer([row('r2', 'bob', iso(START + 30 * MINUTE))]);
+    await before;
+    expect(tabSees(lib, 'me'), server).toEqual({ available: true, canTurnOn: false, mine: null, friends: { bob: iso(START + 30 * MINUTE) } });
+    expect(taps, server).toHaveLength(0);
+  }
+  // The plans list answers "the change is here": the button shows, without loading Down now again.
+  const { lib, loads, plansTab } = setup({ shown: false, server: 'unknown' });
+  const before = lib.refreshDown('me', true);
+  loads[0].answer([]);
+  await before;
+  expect(tabSees(lib, 'me').canTurnOn).toBe(false);
+  plansTab.answer(true);
+  expect(tabSees(lib, 'me').canTurnOn).toBe(true);
+  expect(loads).toHaveLength(1);
+});
+
+it('coming back to the app forgets "not here", so a phone gets the button back once the server is updated', async () => {
+  // 1. The plans list had shown that the change is missing.
+  const t = setup({ shown: false, server: 'missing' });
+  t.lib.useDown('me'); // the page is on screen (this is what listens for coming back)
+  t.loads[0].answer([]);
+  await flush();
+  expect(tabSees(t.lib, 'me').canTurnOn).toBe(false);
+  for (const listener of t.appListeners) listener('active');
+  // Forgotten: not known again (still hidden) until the plans list answers.
+  expect(t.plansTab.state).toBe('unknown');
+  expect(tabSees(t.lib, 'me').canTurnOn).toBe(false);
+  t.plansTab.answer(true); // the server was updated meanwhile
+  expect(tabSees(t.lib, 'me').canTurnOn).toBe(true);
+
+  // 2. A tap had found out that set_down is missing.
+  const tap = setup({ shown: false });
+  tap.lib.useDown('me');
+  tap.loads[0].answer([]);
+  await flush();
+  const on = tap.lib.setDown('me', true);
+  tap.taps[0].answer(null, { code: 'PGRST202', message: 'Could not find the function public.set_down' }, 404);
+  await on.catch(() => {});
+  expect(tabSees(tap.lib, 'me').canTurnOn).toBe(false);
+  // A later load alone doesn't bring it back; coming back to the app does.
+  const again = tap.lib.refreshDown('me', true);
+  tap.loads.at(-1).answer([]);
+  await again;
+  expect(tabSees(tap.lib, 'me').canTurnOn).toBe(false);
+  tap.clock.now += 31_000;
+  for (const listener of tap.appListeners) listener('active');
+  expect(tabSees(tap.lib, 'me').canTurnOn).toBe(true);
+  // The next tap asks the server again (set_down, never the 1-hour way).
+  const retry = tap.lib.setDown('me', true);
+  expect(tap.taps.map((one) => one.name)).toEqual(['set_down', 'set_down']);
+  tap.taps[1].answer(iso(tap.clock.now + 180 * MINUTE));
+  await retry;
+  expect(tabSees(tap.lib, 'me').mine).toBe(iso(tap.clock.now + 180 * MINUTE));
+
+  // 3. On a server that has everything, coming back forgets nothing: the button never blinks.
+  const fine = setup({ shown: false });
+  fine.lib.useDown('me');
+  fine.loads[0].answer([]);
+  await flush();
+  for (const listener of fine.appListeners) listener('active');
+  expect(fine.plansTab.rechecks).toBe(1); // it asked the note to check again…
+  expect(fine.plansTab.state).toBe('here'); // …which had nothing to forget
+  expect(tabSees(fine.lib, 'me').canTurnOn).toBe(true);
 });
 
 it('a "no" from the server (the 10-an-hour limit) puts it back and throws the server\'s words', async () => {

@@ -47,6 +47,8 @@ export const PLAN_MIN_LEAD_MINUTES = 5;
 export const PLAN_PLACE_MAX = 60;
 export const PLAN_STAYS_HOURS = 3;
 export const PLAN_NOW_SLACK_MINUTES = 5;
+// How far ahead a plan made on the Plans tab may start – the same for all friends and for picked friends.
+export const PLAN_AHEAD_HOURS = 24;
 // At most this many "I'm in"s and take-backs on one plan in 10 minutes (taking it back always works).
 export const PLAN_CHANGES_MAX = 10;
 
@@ -113,12 +115,83 @@ let seenAt = 0;
 // Plans opened on their own screen that weren't in the list (with more than 200 friends' plans up): every load asks
 // for them by id too, until they're over.
 const opened = new Set<string>();
-// What this server is missing from the Plans tab's database change, learned from its answers (the server is the same
-// for every account, so these stay when the account changes): no `place` column on plans, and no `make_plan`.
-let noPlaceColumn = false;
+// ---------------------------------------------------------------------------
+// Does this server have the Plans tab's database change? (supabase/migrations/20270214000000_plans_tab.sql)
+//
+// An app update can reach phones before that file has been run. Such a server has no `place` on a plan and none of
+// the three new calls (`set_down`, `make_plan`, `invite_to_plan`), so the tab must hide "I'm down", "Make a plan"
+// and "Pick friends" – up front, not after a tap that fails.
+//
+// How the app finds out: the first load of the plans list asks for the `place` column. The server either sends it
+// (the change is there) or says the column is missing (it isn't). Until that first answer the three buttons stay
+// hidden. This note lives here because this file is the one that learns it; Down now (downNow.ts) and "Today's
+// plans" (todaysPlans.ts, for "Pick friends") read it from here. The server is the same for every account, so the
+// note stays when the account changes.
+//
+// When the app comes back to the front, a "not here" is forgotten and asked again (recheckPlansTab), so a phone gets
+// the buttons back by itself once the server has been updated. Nothing is forgotten on a server that has everything,
+// so nothing flickers there.
+// ---------------------------------------------------------------------------
+// 'unknown': the plans list hasn't answered yet · 'here': the change is on this server · 'missing': it isn't.
+let plansTab: 'unknown' | 'here' | 'missing' = 'unknown';
+// The server said it has no `make_plan` (found out by a tap, on a server where the column check said "here").
 let noMakePlan = false;
+// Goes up with every change of the note, so screens know to draw again.
+let plansTabChanges = 0;
+const plansTabListeners = new Set<() => void>();
+
+function plansTabChanged() {
+  plansTabChanges += 1;
+  plansTabListeners.forEach((listener) => listener());
+}
+
+// The plans list answered. `here`: did the server know the `place` column?
+function plansTabChecked(here: boolean) {
+  const next = here ? 'here' : 'missing';
+  if (plansTab === next) return;
+  plansTab = next;
+  plansTabChanged();
+}
+
+// Is the Plans tab's database change known to be on this server? False until the plans list has answered once, and
+// when that answer showed the `place` column is missing. "I'm down" and "Pick friends" are shown only when this
+// says yes ("Make a plan" too – that is `canMake` in usePlans).
+export function plansTabHere(): boolean {
+  return plansTab === 'here';
+}
+
+// Not known yet (nothing has answered, or it was just forgotten): the next load of the plans list really asks.
+export function plansTabUnknown(): boolean {
+  return plansTab === 'unknown';
+}
+
+// The app came back to the front: forget every "not here", so the next load asks the server again. Says whether
+// there was anything to forget. On a server that has everything this does nothing at all. (usePlans and useDown
+// call it; any screen may.)
+export function recheckPlansTab(): boolean {
+  if (plansTab !== 'missing' && !noMakePlan) return false;
+  plansTab = 'unknown';
+  noMakePlan = false;
+  plansTabChanged();
+  return true;
+}
+
+// For screens (useSyncExternalStore): draw again when the note changes.
+export function subscribePlansTab(listener: () => void): () => void {
+  plansTabListeners.add(listener);
+  return () => {
+    plansTabListeners.delete(listener);
+  };
+}
+export function plansTabVersion(): number {
+  return plansTabChanges;
+}
+
 let loadedAt = 0;
 let loading: Promise<boolean> | null = null;
+// Was the load that is on its way asked WITH the place column? (Only such a load can say whether the server has the
+// Plans tab's database change.)
+let loadingAsksPlace = false;
 // Live updates waiting to make their one load.
 let changeTimer: ReturnType<typeof setTimeout> | null = null;
 // Every load gets the next number; an answer older than the one on screen is dropped, so a slow old answer never
@@ -197,8 +270,9 @@ const NO_FUNCTION = new Set(['PGRST202', '42883']);
 // server has no Plans. Three asks at once: your friends' plans (the newest 200), your own (always all of them), and
 // `extra` (plans asked for by id, see findPlan). The server never sends one that is over. Someone you can't see any
 // more (for example they blocked you) comes back without a profile, and is left out.
-// On a server from before the Plans tab (no `place` column) it asks once more without the place, remembers that,
-// and every plan gets an empty place.
+// On a server from before the Plans tab (no `place` column) it asks once more without the place, remembers that
+// (this is how the whole tab learns the database change is missing – see the note at the top), and every plan gets
+// an empty place. An answer WITH the place says the change is there.
 export async function fetchPlans(me: string, extra: string[] = []): Promise<Plan[] | null> {
   const ask = (columns: string) => {
     const asks = [
@@ -208,16 +282,25 @@ export async function fetchPlans(me: string, extra: string[] = []): Promise<Plan
     if (extra.length > 0) asks.push(supabase.from('plans').select(columns).in('id', extra).limit(extra.length));
     return Promise.all(asks);
   };
-  let answers = await ask(noPlaceColumn ? PLAN_COLUMNS_NO_PLACE : PLAN_COLUMNS);
-  if (!noPlaceColumn && answers.some(({ error }) => NO_COLUMN.has(error?.code ?? ''))) {
-    noPlaceColumn = true;
+  let withPlace = plansTab !== 'missing';
+  let answers = await ask(withPlace ? PLAN_COLUMNS : PLAN_COLUMNS_NO_PLACE);
+  if (withPlace && answers.some(({ error }) => NO_COLUMN.has(error?.code ?? ''))) {
+    plansTabChecked(false);
+    withPlace = false;
     answers = await ask(PLAN_COLUMNS_NO_PLACE);
   }
   for (const { error, status } of answers) {
     if (!error) continue;
-    if (serverHasNoPlans(error, status)) return null;
+    if (serverHasNoPlans(error, status)) {
+      // No Plans at all here. Switched off by the owner (42501): that says nothing about the rest of the tab, so a
+      // tap finds out. No table at all: the Plans tab's database change can't be there either.
+      plansTabChecked(error.code === '42501');
+      return null;
+    }
     throw error;
   }
+  // Every answer came back with the place column: the Plans tab's database change is on this server.
+  if (withPlace) plansTabChecked(true);
   // Each plan once (one of yours, or one asked for by id, can be in two of the answers).
   const byId = new Map<string, Plan>();
   for (const { data } of answers) {
@@ -240,8 +323,13 @@ export async function fetchPlans(me: string, extra: string[] = []): Promise<Plan
 export function refreshPlans(me: string, force = false): Promise<boolean> {
   if (!me) return Promise.resolve(false);
   if (state.owner !== me) startOver(me);
-  if (!force && Date.now() - loadedAt < REFRESH_EVERY_MS) return Promise.resolve(true);
-  if (loading && !force) return loading;
+  // While it isn't known whether the server has the Plans tab's database change (nothing has answered yet, or a
+  // "not here" was just forgotten because the app came back to the front), this load must really ask.
+  // (A load already on its way is shared as usual, unless it was asked without the place and so can't tell.)
+  const mustAsk = plansTabUnknown();
+  if (!force && !mustAsk && Date.now() - loadedAt < REFRESH_EVERY_MS) return Promise.resolve(true);
+  if (loading && !force && !(mustAsk && !loadingAsksPlace)) return loading;
+  loadingAsksPlace = plansTab !== 'missing';
   const ticket = ++requests;
   const extra = [...opened];
   const request: Promise<boolean> = fetchPlans(me, extra)
@@ -384,7 +472,10 @@ async function savePlan(me: string, id: string, fn: 'post_plan' | 'make_plan', a
     // The Plans tab's way isn't on this server yet (its database change hasn't been run): say so, and the tab hides
     // "Make a plan". It never posts the old kind of plan instead (that one disappears when it starts).
     if (fn === 'make_plan' && (NO_FUNCTION.has(error.code ?? '') || (status === 404 && !error.code))) {
-      noMakePlan = true;
+      if (!noMakePlan) {
+        noMakePlan = true;
+        plansTabChanged();
+      }
       if (state.owner === me) publish();
       throw Object.assign(notHere(error.code), { notAvailable: true });
     }
@@ -540,7 +631,9 @@ export type PlansView = {
   fresh: number; // friends' plans posted since you last looked at the board that you're not in (the Home dot)
   deleting: Plan[]; // your plans you're deleting right now (no longer in `list`; the plan's own screen keeps
   // showing it until it goes back, instead of flashing "This plan is over")
-  canMake: boolean; // the server has the Plans tab's way to make a plan (makePlan, with a place). False: hide "Make a plan"
+  // The server has the Plans tab's way to make a plan (makePlan, with a place). False: hide "Make a plan". Known
+  // from the first load (the `place` column), not from a failed tap; asked again when you come back to the app.
+  canMake: boolean;
 };
 const NOTHING: PlansView = { available: false, checked: false, list: [], mine: [], friends: [], fresh: 0, deleting: [], canMake: false };
 const NOT_HERE: PlansView = { available: false, checked: true, list: [], mine: [], friends: [], fresh: 0, deleting: [], canMake: false };
@@ -553,6 +646,8 @@ export function usePlans(me: string, load = true): PlansView {
   // keep an old one.
   'use no memo';
   const current = useSyncExternalStore(subscribe, read, read);
+  // Draw again when the app learns whether the server has the Plans tab's database change.
+  useSyncExternalStore(subscribePlansTab, plansTabVersion, plansTabVersion);
   // Only there to draw again every 30 seconds (the time itself is read fresh below).
   const [, setTick] = useState(0);
   const anything = current.owner === me && current.list.length > 0;
@@ -561,7 +656,10 @@ export function usePlans(me: string, load = true): PlansView {
     if (!me || !load) return;
     void refreshPlans(me);
     const app = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void refreshPlans(me);
+      if (next !== 'active') return;
+      // Back in the app: a "not here" from before is asked again (the server may have been updated meanwhile).
+      recheckPlansTab();
+      void refreshPlans(me);
     });
     const stopArrived = onNotificationArrived('plan', () => plansChanged(me, null));
     return () => {
@@ -583,7 +681,7 @@ export function usePlans(me: string, load = true): PlansView {
   const mine = sortPlans(list.filter((plan) => plan.user_id === me));
   const friends = sortPlans(list.filter((plan) => plan.user_id !== me));
   const fresh = friends.filter((plan) => Date.parse(plan.created_at) > current.seenAt && !isIn(plan, me)).length;
-  return { available: true, checked: true, list, mine, friends, fresh, deleting: current.leaving, canMake: !noPlaceColumn && !noMakePlan };
+  return { available: true, checked: true, list, mine, friends, fresh, deleting: current.leaving, canMake: plansTabHere() && !noMakePlan };
 }
 
 // Are you in on this plan?
@@ -750,13 +848,15 @@ export const PLAN_WHEN_WORDS = {
   far: 'Pick a time in the next 24 hours.',
 } as const;
 
-// Why a time can't be used on the sheet: 'soon' (it has clearly passed), 'far' (a plan for all friends can be at
-// most 24 hours ahead), or null when it's fine ("now" always is). A plan for picked friends may be further ahead
-// (`allFriends` false), so only a passed time stops it.
-export function planWhenProblem(at: Date | null, now: number = Date.now(), allFriends = true): 'soon' | 'far' | null {
+// Why a time can't be used on the sheet: 'soon' (it has clearly passed), 'far' (more than 24 hours ahead), or null
+// when it's fine ("now" always is). The 24 hours are for BOTH kinds of plan: the server refuses more for a plan for
+// all friends (make_plan) and for a plan for picked friends (invite_to_plan) alike. The app stops a minute early, so
+// a slow send can't tip over the server's limit.
+// (A third value, "is it for all friends?", is still taken so older callers keep working. It changes nothing now.)
+export function planWhenProblem(at: Date | null, now: number = Date.now(), _allFriends?: boolean): 'soon' | 'far' | null {
   if (!at) return null;
   if (timePassed(at, now)) return 'soon';
-  if (allFriends && at.getTime() > now + PLAN_HOURS * HOUR_MS - MINUTE_MS) return 'far';
+  if (at.getTime() > now + PLAN_AHEAD_HOURS * HOUR_MS - MINUTE_MS) return 'far';
   return null;
 }
 

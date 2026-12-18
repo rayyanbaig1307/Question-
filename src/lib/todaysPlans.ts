@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { useDown } from './downNow';
-import { isIn, joinPlan, usePlans } from './plans';
-import { answerPullUp, myAnswer, usePullUps } from './pullUp';
+import { refreshDown, useDown } from './downNow';
+import { isIn, joinPlan, plansTabHere, refreshPlans, usePlans } from './plans';
+import { answerPullUp, myAnswer, planError, refreshPullUps, usePullUps } from './pullUp';
 import type { Plan, Profile, PullUp } from './types';
 
 // ---------------------------------------------------------------------------
@@ -259,29 +259,43 @@ export function takeBackCant(me: string, planId: string): Promise<void> {
 // Your answer on someone else's plan – one function for both kinds, so the card doesn't need to know which it is.
 //   'in'      → "I'm in"
 //   'cant'    → "Can't" (a plan for all friends: this phone only; picked friends: saved, the maker sees it)
-//   'waiting' → take your answer back ("Change"). A plan for picked friends can't go back to "not answered" on the
-//               server, so there it does nothing – the card just shows both buttons again.
-// Errors from the server are thrown with its own words (the card shows them); the list goes back by itself.
+//   'waiting' → take your answer back ("Change").
+//
+// It gives back whether anything was SAVED (on the server or on this phone):
+//   true  – saved. The list changes by itself (`myAnswer` on the card follows).
+//   false – nothing was saved and nothing will change: the plan is your own, or it is "Change" ('waiting') on a plan
+//           for picked friends. The server can't put such an answer back to "not answered", so the old answer
+//           stays saved and `myAnswer` stays 'in' or 'cant'. The card must then keep its own little "show both
+//           buttons again" state (and forget it when the person taps one of them, which saves the new answer).
+//
+// Errors from the server are thrown with words about plans, never "pull up" (the card shows them); the list goes
+// back by itself.
 export async function answerPlanItem(
   me: string,
   item: Pick<PlanItem, 'id' | 'kind' | 'isMine' | 'myAnswer'>,
   answer: PlanAnswer,
   myProfile: Profile | null = null,
-): Promise<void> {
-  if (!me || item.isMine) return;
-  if (item.kind === 'invite') {
-    if (answer !== 'waiting') await answerPullUp(me, item.id, answer === 'in');
-    return;
+): Promise<boolean> {
+  if (!me || item.isMine) return false;
+  try {
+    if (item.kind === 'invite') {
+      if (answer === 'waiting') return false;
+      await answerPullUp(me, item.id, answer === 'in');
+      return true;
+    }
+    if (answer === 'in') {
+      await joinPlan(me, item.id, true, myProfile);
+      await takeBackCant(me, item.id);
+      return true;
+    }
+    // "Can't", or taking the answer back: you are no longer in.
+    if (item.myAnswer === 'in') await joinPlan(me, item.id, false, myProfile);
+    if (answer === 'cant') await sayCant(me, item.id);
+    else await takeBackCant(me, item.id);
+    return true;
+  } catch (error) {
+    throw planError(error);
   }
-  if (answer === 'in') {
-    await joinPlan(me, item.id, true, myProfile);
-    await takeBackCant(me, item.id);
-    return;
-  }
-  // "Can't", or taking the answer back: you are no longer in.
-  if (item.myAnswer === 'in') await joinPlan(me, item.id, false, myProfile);
-  if (answer === 'cant') await sayCant(me, item.id);
-  else await takeBackCant(me, item.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -310,8 +324,11 @@ export type TodaysPlansView = {
   checked: boolean; // the server has answered about both (yes or no)
   items: PlanItem[]; // the one list, in order
   waiting: number; // plans for picked friends you haven't answered yet (the number on the tab)
-  canMakeForAll: boolean; // "Make a plan" may offer "All friends"
-  canMakeForPicked: boolean; // "Make a plan" may offer "Pick friends"
+  // What "Make a plan" may offer. Both are false until the plans list has answered once, and on a server without
+  // the Plans tab's database change – known up front, nobody has to tap and fail. Hide "Make a plan" when both are
+  // false. They are asked again when you come back to the app.
+  canMakeForAll: boolean; // "All friends"
+  canMakeForPicked: boolean; // "Pick friends"
 };
 
 // Everything "Today's plans" needs. With `load` (pass "this page is on screen") the two shared copies load when the
@@ -330,7 +347,9 @@ export function useTodaysPlans(me: string, load = true): TodaysPlansView {
     items: todaysPlans(plans.list, pullUps.list, me, cant),
     waiting: pullUps.waiting,
     canMakeForAll: plans.available && plans.canMake,
-    canMakeForPicked: pullUps.available && pullUps.canInvite,
+    // "Pick friends" needs the Plans tab's database change on the server. That is known up front from the plans list
+    // (plansTabHere), not only after a send that failed (canInvite).
+    canMakeForPicked: pullUps.available && pullUps.canInvite && plansTabHere(),
   };
 }
 
@@ -338,11 +357,28 @@ export type PlansBarView = { friendsDown: number; plansToday: number; text: stri
 
 // The thin bar on Home. `text` is null when there is nothing to show (0 friends down and 0 plans today) – draw
 // nothing then. With `load` (pass "Home is on screen, and the app has finished opening") the shared copies load the
-// usual way; this adds no timers of its own.
+// usual way: when `load` turns true, and when you come back to the app. It adds no timers of its own.
+//
+// ⚠️ Call this ONLY inside the small PlansBar component, never in Home's page itself. The copies it reads count the
+// clock down every 30 seconds while a friend is down or a plan is up, and the part of the screen that calls this is
+// drawn again each time. Inside PlansBar that is one line of text; inside the page it would be the whole feed
+// ("Home never ticks itself").
 export function usePlansBar(me: string, load = true): PlansBarView {
   'use no memo';
   const down = useDown(me, load);
   const { items } = useTodaysPlans(me, load);
   const numbers = plansBarNumbers(items, down.friends.size);
   return { ...numbers, text: plansBarText(numbers) };
+}
+
+// Home came on screen (its tab was tapped, or a screen on top of it closed): ask for the bar's numbers again – who
+// is down, and both kinds of plan. Each of the three loads at most once every 30 seconds, so calling this often is
+// fine. Never throws. (Turning usePlansBar's `load` from false to true does the same; this is for a page that
+// stays loaded while it is hidden.)
+export function refreshPlansBar(me: string): Promise<void> {
+  if (!me) return Promise.resolve();
+  return Promise.all([refreshDown(me), refreshPlans(me), refreshPullUps(me)]).then(
+    () => undefined,
+    () => undefined,
+  );
 }

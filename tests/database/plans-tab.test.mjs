@@ -291,6 +291,73 @@ test('The five new rules survive running the three first files again', async () 
   await checkWorld(ids, 'after this file again');
 });
 
+// What the three first files' headers promise (their note of 18 Dec 2026). Running them again is safe: the rules,
+// the checks, the 3 hours and the place all stay. Only two small things go back to the older text until this
+// file is run again: the words of the "is in" notification (Pull up and Plans files), and the place in the
+// server's copy of a reported plan (Plans file). The Down now file takes nothing back.
+test('Running the three first files again takes back only the "is in" words and the place in a plan report – until this file is run again', async () => {
+  for (const i of [1, 2]) await befriend(0, i);
+  const makers = await phone(0);
+  const isIn = async () => {
+    await db.exec('truncate private.plan_join_pushes, private.pull_up_coming_pushes;');
+    const plan = await make(0, { note: '🍔 Food', place: 'The mall' });
+    const picked = await invite(0, [1, 2], { note: 'Study 📚' });
+    await quiet();
+    await join(1, plan.id);
+    await answer(1, picked.id, true);
+    const words = (await pushesTo(makers)).map(({ title, body }) => `${title} / ${body}`);
+    await rpc(2, 'select report_plan($1, $2, $3)', [plan.id, 'other', users[2]]);
+    const { details } = await one('select details from reports where details like $1', [`Plan ${plan.id}: %`]);
+    await db.exec('delete from plans; delete from pull_ups; delete from private.plan_post_log; delete from private.pull_up_send_log;');
+    return { words, details };
+  };
+  const NEW_WORDS = ['🙌 Your plan / QA 1 is in for 🍔 Food', '🙌 Your plan / QA 1 is in for Study 📚'];
+  const before = await isIn();
+  assert.deepEqual(before.words, NEW_WORDS);
+  assert.match(before.details, / · place: The mall · /);
+
+  // The Down now file alone: nothing at all goes back.
+  await applyMigrationFile(db, DOWN_NOW);
+  const { rows: [d] } = await rpc(0, "select set_down(true, $1) as until, now() + interval '3 hours' as expected", [users[0]]);
+  assert.equal(d.until.getTime(), d.expected.getTime(), '"I\'m down" is still 3 hours');
+  await down(0, false);
+  assert.deepEqual((await isIn()).words, NEW_WORDS);
+
+  // The Pull up file: only its "is in" words go back.
+  await applyMigrationFile(db, PULL_UP);
+  let now = await isIn();
+  assert.equal(now.words.length, 2);
+  assert.equal(now.words[0], NEW_WORDS[0], 'the Plans words are untouched by the Pull up file');
+  assert.notEqual(now.words[1], NEW_WORDS[1], 'the Pull up file has its older words');
+  assert.match(now.details, / · place: The mall · /);
+
+  // The Plans file: its "is in" words and the place in a report go back.
+  await applyMigrationFile(db, PLANS);
+  now = await isIn();
+  assert.equal(now.words.length, 2);
+  assert.notEqual(now.words[0], NEW_WORDS[0], 'the Plans file has its older words');
+  assert.doesNotMatch(now.details, /place:/, 'the older report text has no place');
+  assert.match(now.details, /^Plan [0-9a-f-]+: 🍔 Food · /);
+
+  // Everything else stayed: the checks take the new shapes, the address check runs, the 3 hours hold, and the
+  // five "Real friends only" rules are there.
+  assert.equal(await outcome(make(0, { place: '12 Oak Street' })), PLACE_ADDRESS);
+  assert.equal(await outcome(invite(0, [1], { place: 'Apt. 4' })), PLACE_ADDRESS);
+  const kept = await make(0, { place: 'The mall' });
+  const row = await one("select place, expires_at = starts_at + interval '3 hours' as three from plans where id = $1", [kept.id]);
+  assert.deepEqual(row, { place: 'The mall', three: true });
+  const picked = await invite(0, [1], { place: '' });
+  assert.equal((await one("select ends_at = starts_at + interval '3 hours' as three from pull_ups where id = $1", [picked.id])).three, true);
+  assert.equal(await count("pg_policies where schemaname = 'public' and policyname = 'Real friends only' and permissive = 'RESTRICTIVE'"), 5);
+  await db.exec('delete from plans; delete from pull_ups; delete from private.plan_post_log; delete from private.pull_up_send_log;');
+
+  // This file again: the words and the place are back.
+  await applyMigrationFile(db, MIGRATION);
+  const after = await isIn();
+  assert.deepEqual(after.words, NEW_WORDS);
+  assert.match(after.details, / · place: The mall · /);
+});
+
 // ---------------------------------------------------------------------------
 // 2. The 3-hour rules (the new app's calls)
 // ---------------------------------------------------------------------------
@@ -515,8 +582,18 @@ test('A plan for picked friends: the limits are the older call\'s, counted toget
 test('A place that looks like a street address or a flat number is refused for both kinds of plan; a spot or a shop is fine', async () => {
   await befriend(0, 1);
   const bad = ['12 Main St', '455 Oak Avenue', '1200 west pine road', 'My house, 7 Elm Street', '12 rue Principale', '8, chemin des Pins',
-    'apt 4', 'Apartment #12', 'my place unit 3', 'Suite 200', 'flat 3b', '99 Kings Rd.'];
-  const fine = ['The mall', '7-Eleven', '24 Hour Fitness', 'school gym', 'Court 2', 'Tim Hortons on Main', 'Main St', 'the park ⛲', 'Room 101', "Sam's", '5 Guys'];
+    'apt 4', 'Apartment #12', 'my place unit 3', 'Suite 200', 'flat 3b', '99 Kings Rd.',
+    // Reviewed on 18 Dec: a letter or a comma after the number, up to three words before the street word, and
+    // the usual ways to write a flat number.
+    '12 Oak Street', '12a Oak Street', '12A Oak Street', '12, Oak Street', '14b, Maple Dr', '12 North Oak Hill Street',
+    'Meet at 12 Oak Street', '#12 Oak Street', '12a rue Principale', 'Apt 4', 'Apt. 4', 'apt.4', 'Flat 2b', 'Unit 7', 'my flat, Flat 2b'];
+  const fine = ['The mall', '7-Eleven', '24 Hour Fitness', 'school gym', 'Court 2', 'Tim Hortons on Main', 'Main St', 'the park ⛲', 'Room 101', "Sam's", '5 Guys',
+    // Reviewed on 18 Dec: a time or a count is not a house number, and ordinary spots with a number stay fine.
+    '5 pm Oak Street', '5 PM on Main St', 'Main St at 5 pm', '5pm Main St', '7:30 Oak Street', '10 a.m. Park Place', '2 min from Oak Road',
+    '10 minutes from Main Street', '4 people at Park Place', '3 friends Oak Court', 'at 7 on Main St', '2 blocks from Main St',
+    '7-Eleven on Main St', 'Room 12', 'Court 3', 'Pier 39', '5 Guys on Main St', 'Studio 54', 'Gate 4', 'Unit gym', 'the flat rock'];
+  // Each list has every place once (a doubled one would hide a missing check).
+  assert.equal(new Set([...bad, ...fine]).size, bad.length + fine.length);
   for (const place of bad) {
     assert.equal(await outcome(make(0, { place })), PLACE_ADDRESS, `all friends: ${place}`);
     assert.equal(await outcome(invite(0, [1], { place })), PLACE_ADDRESS, `picked friends: ${place}`);

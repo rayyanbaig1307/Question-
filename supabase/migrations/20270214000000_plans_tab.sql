@@ -56,8 +56,9 @@
 -- What is new for people on the new app:
 --   * "I'm down" 🟢 lasts 3 hours (set_down). Still no location, still NO notification, still 10 turn-ons an hour.
 --   * A plan can have a place (optional). Its time can be "now". It stays up until 3 hours after it starts.
---     A place that looks like a street address or a flat number ("12 Main St", "apt 4") is refused, so nobody
---     posts a home address by mistake. This is NOT the long check-in list: "7-Eleven" and "school gym" are fine.
+--     A place that looks like a street address or a flat number ("12 Main St", "12a Oak Street", "Apt. 4") is
+--     refused, so nobody posts a home address by mistake. A time or a count is not a house number ("5 pm Oak
+--     Street", "2 min from Main St" are fine). This is NOT the long check-in list: "7-Eleven" and "school gym" are fine.
 --     The word filter is switched off for everything since 14 Dec, so no word check runs on the note or the place
 --     today (it would look at both again if the owner switches it back on).
 --   * Notifications: "Ray invited you: 🍔 Food at 7 PM" (title "📋 New plan") and "Sam is in for 🍔 Food" (title
@@ -112,17 +113,28 @@ begin
   grant execute on function private.meet_up_ok(uuid) to authenticated;
 
   -- What is wrong with this place? Nothing (null) when it is fine. Empty is fine: a place is optional.
-  -- Refused: more than 60 characters, and text that looks like a street address ("12 Main St", "12 rue Principale")
-  -- or a flat number ("apt 4", "unit 12", "flat 3"). A shop or a spot is fine, also one with a number in its name
-  -- ("7-Eleven", "Court 2", "24 Hour Fitness").
+  -- Refused: more than 60 characters, and text that looks like a home address:
+  --   1. a house number, then one to three words, then a street word: "12 Main St", "12a Oak Street",
+  --      "12, Oak Street", "1200 west pine road", "12 North Oak Hill Street".
+  --      The number must stand on its own (not the "30" of "7:30", not "7-Eleven"), and the word right after it must
+  --      not be a time, a count or a small joining word: "5 pm Oak Street", "2 min from Oak Road",
+  --      "4 people at Park Place", "5 Guys on Main St" and "at 7 on Main St" are all fine.
+  --   2. a house number right before rue / chemin / avenue / boulevard: "12 rue Principale", "8, chemin des Pins".
+  --   3. a flat number: "apt 4", "Apt. 4", "Apartment #12", "unit 7", "Suite 200", "flat 2b".
+  -- A shop or a spot is fine, also one with a number in its name ("7-Eleven", "Court 3", "Room 12", "Pier 39",
+  -- "Studio 54", "24 Hour Fitness"). It is a helper against posting a home address by mistake, not a wall: it can't
+  -- know every way to write one.
   create or replace function private.meet_up_place_problem(place text)
   returns text language sql immutable set search_path = '' as $fn$
     select case
       when place is null or place = '' then null
       when char_length(place) > 60 then 'Write a shorter place (up to 60 characters).'
-      when lower(place) ~ '[0-9]+[[:space:]]+[^[:space:]]+([[:space:]]+[^[:space:]]+)?[[:space:]]+(st|street|ave|avenue|av|rd|road|blvd|boulevard|dr|drive|ln|lane|ct|court|cres|crescent|way|pl|place|pkwy|parkway|hwy|highway|rue|chemin)([^a-z]|$)'
-        or lower(place) ~ '[0-9]+[[:space:]]*,?[[:space:]]+(rue|chemin|avenue|av|boulevard|boul)[[:space:]]+[^[:space:]]'
-        or lower(place) ~ '(^|[^a-z])(apt|apartment|unit|suite|flat)[[:space:]]*#?[[:space:]]*[0-9]'
+      when lower(place) ~ ('(^|[^0-9a-z:.])[0-9]+[a-z]?,?[[:space:]]+'
+          || '(?!(am|pm|a[.]m|p[.]m|min|mins|minute|minutes|hr|hrs|hour|hours|people|ppl|friends|guys|girls|boys|of|us|or|to|and|at|on|in|by|near|from|for|the|a|more|block|blocks|km|mile|miles|mi|times|ish|oclock|o''clock)([^a-z]|$))'
+          || '([^[:space:]]+[[:space:]]+){1,3}'
+          || '(st|street|ave|avenue|av|rd|road|blvd|boulevard|dr|drive|ln|lane|ct|court|cres|crescent|way|pl|place|pkwy|parkway|hwy|highway|rue|chemin)([^a-z]|$)')
+        or lower(place) ~ '(^|[^0-9a-z:.])[0-9]+[a-z]?[[:space:]]*,?[[:space:]]+(rue|chemin|avenue|av|boulevard|boul)[[:space:]]+[^[:space:]]'
+        or lower(place) ~ '(^|[^a-z])(apt|apartment|unit|suite|flat)[.]?[[:space:]]*#?[[:space:]]*[0-9]'
         then 'Name a spot, not an address.'
     end;
   $fn$;

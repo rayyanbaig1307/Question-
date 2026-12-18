@@ -892,6 +892,139 @@ it('a server from before the Plans tab (no place column): it asks once more with
   await flush();
 });
 
+it('"Make a plan" is hidden until the first load has answered with the place, and a failed load proves nothing', async () => {
+  const t = setup();
+  const first = t.lib.refreshPlans('me', true);
+  t.loads[0].answer(null, { message: 'TypeError: Network request failed' }, 0); // no signal
+  await expect(first).resolves.toBe(false);
+  expect(t.lib.plansTabUnknown()).toBe(true);
+  expect(t.lib.usePlans('me', false).canMake).toBe(false);
+  // Not known yet: the next load really asks, even inside the 30 seconds.
+  const second = t.lib.refreshPlans('me');
+  expect(t.loads).toHaveLength(2);
+  expect(t.loads[1].columns).toBe(t.lib.PLAN_COLUMNS);
+  t.loads[1].answer([]);
+  await second;
+  expect(t.lib.usePlans('me', false)).toMatchObject({ available: true, canMake: true });
+  expect(t.lib.plansTabHere()).toBe(true); // "I'm down" and "Pick friends" read this same note
+  // Known now: the 30 seconds count again.
+  await t.lib.refreshPlans('me');
+  expect(t.loads).toHaveLength(2);
+});
+
+it('a server without the place column hides all three buttons up front; coming back to the app asks again with the place, and a server that was updated gets them back', async () => {
+  const t = setup();
+  t.lib.usePlans('me'); // the page is on screen: it loads, and listens for coming back to the app
+  t.loads[0].answer(null, { code: '42703', message: 'column plans.place does not exist' }, 400);
+  await flush();
+  t.loads[1].answer([plan({ id: 'old' })]);
+  await flush();
+  expect(t.lib.usePlans('me', false)).toMatchObject({ available: true, canMake: false });
+  expect(t.lib.plansTabHere()).toBe(false); // "I'm down" and "Pick friends" read this: hidden too
+  expect(t.taps).toHaveLength(0); // nobody had to tap and fail to find out
+
+  // Back in the app a few seconds later (inside the 30 seconds): it still asks, and with the place again.
+  t.clock.now += 5_000;
+  for (const listener of t.appListeners) listener('active');
+  expect(t.loads).toHaveLength(3);
+  expect(t.loads[2].columns).toBe(t.lib.PLAN_COLUMNS);
+  expect(t.lib.usePlans('me', false).canMake).toBe(false); // hidden until the answer is in
+  // Still the old server: the same again.
+  t.loads[2].answer(null, { code: 'PGRST204', message: "Could not find the 'place' column" }, 400);
+  await flush();
+  expect(t.loads[3].columns).toBe(t.lib.PLAN_COLUMNS_NO_PLACE);
+  t.loads[3].answer([plan({ id: 'old' })]);
+  await flush();
+  expect(t.lib.usePlans('me', false).canMake).toBe(false);
+
+  // The owner runs the database change. Back in the app: the place is there, the buttons come back.
+  t.clock.now += 5_000;
+  for (const listener of t.appListeners) listener('active');
+  expect(t.loads[4].columns).toBe(t.lib.PLAN_COLUMNS);
+  t.loads[4].answer([{ ...plan({ id: 'new' }), place: 'The mall' }]);
+  await flush();
+  expect(t.lib.usePlans('me', false)).toMatchObject({ available: true, canMake: true });
+  expect(t.lib.plansTabHere()).toBe(true);
+  expect(t.lib.usePlans('me', false).list.map((p) => [p.id, p.place])).toEqual([['new', 'The mall']]);
+
+  // On a server that has everything, coming back forgets nothing and the 30 seconds hold: no extra load, no blink.
+  const loadsBefore = t.loads.length;
+  t.clock.now += 5_000;
+  for (const listener of t.appListeners) listener('active');
+  expect(t.loads).toHaveLength(loadsBefore);
+  expect(t.lib.usePlans('me', false).canMake).toBe(true);
+});
+
+it('a load asked WITHOUT the place that is still on its way when you come back is not trusted: a new one asks with the place', async () => {
+  const t = setup();
+  t.lib.usePlans('me');
+  t.loads[0].answer(null, { code: '42703', message: 'column plans.place does not exist' }, 400);
+  await flush();
+  t.loads[1].answer([]);
+  await flush();
+  t.clock.now += 31_000;
+  void t.lib.refreshPlans('me'); // asked without the place, not answered yet
+  expect(t.loads[2].columns).toBe(t.lib.PLAN_COLUMNS_NO_PLACE);
+  for (const listener of t.appListeners) listener('active');
+  expect(t.loads).toHaveLength(4);
+  expect(t.loads[3].columns).toBe(t.lib.PLAN_COLUMNS);
+  t.loads[2].answer([]);
+  await flush();
+  expect(t.lib.usePlans('me', false).canMake).toBe(false); // the old-shape answer says nothing
+  t.loads[3].answer([]);
+  await flush();
+  expect(t.lib.usePlans('me', false).canMake).toBe(true);
+});
+
+it('Plans switched off by the owner (42501) says nothing about the rest of the tab; no plans table at all means the change is missing', async () => {
+  const off = setup();
+  const a = off.lib.refreshPlans('me', true);
+  off.loads[0].answer(null, { code: '42501', message: 'permission denied for table plans' }, 403);
+  await a;
+  expect(off.lib.usePlans('me', false)).toMatchObject({ available: false, checked: true, canMake: false });
+  expect(off.lib.plansTabHere()).toBe(true);
+  const none = setup();
+  const b = none.lib.refreshPlans('me', true);
+  none.loads[0].answer(null, { code: 'PGRST205', message: 'Could not find the table public.plans' }, 404);
+  await b;
+  expect(none.lib.plansTabHere()).toBe(false);
+  expect(none.lib.plansTabUnknown()).toBe(false);
+});
+
+it('the note about the server: screens are told when it changes, the same answer twice tells nobody, and coming back does nothing when nothing was missing', async () => {
+  const t = setup();
+  let drawn = 0;
+  const stop = t.lib.subscribePlansTab(() => { drawn += 1; });
+  expect(t.lib.plansTabUnknown()).toBe(true);
+  expect(t.lib.plansTabHere()).toBe(false);
+  expect(t.lib.recheckPlansTab()).toBe(false); // nothing known yet, nothing to forget
+  await loaded(t, []);
+  expect(t.lib.plansTabHere()).toBe(true);
+  expect(drawn).toBe(1);
+  const version = t.lib.plansTabVersion();
+  await loaded(t, []); // the same answer again
+  expect(drawn).toBe(1);
+  expect(t.lib.recheckPlansTab()).toBe(false); // everything is here: no redraw, no blink
+  expect(t.lib.plansTabVersion()).toBe(version);
+
+  // A tap finds make_plan missing: only "Make a plan" goes; coming back to the app forgets it and asks again.
+  const make = t.lib.makePlan('me', { id: 'p1', note: 'Food', place: '', startsAt: null });
+  t.taps[0].answer(null, { code: 'PGRST202', message: 'Could not find the function public.make_plan' }, 404);
+  await make.catch(() => {});
+  expect(drawn).toBe(2);
+  expect(t.lib.usePlans('me', false).canMake).toBe(false);
+  expect(t.lib.plansTabHere()).toBe(true);
+  expect(t.lib.recheckPlansTab()).toBe(true);
+  expect(t.lib.plansTabUnknown()).toBe(true);
+  expect(t.lib.usePlans('me', false).canMake).toBe(false); // hidden until the plans list answers again
+  await loaded(t, []);
+  expect(t.lib.usePlans('me', false).canMake).toBe(true);
+  stop();
+  const before = drawn;
+  t.lib.recheckPlansTab();
+  expect(drawn).toBe(before); // stopped listening
+});
+
 it('the place comes back as text: trimmed, and empty when the server sends nothing', async () => {
   const t = setup();
   const rows = t.lib.fetchPlans('me');
@@ -935,7 +1068,7 @@ it('the "When?" choices: Now · In 1 hour · Tonight (9 PM, until 8:30 PM) · Pi
   expect(lib.planWhenWords(new Date(2026, 10, 28, 8, 0), evening)).toBe(`Tomorrow at ${at(new Date(2026, 10, 28, 8, 0))}`);
 });
 
-it('planWhenProblem: "now" is always fine, a passed time is "soon", more than 24 hours is "far" only for all friends', () => {
+it('planWhenProblem: "now" is always fine, a passed time is "soon", more than 24 hours is "far" – for BOTH kinds of plan', () => {
   const { lib } = setup();
   const t0 = START;
   expect(lib.planWhenProblem(null, t0)).toBe(null);
@@ -944,8 +1077,16 @@ it('planWhenProblem: "now" is always fine, a passed time is "soon", more than 24
   expect(lib.planWhenProblem(new Date(t0 - 2 * MINUTE), t0)).toBe('soon');
   expect(lib.planWhenProblem(new Date(t0 + 23 * HOUR), t0)).toBe(null);
   expect(lib.planWhenProblem(new Date(t0 + 24 * HOUR), t0)).toBe('far');
-  expect(lib.planWhenProblem(new Date(t0 + 30 * HOUR), t0, false)).toBe(null); // picked friends may be further ahead
-  expect(lib.planWhenProblem(new Date(t0 - 2 * MINUTE), t0, false)).toBe('soon');
+  // A plan for picked friends has the same 24 hours (the server's invite_to_plan refuses more), whatever an older
+  // caller passes as the third value.
+  for (const allFriends of [true, false, undefined]) {
+    expect(lib.planWhenProblem(new Date(t0 + 30 * HOUR), t0, allFriends)).toBe('far');
+    expect(lib.planWhenProblem(new Date(t0 + 24 * HOUR), t0, allFriends)).toBe('far');
+    expect(lib.planWhenProblem(new Date(t0 + 24 * HOUR - 2 * MINUTE), t0, allFriends)).toBe(null);
+    expect(lib.planWhenProblem(new Date(t0 - 2 * MINUTE), t0, allFriends)).toBe('soon');
+    expect(lib.planWhenProblem(null, t0, allFriends)).toBe(null);
+  }
+  expect(lib.PLAN_AHEAD_HOURS).toBe(24);
   expect(lib.PLAN_WHEN_WORDS).toEqual({ soon: 'That time has passed – pick a later one.', far: 'Pick a time in the next 24 hours.' });
 });
 

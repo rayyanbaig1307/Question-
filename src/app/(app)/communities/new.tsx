@@ -20,6 +20,7 @@ import {
   NAME_MAX,
   tidyHandle,
   updateCommunity,
+  COMMUNITIES_SHOWN,
 } from '@/lib/communities';
 import { friendlyError } from '@/lib/errors';
 import { colors, font, radius, space } from '@/theme';
@@ -27,7 +28,7 @@ import { colors, font, radius, space } from '@/theme';
 // Make a community: a name, an @handle (its own address, can't be changed later), a topic and a short description.
 // With `edit` (a community's id): change its name, topic and description (the owner and mods).
 // After making one you are its owner, and its page opens.
-export default function NewCommunity() {
+function NewCommunity() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const { userId } = useMe();
   const { showToast } = useOverlays();
@@ -220,3 +221,12 @@ const styles = StyleSheet.create({
     color: colors.red,
   },
 });
+
+// 👥 Communities are hidden for now (COMMUNITIES_SHOWN in lib/communities.ts). While they are, this screen is never
+// drawn: an old link that still leads here goes back to Home instead. Nothing is deleted – one switch brings it back.
+export default function NewCommunityRoute() {
+  useEffect(() => {
+    if (!COMMUNITIES_SHOWN) router.dismissTo('/');
+  }, []);
+  return COMMUNITIES_SHOWN ? <NewCommunity /> : null;
+}

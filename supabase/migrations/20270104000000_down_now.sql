@@ -1,6 +1,10 @@
 -- =====================================================================
 -- Down now 🟢 (the owner, 27 Nov 2026). Safe to run more than once.
 --
+-- Note (18 Dec 2026, the Plans tab): running this file again after 20270214000000_plans_tab.sql is safe. The "Real
+-- friends only" rule, the 3-hour "I'm down" (set_down) and the check that allows 3 hours all stay as they are, and
+-- nothing from that file goes back (tests/database/plans-tab.test.mjs checks this).
+--
 -- * One tap tells your friends you're free to hang out right now.
 -- * It turns off by itself after 1 hour, or when you tap it off.
 -- * Only your friends see it: people you're friends with (an accepted friend request), and nobody who

@@ -1,6 +1,11 @@
 -- =====================================================================
 -- Pull up 📍 (the owner, 27 Nov 2026). Safe to run more than once.
 --
+-- Note (18 Dec 2026, the Plans tab): running this file again after 20270214000000_plans_tab.sql is safe. The "Real
+-- friends only" rules, plans for picked friends (invite_to_plan, 3 hours, a place that may be empty) and the checks
+-- all stay as they are. Only one thing goes back until 20270214000000_plans_tab.sql is run again: the words of the
+-- "is in" notification (answer_pull_up below has the older "is coming" words).
+--
 -- * Invite one friend or a few friends (up to 12) to a hangout: a short note, a place and a time.
 -- * Friends get a notification and tap "I'm coming" or "Can't make it". The sender sees everyone's answers.
 -- * Only friends: people you're friends with (an accepted friend request), and nobody who blocked you or who

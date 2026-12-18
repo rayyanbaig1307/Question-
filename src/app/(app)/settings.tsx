@@ -20,7 +20,7 @@ import { LEGAL_DOCS } from '@/lib/legalDocs';
 import { liveMaybeAvailable } from '@/lib/liveAccess';
 import { setLocationSharing } from '@/lib/location';
 import { setRoughArea, useLocationSettings } from '@/lib/worldMap';
-import { ALL_ON, fetchNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
+import { ALL_ON, fetchNotificationPrefs, PLAN_PREF_WORDS, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
 import { BESTIE_MAX, useBesties } from '@/lib/besties';
 import { wantNotifications } from '@/lib/notificationAsk';
 import { setSocialsShown, socialsAvailable } from '@/lib/socials';
@@ -60,9 +60,9 @@ export default function Settings() {
   // The App Store says you pay for Glimpse+ (Delete account warns that deleting doesn't stop it).
   const storePlus = useStorePlus();
   const [notify, setNotify] = useState<NotificationPrefs | null>(null);
-  // Pull up 📍: its notification switch only shows once the server has it.
+  // Plans for picked friends (saved as pull ups): the "Plan invites" switch only shows once the server has them.
   const pullUps = usePullUps(userId);
-  // Plans 📋: the same, for its "New plans" switch.
+  // Plans for all friends 📋: the same, for the "Friends' plans" switch.
   const plans = usePlans(userId);
   // Your birthday: undefined while loading, null if you haven't added it yet.
   const [birthday, setBirthday] = useState<string | null | undefined>(undefined);
@@ -543,21 +543,21 @@ export default function Settings() {
           {liveMaybeAvailable() ? (
             <Row icon="radio" title="Friends going live" right={notifySwitch('lives')} />
           ) : null}
-          {/* Pull up 📍: only once the server has it. */}
+          {/* The two Plans switches, each only once the server has its kind of plan. The words are in
+              PLAN_PREF_WORDS (lib/notificationPrefs.ts); what each switch saves is the same as before. */}
           {pullUps.available ? (
             <Row
-              icon="location"
-              title="Pull up invites"
-              subtitle="Invites from friends, and who's coming to yours"
+              icon="calendar"
+              title={PLAN_PREF_WORDS.pull_ups.title}
+              subtitle={PLAN_PREF_WORDS.pull_ups.subtitle}
               right={notifySwitch('pull_ups')}
             />
           ) : null}
-          {/* Plans 📋: only once the server has it. */}
           {plans.available ? (
             <Row
               icon="clipboard"
-              title="New plans"
-              subtitle="Friends' new plans, and who's in on yours"
+              title={PLAN_PREF_WORDS.plans.title}
+              subtitle={PLAN_PREF_WORDS.plans.subtitle}
               right={notifySwitch('plans')}
             />
           ) : null}

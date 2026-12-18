@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { isClearRefusal } from './errors';
+import { plansTabHere, plansTabVersion, recheckPlansTab, subscribePlansTab } from './plans';
 import { supabase } from './supabase';
 import type { DownNow } from './types';
 
@@ -73,7 +74,10 @@ let loading: Promise<void> | null = null;
 // Turning it on or off right now (a second tap waits for the first one).
 let changing = false;
 // The server answered that it has no `set_down` (the database change for the Plans tab isn't there yet). The Plans
-// tab then hides its "I'm down" button. The app never turns it on for 1 hour instead without saying so.
+// tab then hides its "I'm down" button. The app never turns it on for 1 hour instead without saying so. Usually no
+// tap is needed to find out: the plans list shows up front whether the server has the change (plans.ts,
+// plansTabHere). Both are forgotten when the app comes back to the front, so a phone recovers by itself once the
+// server has been updated.
 let noSetDown = false;
 // Live updates waiting to make their one load.
 let changeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -433,8 +437,10 @@ export function useDownNow(me: string, load = true): DownNowView {
 }
 
 export type DownView = DownNowView & {
-  // May the "I'm down" button be shown? False when the server has no Down now at all, and after the server said it
-  // has no 3-hour `set_down` yet (the row of friends who are down can still show).
+  // May the "I'm down" button be shown? False when the server has no Down now at all, and while the server isn't
+  // known to have the Plans tab's database change: before the plans list has answered for the first time, when
+  // that answer showed the change is missing, and after the server said it has no 3-hour `set_down`. (The row of
+  // friends who are down can still show.) It is asked again when you come back to the app.
   canTurnOn: boolean;
 };
 const DOWN_NOTHING: DownView = { ...NOTHING, canTurnOn: false };
@@ -443,10 +449,15 @@ const DOWN_NOT_HERE: DownView = { ...NOT_HERE, canTurnOn: false };
 // For the Plans tab and Home's thin bar (works while DOWN_NOW_SHOWN is off): your own "I'm down" (when it turns
 // off by itself, null: off) and which friends are down until when. With `load` (pass "this page is on screen"), it
 // loads when the page opens and when you come back to the app (at most every 30 seconds). It counts down every 30
-// seconds while anyone is down.
+// seconds while anyone is down – so call it only inside a small component of its own (the button, the row of
+// faces, Home's thin bar), never in a whole page, or the whole page draws again every 30 seconds.
+// `canTurnOn` needs the plans list to have answered once (the Plans tab and Home's bar both load it – see the note
+// at the top of plans.ts).
 export function useDown(me: string, load = true): DownView {
   'use no memo';
   const current = useSyncExternalStore(subscribe, read, read);
+  // Draw again when the app learns whether the server has the Plans tab's database change.
+  useSyncExternalStore(subscribePlansTab, plansTabVersion, plansTabVersion);
   const [, setTick] = useState(0);
   const anything = DOWN_ON_PLANS_TAB && current.owner === me && (current.mine !== null || current.friends.size > 0);
 
@@ -454,7 +465,16 @@ export function useDown(me: string, load = true): DownView {
     if (!me || !load || !DOWN_ON_PLANS_TAB) return;
     void refreshDown(me);
     const app = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void refreshDown(me);
+      if (next !== 'active') return;
+      // Back in the app: a "not here" from before is forgotten and asked again (the server may have been updated
+      // meanwhile).
+      recheckPlansTab();
+      if (noSetDown) {
+        noSetDown = false;
+        // A new copy, so the page draws again.
+        if (state.owner === me) publish({ ...state }, ++requests);
+      }
+      void refreshDown(me);
     });
     return () => app.remove();
   }, [me, load]);
@@ -469,7 +489,7 @@ export function useDown(me: string, load = true): DownView {
   const view = viewOf(current, me);
   if (view === NOTHING) return DOWN_NOTHING;
   if (view === NOT_HERE) return DOWN_NOT_HERE;
-  return { ...view, canTurnOn: !noSetDown };
+  return { ...view, canTurnOn: plansTabHere() && !noSetDown };
 }
 
 // The friends who are down, for the "Who's down" row: the one with the most time left first (so the row doesn't
