@@ -17,37 +17,43 @@ import { friendlyError } from '@/lib/errors';
 import {
   clockTime,
   defaultPick,
+  makePlan,
   maybePosted,
   newPlanId,
   pickDaysAhead,
   PLAN_NOTE_MAX,
-  PLAN_TIME_WORDS,
+  PLAN_PLACE_MAX,
+  PLAN_QUICK_PICKS,
+  PLAN_STAYS_HOURS,
+  PLAN_WHEN_WORDS,
   PLANS_FULL,
   PLANS_OPEN_MAX,
-  planStartsAt,
-  planTimeChoices,
-  planTimeProblem,
-  postPlan,
+  planWhenChoices,
+  planWhenProblem,
+  planWhenStartsAt,
+  planWhenWords,
+  quickPickNote,
   startOfLocalDay,
   stepPick,
   usePlans,
-  whenLabel,
-  type PlanTimeChoice,
+  type PlanWhenChoice,
   type TimePick,
 } from '@/lib/plans';
 import { colors, font, radius, space } from '@/theme';
 
-// Quick ideas – tapping one fills in the plan.
-const PLAN_IDEAS = ['🏋️ Gym', '🍕 Food', '☕ Coffee', '🎮 Games', '🎬 Movie', '🛍️ Shopping'];
+// Quick ideas – tapping one fills in the plan. The same six as on the Plans tab ("🍔 Food", "🏋️ Gym", …).
+const PLAN_IDEAS = PLAN_QUICK_PICKS.map(quickPickNote);
 // How often the screen draws again by itself, so "Today at 6:42 PM" and "too soon" follow the clock.
 const TICK_MS = 30_000;
 // From this many letters on, the plan box says how many are used ("85/100"), so the limit never comes as a surprise.
 const NOTE_COUNT_FROM = 80;
 
-// Post a plan 📋: what the plan is, and (if you want) when. All your friends see it on their Plans board, and the
-// server tells them with a notification. It disappears for everyone at its time, or after 24 hours.
+// Make a plan 📋 for all your friends: what, when (Now, In 1 hour, Tonight or a time you pick) and, if you want,
+// where. Your friends see it on their Plans tab, and the server tells them with a notification. It stays up until
+// 3 hours after it starts. (The Plans tab has its own "Make a plan" sheet; this screen is what an old link opens,
+// and it saves the plan the same way.)
 export default function NewPlan() {
-  // "Today at 6:00 PM – it disappears then" and "too soon" are worked out from the clock each time the screen draws
+  // "Today at 6:00 PM – it stays up for 3 hours" and "that time has passed" are worked out from the clock each time the screen draws
   // (at least every 30 seconds, below), so the React Compiler must not keep an old one.
   'use no memo';
   const { userId } = useMe();
@@ -58,7 +64,8 @@ export default function NewPlan() {
   // The same id for every try on this screen, so trying again after a lost answer can't post it twice.
   const [id] = useState(() => newPlanId());
   const [note, setNote] = useState('');
-  const [choice, setChoice] = useState<PlanTimeChoice>('none');
+  const [place, setPlace] = useState('');
+  const [choice, setChoice] = useState<PlanWhenChoice>('now');
   const [pick, setPick] = useState<TimePick>(() => defaultPick());
   // The day "Tonight" and "Pick a time" were picked on (midnight then). A screen left open past midnight still posts
   // the time that was picked: yesterday's "Tomorrow 1:00 AM" is 1:00 AM today, never tomorrow night.
@@ -86,16 +93,16 @@ export default function NewPlan() {
   }
 
   const now = new Date();
-  const choices = planTimeChoices(now);
-  const startsAt = planStartsAt(choice, pick, now, pickDay);
-  const problem = planTimeProblem(startsAt, now.getTime());
+  const choices = planWhenChoices(now);
+  const startsAt = planWhenStartsAt(choice, pick, now, pickDay);
+  const problem = planWhenProblem(startsAt, now.getTime());
   // The picked day counted from today: 0 today, 1 tomorrow, less than 0 a day that has gone (after midnight,
   // yesterday's "Tomorrow" is today).
   const ahead = pickDaysAhead(pick, pickDay, now);
   const shownPick: TimePick = { tomorrow: ahead >= 1, minutes: pick.minutes };
 
   // A new time: counted from today from now on (the same moment as on screen, until it's changed).
-  function changeTime(nextChoice: PlanTimeChoice, nextPick: TimePick) {
+  function changeTime(nextChoice: PlanWhenChoice, nextPick: TimePick) {
     setChoice(nextChoice);
     setPick(nextPick);
     setPickDay(startOfLocalDay(now));
@@ -110,7 +117,7 @@ export default function NewPlan() {
       Alert.alert('Plan not posted', 'Write what the plan is.');
       return;
     }
-    const notAllowed = checkClean(note, 'content');
+    const notAllowed = checkClean(note, 'content') || checkClean(place, 'content');
     if (notAllowed) {
       Alert.alert('Plan not posted', notAllowed);
       return;
@@ -118,19 +125,19 @@ export default function NewPlan() {
     // Worked out again now (the screen may have been open a while). After a lost answer the time can't be changed,
     // so the server checks it: if the first try was saved, it says so; if not, it says why, and it can be changed.
     const clock = new Date();
-    const at = planStartsAt(choice, pick, clock, pickDay);
-    const late = unsure ? null : planTimeProblem(at, clock.getTime());
+    const at = planWhenStartsAt(choice, pick, clock, pickDay);
+    const late = unsure ? null : planWhenProblem(at, clock.getTime());
     if (late) {
-      Alert.alert('Plan not posted', PLAN_TIME_WORDS[late]);
+      Alert.alert('Plan not posted', PLAN_WHEN_WORDS[late]);
       return;
     }
     working.current = true;
     setPosting(true);
     try {
-      await postPlan(userId, { id, note, startsAt: at });
+      await makePlan(userId, { id, note, place, startsAt: at });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast('📋 Plan posted! Your friends can see it.');
-      // Straight to the plan (Back goes to the board, never back to this form).
+      // Straight to the plan (Back goes to where you came from, never back to this form).
       router.replace(`/plans/${id}`);
     } catch (error) {
       // A clear "no" means it wasn't posted, so it can be changed again. A lost answer keeps it as it is (it may have
@@ -148,7 +155,8 @@ export default function NewPlan() {
     }
   }
 
-  if (plans.checked && !plans.available) {
+  // A server without Plans, or one that can't save this kind of plan yet (known as soon as the list has answered).
+  if (plans.checked && (!plans.available || !plans.canMake)) {
     return (
       <View style={styles.fill}>
         <ScreenHeader title="New plan 📋" />
@@ -157,7 +165,9 @@ export default function NewPlan() {
     );
   }
 
-  const helper = problem ? PLAN_TIME_WORDS[problem] : startsAt ? `${whenLabel(startsAt, now)} – it disappears then.` : 'No set time – it disappears in 24 hours.';
+  const helper = problem
+    ? PLAN_WHEN_WORDS[problem]
+    : `${planWhenWords(startsAt, now)} – it stays up for ${PLAN_STAYS_HOURS} hours after it starts.`;
 
   return (
     <View style={styles.fill}>
@@ -197,6 +207,20 @@ export default function NewPlan() {
               ))}
             </View>
             <Text style={styles.helper}>Only your friends see it.</Text>
+          </View>
+
+          <View style={[styles.group, unsure && styles.locked]} pointerEvents={unsure ? 'none' : 'auto'}>
+            {/* Where is up to you: a plan can have no place. */}
+            <TextField
+              label="Where? (if you want)"
+              value={place}
+              onChangeText={setPlace}
+              editable={!unsure}
+              placeholder="The park, the mall, my place…"
+              maxLength={PLAN_PLACE_MAX}
+              returnKeyType="done"
+            />
+            <Text style={styles.helper}>Name a spot, not an address.</Text>
           </View>
 
           <View style={[styles.group, unsure && styles.locked]} pointerEvents={unsure ? 'none' : 'auto'}>

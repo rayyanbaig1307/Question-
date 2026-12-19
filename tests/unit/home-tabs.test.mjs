@@ -2,21 +2,29 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { loadLibrary } from './libHarness.mjs';
 
-// 🧭 The five pages of the home screen (src/lib/homeTabs.ts): Home · Friends · Camera · Chat · Me.
+// 🧭 The five pages of the home screen (src/lib/homeTabs.ts): Home · Plans · Camera · Chat · Me.
+// (The second page was Friends until the Plans tab, 18 Dec 2026.)
 // The page numbers and the names other screens use (?page=chat) live in this one file.
 const tabs = loadLibrary('homeTabs');
 
-it('the pages are numbered in the order of the bar: Home, Friends, Camera, Chat, Me', () => {
-  expect([tabs.HOME, tabs.FRIENDS, tabs.CAMERA, tabs.CHAT, tabs.ME]).toEqual([0, 1, 2, 3, 4]);
+it('the pages are numbered in the order of the bar: Home, Plans, Camera, Chat, Me', () => {
+  expect([tabs.HOME, tabs.PLANS, tabs.CAMERA, tabs.CHAT, tabs.ME]).toEqual([0, 1, 2, 3, 4]);
+});
+
+it('the old name FRIENDS is still there and means the Plans page, so older code keeps working', () => {
+  expect(tabs.FRIENDS).toBe(tabs.PLANS);
+  expect(tabs.FRIENDS).toBe(1);
 });
 
 it('the app opens on Home (the owner, 7 Nov), not on the camera', () => {
   expect(tabs.START_PAGE).toBe(tabs.HOME);
 });
 
-it('tabFromName turns each of the five names into its page', () => {
+it('tabFromName turns each of the five names into its page (and the old name "friends" still opens Plans)', () => {
   expect(tabs.tabFromName('home')).toBe(tabs.HOME);
-  expect(tabs.tabFromName('friends')).toBe(tabs.FRIENDS);
+  expect(tabs.tabFromName('plans')).toBe(tabs.PLANS);
+  expect(tabs.tabFromName('friends')).toBe(tabs.PLANS);
+  expect(tabs.tabFromName(' Plans ')).toBe(tabs.PLANS);
   expect(tabs.tabFromName('camera')).toBe(tabs.CAMERA);
   expect(tabs.tabFromName('chat')).toBe(tabs.CHAT);
   expect(tabs.tabFromName('me')).toBe(tabs.ME);
@@ -26,7 +34,7 @@ it('tabFromName turns each of the five names into its page', () => {
 });
 
 it('tabFromName says null for anything that is not one of the five names', () => {
-  for (const odd of [undefined, null, '', ' ', 'settings', 'chats', 'homepage', '0', 3, 0, true, {}, [], ['chat'], 'constructor', '__proto__', 'toString']) {
+  for (const odd of [undefined, null, '', ' ', 'settings', 'chats', 'homepage', 'plan', 'friend', '0', 3, 0, true, {}, [], ['chat'], 'constructor', '__proto__', 'toString']) {
     expect(tabs.tabFromName(odd), String(odd)).toBeNull();
   }
 });

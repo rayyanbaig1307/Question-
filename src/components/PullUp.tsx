@@ -9,12 +9,14 @@ import { useOverlays } from '@/components/Overlays';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import type { FriendLocation } from '@/lib/location';
-import { answerPullUp, myAnswer, pickedNames, timeLine, usePullUps } from '@/lib/pullUp';
+import { answerPullUp, myAnswer, pickedNames, placeLine, planError, timeLine, usePullUps } from '@/lib/pullUp';
 import type { Profile, PullUp, PullUpAnswer } from '@/lib/types';
 import { colors, font, radius, space } from '@/theme';
 
-// Pull up 📍: invite friends to a hangout (a short note, a place and a time), and they answer "I'm coming" or
-// "Can't make it". The pieces other screens use:
+// Pull up 📍: invite friends to a hangout (a short note, a time and maybe a place), and they answer "I'm in" or
+// "Can't". Since 18 Dec 2026 an invite is a plan for the friends you picked: it shows in "Today's plans" on the Plans
+// tab, and everything a person can open from there says "plan". Only the way in keeps the name Pull up (the row on
+// the friend map and its invite screen). The pieces other screens use:
 // - PullUpButton: on the web map (a "Pull up" row). (A friend's profile has its own small "Pull up" button in
 //   components/FriendActions.tsx.)
 // - PullUpMapRow: the row in the friend map's bottom card (tap friends' bubbles to pick them, then "Pull up" – the
@@ -118,6 +120,8 @@ export function PullUpMapRow({ picked, nobodyOnMap = false, onGo, onProfile }: {
 
 // The two answer buttons' tap (on the Inbox card and on the pull up's own screen): saves it, says so, and shows
 // "Could not answer" with the reason when it didn't work. A quick double tap only answers once.
+// An invite is a plan for picked friends now (it shows in "Today's plans" too), so the words say "in" ("You're
+// in!"), and a reason from the server that says "pull up" is said as "plan".
 export function usePullUpAnswer(pullUp: PullUp | null) {
   const { userId } = useMe();
   const { showToast } = useOverlays();
@@ -133,9 +137,9 @@ export function usePullUpAnswer(pullUp: PullUp | null) {
     const name = personName(pullUp.sender, 'Your friend');
     try {
       await answerPullUp(userId, pullUp.id, coming);
-      showToast(coming ? `✅ You're coming! ${name} will see it.` : `👍 Got it – ${name} will see you can't make it.`);
+      showToast(coming ? `🙌 You're in! ${name} will see it.` : `👍 Got it – ${name} will see you can't.`);
     } catch (error) {
-      Alert.alert('Could not answer', friendlyError(error));
+      Alert.alert('Could not answer', friendlyError(planError(error)));
     } finally {
       working.current = false;
       setBusy(null);
@@ -145,8 +149,8 @@ export function usePullUpAnswer(pullUp: PullUp | null) {
   return { busy, answer };
 }
 
-// "I'm coming" and "Can't make it". The one you picked is filled in, with a ✓. The others are outlined pills, so they
-// look like buttons on the card (a plain card-coloured button would be just words there).
+// "I'm in" and "Can't" (the same words as on the Plans tab). The one you picked is filled in, with a ✓. The others
+// are outlined pills, so they look like buttons on the card (a plain card-coloured button would be just words there).
 export function PullUpAnswerButtons({ current, busy, onAnswer }: {
   current: PullUpAnswer | null;
   busy: PullUpAnswer | null;
@@ -154,10 +158,12 @@ export function PullUpAnswerButtons({ current, busy, onAnswer }: {
 }) {
   const going = current === 'going';
   const cant = current === 'cant';
+  const yes = "I'm in";
+  const no = "Can't";
   return (
     <View style={styles.buttons}>
       <Button
-        title={going ? "✓ I'm coming" : "I'm coming"}
+        title={going ? `✓ ${yes}` : yes}
         small
         variant={going ? 'primary' : 'secondary'}
         style={[styles.button, !going && styles.answerIdle]}
@@ -166,7 +172,7 @@ export function PullUpAnswerButtons({ current, busy, onAnswer }: {
         onPress={() => onAnswer(true)}
       />
       <Button
-        title={cant ? "✓ Can't make it" : "Can't make it"}
+        title={cant ? `✓ ${no}` : no}
         small
         variant={cant ? 'primary' : 'secondary'}
         style={[styles.button, !cant && styles.answerIdle]}
@@ -178,19 +184,19 @@ export function PullUpAnswerButtons({ current, busy, onAnswer }: {
   );
 }
 
-// "3 coming · 1 can't make it · 2 haven't answered" ("1 hasn't answered"; parts that are 0 are left out), or "No
-// answers yet".
+// "3 in · 1 can't · 2 haven't answered" ("1 hasn't answered"; parts that are 0 are left out), or "No answers yet".
 export function answersSummary(pullUp: PullUp): string {
   const waiting = Math.max(0, pullUp.invited_count - pullUp.going_count - pullUp.cant_count);
   const parts: string[] = [];
-  if (pullUp.going_count > 0) parts.push(`${pullUp.going_count} coming`);
-  if (pullUp.cant_count > 0) parts.push(`${pullUp.cant_count} can't make it`);
+  if (pullUp.going_count > 0) parts.push(`${pullUp.going_count} in`);
+  if (pullUp.cant_count > 0) parts.push(`${pullUp.cant_count} can't`);
   if (parts.length === 0) return pullUp.invited_count > 0 ? 'No answers yet' : 'Nobody left on this one';
   if (waiting > 0) parts.push(`${waiting} ${waiting === 1 ? "hasn't" : "haven't"} answered`);
   return parts.join(' · ');
 }
 
-// A pull up in the Inbox: who invited you (or "Your pull up"), when, the note and the place, and the answer buttons
+// A plan for picked friends in the Inbox: who invited you (or "Your plan"), when, the note, the place (only when
+// it has one), and the answer buttons
 // (or, on your own, who answered what). Tap the top part to open the pull up. The answer buttons sit outside that
 // tap area, so screen readers (VoiceOver, TalkBack) can reach each of them. `onAnswering` is told just before an
 // answer is saved, in the same tap (the Inbox uses it to keep the card where it is).
@@ -202,19 +208,21 @@ export function PullUpCard({ pullUp, me, onAnswering }: { pullUp: PullUp; me: st
   const current = myAnswer(pullUp, me);
 
   const when = timeLine(pullUp.starts_at);
+  // "📍 Park", or nothing at all when there is no place.
+  const where = placeLine(pullUp.place);
   return (
     <View style={styles.card}>
       <Pressable
         style={styles.cardOpen}
         onPress={() => router.push(`/pull-up/${pullUp.id}`)}
         accessibilityRole="button"
-        accessibilityLabel={`${mine ? 'Your pull up' : `${name} invited you to pull up`}: ${pullUp.note}, ${pullUp.place}, ${when}`}>
+        accessibilityLabel={`${mine ? 'Your plan' : `${name} invited you`}: ${pullUp.note}, ${where ? `${pullUp.place.trim()}, ` : ''}${when}`}>
         <View style={styles.cardTop}>
           <Avatar path={pullUp.sender?.avatar_path} name={name} size={44} />
           <View style={styles.text}>
             {/* Two lines, so a long name never hides "invited you". */}
             <Text style={styles.cardName} numberOfLines={2}>
-              {mine ? 'Your pull up' : `${name} invited you`}
+              {mine ? 'Your plan' : `${name} invited you`}
             </Text>
             {/* Two lines, so the countdown ("in 25m") is never cut off on a small phone. */}
             <Text style={styles.subtitle} numberOfLines={2}>
@@ -224,9 +232,11 @@ export function PullUpCard({ pullUp, me, onAnswering }: { pullUp: PullUp; me: st
           <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
         </View>
         <Text style={styles.note}>{pullUp.note}</Text>
-        <Text style={styles.place} numberOfLines={2}>
-          📍 {pullUp.place}
-        </Text>
+        {where ? (
+          <Text style={styles.place} numberOfLines={2}>
+            {where}
+          </Text>
+        ) : null}
         {mine ? <Text style={styles.summary}>{answersSummary(pullUp)}</Text> : null}
       </Pressable>
       {mine ? null : (
@@ -239,7 +249,7 @@ export function PullUpCard({ pullUp, me, onAnswering }: { pullUp: PullUp; me: st
               return answer(coming);
             }}
           />
-          {pullUp.going_count > 0 ? <Text style={styles.summary}>{`${pullUp.going_count} coming`}</Text> : null}
+          {pullUp.going_count > 0 ? <Text style={styles.summary}>{`${pullUp.going_count} in`}</Text> : null}
         </>
       )}
     </View>

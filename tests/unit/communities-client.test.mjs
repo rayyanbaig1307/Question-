@@ -194,3 +194,18 @@ describe('photos, pictures and adding people (14 Dec)', () => {
     expect(await setup({ adult: false }).lib.canPostCommunityPhotos()).toBe(false);
   });
 });
+
+// Hidden 18 Dec 2026 (the owner, with the Plans tab), shown again 19 Dec (Pull up | Friends | Communities on Home).
+describe('the switch', () => {
+  it('COMMUNITIES_SHOWN is on, written the way the other switches are (one line to hide it again)', () => {
+    const { lib } = setup();
+    expect(lib.COMMUNITIES_SHOWN).toBe(true);
+    expect(readFileSync('src/lib/communities.ts', 'utf8')).toContain('export const COMMUNITIES_SHOWN: boolean = true;');
+  });
+
+  it('the library itself still works while hidden (the code stays, so switching back on is safe)', () => {
+    const { lib } = setup();
+    expect(lib.COMMUNITY_TOPICS.length).toBeGreaterThan(0);
+    expect(lib.topicLabel('gaming')).toBe('Gaming');
+  });
+});

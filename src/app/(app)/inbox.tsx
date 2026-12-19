@@ -18,6 +18,7 @@ import { fetchFollowState, friendAsksIn, relationIn, type FollowState } from '@/
 import { friendsChanged } from '@/lib/friends';
 import { respondToHitUp, useHitUps, type HitUp } from '@/lib/hitups';
 import { clearDeliveredNotifications } from '@/lib/notifications';
+import { markProfileScreenshotsSeen, refreshProfileScreenshots, useNewProfileScreenshots } from '@/lib/profileShots';
 import { listenForPullUps, myAnswer, refreshPullUps, usePullUps } from '@/lib/pullUp';
 import { supabase } from '@/lib/supabase';
 import { timeAgo } from '@/lib/time';
@@ -40,6 +41,8 @@ export default function Inbox() {
   // Pull ups 📍 (nothing at all until the server has them).
   const pull = usePullUps(userId, focused);
   const { markSeen, reload: reloadActivity } = activity;
+  // 📸 New screenshots of your profile since you last looked (lib/profileShots.ts). One row; it never says who.
+  const newShots = useNewProfileScreenshots(userId, focused).fresh;
   // Your follows, with the people asking to follow you (lib/follows.ts). null until the server has answered once.
   const [follow, setFollow] = useState<FollowState | null>(null);
   const requests = follow?.requests ?? null;
@@ -113,6 +116,7 @@ export default function Inbox() {
         supabase.removeChannel(followsChannel);
         setFocused(false);
         markSeen();
+        markProfileScreenshotsSeen(userId);
       };
     }, [loadRequests, markSeen, reloadActivity, reloadHitUps, userId]),
   );
@@ -121,7 +125,7 @@ export default function Inbox() {
     setRefreshing(true);
     reloadHitUps();
     reloadActivity();
-    await Promise.all([loadRequests(), refreshPullUps(userId, true)]);
+    await Promise.all([loadRequests(), refreshPullUps(userId, true), refreshProfileScreenshots(userId)]);
     setRefreshing(false);
   }
 
@@ -144,7 +148,8 @@ export default function Inbox() {
       return [];
     }),
   ];
-  const nothing = pullUps.length === 0 && hitUps.length === 0 && requestRows.length === 0 && activity.items.length === 0;
+  const nothing =
+    pullUps.length === 0 && hitUps.length === 0 && requestRows.length === 0 && activity.items.length === 0 && newShots === 0;
 
   return (
     <View style={styles.fill}>
@@ -206,6 +211,26 @@ export default function Inbox() {
                 />
               </View>
             ))}
+          </Section>
+        ) : null}
+
+        {newShots > 0 ? (
+          <Section title="Screenshots 📸">
+            <Pressable
+              style={styles.activity}
+              onPress={() => router.push({ pathname: '/screenshots/[id]', params: { id: 'profile' } })}
+              accessibilityRole="button"
+              accessibilityLabel="See who took screenshots of your profile">
+              <View style={styles.shotsIcon}>
+                <Text style={styles.shotsEmoji}>📸</Text>
+              </View>
+              <Text style={styles.activityText} numberOfLines={2}>
+                <Text style={styles.name}>Someone screenshotted your profile</Text>
+                <Text style={styles.statusText}> · {newShots} new</Text>
+              </Text>
+              <View style={styles.activityDot} />
+              <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+            </Pressable>
           </Section>
         ) : null}
 
@@ -420,6 +445,18 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     backgroundColor: colors.accent,
+  },
+  // The round 📸 where a person's photo would be.
+  shotsIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.bg,
+  },
+  shotsEmoji: {
+    fontSize: 20,
   },
   request: {
     backgroundColor: colors.card,

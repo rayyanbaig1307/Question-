@@ -25,6 +25,13 @@ const evidence = async () => (await db.query('select object_name from private.re
 const claims = async () => (await db.query('select count(*)::int as n from private.media_cleanup_claims')).rows[0].n;
 const outcome = (run) => run.then(() => 'ok', (error) => `error: ${error.message}`);
 
+// Adults with public accounts: strangers may see (and so report) their "Everyone" posts. Under 18 or no birthday
+// always counts as private (20270215000000_teens_always_private.sql).
+async function adults(...people) {
+  for (const i of people) {
+    await db.query("insert into age_checks(user_id,birthday,blocked) values($1,current_date-interval '30 years',false) on conflict (user_id) do update set birthday=excluded.birthday,blocked=false", [users[i]]);
+  }
+}
 async function upload(i, folder, name = `${randomUUID()}.jpg`) {
   const path = folder === 'mystery' ? `mystery/${name}` : `${users[i]}/${folder}/${name}`;
   await rpc(i, "insert into storage.objects(bucket_id,name) values('media',$1)", [path]);
@@ -146,6 +153,7 @@ test('An old keep row that already points at someone else\'s file cannot pin tha
 // 2. INSERT ... ON CONFLICT DO NOTHING cannot attach evidence to an old report.
 // ---------------------------------------------------------------------------
 test('A skipped report insert (on conflict do nothing) saves no evidence', async () => {
+  await adults(0, 1);
   const mine = await post(1);
   const victim = await post(0);
   const id = await reportId(2, 'post', mine.id, users[1]);
@@ -197,6 +205,7 @@ test('Reports of content the reporter cannot see are refused and pin nothing', a
 });
 
 test('The reported person is taken from the content, not from what the app sends', async () => {
+  await adults(0, 1);
   await friend(db, users[0], users[1]);
   const p = await post(0);
   const s = await story(0);
@@ -287,6 +296,7 @@ test('A comment report does not pin the parent post\'s photo', async () => {
 });
 
 test('A dismissed report releases its evidence; a reviewed report keeps it', async () => {
+  await adults(0, 1);
   const dismissed = await post(0);
   const reviewed = await post(0);
   const a = await reportId(1, 'post', dismissed.id);
@@ -303,6 +313,7 @@ test('A dismissed report releases its evidence; a reviewed report keeps it', asy
 });
 
 test('Only the owner (service role) can release one report\'s evidence', async () => {
+  await adults(0, 1);
   const p = await post(0);
   const id = await reportId(1, 'post', p.id);
   await assert.rejects(() => rpc(1, 'select release_report_evidence($1)', [id]));
@@ -319,6 +330,7 @@ test('Only the owner (service role) can release one report\'s evidence', async (
 });
 
 test('An owner can "delete" a reported file: it is kept for the report, then cleaned up once released', async () => {
+  await adults(0, 1);
   const p = await post(0);
   const id = await reportId(1, 'post', p.id);
   await rpc(0, 'delete from posts where id=$1', [p.id]);
@@ -449,6 +461,7 @@ test('A post, story or Guess Who author sees the same delete result whether or n
 });
 
 test('Every delete by an app user waits for the daily cleanup, reported or not', async () => {
+  await adults(0, 1);
   const quiet = await post(0);
   const reported = await post(0);
   await report(1, 'post', reported.id);
@@ -511,6 +524,7 @@ test('After the daily cleanup an owner sees the same thing whether or not their 
 });
 
 test('App users cannot call the private cleanup or evidence helpers', async () => {
+  await adults(0, 1);
   const p = await post(0);
   await report(1, 'post', p.id);
   for (const sql of [
@@ -532,6 +546,7 @@ const AUTHENTICATED_ALLOWED = [
   'private.can_read_check_in_photo(object_name text)',
   'private.can_read_live_comments(live uuid)',
   'private.can_read_media(object_name text)',
+  'private.can_read_sound(object_name text)',
   'private.can_see_down_now(owner uuid)',
   'private.can_see_location(owner uuid, updated timestamp with time zone)',
   'private.can_see_plan(poster uuid)',
@@ -557,8 +572,13 @@ const AUTHENTICATED_ALLOWED = [
   'private.is_group_member(grp uuid, person uuid)',
   'private.is_sharing_location(target uuid)',
   'private.media_deletion_deferred(path_value text)',
+  // Plans tab (18 Dec): the three checks behind the extra "Real friends only" rules. They only answer yes or no.
+  'private.meet_up_invite_ok(pull_up uuid)',
+  'private.meet_up_ok(owner uuid)',
+  'private.meet_up_plan_ok(plan uuid)',
   'private.post_owner(target_post uuid)',
   'private.safe_dare_text(words text)',
+  'private.sound_room_left()',
   'private.story_owner(target_story uuid)',
   'private.suggested_dare_recently(person uuid)',
   'private.uploaded_by_me(object_name text)',
@@ -623,6 +643,8 @@ const AUTHENTICATED_ALLOWED = [
   'public.i_am_here()',
   'public.invite_cohost(live uuid, guest uuid)',
   'public.invite_preview(invite_code text)',
+  // Plans tab (18 Dec): a plan for picked friends.
+  'public.invite_to_plan(invite_id uuid, friend_ids uuid[], note_text text, place_text text, starts timestamp with time zone, expected_user_id uuid)',
   'public.is_plus(person uuid)',
   'public.join_community(community uuid, expected_user_id uuid)',
   'public.join_plan(plan uuid, joining boolean, expected_user_id uuid)',
@@ -636,6 +658,8 @@ const AUTHENTICATED_ALLOWED = [
   'public.live_state()',
   'public.live_status(live uuid)',
   'public.live_viewers_list(live uuid)',
+  // Plans tab (18 Dec): a plan for all friends, with an optional place.
+  'public.make_plan(plan uuid, note_text text, place_text text, starts timestamp with time zone, expected_user_id uuid)',
   'public.mark_chat_read(friend uuid)',
   'public.mark_drop_seen(post uuid, did_reveal boolean)',
   'public.mark_group_chat_read(grp uuid)',
@@ -669,10 +693,12 @@ const AUTHENTICATED_ALLOWED = [
   'public.post_plan(plan uuid, note_text text, starts timestamp with time zone, expected_user_id uuid)',
   'public.post_screenshots(post uuid)',
   'public.profile_about(person uuid)',
+  'public.profile_screenshots()',
   'public.public_chat_status()',
   'public.rate_dare(post uuid, rating text)',
   'public.react_to_check_in(check_in uuid, reaction text, expected_user_id uuid)',
   'public.recent_daily_dares(days integer)',
+  'public.record_profile_screenshot(person uuid)',
   'public.record_profile_view(target uuid)',
   'public.record_screenshot(kind text, target uuid)',
   'public.record_story_view(story uuid)',
@@ -703,6 +729,8 @@ const AUTHENTICATED_ALLOWED = [
   'public.set_birthday_sharing(turn_on boolean, expected_user_id uuid)',
   'public.set_community_photo(community uuid, photo text, expected_user_id uuid)',
   'public.set_community_role(community uuid, person uuid, role text, expected_user_id uuid)',
+  // Plans tab (18 Dec): "I'm down" for 3 hours.
+  'public.set_down(turn_on boolean, expected_user_id uuid)',
   'public.set_down_now(turn_on boolean, expected_user_id uuid)',
   'public.set_follows_push_ok(push_token text, follows_ok boolean)',
   'public.set_group_chat_muted(grp uuid, muted boolean)',

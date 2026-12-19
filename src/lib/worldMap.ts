@@ -63,7 +63,11 @@ export async function whereAmI(): Promise<{ latitude: number; longitude: number 
   try {
     const permission = await Location.getForegroundPermissionsAsync();
     if (!permission.granted) return null;
-    const position = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+    const position = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+        // Never Android's "turn on better location accuracy?" pop-up: this only moves a map.
+        mayShowUserSettingsDialog: false,
+      }));
     return { latitude: position.coords.latitude, longitude: position.coords.longitude };
   } catch {
     return null;

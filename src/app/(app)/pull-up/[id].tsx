@@ -14,6 +14,8 @@ import {
   cancelPullUp,
   listenForPullUps,
   myAnswer,
+  placeLine,
+  planError,
   pullUpPeople,
   refreshPullUps,
   reportPullUp,
@@ -27,7 +29,9 @@ import { colors, font, radius, space } from '@/theme';
 
 const personName = (person: Profile | null | undefined) => person?.display_name || person?.username || 'A friend';
 
-// One pull up 📍: the note, the place and the time, the answer buttons (if you're invited), and who's coming.
+// One plan for picked friends 📋 (saved as a pull up – the address is still /pull-up/<id>, which notifications
+// open): the note, the place (only when it has one) and the time, the answer buttons (if you're invited), and who's
+// in. It is opened from the Plans tab too, so every word people see here says "plan", never "pull up".
 // The sender sees everyone's answers. An invited friend sees the names of the other invited people only if they're
 // friends with them too – for everyone else just how many (the server decides who is sent).
 // It says when it starts ("in 2h"), which changes with the clock, so it has 'use no memo' (the React Compiler would
@@ -41,7 +45,7 @@ export default function PullUpScreen() {
   const pull = usePullUps(userId);
   const found = pull.list.find((item) => item.id === id) ?? null;
   // Calling it off takes it out of the list straight away. While that's on its way (and after, while the screen goes
-  // back) the last copy stays on screen, so it doesn't flash "This pull up is over".
+  // back) the last copy stays on screen, so it doesn't flash "This plan is over".
   const goingAway = pull.callingOff.find((item) => item.id === id) ?? null;
   const [calledOff, setCalledOff] = useState<PullUp | null>(null);
   if (goingAway && calledOff?.id !== goingAway.id) setCalledOff(goingAway);
@@ -76,8 +80,8 @@ export default function PullUpScreen() {
   if (pull.checked && !pull.available) {
     return (
       <View style={styles.fill}>
-        <ScreenHeader title="Pull up 📍" />
-        <EmptyState emoji="📍" title="Pull up isn't here yet" message="Check back soon!" />
+        <ScreenHeader title="Plan 📋" />
+        <EmptyState emoji="📋" title="Plans aren't here yet" message="Check back soon!" />
       </View>
     );
   }
@@ -85,11 +89,11 @@ export default function PullUpScreen() {
   if (!pullUp) {
     return (
       <View style={styles.fill}>
-        <ScreenHeader title="Pull up 📍" />
+        <ScreenHeader title="Plan 📋" />
         {lookup === 'done' ? (
-          <EmptyState emoji="⌛" title="This pull up is over" message="It ended or was called off." />
+          <EmptyState emoji="⌛" title="This plan is over" message="It ended or was called off." />
         ) : lookup === 'failed' ? (
-          <EmptyState emoji="📶" title="Couldn't load this pull up" message="Check your connection and try again.">
+          <EmptyState emoji="📶" title="Couldn't load this plan" message="Check your connection and try again.">
             <Button title="Try again" icon="refresh" onPress={() => setLookup('none')} />
           </EmptyState>
         ) : (
@@ -105,9 +109,11 @@ export default function PullUpScreen() {
   const name = personName(sender);
   const people = pullUpPeople(current, userId);
   const waitingTotal = Math.max(0, current.invited_count - current.going_count - current.cant_count);
+  // "📍 Park", or nothing at all when the plan has no place.
+  const where = placeLine(current.place);
 
   function callOff() {
-    Alert.alert('Call off this pull up?', "Everyone you invited stops seeing it. Friends who said they're coming get a notification.", [
+    Alert.alert('Call off this plan?', "Everyone you invited stops seeing it. Friends who said they're in get a notification.", [
       { text: 'Keep it', style: 'cancel' },
       {
         text: 'Call it off',
@@ -115,11 +121,12 @@ export default function PullUpScreen() {
         onPress: async () => {
           try {
             await cancelPullUp(userId, current.id);
-            showToast('❌ Pull up called off');
+            showToast('❌ Plan called off');
             if (router.canGoBack()) router.back();
             else router.dismissTo('/');
           } catch (error) {
-            Alert.alert('Could not call it off', friendlyError(error));
+            // The server's own words can say "pull up": said as "plan" here.
+            Alert.alert('Could not call it off', friendlyError(planError(error)));
           }
         },
       },
@@ -129,7 +136,7 @@ export default function PullUpScreen() {
   function openMenu() {
     if (leaving) return;
     if (mine) {
-      showOptions({ title: 'Your pull up', options: [{ label: '❌ Call it off', destructive: true, onPress: callOff }] });
+      showOptions({ title: 'Your plan', options: [{ label: '❌ Call it off', destructive: true, onPress: callOff }] });
       return;
     }
     if (!sender) return;
@@ -146,7 +153,10 @@ export default function PullUpScreen() {
               contentType: 'user',
               contentId: sender.id,
               onBlocked: () => router.back(),
-              send: (reason) => reportPullUp(userId, current, reason),
+              send: (reason) =>
+                reportPullUp(userId, current, reason).catch((error) => {
+                  throw planError(error);
+                }),
             }),
         },
         { label: 'Block', destructive: true, onPress: () => confirmBlock(sender) },
@@ -156,7 +166,7 @@ export default function PullUpScreen() {
 
   return (
     <View style={styles.fill}>
-      <ScreenHeader title="Pull up 📍" right={<RoundIconButton icon="ellipsis-horizontal" label="More" onPress={openMenu} />} />
+      <ScreenHeader title="Plan 📋" right={<RoundIconButton icon="ellipsis-horizontal" label="More" onPress={openMenu} />} />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}>
@@ -164,18 +174,19 @@ export default function PullUpScreen() {
           <View style={styles.top}>
             <Avatar path={sender?.avatar_path} name={name} size={56} />
             <Text style={styles.from} numberOfLines={2}>
-              {mine ? 'Your pull up' : `${name} invited you`}
+              {mine ? 'Your plan' : `${name} invited you`}
             </Text>
           </View>
           <Text style={styles.note}>{current.note}</Text>
-          <Text style={styles.detail}>📍 {current.place}</Text>
+          {/* The place, only when there is one (never a lone 📍). */}
+          {where ? <Text style={styles.detail}>{where}</Text> : null}
           <Text style={styles.detail}>🕘 {timeLine(current.starts_at)}</Text>
           {mine || leaving ? null : <PullUpAnswerButtons current={myAnswer(current, userId)} busy={busy} onAnswer={answer} />}
         </View>
 
         {current.invited_count === 0 ? <Text style={styles.footnote}>Nobody is invited to this one any more.</Text> : null}
-        <Section title="Coming" total={current.going_count} people={people.going} hidden={people.hiddenGoing} me={userId} showTimes={mine} />
-        <Section title="Can't make it" total={current.cant_count} people={people.cant} hidden={people.hiddenCant} me={userId} showTimes={mine} />
+        <Section title="In" total={current.going_count} people={people.going} hidden={people.hiddenGoing} me={userId} showTimes={mine} />
+        <Section title="Can't" total={current.cant_count} people={people.cant} hidden={people.hiddenCant} me={userId} showTimes={mine} />
         <Section title="Haven't answered" total={waitingTotal} people={people.waiting} hidden={people.hiddenWaiting} me={userId} showTimes={false} />
         {/* Only when some names are hidden (it explains the "+ 2 more" rows). */}
         {mine || people.hiddenGoing + people.hiddenCant + people.hiddenWaiting === 0 ? null : (
@@ -186,7 +197,7 @@ export default function PullUpScreen() {
   );
 }
 
-// "Coming (3)": the people you can see by name, then "+ 2 more" for the ones you can't.
+// "In (3)": the people you can see by name, then "+ 2 more" for the ones you can't.
 function Section({ title, total, people, hidden, me, showTimes }: {
   title: string;
   total: number;

@@ -4,7 +4,7 @@
 // (src/components/PostSong.tsx) are tested too; they aren't shown anywhere now.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readSource, button } = require('./harness.cjs');
+const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readSource, button, songsOn } = require('./harness.cjs');
 
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const SONG = {
@@ -335,7 +335,7 @@ async function picker(params) {
     '@/lib/profiles': { updateMyProfile: async (userId, fields) => { calls.saved.push(plain(fields)); return { id: userId, ...fields }; } },
     '@/lib/auth': { useMe: () => ({ userId: 'alice', profile: { id: 'alice' }, setProfile: () => {} }) },
     // The real song helpers, with a search that answers straight away (no internet here).
-    '@/lib/songs': { ...loadPure('src/lib/songs.ts'), searchSongs: async () => [SONG, OTHER] },
+    '@/lib/songs': { ...loadPure('src/lib/songs.ts', {}, songsOn), searchSongs: async () => [SONG, OTHER] },
     '@/theme': { colors: {}, font: {}, radius: {}, space: {}, keyboardAppearance: 'dark' },
   });
   return { screen, calls };

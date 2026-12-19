@@ -46,6 +46,32 @@ function realProfileLink(checkClean = () => null) {
 
 // The real word filter (src/lib/cleanWords.ts) with its switch back on. It is off in the app since 14 Dec 2026
 // (the owner: "allow all written words"); the tests of the filter itself use this.
+// Music is switched off in the app (SONGS_ON = false in src/lib/songs.ts). The screens' song tests check the
+// song code behind that switch, so they load it switched back on; songs-off.test.cjs checks it switched off.
+// 🔊 Your own sound (src/lib/sounds.ts) for screens that don't test it: no file picker, nothing uploaded.
+// 📸 Screenshots of a profile (src/lib/profileShots.ts) for screens that don't test them: nothing new, nothing sent.
+const profileShotsStub = {
+  useProfileScreenshots() {},
+  useNewProfileScreenshots: () => ({ total: 0, fresh: 0 }),
+  markProfileScreenshotsSeen() {},
+  refreshProfileScreenshots: async () => {},
+  sendWaitingProfileScreenshots: async () => {},
+  recordProfileScreenshot: async () => {},
+};
+const soundsStub = {
+  SOUND_PICKER_AVAILABLE: false,
+  MAX_SOUND_SECONDS: 30,
+  soundOf: (row) => (row && row.sound_path) || null,
+  soundLabel: (name) => name,
+  soundProblem: () => null,
+  pickSound: async () => null,
+  uploadSound: async () => { throw new Error('no upload in this test'); },
+  saveProfileSound: async () => {},
+  deleteSounds: async () => {},
+  soundUrl: async () => null,
+};
+const songsOn = (text) => text.replace('export const SONGS_ON: boolean = false;', 'export const SONGS_ON: boolean = true;');
+
 function cleanWordsOn() {
   const off = 'export const WORD_FILTER_ON: boolean = false;';
   return loadPure('src/lib/cleanWords.ts', {}, (text) => {
@@ -433,12 +459,25 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/home/HomeTabBar': { HomeTabBar: host('HomeTabBar'), TAB_BAR_HEIGHT: 64, useTabBarSpace: () => 0 },
     './HomeTabBar': { HomeTabBar: host('HomeTabBar'), TAB_BAR_HEIGHT: 64, useTabBarSpace: () => 0 },
     '@/components/home/FriendsPage': { FriendsPage: host('FriendsPage') },
+    // 📅 The Plans tab's page (the second tab since 18 Dec 2026) and Home's thin "3 friends are down · 2 plans today"
+    // bar: stand-ins that keep what they were given (their own tests load the real ones).
+    '@/components/home/PlansPage': { PlansPage: host('PlansPage') },
+    './PlansBar': { PlansBar: host('PlansBar') },
     '@/components/home/MePage': { MePage: host('MePage') },
     '@/components/communities/CommunitiesPage': { CommunitiesPage: host('CommunitiesPage') },
     // Home's Pull up tab shows the friend map inside Home (app/(app)/map.tsx FriendMapView). Its own tests load map.tsx.
     '@/app/(app)/map': { FriendMapView: host('FriendMapView'), default: host('FriendMap') },
     // Home's Friends | Communities switch (components/home/HomeSwitch.tsx): a stand-in that keeps what it was given.
     './HomeSwitch': { HomeSwitch: host('HomeSwitch') },
+    // 👥 Communities: hidden 18 Dec 2026, shown again 19 Dec (COMMUNITIES_SHOWN = true in lib/communities.ts), as
+    // here. A test that checks Communities themselves brings its own '@/lib/communities'.
+    '@/lib/communities': { COMMUNITIES_SHOWN: true },
+    // 🔒 Under 18 (or no birthday) = always private (lib/accountPrivacy.ts, the real file). Your own birthday
+    // (lib/myBirthday.ts): an adult's, unless a test brings its own, so a public account still counts as public.
+    '@/lib/accountPrivacy': loadPure('src/lib/accountPrivacy.ts'),
+    '@/lib/myBirthday': { useMyBirthday: () => '1990-01-01' },
+    // 🏙️ Where a map opens (the Friend Map and the Plans tab's small map): the real rules (plain code).
+    '@/components/home/plans/mapPreview': loadPure('src/components/home/plans/mapPreview.ts'),
     // 📍 Geotags (lib/geotag.ts): "Add location" on the posting screens, the place line under a poster's name, and the
     // place search (a stand-in that finds one area). Their own tests: tests/unit/geotag.test.mjs, geotags.test.cjs.
     '@/components/AddPlace': { AddPlace: host('AddPlace') },
@@ -691,7 +730,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/chatPins': { MAX_PINS: 3, pinKeyForFriend: id => `friend:${id}`, pinKeyForGroup: id => `group:${id}`, sortByPins: items => items, useChatPins: () => ({ pins: [], plus: false, toggle: async () => 'needs-plus' }) },
     // Glimpse+ insights (profile views, rewatches, screenshots): nothing to show, and the setting is unknown.
     '@/lib/insights': {
-      recordProfileView: async () => {}, fetchMyProfileViews: async () => null, fetchShowInProfileViews: async () => null,
+      recordProfileView: async () => {}, fetchProfileScreenshots: async () => null, fetchMyProfileViews: async () => null, fetchShowInProfileViews: async () => null,
       setShowInProfileViews: async () => {}, recordStoryView: async () => {}, fetchStoryInsights: async () => null,
       recordScreenshot: async () => {}, useContentScreenshots: () => {}, fetchPostScreenshots: async () => null,
     },
@@ -782,6 +821,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     './FriendSuggestionsCard': { FriendSuggestionsCard: () => null },
     // 👀 The "friend requests waiting" banner at the top of Home (its own test is in add-friends.test.cjs).
     './FriendRequestsBanner': { FriendRequestsBanner: () => null },
+    // 👀 The "update the app" card for old App Store downloads at the top of Home (its own test is update-card.test.cjs).
+    './UpdateCard': { UpdateCard: () => null },
     // 👀 The "Today's drop is live" card and the Friends | Besties pills on Home: stand-ins that keep what they
     // were given (find one by its type; the pills' onChange picks a pill). Their own test is home-page.test.cjs.
     './DropLiveCard': { DropLiveCard: host('DropLiveCard') },
@@ -851,13 +892,21 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/PostCarousel': { PostCarousel: host('PostCarousel') },
     // 🎵 A song on a post: the real helpers (plain code), stand-ins for the "Add a song" row and the song strip,
     // and an app without sound unless a test brings its own.
-    '@/lib/songs': loadPure('src/lib/songs.ts'),
-    './songs': loadPure('src/lib/songs.ts'),
+    '@/lib/songs': loadPure('src/lib/songs.ts', {}, songsOn),
+    './songs': loadPure('src/lib/songs.ts', {}, songsOn),
     '@/lib/postSong': loadPure('src/lib/postSong.ts', { react: React }),
     '@/components/AddSong': { AddSong: host('AddSong') },
     '@/components/PostSong': { PostSong: host('PostSong') },
     '@/components/FeedSong': { SongLine: host('SongLine'), SongSound: host('SongSound') },
     '@/lib/voice': { Audio: null },
+    // 🔊 Your own sound (src/lib/sounds.ts): an app without the file picker unless a test brings its own; stand-ins
+    // for the "Add a sound" row and the small play button; the real in-memory store for the post's sound.
+    '@/lib/profileShots': profileShotsStub,
+    '@/lib/sounds': soundsStub,
+    './sounds': soundsStub,
+    '@/lib/postSound': loadPure('src/lib/postSound.ts', { react: React, './sounds': soundsStub }),
+    '@/components/AddSound': { AddSound: host('AddSound') },
+    '@/components/SoundButton': { SoundButton: host('SoundButton') },
     // Sending pictures out of the app (share sheet, Save to Photos): not possible here unless a test says so.
     '@/lib/shareOut': { CAN_SHARE_FILES: false, saveOut: async () => 'not-possible', shareOut: async () => 'not-possible' },
     // The camera's own pixels for the 4 stretchy face filters: not on this download by default (like App Store
@@ -944,5 +993,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, songsOn, soundsStub, profileShotsStub, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

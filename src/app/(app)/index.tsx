@@ -6,10 +6,10 @@ import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 
 import { CameraPage } from '@/components/home/CameraPage';
 import { ChatPage } from '@/components/home/ChatPage';
-import { FriendsPage } from '@/components/home/FriendsPage';
 import { HomePage } from '@/components/home/HomePage';
 import { HomeTabBar } from '@/components/home/HomeTabBar';
 import { MePage } from '@/components/home/MePage';
+import { PlansPage } from '@/components/home/PlansPage';
 import { useActivity } from '@/lib/activity';
 import { useMe } from '@/lib/auth';
 import { fetchMyBirthday, markAskedForBirthday, wasAskedForBirthday } from '@/lib/birthday';
@@ -17,23 +17,24 @@ import { markAddFriendsStepShown, needsAddFriendsStep } from '@/lib/friendSugges
 import { useUnreadCount } from '@/lib/chat';
 import { useIncomingRequestCount } from '@/lib/friends';
 import { useHitUps } from '@/lib/hitups';
-import { CAMERA, CHAT, FRIENDS, HOME, ME, START_PAGE, tabFromName } from '@/lib/homeTabs';
+import { CAMERA, CHAT, HOME, ME, PLANS, START_PAGE, tabFromName } from '@/lib/homeTabs';
 import { useClearNotificationsWhenOpen } from '@/lib/notifications';
+import { refreshProfileScreenshots, useNewProfileScreenshots } from '@/lib/profileShots';
 import { refreshPullUps, usePullUps } from '@/lib/pullUp';
 import { noteHomeDrawn, useStartupDone } from '@/lib/startup';
 import { colors, isDark, themeScene } from '@/theme';
 import { ThemeScene } from '@/components/ThemeScene';
 
-// The home screen: five pages – Home · Friends · Camera · Chat · Me – and the bar at the bottom to move between
+// The home screen: five pages – Home · Plans · Camera · Chat · Me – and the bar at the bottom to move between
 // them (no swiping). Only the page you're on is drawn; the others wait, hidden, exactly as you left them.
 export default function Home() {
   const { userId, profile } = useMe();
   // The page that is showing. The app opens on Home (lib/homeTabs.ts), so the camera is off until you go to it.
   const [page, setPage] = useState(START_PAGE);
-  // Friends and Me are only built the first time you open them. After that they stay, like the other pages.
-  const [friendsOpened, setFriendsOpened] = useState(false);
+  // Plans and Me are only built the first time you open them. After that they stay, like the other pages.
+  const [plansOpened, setPlansOpened] = useState(false);
   const [meOpened, setMeOpened] = useState(false);
-  if (page === FRIENDS && !friendsOpened) setFriendsOpened(true);
+  if (page === PLANS && !plansOpened) setPlansOpened(true);
   if (page === ME && !meOpened) setMeOpened(true);
   const focused = useIsFocused();
   // ⚡ The badge numbers below start about 2 seconds after Home is drawn (lib/startup.ts), so Home's posts and
@@ -47,27 +48,33 @@ export default function Home() {
   const unread = useUnreadCount(userId, badges);
   // Hit ups waiting for you (they are in the Inbox).
   const { hitUps, reload: reloadHitUps } = useHitUps(userId, badges);
-  // Friend requests waiting for you: the number on the Friends tab (they are in the Inbox too).
+  // Follow requests waiting for you: part of the number on the Plans tab (they are in the Inbox too).
   const requestCount = useIncomingRequestCount(userId, badges);
   // Activity (likes, comments, new friends…) lives in the Inbox; new ones count on the bell.
   const activity = useActivity(userId, badges);
-  // Pull ups 📍 friends invited you to that you haven't answered yet (nothing until the server has them).
+  // Plans friends invited you to that you haven't answered yet (nothing until the server has them): the other part
+  // of the number on the Plans tab. They are in the Inbox too.
   const pullUps = usePullUps(userId, badges);
+  const inviteCount = pullUps.waiting;
   // Everything waiting in the Inbox 🔔. Home and Chat are both given this number: for the bell, and for Chat's
   // "new in your Inbox" row.
-  const inboxCount = hitUps.length + requestCount + activity.unseen + pullUps.waiting;
-  // The Home tab gets a small dot when something other than friend requests waits there (those are already the
-  // number on the Friends tab).
-  const homeDot = inboxCount - requestCount > 0;
+  // 📸 New screenshots of your profile count as one more thing on the bell (they have a row in the Inbox).
+  const newShots = useNewProfileScreenshots(userId, badges).fresh;
+  const inboxCount = hitUps.length + requestCount + activity.unseen + inviteCount + (newShots > 0 ? 1 : 0);
+  // The Home tab gets a small dot when something other than follow requests and plan invites waits there (those two
+  // are already the number on the Plans tab, so nothing lights two tabs).
+  const homeDot = inboxCount - requestCount - inviteCount > 0;
   const { reload: reloadActivity } = activity;
   const refreshInbox = useCallback(() => {
     reloadHitUps();
     reloadActivity();
     void refreshPullUps(userId, true);
+    void refreshProfileScreenshots(userId);
   }, [reloadHitUps, reloadActivity, userId]);
   // Opening the app clears Glimpse's old notifications off the lock screen and the app icon's number.
   useClearNotificationsWhenOpen(focused);
-  // Other screens can send you back here with ?page=camera (or home / friends / chat / me) to land on that page.
+  // Other screens can send you back here with ?page=camera (or home / plans / chat / me) to land on that page.
+  // The old name ?page=friends still opens Plans.
   const { page: pageParam } = useLocalSearchParams<{ page?: string }>();
   const wantedName = typeof pageParam === 'string' ? pageParam : undefined;
   const wanted = tabFromName(wantedName);
@@ -120,6 +127,8 @@ export default function Home() {
     Haptics.selectionAsync();
   }, [page]);
   const toCamera = useCallback(() => setPage(CAMERA), []);
+  // 📅 Home's thin "3 friends are down · 2 plans today" bar and its clipboard button open the Plans tab.
+  const toPlans = useCallback(() => setPage(PLANS), []);
 
   // 🏠 Tapping the Home tab while you're already on Home takes the feed back to the top (the owner, 4 Dec 2026).
   // Each tap raises this number; the Home page scrolls up when it changes.
@@ -150,11 +159,11 @@ export default function Home() {
       <ThemeScene paused={page === CAMERA} />
       {/* Every page fills the screen. The ones you're not on are hidden, not removed, so lists keep their place. */}
       <View style={[styles.page, page !== HOME && styles.hidden]}>
-        <HomePage visible={focused && page === HOME} onCamera={toCamera} toTop={homeToTop} inboxCount={inboxCount} />
+        <HomePage visible={focused && page === HOME} onCamera={toCamera} onPlans={toPlans} toTop={homeToTop} inboxCount={inboxCount} />
       </View>
-      {friendsOpened ? (
-        <View style={[styles.page, page !== FRIENDS && styles.hidden]}>
-          <FriendsPage visible={focused && page === FRIENDS} />
+      {plansOpened ? (
+        <View style={[styles.page, page !== PLANS && styles.hidden]}>
+          <PlansPage visible={focused && page === PLANS} />
         </View>
       ) : null}
       {/* The camera only runs while its page is showing: it switches off the moment you leave. */}
@@ -170,7 +179,7 @@ export default function Home() {
         </View>
       ) : null}
 
-      <HomeTabBar page={page} onSelect={selectTab} unread={unread} requests={requestCount} homeDot={homeDot} />
+      <HomeTabBar page={page} onSelect={selectTab} unread={unread} requests={requestCount} invites={inviteCount} homeDot={homeDot} />
       {/* Light status bar over the camera; elsewhere it follows the app's colors. */}
       {focused ? <StatusBar style={page === CAMERA || isDark ? 'light' : 'dark'} /> : null}
     </View>

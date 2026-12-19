@@ -384,7 +384,7 @@ test('Home puts the 🙋 button at the top right (after Plans 📋, before the I
   const home = readSource('src/components/home/HomePage.tsx');
   const top = home.slice(home.indexOf('<TabHeader'), home.lastIndexOf('<FlatList'));
   assert.match(top, /<TabHeader\s+logo\s+right=\{/);
-  assert.match(top, /<PlansHomeButton visible=\{visible\} \/>\s*<DownNowButton visible=\{visible\} \/>[\s\S]*<CircleButton/);
+  assert.match(top, /<PlansHomeButton visible=\{visible\} onOpen=\{onPlans\} \/>\s*<DownNowButton visible=\{visible\} \/>[\s\S]*<CircleButton/);
 });
 
 // ---------------------------------------------------------------------------
@@ -523,7 +523,7 @@ test('the map: folded, the slim bar still says whether friends can see you and w
   } finally { await unmount(tree); }
 });
 
-test('the map: zooming to fit everyone leaves room for the card at the bottom, and follows it when it changes a lot', async () => {
+test('the map: the first zoom (your own area, since 18 Dec 2026) leaves room for the card at the bottom, and follows it when it changes a lot', async () => {
   let answer;
   const locations = () => new Promise((resolve) => { answer = resolve; });
   const { screen, fits } = mapScreen(downNowMock(), { locations });
@@ -533,12 +533,14 @@ test('the map: zooming to fit everyone leaves room for the card at the bottom, a
   const laidOut = (height) => act(async () => card.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 375, height } } }));
   const bottoms = () => fits.map(([, options]) => options.edgePadding.bottom);
   try {
-    // The card (with Down now's row) is 330 tall: everyone is fitted above it, with room for a bubble's name tag.
+    // The card (with Down now's row) is 330 tall: your own area (your spot is on the list) is fitted above it, with
+    // room for a bubble's name tag.
     await laidOut(330);
     assert.deepEqual(fits, []);
     await act(async () => answer([spot(ALICE), spot('bob')]));
     assert.deepEqual(bottoms(), [410]);
-    assert.deepEqual(plain(fits[0][0]), [{ latitude: 43.65, longitude: -79.38 }, { latitude: 43.65, longitude: -79.38 }]);
+    const area = plain(fits[0][0]).map(({ latitude, longitude }) => [latitude.toFixed(2), longitude.toFixed(2)]);
+    assert.deepEqual(area, [['43.77', '-79.50'], ['43.53', '-79.26']]);
     // Our own zoom ending doesn't count as you moving the map.
     await act(() => tree.root.findByType('MapView').props.onRegionChangeComplete({}, { isGesture: false }));
     // A small change (a line of text) doesn't move the map.
@@ -632,3 +634,32 @@ test('Light theme: the green for words is dark enough to read on the cards; Dark
   }
 });
 
+
+// 🔁 The owner, 19 Dec 2026: on Home's Pull up tab, going to another tab and back lost the friend on the map. Apple's
+// map can drop its bubbles when it is hidden and shown again, so each time the tab comes back the map is drawn fresh
+// (a new MapView), starting where you left it, with the friends on it.
+test('Pull up tab: coming back to the map draws it fresh where you left it, with the friends still on it', async () => {
+  const down = downNowMock();
+  const { screen } = mapScreen(down, { spots: [spot(ALICE), spot('bob')] });
+  const View = screen.exports.FriendMapView;
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(View, { embedded: true, active: true })); });
+  try {
+    const first = tree.root.findByType('MapView');
+    const mapClass = () => tree.root.find((node) => typeof node.type === 'function' && node.type.name === 'MapView').instance;
+    const firstMap = mapClass();
+    const left = { latitude: 43.7, longitude: -79.4, latitudeDelta: 0.1, longitudeDelta: 0.1 };
+    await act(async () => { first.props.onRegionChangeComplete(left, { isGesture: true }); });
+    // Away (another tab): a hidden map's size-0 place is not kept.
+    await act(async () => { tree.update(React.createElement(View, { embedded: true, active: false })); });
+    await act(async () => {
+      tree.root.findByType('MapView').props.onRegionChangeComplete({ latitude: 0, longitude: 0, latitudeDelta: 0, longitudeDelta: 0 }, {});
+    });
+    // Back on Pull up.
+    await act(async () => { tree.update(React.createElement(View, { embedded: true, active: true })); });
+    const again = tree.root.findByType('MapView');
+    assert.notEqual(mapClass(), firstMap, 'a new map');
+    assert.deepEqual(again.props.initialRegion, left, 'where you left it');
+    assert.deepEqual(tree.root.findAllByType('Marker').map((m) => m.props.coordinate && m.findAllByType('Text').map((t) => textOf(t))[0]), ['You', 'BOB']);
+  } finally { await unmount(tree); }
+});

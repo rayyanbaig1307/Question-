@@ -39,6 +39,20 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 19 Dec – Two branches merged; a check before every publish; the map losing friends fixed
+
+- **What went wrong** (the owner: "this is the second time I noticed this glitch"): this session published the Pull up
+  tab to `testing` from `claude/festive-dirac-6bcgh2`, which didn't have the other session's work on
+  `claude/sweet-tesla-drx3n0` (Plans tab, your own sound, under-18s private, update card …). That update took them off
+  TestFlight for a while. Fixed by merging `sweet-tesla` into `festive-dirac` and publishing both together.
+- **So it can't happen again**: `node scripts/check-before-publish.mjs <channel>` before every `eas update` (see
+  CLAUDE.md → Shipping). It stops when the channel's newest update came from a commit you don't have.
+- **Communities is back on** (`COMMUNITIES_SHOWN = true`, the owner 19 Dec asked for Pull up | Friends | Communities);
+  the Plans tab (second tab at the bottom) stays.
+- **Map bug** (the owner: open Pull up, see a friend, go to other tabs, come back → the friend is gone): Apple's map can
+  lose its bubbles when it is hidden (`display: 'none'`) and shown again. `FriendMapView` now draws a fresh map each
+  time the Pull up tab comes back (`fresh.key`), starting where you left it. Test in `tests/frontend/down-now.test.cjs`.
+
 ## 19 Dec – Pull up tab on Home (the owner: "a pull-up tab right beside friends and communities … the first thing they see" / "remove the globe from the camera button and put it over into the home")
 
 - Home's top switch is now **Pull up | Friends | Communities**, and Home opens on **Pull up**: the friend map with the globe and the Pull up row, right inside Home.
@@ -46,6 +60,214 @@ and the owner's standing preferences.
 - The 🌍 button next to the camera's shutter is gone.
 - Code: `FriendMapView` in `src/app/(app)/map.tsx` (and `map.web.tsx`); `src/components/home/HomePage.tsx`; `HomeSwitch.tsx`; `CameraPage.tsx`. No server change.
 - On `testing` only. Not on the App Store app (`production`) until the owner has tried it and says so.
+## 19 Dec – Plans tab 📋 (the owner, 18 Dec) – on `testing`, database file LIVE; NOT on `production`
+
+- **What it is**: the second tab is now **Plans** (it was Friends). From the top: the "I'm down" switch (3 hours),
+  Who's down, Today's plans (one list of plans for all friends and plans for picked friends), Make a plan, a small
+  map of your city, and the old Friends part (requests, Quick Add, invite) underneath. Home shows a thin
+  "3 friends are down · 2 plans today" bar and no Communities switch.
+- **Files**: `src/components/home/PlansPage.tsx`, `src/components/home/plans/*` (`DownToggle`, `WhoIsDown`,
+  `TodaysPlans`, `PlanCard`, `MakePlanSheet`, `MapPreviewCard` + `.web`, `mapPreview.ts`),
+  `src/components/home/PlansBar.tsx`, `src/components/home/friends/FriendsSection.tsx`, `lib/todaysPlans.ts`,
+  `lib/plans.ts`, `lib/pullUp.ts`, `lib/downNow.ts`, `lib/homeTabs.ts`. Tests: `tests/frontend/plans-page*.test.cjs`,
+  `tests/database/plans-tab.test.mjs`, `tests/unit/todays-plans.test.mjs`.
+- **Database**: `supabase/migrations/20270214000000_plans_tab.sql` was applied to the live project on **19 Dec**.
+  No new tables: it adds `set_down`, `make_plan`, `invite_to_plan`, a place on plans, 3-hour "down", and
+  "Real friends only" rules. The old calls the App Store app uses are unchanged.
+- **Published**: `testing` update group `49ef8bc8-1e59-4f5b-88df-9528b1216451`. **Nothing on `production` yet.**
+- **Review fixes (19 Dec, on `testing` group `5bcabf1b-69e8-40ba-b90a-be64e8add3af`)**: the Friend Map never opens on the whole Earth any more – it starts
+  on a city and zooms to your spot, else where the phone is (never asks), else the biggest group of friends, else
+  a neutral city (`areaAround` / `previewCentre` / `NEUTRAL_REGION` in `mapPreview.ts`, shared with the small map);
+  no Android "better accuracy" pop-up (`whereAmI` passes `mayShowUserSettingsDialog: false`); the small map's pins
+  are letters, not photos (a photo could come out blank on Android); the empty Friends line now says
+  "Tap 🔍 at the top to find people by username, or invite your friends."
+
+## 19 Dec – Under 18 = always private 🔒 (the owner said yes, 19 Dec) – database file LIVE, on `testing`; NOT on `production`
+
+- **What**: an account counts as private when its owner turned "Private account" on, OR is under 18, OR has no
+  birthday saved. Strangers no longer see a teen's posts (and so photos, likes, comments, drops, post sounds), bio
+  and song in the new app, profile link or profile sound. Nothing saved changes: at 18 their own switch counts again.
+- **Files**: `supabase/migrations/20270215000000_teens_always_private.sql` (one helper, `private.acts_private`),
+  `src/lib/accountPrivacy.ts` (the app SAYS the same: the "Private account" switch is locked on with a short
+  reason), `src/lib/myBirthday.ts`, used by `settings.tsx`, `edit-profile.tsx`, `ProfilePage.tsx`, `share.tsx`,
+  `post-new.tsx`, `post-compose.tsx`. Tests: `tests/database/teens-private.test.mjs`,
+  `tests/unit/account-privacy.test.mjs`.
+- **Applied?** Yes – applied to the live project on **19 Dec** (checked: a logged-in stranger with no friends now sees only adults' public posts, 0 teen posts). App: `testing` update group `5bcabf1b-69e8-40ba-b90a-be64e8add3af` (commit d417063), with the Plans tab review fixes. Nothing on `production` yet.
+- **Open items**:
+  - A teen's bio and profile song are still readable as plain columns of `public.profiles`, because the App Store
+    app reads the whole row. Fix only once everyone is on an app that uses `profile_about`.
+  - Community posts are seen by everyone in the community, by design (one space for all ages).
+  - The follower / following numbers still show on a teen's profile (so people can ask to follow).
+  - Running `20270202000000_follows.sql`, `20270211000000_own_sounds.sql` or `20270131000000_profile_link.sql`
+    again puts the old functions back: run `20270215000000_teens_always_private.sql` right after (each of those
+    files now says so at the top).
+
+## 17 Dec – "The updated icon and glimpse name isn't showing for existing users" (the owner) – Update card, LIVE
+
+- **Why they don't see it:** the eye icon and the name Glimpse under it are part of the App Store download
+  (1.2.1, build 18). An update over the air can't change them. Everyone still on 1.2.0 or older keeps the pink
+  icon and the old name until their iPhone installs 1.2.1 – by itself that can take days, and never with
+  automatic updates off. Checked in App Store Connect (read-only): 1.2.1 is Ready for Sale, released to
+  everyone at once (no phased release); build 18 is named Glimpse and has the eye icon.
+  The server does not record which download each person has, so nobody can count who is still on the old one.
+- **Built (JS only): a card at the top of Home** for exactly those people – "👀 Glimpse has a new icon · Update
+  the app to get the new icon and the name Glimpse on your home screen." **Update** opens Glimpse in the App
+  Store; **Not now** puts it away for 3 days. Files: `lib/appBuild.ts` (which download is this: `nativeBuild`,
+  `isBuildBeforeGlimpse`, also used by `lib/appIcons.ts`), `lib/updateNudge.ts` (who is asked:
+  `NEEDS_STORE_UPDATE` = iPhone + build below 16 + the `production` channel; the link; the 3 days),
+  `components/home/UpdateCard.tsx`, drawn by `HomePage.tsx` under the follow-requests banner. Tests:
+  `tests/unit/update-nudge.test.mjs`, `tests/frontend/update-card.test.cjs`, one in `home-page.test.cjs`.
+- **LIVE on the App Store app** (17 Dec, the owner: "Yes push it to the live app"): `production` update group
+  `9fda1de3-c7d1-450c-aa51-d425d1c6cc9d` (commit `1b33b9a`), a republish of the `testing` group
+  `27c8e894-2b88-4be9-bba0-65e68f8217ff`. It also carries the "turn your iPhone off and on" icon message. To go
+  back: republish the group before it, `c352f1cb-ef99-4cf3-b97f-da8ec2987548` (commit `6f6ee58`).
+- **Not seen on a real phone by us:** the card only shows for people on an old App Store download, and the
+  owner's phone (TestFlight build 16) never shows it. Ask the owner whether a friend on the old download sees it.
+- Checked before it went live: Apple was not reviewing anything (1.2.1 Ready for Sale, nothing waiting); the
+  older App Store downloads (builds 10, 12, 15) all hold `ExpoApplication` and expo-updates (their Xcode logs),
+  so they can say their build number and channel; and a second review from three angles (can it crash an older
+  download · who sees it · how the card behaves) found nothing to hold it for. Small things it noted, all
+  harmless, none fixed:
+  - `updateCardResting` has no slack: if the phone's clock is set BACK after "Not now", the card shows again
+    before the 3 days are over (a few minutes of slack in that comparison would fix it).
+  - After "Not now" the card stays away until the app is fully restarted, even past 3 days (`saidNotNow`).
+  - Builds 10/12/15 installed from TestFlight (they were in the internal group before release) also say channel
+    `production`, so they get the card too. The App Store is the right next download for them anyway.
+  - A Glimpse+ member who picked another icon on the old download most likely keeps that icon after updating;
+    only the name changes. The card's words don't say that.
+- **When 1.2.2 or later comes out** and people should be asked again: raise the number the card compares with
+  (today it is `FIRST_GLIMPSE_BUILD` = 16 – give the card its own number then, the icon list must keep 16) and
+  change the words. Never ask for a version that isn't live in the App Store yet.
+- **Read on Apple's developer forums (17 Dec), good to know when people ask:**
+  - After updating, an iPhone can keep the OLD icon on **notifications** until it is turned off and on again.
+    Apple staff call this "known behavior" (threads 775787 and 808387); the home screen icon can lag the same way
+    on some phones (thread 842674, iOS 26.5). Nothing in an app or on the server can refresh it. Tell people:
+    restart the iPhone.
+  - Right after a release the App Store page can say **Open** instead of **Update** (thread 52767). Fix: App
+    Store → your picture → pull down on the list of updates. No kind of link avoids it.
+  - A dismissible card is fine with Apple; a wall that forces the update is what Apple staff advise against.
+- Also small: the card can sit above the "Find your friends" card for someone with fewer than 3 friends (two
+  cards with "Not now"); if the App Store can't be opened the phone may open Safari instead of showing the
+  card's own message.
+
+## 17 Dec – "None of the app icons work" (the owner) – the iPhone is stuck, not the app
+
+- **What was checked (all read-only):**
+  - The icons ARE in the app. App Store Connect lists them inside the builds: `GET /v1/builds/{id}/icons` shows
+    16 `ALTERNATE_EXPERIMENT` icons (Peekaboo + the 15 Plus ones) in builds 16 and 18, and 15 in build 13.
+    That call is the quick way to check a build's icons – the build file itself can't be downloaded from a cloud
+    session (`wf-artifacts.eascdn.net` is not an allowed host), but the Xcode log can (`eas build:view --json` →
+    `artifacts.xcodeBuildLogsUrl`, fetch with `curl --compressed`): it shows every `--alternate-app-icon` name.
+  - `npx expo prebuild --platform ios --no-install` in a scratch copy gives the right icon sets and build setting.
+  - The app asks the plain way (`UIApplication.setAlternateIconName`, on the main thread, with the right names).
+- **The cause, as far as can be told from here:** "Resource temporarily unavailable" (POSIX error 35) comes from
+  the iPhone's own `LSIconAlertManager`. Since iOS 26.1 other developers report it (Apple developer forums
+  thread 809474; thread 812125 could not be opened from here): after ONE refused change, every later change for
+  that app fails until the iPhone is restarted. Apple has not answered there. Before `iconsFor` (16 Dec) the app offered "Peekaboo" on builds that didn't
+  have it – exactly such a refused change. NOT proven on the owner's phone: nothing here can read a phone.
+- **What to tell people:** turn the iPhone off and on, open Glimpse, pick the icon again.
+- **Changed (JS only):** the message after the three tries now says that (`ICON_STILL_BUSY` in
+  `lib/appIcons.ts`) instead of "wait a few seconds".
+- 17 Dec, late: the owner tried again (still "busy") but had NOT restarted the iPhone yet, and hasn't said the
+  iOS version.
+- **If a restart does NOT fix it** on the owner's phone: ask for the iOS version and try the icon on another
+  iPhone with the App Store app. Then it is something about this app on iOS 26/27, and finding it needs a test
+  build – there is no known fix inside the app for a stuck iPhone.
+- Never ask the iPhone for an icon name the build doesn't have (keep `iconsFor` right when icons are added: a
+  new icon needs a new build, and the list must hide it on older builds).
+
+## 16–17 Dec – Profile screenshots: in Profile views, one alert per person, never a missed one (LIVE)
+
+The owner: "Can you put profile screenshots in profile views", "make sure users get notifications when someone
+does it", "Put a limit on the screenshots though to one notification per user", "Make birthday button just have
+birthday on it", "Push it to the live app".
+
+**Status: all live.** Migration `profile_screenshots_once` is applied on the live server (checked: the function has
+the new rule, visitors can't run it). App update: `testing` group `1e8d316e-fa69-4b0e-a462-001a447356c6`, the same
+one on `production` as `c352f1cb-ef99-4cf3-b97f-da8ec2987548` (commit 6f6ee58). Not tried on a real phone.
+
+- **Row moved**: "📸 N profile screenshots ›" is at the top of Profile views now (not on Me).
+- **One alert per person** (`20270213000000_profile_screenshots_once.sql`): only a person's first screenshot of
+  your profile sends a push, ever. Later ones are counted but silent, in the app too ("new" counts people).
+  If the owner has no phone signed up, the one push is kept for later. If the owner wants "once a day" instead,
+  it is one line in that function.
+- **Checked on the live server (read only)**: the one real screenshot (16 Dec, 19:22 UTC) sent one push, and both
+  Expo and Apple accepted it. So pushes do go out. What could lose an alert was on the phones:
+  - opening the app clears notifications off the lock screen, and a banner that comes while the app is open is not
+    kept – and nothing in the app showed a profile screenshot afterwards. Now: a row in the Inbox, +1 on the bell,
+    "· 📸 N new" on Me's Profile views button and "N new" in Profile views (`lib/profileShots.ts`, remembered on
+    the phone; looking counts them as seen);
+  - a phone with notifications off gets no push at all (many accounts): Profile views now has a "🔔 Turn on" row;
+  - no signal at the moment of the screenshot: the report was thrown away. Now kept for a day and sent again;
+  - a profile opened straight from a post or story also sent a wrong "screenshotted your post/story" alert.
+    Fixed for that case (`profileOnTop`).
+- **Birthday row** in Settings is just the word "Birthday" (the date and who sees it are on the screen it opens).
+- **App icon**: the owner's phone was on 1.2.1 (16) when "Resource temporarily unavailable" came up, so the
+  "old build" guess (`iconsFor`) was not the cause there. `setAppIcon` now asks the iPhone again up to 3 times on
+  that answer. That did not help – see "17 Dec – None of the app icons work" above.
+- **Review** (3 of 4 reviewers finished; the screens reviewer and the second-opinion pass ran out of usage, so
+  the screens were only checked by tests and by hand). **Left open, all small:**
+  - a post or story two screens down still reports (story → profile → a post in the grid → screenshot = also
+    "screenshotted your story"). Fix: add `focused &&` to `useContentScreenshots` in `post/[id].tsx` and
+    `stories/[user].tsx` – but then a screenshot with the comments sheet open no longer counts as the post;
+  - `recordProfileScreenshot` saves to the phone only after the server call failed (up to 20 s on a weak signal);
+    closing the app before that loses it. Fix: save first, take it off when told;
+  - a phone that once allowed notifications and then switched them off in the phone's Settings still has its
+    address on the server, so the one push is "used" without being seen (the in-app row still shows it);
+  - a lost answer can count one screenshot twice; a push that could not be queued still uses up the one push.
+  - Checked live on 17 Dec: no row was marked "told" for an owner without a phone, so nothing to repair.
+- **Not done (found, left for later)**: screen RECORDING is not noticed (needs native code); Android 13 and older
+  need a photo permission for screenshot detection that the app never asks for; the `preview` channel (old APK,
+  old TestFlight) has none of this code; the followers/following lists of a profile don't count as "the profile".
+
+## 16 Dec – APP STORE 1.2.1 (build 18) APPROVED AND LIVE as Glimpse; `production` updated
+
+- Apple status of 1.2.1: Ready for Distribution (checked with `scripts/asc-review-status.mjs`).
+- The owner asked on 16 Dec: "push the profile screenshots to the live app". Done after approval: testing group
+  `04252fec-e12a-4f19-98bd-9a4fe9ef1cb4` republished to `production` as group
+  `dabb0acf-15a6-444a-b8ef-a5dea7de6ae4`. So the live channel now has: Glimpse wording, music off, own sound
+  (buttons only in build 18+), profile screenshot alerts.
+- Not live yet: the website (new Terms 3.10 / Privacy lines). Nothing from the audit list is fixed.
+
+## 15 Dec – Profile screenshot alerts 📸 (the owner: "when someone screenshots my profile i dont get a notification")
+
+- It was never built (only stories, posts, chats, peeks). Built now – see the "Screenshots of a profile" bullet in
+  `CLAUDE.md`. Migration `profile_screenshots` is LIVE. On `testing` only: App Store 1.2.1 (build 18) is in review,
+  so nothing goes to `production` until Apple is done. **The person taking the screenshot needs the new code** –
+  App Store users only send it once this is on `production`.
+
+## 15 Dec – Your own sound 🔊 (the owner: "add an option for users to upload their own sound" → "pick a file")
+
+- Built: a sound file on your profile or a post, picked from the phone's files. Plays only on a tap. See the
+  "Your own sound" bullet in `CLAUDE.md` for the map of the code.
+- Live server: DONE 15 Dec – migration `own_sounds` applied, `delete-account` deployed again (version 13,
+  verify_jwt false as before).
+- Builds: TestFlight build 17 (profile `testflight-testing`, EAS `d95428fd-9b54-4010-bdfe-a41e4d702934`) has it.
+  **Builds 16 and 17 are TEST builds (channel `testing`) – never submit them to the App Store.** The App Store
+  build for 1.2.1 is EAS `c1b41eef-1728-4b94-ae6e-fe3031815739` (profile `production`, channel `production`,
+  commit `bad281e`: Glimpse name + icon, music off, own sound). The owner picks it on the 1.2.1 page, sets the
+  name "Glimpse: Friends & Moments" in App Information and presses Add for Review.
+- **15 Dec, the owner: "submitted for review" – App Store 1.2.1 (build 18) is WITH APPLE. No `production`
+  update while Apple is reviewing (check with the App Store Connect API first).** When it is approved, older
+  App Store versions (1.2.0) still say Peekaboo and still show songs until people update.
+- Needs a native build (the file picker): the "Add a sound" buttons only show in a build made after this.
+- The owner was told: people could upload real songs this way → Terms 3.10 "only sound that is yours";
+  copyright complaints go through 3.6. A reported post's sound file is not kept as evidence by the server
+  (only the `media` store has that) – worth adding if sounds get reported often.
+- Not built from the owner's first long ask: recording with the microphone, and built-in sound effects.
+
+## 15 Dec – Music OFF + full check (security / bugs / speed) – report given, NOTHING from the report fixed yet
+- Music: `SONGS_ON = false` in `src/lib/songs.ts` (see CLAUDE.md). App only; song data kept. Terms 3.7 and Privacy say songs are
+  switched off. Still to do (the owner asked): a music-free "own sound" on profiles and posts (voice clip up to 15 s was
+  the earlier plan; "upload their own sound" needs the owner's answer: record with the mic, or pick a file?).
+- Full check (read-only; write/load tests only on a local PGlite copy with 1,000 fake users): no critical hole. All tables
+  have RLS, 34 break-in tries refused, no secrets in git. The owner has the list and picks what to fix. Top items:
+  (1) owner must check the "Before User Created" hook + "Confirm email" are ON in the dashboard; (2) `reports` rows are
+  deleted with the reported user (FK cascade) – evidence lost; (3) leaving `post-new.tsx` mid-upload publishes a post
+  with deleted files; then: sandbox purchases give real Plus, session in AsyncStorage, username lock-out, chat reloads
+  once per realtime row, unfiltered DELETE listeners, `locations` RLS checked for every row, lists without limits,
+  "gone" screens on network errors (group chat, post), Settings can re-enable muted notifications, chat badge stuck
+  after Clear chat. `peek-match` edge function is an empty leftover and can be deleted.
 
 ## 14 Dec – RENAMED TO GLIMPSE + new eye icon (the owner: "Yes, centre the icon and rename everything to Glimpse")
 - Icon: `assets/brand/glimpse-icon.png` (the owner's picture) → `python3 -I scripts/make-glimpse-assets.py` centres it
@@ -1771,6 +1993,8 @@ then reviewed (screenshots and a bug check) and fixed in a second round – the 
   `expires_at` 2099-12-31; `private.is_plus` says yes.
 - **The owner (@coolname)** (15 Dec, owner: "give my profile free peekaboo plus"): their old test-purchase row turned
   into a `gift` row, `expires_at` 2099-12-31; `private.is_plus` says yes.
+- **Ayaan (@ayaan, the owner's brother)** (17 Dec, owner: "Give ayaan username glimpse plus"): the same – a `gift`
+  row, `expires_at` 2099-12-31; `private.is_plus` says yes.
 - **Prab (@xeoni)** (29 Nov, owner: "give peekaboo plus to xeoni prab"): the same – a `gift` row, `expires_at`
   2099-12-31; `private.is_plus` says yes.
 

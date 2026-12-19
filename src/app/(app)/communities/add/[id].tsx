@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -7,7 +7,7 @@ import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PillButton } from '@/components/ui/PillButton';
 import { useMe } from '@/lib/auth';
-import { addToCommunity, fetchCommunityMembers } from '@/lib/communities';
+import { addToCommunity, fetchCommunityMembers, COMMUNITIES_SHOWN } from '@/lib/communities';
 import { friendlyError } from '@/lib/errors';
 import { fetchFriends } from '@/lib/friends';
 import type { Profile } from '@/lib/types';
@@ -15,7 +15,7 @@ import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
 // "Add people" (owner and mods): your friends who aren't in the community yet, each with an Add button.
 // Only friends can be added (the server checks too); they can leave whenever they like.
-export default function AddToCommunity() {
+function AddToCommunity() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useMe();
   const { showToast } = useOverlays();
@@ -161,3 +161,12 @@ const styles = StyleSheet.create({
     ...font.small,
   },
 });
+
+// 👥 Communities are hidden for now (COMMUNITIES_SHOWN in lib/communities.ts). While they are, this screen is never
+// drawn: an old link that still leads here goes back to Home instead. Nothing is deleted – one switch brings it back.
+export default function AddToCommunityRoute() {
+  useEffect(() => {
+    if (!COMMUNITIES_SHOWN) router.dismissTo('/');
+  }, []);
+  return COMMUNITIES_SHOWN ? <AddToCommunity /> : null;
+}

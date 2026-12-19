@@ -6,18 +6,31 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { useOverlays } from '@/components/Overlays';
-import { PlanJoinButton } from '@/components/Plans';
+import { openPlansTab, PlanJoinButton } from '@/components/Plans';
 import { RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { deletePlan, findPlan, listenForPlans, planGoneLine, planPeople, planTimeLine, refreshPlans, reportPlan, usePlans } from '@/lib/plans';
+import {
+  deletePlan,
+  findPlan,
+  listenForPlans,
+  placeLine,
+  planGoneLine,
+  planPeople,
+  planTimeLine,
+  refreshPlans,
+  reportPlan,
+  usePlans,
+} from '@/lib/plans';
 import type { Plan, Profile } from '@/lib/types';
 import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, radius, space } from '@/theme';
 
 const personName = (person: Profile | null | undefined) => person?.display_name || person?.username || 'A friend';
 
-// One plan 📋: what it is, when, when it disappears, the "I'm in" button (on a friend's plan), and who's in.
+// One plan 📋: what it is, where (only when it has a place), when, how long it stays up, the "I'm in" button (on a
+// friend's plan), and who's in. A plan that has started says so ("Started at 7:00 PM · happening now") and stays
+// until 3 hours after its start.
 // The person who posted it sees everyone who is in. A friend sees the names of other people who are in only if
 // they're friends with them too – for everyone else just how many (the server decides who is sent).
 // It says when it starts ("in 2h"), which changes with the clock, so it has 'use no memo' (the React Compiler would
@@ -78,8 +91,8 @@ export default function PlanScreen() {
         <ScreenHeader title="Plan 📋" />
         {lookup === 'done' ? (
           <EmptyState emoji="⌛" title="This plan is over" message="Its time has passed, or it was deleted.">
-            {/* Back to the board (never a second board on top of one). */}
-            <Button title="See other plans" icon="arrow-forward" onPress={() => router.dismissTo('/plans')} />
+            {/* Back to the Plans tab, where today's plans are. */}
+            <Button title="See other plans" icon="arrow-forward" onPress={openPlansTab} />
           </EmptyState>
         ) : lookup === 'failed' ? (
           <EmptyState emoji="📶" title="Couldn't load this plan" message="Check your connection and try again.">
@@ -98,6 +111,8 @@ export default function PlanScreen() {
   const name = personName(poster);
   const people = planPeople(current, userId);
   const total = Math.max(current.joined_count, people.named.length);
+  // "📍 Park", or nothing at all when the plan has no place.
+  const where = placeLine(current.place);
 
   function remove() {
     Alert.alert('Delete this plan?', 'It disappears for everyone straight away.', [
@@ -161,6 +176,7 @@ export default function PlanScreen() {
             </Text>
           </View>
           <Text style={styles.note}>{current.note}</Text>
+          {where ? <Text style={styles.detail}>{where}</Text> : null}
           <Text style={styles.detail}>{planTimeLine(current)}</Text>
           <Text style={styles.detail}>{planGoneLine(current)}</Text>
           {mine || leaving ? null : (

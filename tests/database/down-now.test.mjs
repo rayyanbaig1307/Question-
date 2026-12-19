@@ -13,6 +13,10 @@ import {
 } from './local-db.mjs';
 
 const MIGRATION = '20270104000000_down_now.sql';
+// The Plans tab update (18 Dec) goes on top of it on the real server: it lets a Down now last up to 3 hours (the
+// new app's set_down – tests/database/plans-tab.test.mjs) and adds a second rule that can only hide rows. The older
+// call tested here (set_down_now) is unchanged: 1 hour.
+const PLANS_TAB = '20270214000000_plans_tab.sql';
 // Not live yet when this update goes out, so this update must work without them.
 const NOT_LIVE = ['20261231000000_main_character.sql', '20270102000000_public_chat_text.sql'];
 const LIMIT_MESSAGE = 'You\'ve turned on Down now a lot this hour – try again a bit later.';
@@ -49,7 +53,7 @@ const count = async (sql, args = []) => (await one(`select count(*)::int as n fr
 // ---------------------------------------------------------------------------
 // 1. The migration itself
 // ---------------------------------------------------------------------------
-test('Running the migration again changes nothing: one table, one rule, live updates and the tidy-up once', async () => {
+test('Running the migration again changes nothing: one table, its rules, live updates and the tidy-up once', async () => {
   await friend(db, users[0], users[1]);
   await turn(0, true);
   const before = await stored();
@@ -60,9 +64,12 @@ test('Running the migration again changes nothing: one table, one rule, live upd
   assert.equal(await count("pg_tables where schemaname = 'public' and tablename = 'down_now'"), 1);
   assert.equal(await count("pg_tables where schemaname = 'private' and tablename = 'down_now_turn_ons'"), 1);
   assert.equal((await one("select relrowsecurity as on from pg_class where oid = 'public.down_now'::regclass")).on, true);
-  // One rule, for reading only. Nothing lets the app write.
-  assert.deepEqual((await db.query("select policyname, cmd, roles::text from pg_policies where schemaname = 'public' and tablename = 'down_now'")).rows,
-    [{ policyname: 'Friends can see who is down now', cmd: 'SELECT', roles: '{authenticated}' }]);
+  // Its own rule, for reading only – and the Plans tab update's extra rule ("Real friends only"), which can only
+  // hide rows and is still there after this file ran again. Nothing lets the app write.
+  assert.deepEqual((await db.query("select policyname, permissive, cmd, roles::text from pg_policies where schemaname = 'public' and tablename = 'down_now' order by 1")).rows, [
+    { policyname: 'Friends can see who is down now', permissive: 'PERMISSIVE', cmd: 'SELECT', roles: '{authenticated}' },
+    { policyname: 'Real friends only', permissive: 'RESTRICTIVE', cmd: 'SELECT', roles: '{public}' },
+  ]);
   assert.equal(await count("pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'down_now'"), 1);
   assert.equal(await count("pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'down_now_turn_ons'"), 0);
   assert.deepEqual((await db.query("select schedule, command from cron.job where jobname = 'peekaboo-down-now-tidy'")).rows,
@@ -125,10 +132,11 @@ test('Turning it on lasts exactly 1 hour from now, set by the server', async () 
   assert.equal(r.until.getTime(), r.expected.getTime());
   assert.deepEqual((await db.query("select user_id, until - started_at = interval '1 hour' as one_hour from down_now")).rows,
     [{ user_id: users[0], one_hour: true }]);
-  // Even the owner in the dashboard can't save one that lasts longer than an hour.
+  // Even the owner in the dashboard can't save one that lasts longer than 3 hours (the table's limit since the
+  // Plans tab update: the new app's "I'm down" lasts 3 hours, this older call still 1 hour).
   await db.query('delete from down_now');
-  assert.match(await outcome(db.query("insert into down_now(user_id, until) values($1, now() + interval '61 minutes')", [users[0]])), /down_now_one_hour/);
-  assert.match(await outcome(db.query('insert into down_now(user_id, until) values($1, now())', [users[0]])), /down_now_one_hour/);
+  assert.match(await outcome(db.query("insert into down_now(user_id, until) values($1, now() + interval '181 minutes')", [users[0]])), /down_now_three_hours/);
+  assert.match(await outcome(db.query('insert into down_now(user_id, until) values($1, now())', [users[0]])), /down_now_three_hours/);
 });
 
 test('The app can only read: writing the table directly is refused, and visitors get nothing', async () => {
@@ -300,8 +308,10 @@ test('Teens: an older one-tap add an under-18 never said yes to never sees their
   await turn(0, true);
   assert.deepEqual(await seenWho(0), [users[0]], 'the one-tap adult sees nothing of the teen');
   assert.deepEqual(await seenWho(2), [users[1]], 'a friend the teen said yes to sees it');
-  // The teen still sees the adult's (the rule only keeps adults away from teens, like lives).
-  assert.deepEqual(await seenWho(1), [users[0], users[1]]);
+  // Since the Plans tab update (18 Dec) it is checked both ways: the teen doesn't see that adult's either. (This
+  // file's own rule alone would still show it – the extra "Real friends only" rule hides it.)
+  assert.deepEqual(await seenWho(1), [users[1]]);
+  assert.equal((await rpc(1, 'select private.can_see_down_now($1) as ok', [users[0]])).rows[0].ok, true);
   // Ghost mode changes nothing about that.
   await rpc(1, 'update profiles set location_sharing = false where id = $1', [users[1]]);
   assert.deepEqual(await seenWho(0), [users[0]]);

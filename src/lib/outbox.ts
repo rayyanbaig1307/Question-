@@ -96,6 +96,8 @@ export type What =
       rewind?: boolean;
       // 🎵 The song picked for the post (lib/songs.ts).
       song?: Song;
+      // 🔊 Your own sound for the post: its file in the "sounds" store (lib/sounds.ts).
+      sound?: string;
       // 📍 The place under your name (lib/geotag.ts).
       place?: string;
       dropDay?: string;
@@ -168,6 +170,8 @@ export type SharePlan = {
   audiencePeople?: string[];
   // 🎵 The song for the post (only used when a post is made).
   song?: Song | null;
+  // 🔊 Your own sound for the post (only used when a post is made).
+  sound?: string | null;
   // 📍 The place for the post (only used when a post is made).
   place?: string | null;
   post: null | { drop: boolean; rewind: boolean };
@@ -399,7 +403,7 @@ export function queueShare(
   // Who it is for: the audience, plus the ticked friends when it is for specific people.
   const who = { audience: plan.audience, ...(plan.audiencePeople?.length ? { people: plan.audiencePeople } : {}) };
   // 🎵📍 Only posts carry the song and the place (not the story, not the peeks).
-  const song = { ...(plan.song ? { song: plan.song } : {}), ...(plan.place ? { place: plan.place } : {}) };
+  const song = { ...(plan.song ? { song: plan.song } : {}), ...(plan.sound ? { sound: plan.sound } : {}), ...(plan.place ? { place: plan.place } : {}) };
   if (plan.post) {
     postJob = makeJob(owner, 'me', { kind: 'post', caption: plan.caption, ...who, ...song, ...plan.post }, { prepared, group });
     made.push(postJob);
@@ -963,6 +967,7 @@ async function insertRows(job: Job, ids: string[]): Promise<unknown[]> {
           drop: what.drop,
           rewind: what.rewind,
           song: what.song,
+          sound: what.sound,
           place: what.place,
         }),
       ];

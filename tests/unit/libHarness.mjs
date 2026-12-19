@@ -29,10 +29,19 @@ export function wordFilterOn(source, path) {
 }
 
 // `rewrite(source, path)`: change a file's source before it is loaded (see oldDropRule).
-export function loadLibrary(name, { supabase = {}, mocks = {}, globals = {}, rewrite: change = null, wordFilter = false } = {}) {
-  const rewrite = wordFilter
-    ? (source, path) => wordFilterOn(change ? change(source, path) : source, path)
-    : change;
+// Music is switched off in the app (SONGS_ON = false in src/lib/songs.ts). The song tests check the code behind
+// that switch, so libraries load with it back on; pass `songs: false` to load the app as it really is.
+export function songsOn(source) {
+  return source.replace('export const SONGS_ON: boolean = false;', 'export const SONGS_ON: boolean = true;');
+}
+
+export function loadLibrary(name, { supabase = {}, mocks = {}, globals = {}, rewrite: change = null, wordFilter = false, songs = true } = {}) {
+  const rewrite = (source, path) => {
+    let text = change ? change(source, path) : source;
+    if (wordFilter) text = wordFilterOn(text, path);
+    if (songs) text = songsOn(text);
+    return text;
+  };
   const loaded = new Map();
   function load(path) {
     if (loaded.has(path)) return loaded.get(path);

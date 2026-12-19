@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddPlace } from '@/components/AddPlace';
 import { AddSong } from '@/components/AddSong';
+import { AddSound } from '@/components/AddSound';
 import { AudiencePicker } from '@/components/AudiencePicker';
 import { Button } from '@/components/Button';
 import { useOverlays } from '@/components/Overlays';
@@ -23,17 +24,20 @@ import {
   usableChoice,
   type AudienceChoice,
 } from '@/lib/audience';
+import { countsAsPublic } from '@/lib/accountPrivacy';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { friendlyError } from '@/lib/errors';
 import { cachedFriends, fetchFriends } from '@/lib/friends';
 import { makePoster, type Capture } from '@/lib/media';
+import { useMyBirthday } from '@/lib/myBirthday';
 import { addToPost, movePostItem, swapPostItem, takeEditedPostItem, takeNewPost } from '@/lib/newPost';
 import { leftOutWords, pickedWords } from '@/lib/pickedMedia';
 import { pickMoreForPost } from '@/lib/pickForPost';
 import { usePlus } from '@/lib/plus';
 import { MAX_POST_ITEMS } from '@/lib/postItems';
 import { setPostSong, usePostSong } from '@/lib/postSong';
+import { sentPostSound, usePostSound } from '@/lib/postSound';
 import { createMultiPost, discardMultiPost, planMultiPost, type MultiPostPlan } from '@/lib/posts';
 import type { Profile } from '@/lib/types';
 import { colors, font, radius, space } from '@/theme';
@@ -45,6 +49,8 @@ const TILE_HEIGHT = 128;
 // the camera. The first one is the cover; tap one to move or remove it. Nothing is uploaded until you tap Post.
 export default function NewPost() {
   const { userId, profile } = useMe();
+  // 🔒 Under 18 or no birthday: your account always counts as private (lib/accountPrivacy.ts).
+  const myBirthday = useMyBirthday(userId);
   const { showToast, showOptions } = useOverlays();
   const insets = useSafeAreaInsets();
   const plus = usePlus();
@@ -54,6 +60,8 @@ export default function NewPost() {
   const [caption, setCaption] = useState('');
   // 🎵 The song for this post, if one is picked.
   const song = usePostSong();
+  // 🔊 Your own sound for this post, if one is picked.
+  const sound = usePostSound();
   // 📍 The place shown under your name on the post (optional).
   const [place, setPlace] = useState<string | null>(null);
   const [choice, setChoice] = useState<AudienceChoice>(ALL_FRIENDS);
@@ -177,11 +185,13 @@ export default function NewPost() {
         audience: who.audience,
         people: who.people,
         song,
+        sound: sound?.path ?? null,
         place,
         onProgress: (done, total) => mounted.current && setProgress({ done, total }),
       });
       posted.current = true;
       setPostSong(null);
+      sentPostSound();
       rememberAudience(userId, choice);
       noteMyAudience(who.audience, who.people);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -269,6 +279,7 @@ export default function NewPost() {
           {/* 🎵📍 A song and a place on the post (optional). Not changed while it's uploading. */}
           <View pointerEvents={busy ? 'none' : 'auto'} style={styles.extras}>
             <AddSong />
+            <AddSound userId={userId} />
             <AddPlace value={place} onChange={setPlace} />
           </View>
           <AudiencePicker
@@ -280,7 +291,7 @@ export default function NewPost() {
             }}
             friends={friends}
             peopleAvailable={peopleAvailable}
-            publicAccount={profile?.is_private === false}
+            publicAccount={countsAsPublic(profile?.is_private, myBirthday)}
           />
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>

@@ -12,11 +12,13 @@ import { PostPreview } from '@/components/PostPreview';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { ALL_FRIENDS, audiencePeopleAvailable, noteMyAudience, planAudience, type AudienceChoice } from '@/lib/audience';
+import { countsAsPublic } from '@/lib/accountPrivacy';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { friendlyError } from '@/lib/errors';
 import { cachedFriends, fetchFriends } from '@/lib/friends';
 import { useMediaUrl } from '@/lib/media';
+import { useMyBirthday } from '@/lib/myBirthday';
 import { fetchPost, postFromStory, updatePostCaption } from '@/lib/posts';
 import { fetchStory } from '@/lib/stories';
 import type { Post, Profile, Story } from '@/lib/types';
@@ -28,6 +30,8 @@ import { colors, font, space } from '@/theme';
 export default function PostCompose() {
   const { story: storyId, post: postId } = useLocalSearchParams<{ story?: string; post?: string }>();
   const { userId, profile } = useMe();
+  // 🔒 Under 18 or no birthday: your account always counts as private (lib/accountPrivacy.ts).
+  const myBirthday = useMyBirthday(userId);
   const { showToast } = useOverlays();
   const insets = useSafeAreaInsets();
   const [item, setItem] = useState<Story | Post | null | undefined>(undefined);
@@ -139,7 +143,7 @@ export default function PostCompose() {
                 onChange={setChoice}
                 friends={friends}
                 peopleAvailable={peopleAvailable}
-                publicAccount={profile?.is_private === false}
+                publicAccount={countsAsPublic(profile?.is_private, myBirthday)}
               />
             )}
           </ScrollView>

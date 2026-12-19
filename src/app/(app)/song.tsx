@@ -12,7 +12,7 @@ import { friendlyError } from '@/lib/errors';
 import { handBack } from '@/lib/handBack';
 import { setPostSong, usePostSong } from '@/lib/postSong';
 import { updateMyProfile } from '@/lib/profiles';
-import { profileSong, searchSongs, songFields, type Song } from '@/lib/songs';
+import { profileSong, searchSongs, songFields, SONGS_ON, type Song } from '@/lib/songs';
 import { colors, font, keyboardAppearance, radius, space } from '@/theme';
 
 // Pick a song: search Apple Music, play the 30-second preview, tap Pick.
@@ -33,6 +33,11 @@ export default function SongPicker() {
   const [results, setResults] = useState<Song[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Music is switched off (lib/songs.ts): nothing leads here any more, and an old link just goes back.
+  useEffect(() => {
+    if (!SONGS_ON) router.back();
+  }, []);
 
   // Search a moment after you stop typing.
   useEffect(() => {
@@ -77,6 +82,8 @@ export default function SongPicker() {
       setSaving(false);
     }
   }
+
+  if (!SONGS_ON) return null;
 
   return (
     <View style={styles.fill}>

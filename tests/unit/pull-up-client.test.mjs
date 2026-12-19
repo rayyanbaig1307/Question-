@@ -790,3 +790,156 @@ it('tapping a Pull up notification opens that pull up; a broken one does nothing
   // The server sends exactly that shape.
   expect(readFileSync(MIGRATION, 'utf8')).toContain("jsonb_build_object('type', 'pull_up', 'pull_up', pull_up)");
 });
+
+// ---------------------------------------------------------------------------
+// The Plans tab (18 Dec 2026): a plan for picked friends is sent with inviteToPlan and saved as a pull up
+// ---------------------------------------------------------------------------
+
+it('inviteToPlan sends exactly the six arguments of invite_to_plan; the place may be empty text and "now" is no time at all', async () => {
+  const t = setup();
+  const send = t.lib.inviteToPlan('me', { id: 'p1', friends: ['bob', 'cara'], note: ' 🍔 Food ', place: ' Tim Hortons ', startsAt: new Date(START + HOUR) });
+  t.taps[0].answer(2);
+  await expect(send).resolves.toBe(2);
+  const bare = t.lib.inviteToPlan('me', { id: 'p2', friends: ['bob'], note: '🎮 Chill', place: '', startsAt: null });
+  t.taps[1].answer(1);
+  await expect(bare).resolves.toBe(1);
+  expect(t.taps.map((tap) => [tap.name, plain(tap.args)])).toEqual([
+    ['invite_to_plan', { invite_id: 'p1', friend_ids: ['bob', 'cara'], note_text: '🍔 Food', place_text: 'Tim Hortons', starts: iso(START + HOUR), expected_user_id: 'me' }],
+    ['invite_to_plan', { invite_id: 'p2', friend_ids: ['bob'], note_text: '🎮 Chill', place_text: '', starts: null, expected_user_id: 'me' }],
+  ]);
+  expect(t.lib.INVITE_HOURS).toBe(3);
+  expect(t.lib.PULL_UP_HOURS).toBe(6); // the older way is unchanged
+});
+
+it('inviteToPlan: a clear "no" throws the server\'s words; a lost answer asks the server, and the invite being there means it was sent', async () => {
+  const t = setup();
+  const refused = t.lib.inviteToPlan('me', { id: 'p1', friends: ['bob'], note: 'Hi', place: '12 Main St', startsAt: null });
+  t.taps[0].answer(null, { code: 'P0001', message: 'Name a spot, not an address.' });
+  const no = await refused.catch((thrown) => thrown);
+  expect(no).toMatchObject({ message: 'Name a spot, not an address.', code: 'P0001' });
+  expect(t.lib.inviteNotAvailable(no)).toBe(false);
+
+  const lost = t.lib.inviteToPlan('me', { id: 'p2', friends: ['bob', 'cara'], note: 'Hi', place: '', startsAt: null });
+  t.taps[1].fail(new TypeError('Network request failed'));
+  await flush();
+  t.loads.at(-1).answer([{ ...pullUp({ id: 'p2', sender: 'me', invitees: [guest('i1', 'bob'), guest('i2', 'cara')] }), place: '' }]);
+  await expect(lost).resolves.toBe(2);
+});
+
+it.each([
+  ['PGRST202', 404],
+  ['42883', 404],
+  [undefined, 404],
+])('a server without invite_to_plan (%s, %s): "not available", the tab hides picking friends, and it NEVER sends the old kind instead', async (code, status) => {
+  const t = setup();
+  const load = t.lib.refreshPullUps('me', true);
+  t.loads[0].answer([pullUp()]);
+  await load;
+  expect(t.lib.usePullUps('me', false)).toMatchObject({ available: true, canInvite: true });
+  const send = t.lib.inviteToPlan('me', { id: 'p9', friends: ['bob'], note: 'Hi', place: 'Park', startsAt: null });
+  t.taps[0].answer(null, { ...(code ? { code } : {}), message: 'Could not find the function public.invite_to_plan' }, status);
+  const error = await send.catch((thrown) => thrown);
+  expect(error).toMatchObject({ message: "Plans aren't available right now.", notAvailable: true });
+  expect(t.lib.inviteNotAvailable(error)).toBe(true);
+  await flush();
+  expect(t.taps.map((tap) => tap.name)).toEqual(['invite_to_plan']); // no quiet send_pull_up
+  // Invites you already have still show; only sending a new one is hidden.
+  const view = t.lib.usePullUps('me', false);
+  expect(view).toMatchObject({ available: true, canInvite: false });
+  expect(view.list.map((p) => p.id)).toEqual(['p1']);
+});
+
+it('a failed send that found invite_to_plan missing is forgotten when you come back to the app, so a phone recovers once the server is updated', async () => {
+  const t = setup();
+  t.lib.usePullUps('me'); // the page is on screen (this is what listens for coming back)
+  t.loads[0].answer([pullUp()]);
+  await flush();
+  const send = t.lib.inviteToPlan('me', { id: 'p9', friends: ['bob'], note: 'Hi', place: '', startsAt: null });
+  t.taps[0].answer(null, { code: 'PGRST202', message: 'Could not find the function public.invite_to_plan' }, 404);
+  await send.catch(() => {});
+  expect(t.lib.usePullUps('me', false).canInvite).toBe(false);
+  // A later load alone doesn't bring it back.
+  await loaded(t, [pullUp()]);
+  expect(t.lib.usePullUps('me', false).canInvite).toBe(false);
+  // Coming back to the app does, and the list is still there.
+  for (const listener of t.appListeners) listener('active');
+  const view = t.lib.usePullUps('me', false);
+  expect(view).toMatchObject({ available: true, canInvite: true });
+  expect(view.list.map((p) => p.id)).toEqual(['p1']);
+  // The next send asks the server again (invite_to_plan, never the old kind).
+  const again = t.lib.inviteToPlan('me', { id: 'p9', friends: ['bob'], note: 'Hi', place: '', startsAt: null });
+  expect(t.taps.map((tap) => tap.name)).toEqual(['invite_to_plan', 'invite_to_plan']);
+  t.taps[1].answer(1);
+  await expect(again).resolves.toBe(1);
+});
+
+it('planWords: the server\'s "pull up" sentences come out in plan words; everything else is left alone', () => {
+  const { lib } = setup();
+  // Every sentence with "pull up" that the server functions a Plans tab card can reach may answer with.
+  const sql = ['supabase/migrations/20270105000000_pull_up.sql', 'supabase/migrations/20270214000000_plans_tab.sql']
+    .map((file) => readFileSync(file, 'utf8')).join('\n');
+  const sentences = [...new Set([...sql.matchAll(/raise exception '((?:[^']|'')*)'/g)].map((m) => m[1].replaceAll("''", "'")))];
+  const about = sentences.filter((sentence) => /pull.?up/i.test(sentence));
+  expect(about.sort()).toEqual([
+    'None of the friends you picked can get a pull up from you right now.',
+    "Pull ups aren't available on your account right now.",
+    'This pull up has ended or was called off.',
+    "You've sent a lot of pull ups today – try again tomorrow.",
+  ]);
+  expect(Object.fromEntries(about.map((sentence) => [sentence, lib.planWords(sentence)]))).toEqual({
+    'This pull up has ended or was called off.': 'This plan is over or was called off.',
+    "Pull ups aren't available on your account right now.": "Plans aren't available on your account right now.",
+    'None of the friends you picked can get a pull up from you right now.': 'None of the friends you picked can get a plan from you right now.',
+    "You've sent a lot of pull ups today – try again tomorrow.": "You've invited friends to a lot of plans today – try again tomorrow.",
+  });
+  // The app's own sentence, and one nobody knows yet: the two words are swapped.
+  expect(lib.planWords("Pull up isn't available right now.")).toBe("Plans aren't available right now.");
+  expect(lib.planWords('Too many pull ups. This Pull up is full.')).toBe('Too many plans. This Plan is full.');
+  // No sentence comes out still saying it; the others are untouched.
+  for (const sentence of sentences) {
+    expect(lib.planWords(sentence)).not.toMatch(/pull.?up/i);
+    if (!about.includes(sentence)) expect(lib.planWords(sentence)).toBe(sentence);
+  }
+  // planError keeps the same error, its code and its marks.
+  const error = Object.assign(new Error('This pull up has ended or was called off.'), { code: 'P0001', maybeSent: true });
+  expect(lib.planError(error)).toBe(error);
+  expect(error).toMatchObject({ message: 'This plan is over or was called off.', code: 'P0001', maybeSent: true });
+  expect(lib.planError('plain text')).toBe('plain text');
+  expect(lib.planError(null)).toBe(null);
+});
+
+it('inviteToPlan never throws a "pull up" sentence: a refusal, "not on this server" and a lost answer all speak of plans', async () => {
+  const t = setup();
+  const refused = t.lib.inviteToPlan('me', { id: 'p1', friends: ['bob'], note: 'Hi', place: '', startsAt: null });
+  t.taps[0].answer(null, { code: 'P0001', message: "Pull ups aren't available on your account right now." });
+  await expect(refused).rejects.toMatchObject({ message: "Plans aren't available on your account right now.", code: 'P0001' });
+
+  const off = t.lib.inviteToPlan('me', { id: 'p2', friends: ['bob'], note: 'Hi', place: '', startsAt: null });
+  t.taps[1].answer(null, { code: '42501', message: 'permission denied for function invite_to_plan' }, 403);
+  const gone = await off.catch((thrown) => thrown);
+  expect(gone).toMatchObject({ message: "Plans aren't available right now.", notAvailable: true });
+  t.loads.at(-1)?.answer([]);
+  await flush();
+
+  const lost = t.lib.inviteToPlan('me', { id: 'p3', friends: ['bob'], note: 'Hi', place: '', startsAt: null });
+  t.taps[2].answer(null, { message: 'This pull up has ended or was called off.' }, 503);
+  await flush();
+  t.loads.at(-1).answer([]);
+  const error = await lost.catch((thrown) => thrown);
+  expect(t.lib.maybeSent(error)).toBe(true);
+  expect(error.message).toBe('This plan is over or was called off.');
+  // The older call keeps the older words (the old invite screen is about pull ups).
+  const old = t.lib.sendPullUp('me', { id: 'p4', friends: ['bob'], note: 'Hi', place: 'Park', startsAt: null });
+  t.taps[3].answer(null, { code: 'P0001', message: "Pull ups aren't available on your account right now." });
+  await expect(old).rejects.toMatchObject({ message: "Pull ups aren't available on your account right now." });
+});
+
+it('an empty place is always empty text (never null), and placeLine draws nothing for it', async () => {
+  const t = setup();
+  const rows = t.lib.fetchPullUps();
+  t.loads[0].answer([{ ...pullUp({ id: 'a' }), place: '' }, { ...pullUp({ id: 'b' }), place: null }, { ...pullUp({ id: 'c' }), place: '  Park ' }]);
+  const answer = await rows;
+  expect(Object.fromEntries(answer.map((p) => [p.id, p.place]))).toEqual({ a: '', b: '', c: 'Park' });
+  expect(answer.map((p) => t.lib.placeLine(p.place))).toEqual([null, null, '📍 Park']);
+  expect(t.lib.placeLine(undefined)).toBe(null);
+});

@@ -243,3 +243,31 @@ test('edit profile: a picked photo that is not saved is thrown away when you lea
   const thrown = screen.calls.preupload.discardAvatar.map(([avatar]) => avatar?.uri).filter(Boolean);
   assert.deepEqual(thrown, ['file:///maybe.jpg']);
 });
+
+// 🔒 Under 18 (or no birthday saved) = always private (the owner, 19 Dec 2026). The switch on Edit profile is on and
+// locked, with the reason; your own saved choice is sent back unchanged.
+for (const [who, day, words] of [['under 18', '2012-05-05', /Always on for everyone under 18/], ['no birthday', null, /Always on until you add your birthday/]]) {
+  test(`edit profile: ${who} – the Private account switch is on and locked, and says why`, async () => {
+    const { screen, saved } = editProfileHarness({ '@/lib/myBirthday': { useMyBirthday: () => day } });
+    const tree = await renderScreen(screen);
+    try {
+      const toggle = tree.root.findAll(node => node.type === 'Switch' && node.props.accessibilityLabel === 'Private account')[0];
+      assert.deepEqual([toggle.props.value, toggle.props.disabled], [true, true]);
+      assert.match(textOf(tree.root), words);
+      await act(() => button(tree, 'Save').props.onPress());
+      assert.equal(saved[0].is_private, false, 'the saved choice is kept for when they are 18');
+    } finally { await unmount(tree); }
+  });
+}
+
+test('edit profile: 18 or over – the Private account switch is your own choice', async () => {
+  const { screen, saved } = editProfileHarness({ '@/lib/myBirthday': { useMyBirthday: () => '1999-05-05' } });
+  const tree = await renderScreen(screen);
+  try {
+    const toggle = tree.root.findAll(node => node.type === 'Switch' && node.props.accessibilityLabel === 'Private account')[0];
+    assert.deepEqual([toggle.props.value, !!toggle.props.disabled], [false, false]);
+    await act(() => toggle.props.onValueChange(true));
+    await act(() => button(tree, 'Save').props.onPress());
+    assert.equal(saved[0].is_private, true);
+  } finally { await unmount(tree); }
+});

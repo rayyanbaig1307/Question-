@@ -5,12 +5,12 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { formatBirthday } from '@/components/BirthdayForm';
 import { DeleteAccountCheck } from '@/components/DeleteAccountCheck';
 import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
 import { thinIcon } from '@/lib/thinIcon';
+import { alwaysPrivate, alwaysPrivateWhy } from '@/lib/accountPrivacy';
 import { fetchMyBirthday } from '@/lib/birthday';
 import { fetchBirthdaySharing, setBirthdaySharing } from '@/lib/birthdays';
 import { friendlyError } from '@/lib/errors';
@@ -21,7 +21,7 @@ import { LEGAL_DOCS } from '@/lib/legalDocs';
 import { liveMaybeAvailable } from '@/lib/liveAccess';
 import { setLocationSharing } from '@/lib/location';
 import { setRoughArea, useLocationSettings } from '@/lib/worldMap';
-import { ALL_ON, fetchNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
+import { ALL_ON, fetchNotificationPrefs, PLAN_PREF_WORDS, saveNotificationPrefs, type NotificationPrefs } from '@/lib/notificationPrefs';
 import { BESTIE_MAX, useBesties } from '@/lib/besties';
 import { wantNotifications } from '@/lib/notificationAsk';
 import { setSocialsShown, socialsAvailable } from '@/lib/socials';
@@ -61,12 +61,14 @@ export default function Settings() {
   // The App Store says you pay for Glimpse+ (Delete account warns that deleting doesn't stop it).
   const storePlus = useStorePlus();
   const [notify, setNotify] = useState<NotificationPrefs | null>(null);
-  // Pull up 📍: its notification switch only shows once the server has it.
+  // Plans for picked friends (saved as pull ups): the "Plan invites" switch only shows once the server has them.
   const pullUps = usePullUps(userId);
-  // Plans 📋: the same, for its "New plans" switch.
+  // Plans for all friends 📋: the same, for the "Friends' plans" switch.
   const plans = usePlans(userId);
   // Your birthday: undefined while loading, null if you haven't added it yet.
   const [birthday, setBirthday] = useState<string | null | undefined>(undefined);
+  // Under 18 or no birthday saved: your account is always private (lib/accountPrivacy.ts).
+  const privateLocked = alwaysPrivate(birthday) === true;
   // "Show me in Profile views" (null while loading, or if it can't be loaded yet).
   const [showInViews, setShowInViews] = useState<boolean | null>(null);
   // "Show when I'm online" (null while loading, or before the server has it – then the switch isn't shown).
@@ -259,6 +261,8 @@ export default function Settings() {
   );
 
   async function setPrivate(value: boolean) {
+    // Locked on (under 18 or no birthday): nothing to change.
+    if (privateLocked) return;
     try {
       await savePrivacyInOrder(
         () => updateMyProfile(userId, { is_private: value }),
@@ -402,14 +406,22 @@ export default function Settings() {
           <Row icon="apps" title="App icon" onPress={() => router.push('/app-icon')} />
         </Section>
         <Section title="Privacy & safety">
+          {/* 🔒 Under 18 or no birthday: always private (the server says so too), so the switch is on, locked, and
+              says why. Your own choice is kept and counts again from your 18th birthday. */}
           <Row
             icon="lock-closed"
             title="Private account"
-            subtitle="New followers need your OK. Only your friends and followers see your posts and stories. People who already follow you stay – you can remove them under Followers on your profile."
+            subtitle={
+              privateLocked
+                ? alwaysPrivateWhy(birthday)
+                : 'New followers need your OK. Only your friends and followers see your posts and stories. People who already follow you stay – you can remove them under Followers on your profile.'
+            }
             right={
               <Switch
-                value={profile?.is_private ?? false}
+                value={privateLocked || (profile?.is_private ?? false)}
                 onValueChange={setPrivate}
+                disabled={privateLocked}
+                accessibilityLabel="Private account"
                 trackColor={switchTrack}
                 thumbColor={colors.white}
               />
@@ -544,21 +556,21 @@ export default function Settings() {
           {liveMaybeAvailable() ? (
             <Row icon="radio" title="Friends going live" right={notifySwitch('lives')} />
           ) : null}
-          {/* Pull up 📍: only once the server has it. */}
+          {/* The two Plans switches, each only once the server has its kind of plan. The words are in
+              PLAN_PREF_WORDS (lib/notificationPrefs.ts); what each switch saves is the same as before. */}
           {pullUps.available ? (
             <Row
-              icon="location"
-              title="Pull up invites"
-              subtitle="Invites from friends, and who's coming to yours"
+              icon="calendar"
+              title={PLAN_PREF_WORDS.pull_ups.title}
+              subtitle={PLAN_PREF_WORDS.pull_ups.subtitle}
               right={notifySwitch('pull_ups')}
             />
           ) : null}
-          {/* Plans 📋: only once the server has it. */}
           {plans.available ? (
             <Row
               icon="clipboard"
-              title="New plans"
-              subtitle="Friends' new plans, and who's in on yours"
+              title={PLAN_PREF_WORDS.plans.title}
+              subtitle={PLAN_PREF_WORDS.plans.subtitle}
               right={notifySwitch('plans')}
             />
           ) : null}
@@ -654,16 +666,9 @@ export default function Settings() {
           <Row icon="person" title="Edit profile" onPress={() => router.push('/edit-profile')} />
           <Row
             icon="gift"
+            // Just the word (the owner, 16 Dec 2026: "Make birthday button just have birthday on it"). The date and who
+            // sees it are on the screen it opens.
             title="Birthday"
-            subtitle={
-              birthday === undefined
-                ? undefined
-                : birthday
-                  ? shareBirthday
-                    ? `🎂 ${formatBirthday(birthday)} · friends only see 🎂 on the day · tap to change`
-                    : `🎂 ${formatBirthday(birthday)} · only you see this · tap to change`
-                  : 'Add your birthday – only you see the date'
-            }
             // No birthday yet: add it. One saved: typed it wrong? Change it (the owner, 1 Dec).
             onPress={
               birthday === undefined

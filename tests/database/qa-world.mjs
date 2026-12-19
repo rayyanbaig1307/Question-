@@ -94,7 +94,8 @@ export async function buildWorld() {
   const ci = id(801); ids.checkin.push(ci);
   await ins('check_ins', { id: ci, user_id: V, photo_path: `${V}/canary_vftp_ci.jpg`, area_name: 'canary_vftp_area', place_name: 'canary_vftp_spot', latitude: 45.678912, longitude: 65.432198, rough: false, audience: 'friends', expires_at: new Date(Date.now() + 20 * 3600e3) });
   const plan = id(811); ids.plan.push(plan);
-  await run(`insert into plans (id, user_id, note, expires_at) values ($1, $2, 'canary_vftp_plan', now() + interval '24 hours')`, [plan, V]);
+  // (With a place, the Plans tab's new column: it must reach exactly the same people as the note.)
+  await run(`insert into plans (id, user_id, note, place, expires_at) values ($1, $2, 'canary_vftp_plan', 'canary_vftp_planplace', now() + interval '24 hours')`, [plan, V]);
   const pull = id(821); ids.pullup.push(pull);
   await run(`insert into pull_ups (id, sender_id, note, place, starts_at, ends_at, invited_count) values ($1, $2, 'canary_vf_pullup', 'canary_vf_place', now(), now() + interval '6 hours', 1)`, [pull, V]);
   const invitee = id(822); ids.invitee.push(invitee);

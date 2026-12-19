@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { React, renderer, loadScreen, act, unmount, host, textOf } = require('./harness.cjs');
+const { React, renderer, loadScreen, act, unmount, host, textOf, readSource } = require('./harness.cjs');
 
 // 👥 Communities (the owner, 12 Dec 2026): Home → Communities (components/communities/CommunitiesPage.tsx) and
 // writing a post (app/(app)/communities/compose.tsx). The server keeps the rules; these check what people see.
@@ -109,6 +109,8 @@ async function renderCompose({ params = { community: 'c1' }, problem = null, fai
       launchCameraAsync: async () => ({ canceled: false, assets: [{ uri: 'file:///selfie.jpg' }] }),
     },
     '@/lib/communities': {
+      // Communities are hidden in the app (since 18 Dec 2026); this checks the screen as it is when switched on.
+      COMMUNITIES_SHOWN: true,
       POST_MAX: 280,
       canPostCommunityPhotos: async () => adult,
       checkCommunityText: () => problem,
@@ -253,4 +255,44 @@ test('long words and a photo scroll; swiping down or the ⌄ button puts the key
     await act(async () => { screen.calls.keyboardListeners.get('keyboardDidHide')(); });
     assert.equal(away().length, 0);
   } finally { await unmount(screen.tree); }
+});
+
+// 👥 Hidden 18 Dec 2026 (the owner: "hide the Communities top tab"), shown again 19 Dec. If COMMUNITIES_SHOWN is ever off, nothing in
+// the app opens a community, and an old link to any communities screen goes back to Home and draws nothing.
+test('Communities switched off: every communities screen goes back to Home and draws nothing', async () => {
+  const screens = [
+    'src/app/(app)/communities/[id].tsx',
+    'src/app/(app)/communities/new.tsx',
+    'src/app/(app)/communities/compose.tsx',
+    'src/app/(app)/communities/add/[id].tsx',
+    'src/app/(app)/communities/members/[id].tsx',
+    'src/app/(app)/communities/post/[id].tsx',
+  ];
+  for (const file of screens) {
+    const routes = [];
+    const screen = loadScreen(file, {
+      'expo-router': {
+        router: Object.fromEntries(['back', 'push', 'replace', 'dismissTo'].map((name) => [name, (...args) => routes.push([name, ...args])])),
+        useLocalSearchParams: () => ({ id: 'c1' }),
+        useFocusEffect: () => {},
+      },
+      '@/lib/communities': { COMMUNITIES_SHOWN: false },
+      // Only loaded, never used while switched off.
+      'expo-image': { Image: host('Image') },
+      'expo-image-picker': {},
+      '@/components/communities/CommunityRow': { CommunityRow: host('CommunityRow') },
+      '@/components/ui/PillButton': { PillButton: host('PillButton') },
+      '@/components/communities/CommunityPicture': { CommunityPicture: host('CommunityPicture') },
+      '@/components/communities/CommunityPostCard': { CommunityPostCard: host('CommunityPostCard') },
+      '@/components/communities/usePostActions': { usePostActions: () => ({}) },
+    });
+    let tree;
+    await act(async () => { tree = renderer.create(React.createElement(screen.exports.default)); });
+    try {
+      assert.equal(tree.toJSON(), null, file);
+      assert.deepEqual(routes, [['dismissTo', '/']], file);
+    } finally { await unmount(tree); }
+  }
+  // In the app it is on again since 19 Dec 2026 (the owner: Pull up | Friends | Communities on Home).
+  assert.match(readSource('src/lib/communities.ts'), /^export const COMMUNITIES_SHOWN: boolean = true;$/m);
 });

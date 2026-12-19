@@ -19,6 +19,7 @@ import { restoreOutbox } from '@/lib/outbox';
 import { configurePurchases } from '@/lib/plus';
 import { usePlusLapse } from '@/lib/plusLapse';
 import { cleanLeftoverUploads } from '@/lib/preupload';
+import { sendWaitingProfileScreenshots } from '@/lib/profileShots';
 import { afterStartup, useStartupDone } from '@/lib/startup';
 import { colors } from '@/theme';
 
@@ -59,6 +60,17 @@ export default function AppLayout() {
     return () => subscription.remove();
   }, [userId, later]);
   useNotificationTaps(true);
+
+  // 📸 A profile screenshot that couldn't be told to the server (no signal at that moment) is sent now, and again
+  // whenever you come back to the app (lib/profileShots.ts). Usually there is nothing waiting.
+  useEffect(() => {
+    if (!userId || !later) return;
+    void sendWaitingProfileScreenshots(userId);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void sendWaitingProfileScreenshots(userId);
+    });
+    return () => subscription.remove();
+  }, [userId, later]);
 
   // Your friends list, soon after you're in, so "Send to…" shows your friends the moment it opens.
   useEffect(() => {

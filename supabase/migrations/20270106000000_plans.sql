@@ -1,6 +1,11 @@
 -- =====================================================================
 -- Plans board 📋 (the owner, 27 Nov 2026). Safe to run more than once.
 --
+-- Note (18 Dec 2026, the Plans tab): running this file again after 20270214000000_plans_tab.sql is safe. The "Real
+-- friends only" rules, the place on a plan, the 3 hours (make_plan) and the checks all stay as they are. Only two
+-- things go back until 20270214000000_plans_tab.sql is run again: the words of the "is in" notification (join_plan
+-- below has the older words), and the place in the server's copy of a reported plan (report_plan below leaves it out).
+--
 -- * Post a quick plan, like "gym at 6" or "anyone down for food?": a short note (up to 100 characters) and, if you
 --   want, a time (from 5 minutes to 24 hours from now).
 -- * Friends tap "I'm in" (and can take it back). The person who posted it sees everyone who is in.

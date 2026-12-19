@@ -7,16 +7,22 @@ import { EmptyState } from '@/components/EmptyState';
 import { HiddenPersonRow } from '@/components/HiddenPersonRow';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { fetchPostScreenshots, type PostScreenshots } from '@/lib/insights';
+import { useMe } from '@/lib/auth';
+import { fetchPostScreenshots, fetchProfileScreenshots, type PostScreenshots } from '@/lib/insights';
 import { refreshServerPlus, useServerPlus, useStorePlus } from '@/lib/plus';
+import { markProfileScreenshotsSeen, refreshProfileScreenshots } from '@/lib/profileShots';
 import { timeAgo } from '@/lib/time';
 import { colors, font, space } from '@/theme';
 
-// 📸 Who took a screenshot of one of your posts. Everyone sees how many; Glimpse+ shows who.
+// 📸 Who took a screenshot of one of your posts – or of your profile (`/screenshots/profile`). Everyone sees how
+// many; Glimpse+ shows who.
 // The server decides who sees the names. Right after buying, the App Store knows a few seconds before the
 // server does: then this screen says "Unlocking your Glimpse+…" instead of asking you to buy it again.
 export default function PostScreenshotsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const ofProfile = id === 'profile';
+  const { userId } = useMe();
+  const load = useCallback(() => (ofProfile ? fetchProfileScreenshots() : fetchPostScreenshots(id)), [ofProfile, id]);
   // undefined = loading, null = couldn't load.
   const [shots, setShots] = useState<PostScreenshots | null | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
@@ -29,19 +35,35 @@ export default function PostScreenshotsScreen() {
     useCallback(() => {
       let current = true;
       if (storePlus && !serverPlus) refreshServerPlus();
-      fetchPostScreenshots(id).then((loaded) => {
+      load().then((loaded) => {
         if (current) setShots(loaded);
       });
       return () => {
         current = false;
       };
-    }, [id, storePlus, serverPlus]),
+    }, [load, storePlus, serverPlus]),
+  );
+
+  // Your profile's list: opening it (also from the notification) counts the screenshots as seen, so the Inbox 🔔
+  // and Profile views stop saying "new".
+  useFocusEffect(
+    useCallback(() => {
+      if (!ofProfile) return;
+      let current = true;
+      refreshProfileScreenshots(userId).then(() => {
+        if (current) markProfileScreenshotsSeen(userId);
+      });
+      return () => {
+        current = false;
+        markProfileScreenshotsSeen(userId);
+      };
+    }, [ofProfile, userId]),
   );
 
   // Pull down to refresh.
   async function refresh() {
     setRefreshing(true);
-    const [loaded] = await Promise.all([fetchPostScreenshots(id), refreshServerPlus()]);
+    const [loaded] = await Promise.all([load(), refreshServerPlus()]);
     setShots(loaded);
     setRefreshing(false);
   }
@@ -52,7 +74,7 @@ export default function PostScreenshotsScreen() {
   } else if (shots === null) {
     body = <EmptyState emoji="🤔" title="Couldn't load the screenshots" message="Please try again in a little while." />;
   } else if (shots.people === 0) {
-    body = <EmptyState emoji="📸" title="No screenshots yet" message="When someone screenshots this post, it shows up here." />;
+    body = <EmptyState emoji="📸" title="No screenshots yet" message={ofProfile ? 'When someone screenshots your profile, it shows up here.' : 'When someone screenshots this post, it shows up here.'} />;
   } else {
     const header = (
       <View style={styles.summary}>
@@ -112,7 +134,7 @@ export default function PostScreenshotsScreen() {
 
   return (
     <View style={styles.fill}>
-      <ScreenHeader title="📸 Screenshots" />
+      <ScreenHeader title={ofProfile ? '📸 Profile screenshots' : '📸 Screenshots'} />
       {body}
     </View>
   );

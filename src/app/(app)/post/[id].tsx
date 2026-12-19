@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Button } from '@/components/Button';
 import { PostCarousel } from '@/components/PostCarousel';
 import { SongLine, SongSound } from '@/components/FeedSong';
+import { SoundButton } from '@/components/SoundButton';
 import { PlaceLine } from '@/components/PlaceLine';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { ZoomableImage } from '@/components/ZoomableImage';
@@ -34,6 +35,7 @@ import { onOutboxDone } from '@/lib/outbox';
 import { noteDropSeen } from '@/lib/peeks';
 import { deletePost, fetchPost } from '@/lib/posts';
 import { songOf } from '@/lib/songs';
+import { soundOf } from '@/lib/sounds';
 import { Audio } from '@/lib/voice';
 import { timeAgo } from '@/lib/time';
 import type { PostWithAuthor } from '@/lib/types';
@@ -252,6 +254,8 @@ export default function PostViewer() {
               </View>
               {/* 🎵 The post's song, right under the name (as on Home). */}
               {song ? <SongLine song={song} onDark /> : null}
+              {/* 🔊 The poster's own sound: plays only when you tap it. */}
+              {post && !locked && soundOf(post) ? <SoundButton path={soundOf(post)!} onDark active={focused} /> : null}
               {post.place ? <PlaceLine place={post.place} onDark /> : null}
               <Text style={styles.authorMeta} numberOfLines={1}>
                 @{author.username} · {post ? timeAgo(post.created_at) : ''}

@@ -84,6 +84,8 @@ test('Wrong-type latitude and out-of-range numbers fail', async () => {
   for (const latitude of ['oops', -91, 91]) await rejected(() => rpc(0, 'insert into locations(user_id,latitude,longitude) values ($1,$2,0)', [users[0], latitude]), /invalid input|check constraint/i);
 });
 test('Public posts readable; private posts require friendship', async () => {
+  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  await birthday(0);
   const p = await post();
   assert.equal((await rpc(1, 'select id from posts where id=$1', [p.id])).rows.length, 1);
   await rpc(0, 'update profiles set is_private=true where id=$1', [users[0]]);
@@ -161,11 +163,15 @@ test('Empty and huge messages fail; valid emojis survive', async () => {
   await rpc(0, "insert into messages(sender_id,recipient_id,kind,body) values ($1,$2,'text','🙂👀')", [users[0], users[1]]);
 });
 test('Duplicate likes are prevented', async () => {
+  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  await birthday(0);
   const p = await post();
   await rpc(1, 'insert into likes(post_id,user_id) values ($1,$2)', [p.id, users[1]]);
   await rejected(() => rpc(1, 'insert into likes(post_id,user_id) values ($1,$2)', [p.id, users[1]]));
 });
 test('Replies cannot refer to comments on a different post', async () => {
+  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  await birthday(0);
   const p = await post(); const q = await post();
   const comment = (await rpc(1, "insert into comments(post_id,user_id,body) values ($1,$2,'hello') returning id", [p.id, users[1]])).rows[0].id;
   await rejected(() => rpc(1, "insert into comments(post_id,user_id,body,parent_id) values ($1,$2,'reply',$3)", [q.id, users[1], comment]), /same post/i);
@@ -523,6 +529,8 @@ test('One statement cannot pay the same forfeit twice',async()=>{
   await rejected(()=>rpc(1,'insert into posts(user_id,media_path,forfeit_id) values($1,$2,$4),($1,$3,$4)',[users[1],`${users[1]}/posts/a.jpg`,`${users[1]}/posts/b.jpg`,id]));
 });
 test('Dare ratings are friend-only, anonymous, changeable and totals stay correct',async()=>{
+  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  await birthday(0);
   const p=await post(0,{dare_day:'2000-01-01'});await friend(db,users[0],users[1]);
   await rejected(()=>rpc(2,"select rate_dare($1,'iconic')",[p.id]),/friends/);
   await rejected(()=>rpc(0,"select rate_dare($1,'iconic')",[p.id]),/own dare/);
@@ -536,6 +544,8 @@ test('Dare ratings are friend-only, anonymous, changeable and totals stay correc
   assert.equal((await db.query('select * from dare_hype_votes')).rows.length,0);
 });
 test('Old legit/cap RPC still restricts votes to friends and one per account',async()=>{
+  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  await birthday(0);
   const p=await post(0,{dare_day:'2000-01-01'});await friend(db,users[0],users[1]);
   await rejected(()=>rpc(2,'select vote_dare($1,true)',[p.id]),/friends/);
   await rpc(1,'select vote_dare($1,true)',[p.id]);await rpc(1,'select vote_dare($1,false)',[p.id]);

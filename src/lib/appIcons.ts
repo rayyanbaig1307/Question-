@@ -1,6 +1,10 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
+import { isBuildBeforeGlimpse, nativeBuild } from './appBuild';
+
+export { isBuildBeforeGlimpse } from './appBuild';
+
 // ---------------------------------------------------------------------------
 // App icons 📱 (Glimpse+): pick a different picture for Glimpse on your home screen.
 //
@@ -42,7 +46,23 @@ export type AppIcon = {
   preview: number;
 };
 
-export const APP_ICONS: AppIcon[] = [
+// App builds before the rename to Glimpse (build 15 and older, version 1.2.0) still have the pink icon as their
+// normal one, and have no extra icon called "Peekaboo" – asking the iPhone for it fails with "Resource temporarily
+// unavailable". An update can't change which icons a build holds, so on those builds the list is as it was:
+// Classic shows the pink picture and there is no separate Peekaboo choice.
+// (Which download this is: lib/appBuild.ts.)
+const BEFORE_GLIMPSE = isBuildBeforeGlimpse(nativeBuild());
+
+// The icons this build really has.
+export function iconsFor(all: AppIcon[], beforeGlimpse: boolean): AppIcon[] {
+  if (!beforeGlimpse) return all;
+  const pink = all.find((icon) => icon.key === 'peekaboo');
+  return all
+    .filter((icon) => icon.key !== 'peekaboo')
+    .map((icon) => (icon.key === 'classic' && pink ? { ...icon, preview: pink.preview } : icon));
+}
+
+const ALL_ICONS: AppIcon[] = [
   { key: 'classic', name: null, label: 'Classic', plus: false, preview: require('../../assets/icons/preview/classic.png') },
   // The old pink Peekaboo icon, free for everyone who liked it (from the rename to Glimpse, Dec 2026).
   { key: 'peekaboo', name: 'Peekaboo', label: 'Peekaboo', plus: false, preview: require('../../assets/icons/preview/peekaboo.png') },
@@ -63,6 +83,8 @@ export const APP_ICONS: AppIcon[] = [
   { key: 'fx-galaxy', name: 'FxGalaxy', label: 'Galaxy', plus: true, preview: require('../../assets/icons/preview/fx-galaxy.png') },
 ];
 
+export const APP_ICONS: AppIcon[] = iconsFor(ALL_ICONS, BEFORE_GLIMPSE);
+
 // The icon on the home screen right now (Classic when it can't be changed, or when the phone says an icon
 // we don't know).
 export function currentAppIcon(): AppIconKey {
@@ -75,11 +97,40 @@ export function currentAppIcon(): AppIconKey {
   }
 }
 
+// The iPhone sometimes answers "Resource temporarily unavailable" when it is still busy with the icon (its own
+// "You have changed the icon" message is still going away, or the app was only just opened). Asking again a moment
+// later can work, so that one answer is tried again a few times before giving up.
+//
+// If it keeps saying it, the iPhone's own icon changer is stuck for Glimpse (17 Dec 2026, the owner: "None of the
+// app icons work"). Since iOS 26.1, one refused change – like asking an older build for an icon it didn't have – can
+// make the iPhone refuse EVERY icon until it is restarted (Apple's developer forums, threads 809474 and 812125).
+// The icons are in the app: Apple lists all 16 inside builds 16 and 18. Nothing in the app can un-stick it, so the
+// message tells people the one thing that does: turn the iPhone off and on.
+export const ICON_BUSY_TRIES = 3;
+export const ICON_BUSY_WAIT_MS = 1200;
+export function iconIsBusy(error: unknown): boolean {
+  return /temporarily unavailable/i.test(String((error as { message?: unknown } | null)?.message ?? error ?? ''));
+}
+export const ICON_STILL_BUSY =
+  "Your iPhone isn't letting Glimpse change its icon right now. Turn your iPhone off and on again, then pick the icon once more.";
+
 // Changes the home-screen icon. The iPhone shows its own little "You have changed the icon" message.
 // Throws if it can't be done here, or if the phone said no.
-export async function setAppIcon(key: AppIconKey): Promise<void> {
+export async function setAppIcon(
+  key: AppIconKey,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<void> {
   const icon = APP_ICONS.find((item) => item.key === key);
   if (!icon) throw new Error("That icon doesn't exist.");
   if (!AltIcons || !CAN_CHANGE_APP_ICON) throw new Error('Changing the app icon needs the newest Glimpse on an iPhone.');
-  await AltIcons.setAlternateAppIcon(icon.name);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await AltIcons.setAlternateAppIcon(icon.name);
+      return;
+    } catch (error) {
+      if (!iconIsBusy(error)) throw error;
+      if (attempt >= ICON_BUSY_TRIES) throw new Error(ICON_STILL_BUSY);
+      await wait(ICON_BUSY_WAIT_MS);
+    }
+  }
 }

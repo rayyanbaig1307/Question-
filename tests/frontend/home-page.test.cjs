@@ -6,7 +6,10 @@ const vm = require('node:vm');
 const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readSource } = require('./harness.cjs');
 
 // 🏠 Home's new look (the owner's mockup 3, 7 Dec 2026) – src/components/home/HomePage.tsx:
-// - the top: the logo, then 📋 Plans, 🙋 Down now and the 🔔 Inbox bell (it moved here from Chat);
+// - the top: the logo, then 📋 Plans, 🙋 Down now and the 🔔 Inbox bell (it moved here from Chat); the 📋 opens the
+//   Plans tab (since 18 Dec 2026);
+// - the thin Plans bar between the story circles and the drop card ("3 friends are down · 2 plans today ›"), which
+//   opens the Plans tab (src/components/home/PlansBar.tsx – its own tests are at the end of this file);
 // - the Friends | Besties pills (src/components/home/FeedPills.tsx), only when this server has besties;
 // - the "Today's drop is live" card (src/components/home/DropLiveCard.tsx), only when the drop has gone off and
 //   you have not posted yours.
@@ -94,7 +97,7 @@ function loadHome({ posts = [], besties = [], available = true, bestiePosts = []
 }
 
 async function renderHome(setup, props = {}) {
-  const page = (more = {}) => React.createElement(setup.screen.exports.HomePage, { visible: true, onCamera() {}, ...props, ...more });
+  const page = (more = {}) => React.createElement(setup.screen.exports.HomePage, { visible: true, onCamera() {}, onPlans() {}, ...props, ...more });
   let tree;
   await act(async () => { tree = renderer.create(page()); });
   await flush();
@@ -123,6 +126,8 @@ test('Home\'s top: the logo, then Plans, Down now and the Inbox bell – the bel
     const order = header.findAll((node) => ['PlansHomeButton', 'DownNowButton', 'CircleButton'].includes(node.type)).map((node) => node.type);
     assert.deepEqual(order, ['PlansHomeButton', 'DownNowButton', 'CircleButton']);
     assert.equal(header.findByType('PlansHomeButton').props.visible, true);
+    // The 📋 stays on Home (the owner's list only hid Communities and added the bar), and opens the Plans tab.
+    assert.equal(typeof header.findByType('PlansHomeButton').props.onOpen, 'function');
     assert.equal(header.findByType('DownNowButton').props.visible, true);
     const bell = header.findByType('CircleButton');
     assert.equal(bell.props.icon, 'notifications-outline');
@@ -786,8 +791,8 @@ test('Home shows the drop card under the stories, tells it when Home is on scree
     const dropCard = () => tree.root.findByType('DropLiveCard');
     assert.deepEqual(plain(dropCard().props), { me: ME, watch: true });
     // In the list's top part, after the story circles and before the posts.
-    const order = tree.root.findAll((node) => ['StoryRow', 'DropLiveCard', 'FeedCard'].includes(node.type)).map((node) => node.type);
-    assert.deepEqual(order, ['StoryRow', 'DropLiveCard', 'FeedCard']);
+    const order = tree.root.findAll((node) => ['StoryRow', 'PlansBar', 'DropLiveCard', 'FeedCard'].includes(node.type)).map((node) => node.type);
+    assert.deepEqual(order, ['StoryRow', 'PlansBar', 'DropLiveCard', 'FeedCard']);
     await redraw({ visible: false });
     assert.equal(dropCard().props.watch, false);
   } finally { await unmount(tree); }
@@ -795,6 +800,29 @@ test('Home shows the drop card under the stories, tells it when Home is on scree
   const home = readSource('src/components/home/HomePage.tsx');
   assert.doesNotMatch(home, /useDropStatus|useDropDone/);
   assert.equal(setup.screen.calls.intervals.size, 0);
+});
+
+test('Home draws the "update the app" card in its top part, under the follow requests, and tells it when Home is on screen', async () => {
+  const setup = loadHome({
+    posts: [feedPost('a1', 'ann', 1)],
+    mocks: {
+      './UpdateCard': { UpdateCard: host('UpdateCard') },
+      './FriendRequestsBanner': { FriendRequestsBanner: host('FriendRequestsBanner') },
+      './FriendSuggestionsCard': { FriendSuggestionsCard: host('FriendSuggestionsCard') },
+    },
+  });
+  const { tree, redraw } = await renderHome(setup);
+  try {
+    const card = () => tree.root.findByType('UpdateCard');
+    // Only `watch`: the card works out by itself whether this phone has an old download.
+    assert.deepEqual(plain(card().props), { watch: true });
+    const order = tree.root
+      .findAll((node) => ['FriendRequestsBanner', 'UpdateCard', 'FriendSuggestionsCard', 'StoryRow', 'FeedCard'].includes(node.type))
+      .map((node) => node.type);
+    assert.deepEqual(order, ['FriendRequestsBanner', 'UpdateCard', 'FriendSuggestionsCard', 'StoryRow', 'FeedCard']);
+    await redraw({ visible: false });
+    assert.equal(card().props.watch, false);
+  } finally { await unmount(tree); }
 });
 
 test('the word "unblur" is nowhere on Home (drops are open to everyone)', () => {
@@ -826,4 +854,126 @@ test('Pull up | Friends | Communities: Home opens on the Pull up map; Communitie
     await flip('friends');
     assert.equal(tree.root.findByType('CommunitiesPage').props.visible, false, 'kept, but told it is not on screen');
   } finally { await unmount(tree); }
+});
+
+// 👥 Communities was hidden on 18 Dec 2026 and shown again on 19 Dec (the owner: Pull up | Friends | Communities).
+// With COMMUNITIES_SHOWN off, Home never builds a Communities page and the switch has only Pull up | Friends.
+test('Communities switched off: no Communities page even when asked for, and the switch is Pull up | Friends', async () => {
+  const setup = loadHome({ posts: [feedPost('p1', 'ann', 1)], mocks: { '@/lib/communities': { COMMUNITIES_SHOWN: false } } });
+  const { tree } = await renderHome(setup);
+  try {
+    await act(async () => { tree.root.findByType('HomeSwitch').props.onChange('communities'); });
+    assert.equal(tree.root.findAllByType('CommunitiesPage').length, 0);
+    assert.deepEqual(cards(tree), ['p1']);
+  } finally { await unmount(tree); }
+  // In the app it is on (one line turns it off again), and the switch's words follow it.
+  assert.match(readSource('src/lib/communities.ts'), /^export const COMMUNITIES_SHOWN: boolean = true;$/m);
+  assert.match(readSource('src/components/home/HomeSwitch.tsx'), /\.\.\.\(COMMUNITIES_SHOWN \? \[\{ key: 'communities'/);
+});
+
+// 📅 The thin Plans bar sits between the story circles and the drop card; it and the 📋 open the Plans tab through
+// the callback the home screen gives (onPlans). Home itself reads none of the bar's numbers (no ticking feed).
+test('Home: the Plans bar sits between the stories and the drop card, is told when Home is on screen, and opens the Plans tab', async () => {
+  let opened = 0;
+  const setup = loadHome({ posts: [feedPost('a1', 'ann', 1)] });
+  const { tree, redraw } = await renderHome(setup, { onPlans: () => { opened++; } });
+  try {
+    const bar = () => tree.root.findByType('PlansBar');
+    assert.equal(bar().props.me, ME);
+    assert.equal(bar().props.watch, true);
+    const order = tree.root.findAll((node) => ['StoryRow', 'PlansBar', 'DropLiveCard', 'FeedCard'].includes(node.type)).map((node) => node.type);
+    assert.deepEqual(order, ['StoryRow', 'PlansBar', 'DropLiveCard', 'FeedCard']);
+    await act(async () => { bar().props.onOpen(); });
+    assert.equal(opened, 1);
+    await act(async () => { tree.root.findByType('PlansHomeButton').props.onOpen(); });
+    assert.equal(opened, 2);
+    await redraw({ visible: false });
+    assert.equal(bar().props.watch, false);
+  } finally { await unmount(tree); }
+  assert.equal(setup.screen.calls.intervals.size, 0, 'Home itself owns no timer');
+  const home = readSource('src/components/home/HomePage.tsx').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(home, /usePlansBar|useTodaysPlans|useDown\b|refreshPlansBar/);
+});
+
+test('Home: the Plans bar shows even while the story row is hidden (a new account with nothing yet)', async () => {
+  const setup = loadHome({ posts: [], mocks: { '@/lib/stories': { fetchStoryRings: async () => ({ mine: null, friends: [] }) } } });
+  const { tree } = await renderHome(setup);
+  try {
+    assert.equal(tree.root.findAllByType('StoryRow').length, 0);
+    assert.equal(tree.root.findAllByType('PlansBar').length, 1);
+  } finally { await unmount(tree); }
+});
+
+// ---------------------------------------------------------------------------
+// The Plans bar itself (src/components/home/PlansBar.tsx)
+// ---------------------------------------------------------------------------
+function loadPlansBar({ text = null, ready = true } = {}) {
+  const state = { text, ready, asked: [], refreshed: [], taps: 0 };
+  const screen = loadScreen('src/components/home/PlansBar.tsx', {
+    '@/lib/startup': { useStartupDone: () => state.ready },
+    '@/lib/todaysPlans': {
+      usePlansBar: (me, load) => { state.asked.push([me, load]); return { friendsDown: 0, plansToday: 0, text: state.text }; },
+      refreshPlansBar: async (me) => { state.refreshed.push(me); },
+    },
+    '@/theme': { colors: new Proxy({}, { get: (_target, name) => String(name) }), font: {}, radius: {}, space: {} },
+  });
+  return { screen, state };
+}
+async function renderBar(setup, props = {}) {
+  const element = (more = {}) => React.createElement(setup.screen.exports.PlansBar, { me: ME, watch: true, onOpen: () => { setup.state.taps++; }, ...props, ...more });
+  let tree;
+  await act(async () => { tree = renderer.create(element()); });
+  return { tree, redraw: (more) => act(async () => { tree.update(element(more)); }) };
+}
+
+test('the Plans bar: "3 friends are down · 2 plans today ›" – a tap opens the Plans tab', async () => {
+  const setup = loadPlansBar({ text: '3 friends are down · 2 plans today' });
+  const { tree } = await renderBar(setup);
+  try {
+    assert.deepEqual(words(tree), ['3 friends are down · 2 plans today']);
+    const button = tree.root.findByType('Pressable');
+    assert.equal(button.props.accessibilityRole, 'button');
+    assert.equal(button.props.accessibilityLabel, '3 friends are down · 2 plans today');
+    assert.equal(tree.root.findByType('Ionicons').props.name, 'chevron-forward');
+    await act(async () => button.props.onPress());
+    assert.equal(setup.state.taps, 1);
+    // No "pull up" anywhere on it.
+    assert.doesNotMatch(readSource('src/components/home/PlansBar.tsx'), /pull.?up/i);
+  } finally { await unmount(tree); }
+});
+
+test('the Plans bar draws nothing at all when nobody is down and there are no plans today', async () => {
+  const setup = loadPlansBar({ text: null });
+  const { tree } = await renderBar(setup);
+  try {
+    assert.equal(tree.toJSON(), null);
+  } finally { await unmount(tree); }
+});
+
+test('the Plans bar loads only while Home is on screen and the app has finished opening, and asks again every minute then', async () => {
+  const setup = loadPlansBar({ text: '1 plan today', ready: false });
+  const { tree, redraw } = await renderBar(setup);
+  try {
+    assert.deepEqual(setup.state.asked.at(-1), [ME, false], 'not while the app is still opening');
+    assert.equal(setup.screen.calls.intervals.size, 0);
+    setup.state.ready = true;
+    await redraw();
+    assert.deepEqual(setup.state.asked.at(-1), [ME, true]);
+    assert.equal(setup.screen.calls.intervals.size, 1);
+    assert.deepEqual([...setup.screen.calls.intervalMs.values()], [60_000]);
+    const [tick] = setup.screen.calls.intervals.values();
+    tick();
+    assert.deepEqual(setup.state.refreshed, [ME]);
+    // Home leaves the screen: no more asking, and the timer stops.
+    await redraw({ watch: false });
+    assert.deepEqual(setup.state.asked.at(-1), [ME, false]);
+    assert.equal(setup.screen.calls.intervals.size, 0);
+  } finally { await unmount(tree); }
+});
+
+test('the Plans bar opts out of the React Compiler (its words follow the clock and shared copies)', () => {
+  const source = readSource('src/components/home/PlansBar.tsx');
+  const start = source.indexOf('export function PlansBar(');
+  const firstLine = source.slice(source.indexOf(' {\n', start) + 3).split('\n')[0];
+  assert.equal(firstLine.trim(), "'use no memo';");
 });

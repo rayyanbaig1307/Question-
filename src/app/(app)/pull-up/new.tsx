@@ -20,10 +20,12 @@ import { friendlyError } from '@/lib/errors';
 import { cachedFriends, fetchFriends } from '@/lib/friends';
 import { inviteFriends } from '@/lib/invite';
 import { fetchMapLocations } from '@/lib/location';
+import { PLAN_WHEN_WORDS, planWhenProblem } from '@/lib/plans';
 import {
   clockTime,
   defaultPick,
   inviteList,
+  inviteToPlan,
   maybeSent,
   newPullUpId,
   pickDaysAhead,
@@ -31,12 +33,10 @@ import {
   PULL_UP_MAX_FRIENDS,
   PULL_UP_NOTE_MAX,
   PULL_UP_PLACE_MAX,
-  sendPullUp,
   startOfLocalDay,
   startsAtFor,
   stepPick,
   timeChoices,
-  timePassed,
   usePullUps,
   whenLabel,
   type TimeChoice,
@@ -70,7 +70,10 @@ function startsLine(startsAt: Date | null): string {
   return `Starts ${when.charAt(0).toLowerCase()}${when.slice(1)}`;
 }
 
-// Pull up 📍: invite friends to a hangout – what the plan is, where, and when. Friends picked on the map (or on a
+// Pull up 📍: invite friends to a hangout – what the plan is, when, and (if you want) where. Since 18 Dec 2026 it
+// is saved as a plan for the friends you picked (inviteToPlan in src/lib/pullUp.ts), so they see it in "Today's
+// plans" on their Plans tab too. It stays up until 3 hours after it starts, and can start at most 24 hours from now.
+// Friends picked on the map (or on a
 // profile, or in the Chat menu) are already ticked and listed first. Under them come up to 5 suggestions (friends
 // who are down now, then friends on the map), and "See all friends" opens the whole list with a search box – also
 // friends who are hidden on the map. With 6 friends or fewer (or when "See all" would only add 1 or 2 more), they
@@ -114,7 +117,7 @@ export default function NewPullUp() {
   // the time that was picked: yesterday's "Tomorrow 1:00 AM" is 1:00 AM today, never tomorrow night.
   const [pickDay, setPickDay] = useState(() => startOfLocalDay());
   const [sending, setSending] = useState(false);
-  // Send was tapped: an empty plan or Where now says so in red, right under the box.
+  // Send was tapped: an empty plan now says so in red, right under the box. (Where may stay empty.)
   const [tried, setTried] = useState(false);
   const listRef = useRef<FlatList<Row>>(null);
   const whereRef = useRef<TextInputInstance>(null);
@@ -184,7 +187,8 @@ export default function NewPullUp() {
   const now = new Date();
   const choices = timeChoices(now);
   const startsAt = startsAtFor(choice, pick, now, pickDay);
-  const passed = timePassed(startsAt, now.getTime());
+  // 'soon': that time has passed. 'far': more than 24 hours away (tomorrow evening, picked in the morning).
+  const problem = planWhenProblem(startsAt, now.getTime());
   const count = picked.size;
   // The picked day counted from today: 0 today, 1 tomorrow, less than 0 a day that has gone (after midnight,
   // yesterday's "Tomorrow" is today).
@@ -237,32 +241,34 @@ export default function NewPullUp() {
 
   async function send() {
     if (working.current || count === 0) return;
-    // An empty plan or Where: both say so in red at once, and the list goes back up to them (you're often down at
-    // the friends by now).
+    // An empty plan says so in red, and the list goes back up to it (you're often down at the friends by now).
     setTried(true);
-    if (!note.trim() || !place.trim()) {
+    if (!note.trim()) {
       listRef.current?.scrollToOffset({ offset: 0, animated: true });
       return;
     }
     const notAllowed = checkClean(note, 'content') || checkClean(place, 'content');
     if (notAllowed) {
-      Alert.alert('Pull up not sent', notAllowed);
+      Alert.alert('Plan not sent', notAllowed);
       return;
     }
     // Worked out again now (the screen may have been open a while). After a lost answer the time can't be changed,
     // so the server checks it: if the first try was saved, it says so; if not, it says why, and it can be changed.
-    const at = startsAtFor(choice, pick, new Date(), pickDay);
-    if (!unsure && timePassed(at)) {
-      Alert.alert('Pull up not sent', 'That time has passed – pick a later one.');
+    const sentAt = new Date();
+    const at = startsAtFor(choice, pick, sentAt, pickDay);
+    const late = unsure ? null : planWhenProblem(at, sentAt.getTime());
+    if (late) {
+      Alert.alert('Plan not sent', PLAN_WHEN_WORDS[late]);
       return;
     }
     working.current = true;
     setSending(true);
     try {
-      const sent = await sendPullUp(userId, { id, friends: [...picked], note, place, startsAt: at });
+      // A plan for the friends you picked. If it can't be sent, it is never sent to all friends instead.
+      const sent = await inviteToPlan(userId, { id, friends: [...picked], note, place, startsAt: at });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(sent >= count ? `📍 Sent to ${sent} ${sent === 1 ? 'friend' : 'friends'}!` : `📍 Sent to ${sent} of ${count} friends`);
-      // Straight to the pull up (Back goes to where you started, never back to this form).
+      // Straight to the plan (Back goes to where you started, never back to this form).
       router.replace(`/pull-up/${id}`);
     } catch (error) {
       // A clear "no" means it wasn't sent, so it can be changed again. A lost answer keeps it as it is (it may have
@@ -272,7 +278,7 @@ export default function NewPullUp() {
         Alert.alert('Not sure it went through 📶', "Your signal dropped. Tap Send again to check – it won't be sent twice.");
       } else {
         setUnsure(false);
-        Alert.alert('Pull up not sent', friendlyError(error));
+        Alert.alert('Plan not sent', friendlyError(error));
       }
     } finally {
       working.current = false;
@@ -330,17 +336,16 @@ export default function NewPullUp() {
         <View style={styles.group}>
           <TextField
             ref={whereRef}
-            label="Where"
-            accessibilityLabel="Where"
+            label="Where (if you want)"
+            accessibilityLabel="Where, if you want"
             value={place}
             onChangeText={setPlace}
             editable={!unsure}
             placeholder="My place, the park, the mall…"
             maxLength={PULL_UP_PLACE_MAX}
-            error={tried && !place.trim() ? 'Add where it is' : null}
             returnKeyType="done"
           />
-          <Text style={styles.helper}>Only the friends you invite see this.</Text>
+          <Text style={styles.helper}>Name a spot, not an address. Only the friends you invite see this. It shows in their plans for today.</Text>
         </View>
         <View style={styles.group}>
           <Text style={styles.label}>When</Text>
@@ -418,8 +423,8 @@ export default function NewPullUp() {
               </View>
             </View>
           ) : null}
-          <Text style={[styles.helper, passed && !unsure && styles.passed]}>
-            {passed && !unsure ? 'That time has passed – pick a later one.' : startsLine(startsAt)}
+          <Text style={[styles.helper, problem && !unsure && styles.passed]}>
+            {problem && !unsure ? PLAN_WHEN_WORDS[problem] : startsLine(startsAt)}
           </Text>
         </View>
       </View>
@@ -560,7 +565,7 @@ export default function NewPullUp() {
               title={count > 0 ? `Send to ${count} ${count === 1 ? 'friend' : 'friends'}` : 'Pick some friends'}
               icon="paper-plane"
               loading={sending}
-              disabled={count === 0 || (!unsure && passed)}
+              disabled={count === 0 || (!unsure && problem !== null)}
               onPress={send}
             />
           </View>

@@ -59,12 +59,12 @@ async function signInWithFakeBackend(page: Page) {
   return { id, state };
 }
 
-// The bar at the bottom of the home screen: Home · Friends · (camera) · Chat · Me. It is the last "tablist" on
+// The bar at the bottom of the home screen: Home · Plans · (camera) · Chat · Me. It is the last "tablist" on
 // the page (a page above it may have small tabs of its own), so the five tabs are looked for inside it.
 // There is no sideways pager any more (7 Dec 2026): a tap on a tab shows that page at once, nothing slides.
 // A tab's spoken name starts with its word and may go on with what is waiting ("Chat, 1 unread"), a moment
 // after the app has opened – so a tab is found by its first word.
-type HomeTabName = 'Home' | 'Friends' | 'Camera' | 'Chat' | 'Me';
+type HomeTabName = 'Home' | 'Plans' | 'Camera' | 'Chat' | 'Me';
 const homeTab = (page: Page, name: HomeTabName) =>
   page.getByRole('tablist').last().getByRole('tab', { name: new RegExp(`^${name}(,.*)?$`) });
 const fitsTheScreen = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -104,7 +104,7 @@ test('signed-in settings preserve privacy after a failed save', async ({ page })
   await page.screenshot({ path: `.qa/settings-${test.info().project.name}.png`, fullPage: true });
 });
 
-test('signed-in home opens on Home and the bottom tabs switch Home, Friends, Camera, Chat and Me', async ({ page }) => {
+test('signed-in home opens on Home and the bottom tabs switch Home, Plans, Camera, Chat and Me', async ({ page }) => {
   // Any crash in the page fails this test.
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -117,10 +117,10 @@ test('signed-in home opens on Home and the bottom tabs switch Home, Friends, Cam
   // (The button's name also holds its icon, so find it by its words. Me has a "Take a photo" button too, further
   // down the page: Home's is the first one.)
   const homeTakePhoto = page.getByText('Take a photo', { exact: true }).first();
-  const friendsTitle = page.getByRole('heading', { name: 'Friends', exact: true });
+  const plansTitle = page.getByRole('heading', { name: 'Plans', exact: true });
   const meSettings = page.getByRole('button', { name: 'Settings', exact: true });
   // The same two, also found while their page is hidden ("is it still there?").
-  const friendsTitleKept = page.getByRole('heading', { name: 'Friends', exact: true, includeHidden: true });
+  const plansTitleKept = page.getByRole('heading', { name: 'Plans', exact: true, includeHidden: true });
   const meSettingsKept = page.getByRole('button', { name: 'Settings', exact: true, includeHidden: true });
   // The tab you are on is the only one marked as picked (for screen readers).
   const picked = async (name: HomeTabName) => {
@@ -134,16 +134,16 @@ test('signed-in home opens on Home and the bottom tabs switch Home, Friends, Cam
   await expect(shutter).toBeHidden();
   await expect(chatSearch).toBeHidden();
   // All five tabs fit side by side, also on the 320-wide phone.
-  for (const name of ['Home', 'Friends', 'Camera', 'Chat', 'Me'] as const) await expect(homeTab(page, name)).toBeInViewport({ ratio: 1 });
+  for (const name of ['Home', 'Plans', 'Camera', 'Chat', 'Me'] as const) await expect(homeTab(page, name)).toBeInViewport({ ratio: 1 });
   expect(await fitsTheScreen(page)).toBe(true);
-  // Friends and Me are only built the first time you open them.
-  await expect(friendsTitleKept).toHaveCount(0);
+  // Plans and Me are only built the first time you open them.
+  await expect(plansTitleKept).toHaveCount(0);
   await expect(meSettingsKept).toHaveCount(0);
 
-  // Tap Friends: the Friends page shows, Home is hidden (not thrown away: it keeps its place).
-  await homeTab(page, 'Friends').click();
-  await picked('Friends');
-  await expect(friendsTitle).toBeInViewport();
+  // Tap Plans (the second tab since 18 Dec 2026): the Plans page shows, Home is hidden (not thrown away: it keeps its place).
+  await homeTab(page, 'Plans').click();
+  await picked('Plans');
+  await expect(plansTitle).toBeInViewport();
   await expect(homeTakePhoto).toBeHidden();
   await expect(homeTakePhoto).toBeAttached();
   expect(await fitsTheScreen(page)).toBe(true);
@@ -152,9 +152,9 @@ test('signed-in home opens on Home and the bottom tabs switch Home, Friends, Cam
   await homeTab(page, 'Chat').click();
   await picked('Chat');
   await expect(chatSearch).toBeInViewport();
-  // Friends is hidden now, and kept (it was opened once).
-  await expect(friendsTitle).toBeHidden();
-  await expect(friendsTitleKept).toHaveCount(1);
+  // Plans is hidden now, and kept (it was opened once).
+  await expect(plansTitle).toBeHidden();
+  await expect(plansTitleKept).toHaveCount(1);
   await expect(meSettingsKept).toHaveCount(0);
   expect(await fitsTheScreen(page)).toBe(true);
 
@@ -173,7 +173,7 @@ test('signed-in home opens on Home and the bottom tabs switch Home, Friends, Cam
   await expect(meSettingsKept).toHaveCount(1);
   await expect(homeTab(page, 'Camera')).toHaveCount(0);
   await expect(page.getByRole('tablist').last().locator('[role="tab"][aria-selected="true"]')).toHaveCount(0);
-  for (const name of ['Home', 'Friends', 'Chat', 'Me'] as const) await expect(homeTab(page, name)).toBeInViewport({ ratio: 1 });
+  for (const name of ['Home', 'Plans', 'Chat', 'Me'] as const) await expect(homeTab(page, name)).toBeInViewport({ ratio: 1 });
   expect(await fitsTheScreen(page)).toBe(true);
 
   // Back to Home: the feed is there again and the camera is hidden.

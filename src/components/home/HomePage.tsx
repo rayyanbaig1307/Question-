@@ -26,6 +26,7 @@ import { TabHeader } from '@/components/ui/TabHeader';
 import { CommunitiesPage } from '@/components/communities/CommunitiesPage';
 import { FriendMapView } from '@/app/(app)/map';
 import { useMe } from '@/lib/auth';
+import { COMMUNITIES_SHOWN } from '@/lib/communities';
 import { DROPS_NEED_A_POST, fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
 import { fetchDiscover, fetchNewestPostsOf, fetchPostStats, setLiked, type DiscoverCursor, type DiscoverPost } from '@/lib/feed';
@@ -53,6 +54,8 @@ import { HomeSwitch, VIEWS, type HomeView } from './HomeSwitch';
 import { useTabBarSpace } from './HomeTabBar';
 import { FriendRequestsBanner } from './FriendRequestsBanner';
 import { FriendSuggestionsCard } from './FriendSuggestionsCard';
+import { PlansBar } from './PlansBar';
+import { UpdateCard } from './UpdateCard';
 import { StoryRow, type Rings } from './StoryRow';
 
 // How long Home waits for a drop you just sent before loading again anyway.
@@ -61,13 +64,21 @@ const DROP_WAIT_MS = 3000;
 const FROM_THE_START = new Date(0).toISOString();
 
 // Home: the logo with the 📋 Plans, 🙋 Down now and 🔔 Inbox buttons, the Friends | Besties pills, then one
-// list – the getting-started cards, the story circles, the "Today's drop is live" card and the posts.
+// list – the getting-started cards, the story circles, the thin Plans bar ("3 friends are down · 2 plans today"),
+// the "Today's drop is live" card and the posts.
 // Friends = the posts of your friends, the people you follow (and yours) first, then everyone else's public posts.
 // Besties = only posts by the friends you pinned as besties.
 // `toTop`: a number that goes up each time the Home tab is tapped while Home is already showing – the feed then
 // scrolls back to the top.
 // `inboxCount`: how many new things wait in the Inbox 🔔 (for the bell at the top of Home).
-export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { visible: boolean; onCamera: () => void; toTop?: number; inboxCount?: number }) {
+// `onPlans`: opens the Plans tab (the clipboard at the top and the thin Plans bar use it).
+export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0 }: {
+  visible: boolean;
+  onCamera: () => void;
+  onPlans: () => void;
+  toTop?: number;
+  inboxCount?: number;
+}) {
   const list = useRef<FlatList<DiscoverPost>>(null);
   const lastToTop = useRef(toTop);
   useEffect(() => {
@@ -558,8 +569,8 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
         logo
         right={
           <>
-            {/* 📋 Plans and 🙋 Down now: each one only shows once the server has it. */}
-            <PlansHomeButton visible={visible} />
+            {/* 📋 Plans and 🙋 Down now: each one only shows once the server has it. The clipboard opens the Plans tab. */}
+            <PlansHomeButton visible={visible} onOpen={onPlans} />
             <DownNowButton visible={visible} />
             {/* 🔔 The Inbox, with a pink dot when something new waits there. */}
             <CircleButton
@@ -616,9 +627,14 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
               <View style={styles.top}>
                 {/* 👀 Friend requests waiting for your answer (nothing at all when there are none). */}
                 <FriendRequestsBanner me={userId} watch={visible} />
+                {/* 👀 An old App Store download (pink icon, old name): "update the app" (nothing at all otherwise). */}
+                <UpdateCard watch={visible} />
                 {/* 👯 Fewer than 3 friends: people you may know, and a way to add more (nothing at all otherwise). */}
                 <FriendSuggestionsCard me={userId} watch={visible} />
                 {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}
+                {/* 📅 "3 friends are down · 2 plans today ›" opens the Plans tab (nothing at all when there is nothing
+                    to say). It shows even when the story row doesn't. */}
+                <PlansBar me={userId} watch={visible} onOpen={onPlans} />
                 {/* 👀 Today's drop has gone off and you haven't posted yours (nothing at all otherwise). */}
                 {loading ? null : <DropLiveCard me={userId} watch={visible} />}
               </View>
@@ -659,9 +675,11 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
             )}
           />
         </View>
-        <View style={[styles.fill, { width: pageWidth }]}>
-          {communitiesOpened ? <CommunitiesPage me={userId} visible={visible && view === 'communities'} /> : null}
-        </View>
+        {COMMUNITIES_SHOWN ? (
+          <View style={[styles.fill, { width: pageWidth }]}>
+            {communitiesOpened ? <CommunitiesPage me={userId} visible={visible && view === 'communities'} /> : null}
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );

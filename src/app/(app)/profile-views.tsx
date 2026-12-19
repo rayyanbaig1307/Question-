@@ -1,14 +1,19 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { HiddenPersonRow } from '@/components/HiddenPersonRow';
+import { useOverlays } from '@/components/Overlays';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { useMe } from '@/lib/auth';
 import { fetchMyProfileViews, viewHintText, type ProfileViews, type ViewHint } from '@/lib/insights';
+import { allowNotifications } from '@/lib/notificationAsk';
+import { notificationAccess } from '@/lib/notifications';
 import { refreshServerPlus, useServerPlus, useStorePlus } from '@/lib/plus';
+import { markProfileScreenshotsSeen, refreshProfileScreenshots, useNewProfileScreenshots } from '@/lib/profileShots';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
 
@@ -16,10 +21,23 @@ import { colors, font, radius, space } from '@/theme';
 // Without Glimpse+ each viewer gives one small clue ("L•••• viewed you") – never who it is.
 // The server decides who sees the names. Right after buying, the App Store knows a few seconds before the
 // server does: then this screen says "Unlocking your Glimpse+…" instead of asking you to buy it again.
+//
+// On top (the owner, 16 Dec 2026): "📸 N profile screenshots ›" (tap to see who took them, with Glimpse+) with
+// "N new" for the ones since you last looked, and – only while this phone isn't signed up for notifications – a
+// row to turn them on, so you hear about the next screenshot.
 export default function ProfileViewsScreen() {
+  const { userId } = useMe();
+  const { showToast } = useOverlays();
   // undefined = loading, null = couldn't load.
   const [views, setViews] = useState<ProfileViews | null | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
+  const [focused, setFocused] = useState(false);
+  // 📸 Screenshots of your profile: how many, and how many are new (lib/profileShots.ts).
+  const shots = useNewProfileScreenshots(userId, focused);
+  // 🔔 'ask' = the phone can still be asked, 'settings' = only the phone's Settings can turn them on,
+  // null = notifications are on (or this app build has none): no row.
+  const [bell, setBell] = useState<'ask' | 'settings' | null>(null);
+  const [turningOn, setTurningOn] = useState(false);
   const storePlus = useStorePlus();
   const serverPlus = useServerPlus();
 
@@ -38,12 +56,57 @@ export default function ProfileViewsScreen() {
     }, [storePlus, serverPlus]),
   );
 
+  // While the screen is open: the screenshots row is kept fresh and the bell row follows the phone (also when you
+  // come back from the phone's Settings). Leaving counts the screenshots as seen.
+  useFocusEffect(
+    useCallback(() => {
+      let current = true;
+      setFocused(true);
+      const check = () => {
+        notificationAccess()
+          .then((access) => {
+            if (current) setBell(access === 'ask' ? 'ask' : access === 'blocked' ? 'settings' : null);
+          })
+          .catch(() => {});
+      };
+      check();
+      const state = AppState.addEventListener('change', (next) => {
+        if (next === 'active') check();
+      });
+      return () => {
+        current = false;
+        state.remove();
+        setFocused(false);
+        markProfileScreenshotsSeen(userId);
+      };
+    }, [userId]),
+  );
+
   // Pull down to refresh.
   async function refresh() {
     setRefreshing(true);
-    const [loaded] = await Promise.all([fetchMyProfileViews(), refreshServerPlus()]);
+    const [loaded] = await Promise.all([fetchMyProfileViews(), refreshServerPlus(), refreshProfileScreenshots(userId)]);
     setViews(loaded);
     setRefreshing(false);
+  }
+
+  // 🔔 "Turn on": the phone's own popup (or its Settings when it was already answered with no).
+  async function turnOnNotifications() {
+    if (turningOn) return;
+    if (bell === 'settings') {
+      Linking.openSettings().catch(() => {});
+      return;
+    }
+    setTurningOn(true);
+    const allowed = await allowNotifications(userId).catch(() => false);
+    setTurningOn(false);
+    if (allowed) {
+      setBell(null);
+      showToast("Notifications are on 🔔 We'll let you know");
+    } else {
+      const access = await notificationAccess().catch(() => 'none' as const);
+      setBell(access === 'ask' ? 'ask' : access === 'blocked' ? 'settings' : null);
+    }
   }
 
   let body;
@@ -123,6 +186,34 @@ export default function ProfileViewsScreen() {
   return (
     <View style={styles.fill}>
       <ScreenHeader title="👀 Profile views" />
+      {shots.total > 0 ? (
+        <Pressable
+          style={styles.shots}
+          onPress={() => router.push({ pathname: '/screenshots/[id]', params: { id: 'profile' } })}
+          accessibilityRole="button"
+          accessibilityLabel="See who took screenshots of your profile">
+          <Text style={[styles.shotsText, styles.grow]}>
+            📸 {shots.total} profile {shots.total === 1 ? 'screenshot' : 'screenshots'}
+          </Text>
+          {shots.fresh > 0 ? <Text style={styles.shotsNew}>{shots.fresh} new</Text> : null}
+          <Text style={styles.shotsText}>›</Text>
+        </Pressable>
+      ) : null}
+      {bell ? (
+        <Pressable
+          style={styles.shots}
+          onPress={turnOnNotifications}
+          disabled={turningOn}
+          accessibilityRole="button"
+          accessibilityLabel={bell === 'ask' ? 'Turn on notifications' : 'Open Settings to turn on notifications'}>
+          <Text style={styles.bellText}>
+            {bell === 'ask'
+              ? '🔔 Get told when someone screenshots your profile'
+              : '🔔 Notifications are off for Glimpse on this phone'}
+          </Text>
+          <Text style={styles.bellAction}>{bell === 'ask' ? 'Turn on' : 'Open Settings'}</Text>
+        </Pressable>
+      ) : null}
       {body}
     </View>
   );
@@ -168,6 +259,41 @@ const styles = StyleSheet.create({
   },
   loading: {
     marginTop: space.xxl,
+  },
+  // The "📸 N profile screenshots ›" row above the views.
+  shots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    marginHorizontal: space.lg,
+    marginTop: space.sm,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+  },
+  shotsText: {
+    ...font.body,
+    fontWeight: '800',
+  },
+  grow: {
+    flex: 1,
+  },
+  // "2 new", next to the arrow.
+  shotsNew: {
+    ...font.small,
+    color: colors.accent,
+    fontWeight: '800',
+  },
+  bellText: {
+    ...font.small,
+    color: colors.text,
+    flex: 1,
+  },
+  bellAction: {
+    ...font.small,
+    color: colors.accent,
+    fontWeight: '800',
   },
   list: {
     padding: space.lg,

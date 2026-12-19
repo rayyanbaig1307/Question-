@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,6 +26,7 @@ import {
   type Community,
   type CommunityPost,
   type CommunityRole,
+  COMMUNITIES_SHOWN,
 } from '@/lib/communities';
 import { friendlyError } from '@/lib/errors';
 import { colors, font, space } from '@/theme';
@@ -36,7 +37,7 @@ type Sort = 'new' | 'top';
 // (Newest or Top) like a timeline. Members get a round + button to post. The ••• menu has Members, and for the owner
 // and mods Add people, Moderators, Change picture and Edit; Delete (owner) or Leave.
 // The owner and mods can also tap the community's picture to change it.
-export default function CommunityScreen() {
+function CommunityScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useMe();
   const { showOptions, showToast } = useOverlays();
@@ -462,3 +463,12 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
 });
+
+// 👥 Communities are hidden for now (COMMUNITIES_SHOWN in lib/communities.ts). While they are, this screen is never
+// drawn: an old link that still leads here goes back to Home instead. Nothing is deleted – one switch brings it back.
+export default function CommunityScreenRoute() {
+  useEffect(() => {
+    if (!COMMUNITIES_SHOWN) router.dismissTo('/');
+  }, []);
+  return COMMUNITIES_SHOWN ? <CommunityScreen /> : null;
+}

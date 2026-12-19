@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { React, renderer, loadScreen, loadPure, realProfileLink, act, textOf, unmount, host, readSource, followsLib, followsServer } = require('./harness.cjs');
+const { React, renderer, loadScreen, loadPure, realProfileLink, act, textOf, unmount, host, readSource, followsLib, followsServer, songsOn } = require('./harness.cjs');
 const { loadProfileScreen } = require('./profile-helpers.cjs');
 
 // 🙋 The Me tab goes back to the old app's profile layout (the owner, 8 Dec 2026: "go back to how the layout for the
@@ -60,7 +60,7 @@ function later() {
 // A pretend server and phone. `state` can be changed by a test while a page is open (what the server has, what fails,
 // what waits); `calls` notes what the pages asked for and where they went.
 // `server`: a pretend server WITH follows (harness followsServer). Without it, the server has no follows yet.
-function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats = { posts: 21, friends: 134 }, posts = [post('p1'), post('p2')], relation = { kind: 'none' }, socials = SNAP, story = null, tabSpace = 80, fontScale, server } = {}) {
+function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats = { posts: 21, friends: 134 }, posts = [post('p1'), post('p2')], relation = { kind: 'none' }, socials = SNAP, story = null, tabSpace = 80, fontScale, server, myBirthday = '1990-01-01' } = {}) {
   const calls = { routes: [], profile: [], stats: [], posts: [], relation: [], story: [], socials: [], viewed: [], bestiesWatch: [], sheets: [], songCards: [] };
   const state = { profiles, stats, posts, relation, socials, story, focused: true, id: 'bob', fail: new Set(), wait: {} };
   // Each server call: waits when the test asks it to, fails when the test says so, else gives what `state` has.
@@ -81,6 +81,8 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
     '@/theme': theme,
     './HomeTabBar': { useTabBarSpace: () => tabSpace },
     '@/lib/auth': { useMe: () => ({ userId: ALICE, profile: profiles[ALICE] }) },
+    // Your own birthday (lib/myBirthday.ts): only asked for on your own profile.
+    '@/lib/myBirthday': { useMyBirthday: (me) => { calls.birthdayFor = me; return me ? myBirthday : undefined; } },
     '@/lib/profiles': {
       fetchProfile: (id) => { calls.profile.push(id); return answer('profile', () => state.profiles[id] ?? null); },
       fetchProfileStats: (id) => { calls.stats.push(id); return answer('stats', () => state.stats); },
@@ -88,14 +90,21 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
     '@/lib/posts': { onPostEdited: () => () => {}, fetchUserPosts: (id) => { calls.posts.push(id); return answer('posts', () => state.posts); } },
     '@/lib/friends': { fetchRelation: (me, id) => { calls.relation.push([me, id]); return answer('relation', () => state.relation); } },
     '@/lib/stories': { fetchStoryRing: (viewer, id) => { calls.story.push([viewer, id]); return answer('story', () => state.story); } },
-    '@/lib/insights': { recordProfileView: (id) => { calls.viewed.push(id); } },
+    '@/lib/insights': {
+      recordProfileView: (id) => { calls.viewed.push(id); },
+    },
+    // 📸 lib/profileShots.ts: `state.newShots` new screenshots of your profile; what the page asks is kept.
+    '@/lib/profileShots': {
+      useProfileScreenshots: (me, person, onTop) => { calls.shotWatch = [me, person, onTop]; },
+      useNewProfileScreenshots: (me, active) => { calls.newShotsWatch = [me, active]; return { total: state.newShots ?? 0, fresh: state.newShots ?? 0 }; },
+    },
     '@/lib/socials': realSocials((id) => { calls.socials.push(id); return answer('socials', () => state.socials); }),
     '@/lib/besties': {
       TOO_MANY_BESTIES: 'You can pin up to 3 besties – unpin one first',
       pinBestie: async () => {}, unpinBestie: async () => {},
       useBesties: (me, watch = true) => { calls.bestiesWatch.push(watch); return { ids: [], available: true }; },
     },
-    '@/lib/songs': loadPure('src/lib/songs.ts'),
+    '@/lib/songs': loadPure('src/lib/songs.ts', {}, songsOn),
     '@/lib/useSafetyActions': { useSafetyActions: () => ({ report() {}, confirmBlock() {} }) },
     '@/components/Overlays': { useOverlays: () => ({ showOptions: (sheet) => calls.sheets.push(sheet), showToast() {} }) },
     '@/components/FriendActions': { FriendActions: host('FriendActions') },
@@ -294,6 +303,17 @@ test('Me tab: Share profile opens your QR invite card; every other button goes w
   } finally { await unmount(tree); }
 });
 
+test('Me tab: new screenshots of your profile show on the Profile views button, which still opens Profile views', async () => {
+  const setup = world();
+  setup.state.newShots = 2;
+  const tree = await setup.me();
+  try {
+    assert.equal(button(tree, '👀 Profile views'), undefined);
+    assert.deepEqual(await goes(setup, button(tree, '👀 Profile views · 📸 2 new')), [['push', '/profile-views']]);
+    assert.deepEqual(setup.calls.newShotsWatch, [ALICE, true], 'asked for your own profile while the tab shows');
+  } finally { await unmount(tree); }
+});
+
 test('Me tab: no song yet → "Add a profile song 🎵" in the song\'s place, still under Share profile', async () => {
   const setup = world({ profiles: { [ALICE]: alice() } });
   const tree = await setup.me();
@@ -334,6 +354,19 @@ test('Me tab: a private account and Glimpse+ show by your @username, like the ol
     assert.deepEqual(order.slice(order.indexOf('name:alice'), order.indexOf('socials')), ['name:alice', 'text:@alice', 'plus', 'text:🔒 Private']);
     assert.equal(tree.root.findByType('PlusBadge').props.userId, ALICE);
   } finally { await unmount(tree); }
+});
+
+// 🔒 Under 18 or no birthday saved = always private (the owner, 19 Dec 2026): your own profile says 🔒 Private even
+// with your switch off. 18 or over with the switch off: no badge.
+test('Me tab: under 18 or no birthday, your account shows 🔒 Private even with the switch off', async () => {
+  for (const [day, shown] of [['2011-02-02', true], [null, true], ['1990-01-01', false]]) {
+    const setup = world({ profiles: { [ALICE]: alice({ is_private: false }) }, myBirthday: day });
+    const tree = await setup.me();
+    try {
+      assert.equal(outline(tree).includes('text:🔒 Private'), shown, String(day));
+      assert.equal(setup.calls.birthdayFor, ALICE);
+    } finally { await unmount(tree); }
+  }
 });
 
 test('Me tab: your picture shows your story ring, and a tap (or a hold) shows it big', async () => {

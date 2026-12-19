@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { useScreenshotDetector } from './screenshots';
+import { profileOnTop, useScreenshotDetector } from './screenshots';
 import { markStorySeen } from './stories';
 import { supabase } from './supabase';
 import type { Profile } from './types';
@@ -213,6 +213,9 @@ export async function recordScreenshot(kind: ScreenshotKind, target: string): Pr
 // screenshots – see screenshots.ts.)
 export function useContentScreenshots(kind: ScreenshotKind, target: string | null | undefined, enabled: boolean) {
   const onScreenshot = useCallback(() => {
+    // Someone's profile was opened from this post or story and is the screen on top: the screenshot is of the
+    // profile (lib/profileShots.ts), not of the post or story still open underneath.
+    if (profileOnTop()) return;
     if (target) recordScreenshot(kind, target);
   }, [kind, target]);
   useScreenshotDetector(enabled && !!target, onScreenshot);
@@ -229,26 +232,42 @@ export type PostScreenshots = {
   takers: PostScreenshotTaker[];
 };
 
+// Screenshots of YOUR profile, or null if it can't be loaded right now (also on a server without them).
+export async function fetchProfileScreenshots(): Promise<PostScreenshots | null> {
+  try {
+    const { data, error } = await supabase.rpc('profile_screenshots');
+    if (error || !data) return null;
+    return await readScreenshots(data);
+  } catch {
+    return null;
+  }
+}
+
 // For one of your own posts, or null if it can't be loaded right now.
 export async function fetchPostScreenshots(postId: string): Promise<PostScreenshots | null> {
   try {
     const { data, error } = await supabase.rpc('post_screenshots', { post: postId });
     if (error || !data) return null;
-    const raw = data as {
-      plus?: boolean;
-      people?: number;
-      screenshots?: number;
-      takers?: { taker_id: string; times: number; last_at: string }[];
-    };
-    const rows = raw.takers ?? [];
-    const profiles = await profilesById(rows.map((row) => row.taker_id));
-    const takers: PostScreenshotTaker[] = [];
-    for (const row of rows) {
-      const profile = profiles.get(row.taker_id);
-      if (profile) takers.push({ profile, times: row.times, lastAt: row.last_at });
-    }
-    return { plus: !!raw.plus, people: raw.people ?? 0, screenshots: raw.screenshots ?? 0, takers };
+    return await readScreenshots(data);
   } catch {
     return null;
   }
+}
+
+// The server's answer (the same shape for a post and for your profile), with each person's profile looked up.
+async function readScreenshots(data: unknown): Promise<PostScreenshots> {
+  const raw = data as {
+    plus?: boolean;
+    people?: number;
+    screenshots?: number;
+    takers?: { taker_id: string; times: number; last_at: string }[];
+  };
+  const rows = raw.takers ?? [];
+  const profiles = await profilesById(rows.map((row) => row.taker_id));
+  const takers: PostScreenshotTaker[] = [];
+  for (const row of rows) {
+    const profile = profiles.get(row.taker_id);
+    if (profile) takers.push({ profile, times: row.times, lastAt: row.last_at });
+  }
+  return { plus: !!raw.plus, people: raw.people ?? 0, screenshots: raw.screenshots ?? 0, takers };
 }

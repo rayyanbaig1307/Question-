@@ -49,8 +49,15 @@ const { viewHintText } = loadScreen('src/lib/insights.ts', {
   './supabase': { supabase: {} },
 }).exports;
 
-function profileViews(plus, { serverPlus, routes, hints, people } = {}) {
+// The harness's pretend phone, to add the phone's Settings to it.
+const baseNative = loadScreen('src/lib/time.ts').modules['react-native'];
+
+// `shots`: screenshots of your profile ({ total, fresh }); `access`: what the phone says about notifications
+// ('granted' | 'ask' | 'blocked' | 'none'); `allow`: what happens when the phone's popup is shown.
+function profileViews(plus, { serverPlus, routes, hints, people, shots = { total: 0, fresh: 0 }, access = 'granted', allow } = {}) {
   const loads = { count: 0 };
+  const calls = { seen: [], refreshed: [], allowed: [], toasts: [], settings: 0 };
+  const phone = { access };
   // What the server answers: names only once it knows about your Plus.
   const fetchMyProfileViews = async () => {
     loads.count++;
@@ -59,13 +66,29 @@ function profileViews(plus, { serverPlus, routes, hints, people } = {}) {
   };
   const screen = loadScreen('src/app/(app)/profile-views.tsx', {
     'expo-router': router(routes),
+    'react-native': { ...baseNative, Linking: { openSettings: async () => { calls.settings++; } } },
     '@/components/HiddenPersonRow': { HiddenPersonRow: host('HiddenPersonRow') },
     '@/components/PersonRow': { PersonRow: host('PersonRow') },
+    '@/components/Overlays': { useOverlays: () => ({ showToast: (text) => calls.toasts.push(text) }) },
+    '@/lib/auth': { useMe: () => ({ userId: 'me' }) },
     '@/lib/insights': { fetchMyProfileViews, viewHintText },
+    '@/lib/notifications': { notificationAccess: async () => phone.access },
+    '@/lib/notificationAsk': {
+      allowNotifications: async (me) => {
+        calls.allowed.push(me);
+        if (allow) phone.access = allow;
+        return phone.access === 'granted';
+      },
+    },
     '@/lib/plus': plus.mock,
+    '@/lib/profileShots': {
+      useNewProfileScreenshots: () => shots,
+      markProfileScreenshotsSeen: (me) => calls.seen.push(me),
+      refreshProfileScreenshots: async (me) => { calls.refreshed.push(me); },
+    },
     '@/lib/time': { timeAgo: (iso) => (iso === 'now' ? 'now' : '1h') },
   });
-  return { screen, loads };
+  return { screen, loads, calls };
 }
 
 test('Profile views right after buying: "Unlocking…" instead of the buy button, and the server is asked again', async () => {
@@ -171,6 +194,81 @@ test('The words for a clue, and a clue with a missing piece falls back to "Someo
   for (const hint of [{ kind: 'letter' }, { kind: 'friend' }, { kind: 'count', visits: 1 }, { kind: 'someone' }]) {
     assert.equal(viewHintText(hint), 'Someone viewed you 👀');
   }
+});
+
+// 📸 Screenshots of your profile live on this screen (the owner, 16 Dec 2026: "put profile screenshots in profile views").
+const row = (tree, label) => tree.root.findAllByProps({ accessibilityLabel: label }).find((node) => typeof node.props.onPress === 'function');
+
+test('Profile views shows "📸 N profile screenshots" with "N new" on top; a tap opens who took them; leaving counts them as seen', async () => {
+  const plus = plusState();
+  const routes = [];
+  const { screen, calls } = profileViews(plus, { routes, shots: { total: 3, fresh: 2 } });
+  const tree = await renderScreen(screen);
+  try {
+    assert.ok(texts(tree).includes('📸 3 profile screenshots'));
+    assert.ok(texts(tree).includes('2 new'));
+    await act(() => row(tree, 'See who took screenshots of your profile').props.onPress());
+    assert.equal(JSON.stringify(routes), JSON.stringify([{ pathname: '/screenshots/[id]', params: { id: 'profile' } }]));
+    assert.deepEqual(calls.seen, [], 'still new while you are looking');
+  } finally { await unmount(tree); }
+  assert.deepEqual(calls.seen, ['me'], 'leaving the screen counts them as seen');
+});
+
+test('Profile views: one screenshot says "screenshot", nothing new says no "new", and with none there is no row', async () => {
+  const one = await renderScreen(profileViews(plusState(), { shots: { total: 1, fresh: 0 } }).screen);
+  try {
+    assert.ok(texts(one).includes('📸 1 profile screenshot'));
+    assert.ok(!texts(one).some((text) => / new$/.test(text)));
+  } finally { await unmount(one); }
+  const none = await renderScreen(profileViews(plusState()).screen);
+  try {
+    assert.ok(!texts(none).some((text) => text.includes('profile screenshot')));
+  } finally { await unmount(none); }
+});
+
+test('Profile views: pulling down also asks again about the screenshots', async () => {
+  const { screen, calls } = profileViews(plusState());
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => pull(tree));
+    assert.deepEqual(calls.refreshed, ['me']);
+  } finally { await unmount(tree); }
+});
+
+// 🔔 So the owner really hears about the next screenshot (the owner, 16 Dec 2026).
+test('Profile views with notifications on (or on an app without them): no bell row', async () => {
+  for (const access of ['granted', 'none']) {
+    const tree = await renderScreen(profileViews(plusState(), { access }).screen);
+    try {
+      assert.ok(!texts(tree).some((text) => text.startsWith('🔔')));
+    } finally { await unmount(tree); }
+  }
+});
+
+test('Profile views, the phone was never asked: "Turn on" shows the phone\'s popup; allowed → the row goes and a toast says so', async () => {
+  const { screen, calls } = profileViews(plusState(), { access: 'ask', allow: 'granted' });
+  const tree = await renderScreen(screen);
+  try {
+    assert.ok(texts(tree).includes('🔔 Get told when someone screenshots your profile'));
+    assert.ok(texts(tree).includes('Turn on'));
+    await act(() => row(tree, 'Turn on notifications').props.onPress());
+    assert.deepEqual(calls.allowed, ['me']);
+    assert.ok(!texts(tree).some((text) => text.startsWith('🔔')));
+    assert.deepEqual(calls.toasts, ["Notifications are on 🔔 We'll let you know"]);
+  } finally { await unmount(tree); }
+});
+
+test('Profile views, they say no to the popup: the row then points to the phone\'s Settings, and never shows the popup again', async () => {
+  const { screen, calls } = profileViews(plusState(), { access: 'ask', allow: 'blocked' });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => row(tree, 'Turn on notifications').props.onPress());
+    assert.ok(texts(tree).includes('🔔 Notifications are off for Glimpse on this phone'));
+    assert.deepEqual(calls.toasts, []);
+    await act(() => row(tree, 'Open Settings to turn on notifications').props.onPress());
+    assert.equal(calls.settings, 1);
+    assert.deepEqual(calls.allowed, ['me'], 'the popup was only asked for once');
+  } finally { await unmount(tree); }
 });
 
 // --- 📸 Who screenshotted your post ----------------------------------------------------------------------------

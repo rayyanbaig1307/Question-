@@ -13,6 +13,13 @@ import {
 } from './local-db.mjs';
 
 const MIGRATION = '20270105000000_pull_up.sql';
+// The Plans tab update (18 Dec) is on top of this file on the real server. It leaves send_pull_up exactly as it is
+// (tested here: a place is needed, 6 hours), changes only the WORDS of the "is coming" notification, lets the table
+// also hold the new app's plans for picked friends (the place may be empty; 3 hours –
+// tests/database/plans-tab.test.mjs) and adds a second rule per table that can only hide rows. So whenever a test
+// runs this file again, it puts the Plans tab update back on top after it.
+const PLANS_TAB = '20270214000000_plans_tab.sql';
+const runAgain = async () => { await applyMigrationFile(db, MIGRATION); await applyMigrationFile(db, PLANS_TAB); };
 // Not live yet when this update goes out, so this update must work without them.
 const NOT_LIVE = ['20261231000000_main_character.sql', '20270102000000_public_chat_text.sql', '20270104000000_down_now.sql'];
 const GONE = 'This pull up has ended or was called off.';
@@ -117,7 +124,7 @@ test('Running the migration again changes nothing: the tables, rules, rights, li
   await answer(1, id, true);
   const before = [await stored(id), await storedGuests(id), await sends(0)];
   await applyMigrationFile(db, MIGRATION);
-  await applyMigrationFile(db, MIGRATION);
+  await runAgain();
   assert.deepEqual([await stored(id), await storedGuests(id), await sends(0)], before, 'what was sent stays');
   for (const [schema, table] of [['public', 'pull_ups'], ['public', 'pull_up_invitees'], ['private', 'pull_up_send_log'], ['private', 'pull_up_coming_pushes']]) {
     assert.equal(await count('pg_tables where schemaname = $1 and tablename = $2', [schema, table]), 1, table);
@@ -126,9 +133,13 @@ test('Running the migration again changes nothing: the tables, rules, rights, li
   for (const table of ['pull_ups', 'pull_up_invitees']) {
     assert.equal((await one(`select relrowsecurity as on from pg_class where oid = 'public.${table}'::regclass`)).on, true, table);
   }
-  assert.deepEqual((await db.query("select tablename, policyname, cmd, roles::text from pg_policies where schemaname = 'public' and tablename like 'pull_up%' order by 1")).rows, [
-    { tablename: 'pull_up_invitees', policyname: 'Sender and invited friends can see who is invited', cmd: 'SELECT', roles: '{authenticated}' },
-    { tablename: 'pull_ups', policyname: 'Sender and invited friends can see a pull up', cmd: 'SELECT', roles: '{authenticated}' },
+  // (This file's one rule each – and the Plans tab update's extra rule each, "Real friends only", which can only hide
+  // rows and is still there after this file ran again.)
+  assert.deepEqual((await db.query("select tablename, policyname, permissive, cmd, roles::text from pg_policies where schemaname = 'public' and tablename like 'pull_up%' order by 1, 2")).rows, [
+    { tablename: 'pull_up_invitees', policyname: 'Real friends only', permissive: 'RESTRICTIVE', cmd: 'SELECT', roles: '{public}' },
+    { tablename: 'pull_up_invitees', policyname: 'Sender and invited friends can see who is invited', permissive: 'PERMISSIVE', cmd: 'SELECT', roles: '{authenticated}' },
+    { tablename: 'pull_ups', policyname: 'Real friends only', permissive: 'RESTRICTIVE', cmd: 'SELECT', roles: '{public}' },
+    { tablename: 'pull_ups', policyname: 'Sender and invited friends can see a pull up', permissive: 'PERMISSIVE', cmd: 'SELECT', roles: '{authenticated}' },
   ]);
   // App users may only read; visitors get nothing; the private tables are for nobody.
   const rights = async (role, table) => {
@@ -207,7 +218,7 @@ test('The emergency off switches in the header work (code 42501), and running th
     await db.exec('revoke execute on function public.send_pull_up(uuid, uuid[], text, text, timestamptz, uuid) from authenticated;');
     assert.equal((await failure(send(0, [1])))?.code, '42501');
   } finally {
-    await applyMigrationFile(db, MIGRATION);
+    await runAgain();
   }
   assert.deepEqual(await seenIds(1), [id]);
   assert.equal((await send(0, [1])).n, 1);
@@ -258,12 +269,14 @@ test('Sending returns how many friends got it; it ends 6 hours after its time, s
     ends_at = starts_at + interval '6 hours' as six_hours, invited_count, going_count, cant_count from pull_ups where id = $1`, [id]);
   assert.deepEqual(r, { sender_id: users[0], note: 'Movie night 🍿', place: 'My place', in_an_hour: true, six_hours: true, invited_count: 2, going_count: 0, cant_count: 0 });
   assert.deepEqual(await storedGuests(id), [{ user_id: users[1], answer: 'waiting' }, { user_id: users[2], answer: 'waiting' }]);
-  // Even the owner in the dashboard can't save one that breaks the rules.
+  // Even the owner in the dashboard can't save one that breaks the rules. (The end-time check has a new name since
+  // the Plans tab update: it also lets through the new app's shape – 3 hours after its start – and nothing else.)
   const insert = (fields) => failure(db.query(`insert into pull_ups(sender_id, note, place, starts_at, ends_at)
     values($1, ${fields}) returning id`, [users[0]]));
   for (const [fields, rule] of [
-    ["'Hi', 'Here', now(), now() + interval '7 hours'", 'pull_ups_six_hours'],
-    ["'Hi', 'Here', now() + interval '1 hour', now() + interval '1 hour'", 'pull_ups_six_hours'],
+    ["'Hi', 'Here', now(), now() + interval '7 hours'", 'pull_ups_end_time'],
+    ["'Hi', 'Here', now(), now() + interval '5 hours'", 'pull_ups_end_time'],
+    ["'Hi', 'Here', now() + interval '1 hour', now() + interval '1 hour'", 'pull_ups_end_time'],
     ["'Hi', 'Here', now() + interval '4 days', now() + interval '4 days 6 hours'", 'pull_ups_start_window'],
     ["'Hi', 'Here', now() - interval '10 minutes', now() + interval '5 hours 50 minutes'", 'pull_ups_start_window'],
     ["'', 'Here', now(), now() + interval '6 hours'", 'pull_ups_note_length'],
@@ -800,14 +813,15 @@ test('"Is coming": the sender hears once per friend, at most once every 10 minut
   await answer(4, id, false);
   assert.deepEqual(await heard(), []);
   await answer(1, id, true);
-  assert.deepEqual(await heard(), [['✅ QA 1 is coming', 'Movie night 🍿 · 1 coming so far', id]]);
+  // (The words since the Plans tab update, 18 Dec: "Sam is in for 🍔 Food". Who hears, and how often, is unchanged.)
+  assert.deepEqual(await heard(), [['🙌 Your plan', 'QA 1 is in for Movie night 🍿', id]]);
   // A second friend within 10 minutes: no new notification (the screen still updates).
   await answer(2, id, true);
   assert.equal((await heard()).length, 1);
-  // 11 minutes later, a third friend: one more, with the total so far.
+  // 11 minutes later, a third friend: one more.
   await db.query("update private.pull_up_coming_pushes set pushed_at = pushed_at - interval '11 minutes' where pull_up_id = $1", [id]);
   await answer(3, id, true);
-  assert.deepEqual((await heard()).at(-1), ['✅ QA 3 is coming', 'Movie night 🍿 · 3 coming so far', id]);
+  assert.deepEqual((await heard()).at(-1), ['🙌 Your plan', 'QA 3 is in for Movie night 🍿', id]);
   assert.equal((await heard()).length, 2);
   // Changing back and forth never sends again – not even after 10 minutes.
   await db.query("update private.pull_up_coming_pushes set pushed_at = pushed_at - interval '1 hour' where pull_up_id = $1", [id]);
@@ -834,7 +848,7 @@ test('"Is coming" respects the sender\'s switch and mutes, and a skipped one doe
   await answer(2, id, true);
   assert.deepEqual(await pushesTo(sender), []);
   await answer(3, id, true);
-  assert.deepEqual((await pushesTo(sender)).map((p) => p.title), ['✅ QA 3 is coming']);
+  assert.deepEqual((await pushesTo(sender)).map((p) => p.body), ['QA 3 is in for Movie night 🍿']);
 });
 
 test('Calling it off deletes it for everyone at once; only friends who said "I\'m coming" are told', async () => {

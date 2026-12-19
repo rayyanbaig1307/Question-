@@ -17,8 +17,8 @@ import { colors, font, radius, space } from '@/theme';
 // The real map (map.tsx) uses the phone's own map, which a web browser doesn't have – loading it in a
 // browser crashes the app. Here we show the same friends as a simple list instead.
 // Turning your own sharing on or off is done in the phone app. Friends who are down now 🟢 say so (read only).
-// Pull up 📍: a row to invite friends (picked from a list on the next screen). Plans 📋: a row to the Plans board (the
-// same two rows as on My friends).
+// Pull up 📍: a row to invite friends to a plan (picked from a list on the next screen). Plans 📋: a row that opens the
+// Plans tab. A list has nothing to zoom, so "open on my area" is only on the phone map (map.tsx).
 // `embedded`: the Pull up tab on Home (no ✕, under Home's top bar; `bottomSpace` keeps the list clear of the tab bar).
 // It only loads while `active`.
 export function FriendMapView({ embedded = false, active = true, bottomSpace = 0 }: {

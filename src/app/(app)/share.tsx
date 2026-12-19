@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddPlace } from '@/components/AddPlace';
 import { AddSong } from '@/components/AddSong';
+import { AddSound } from '@/components/AddSound';
 import { AudiencePicker } from '@/components/AudiencePicker';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -28,11 +29,13 @@ import {
   usableChoice,
   type AudienceChoice,
 } from '@/lib/audience';
+import { countsAsPublic } from '@/lib/accountPrivacy';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { cachedFriends, fetchFriends, filterPeople } from '@/lib/friends';
 import type { Capture } from '@/lib/media';
 import { dropStatus } from '@/lib/drop';
+import { useMyBirthday } from '@/lib/myBirthday';
 import { startNewPost } from '@/lib/newPost';
 import { dropSendingKey, queueShare, useDropSending, type SharePlan } from '@/lib/outbox';
 import { leftOutWords } from '@/lib/pickedMedia';
@@ -40,6 +43,7 @@ import { pickMoreForPost } from '@/lib/pickForPost';
 import { usePlus } from '@/lib/plus';
 import { MAX_POST_ITEMS } from '@/lib/postItems';
 import { setPostSong, usePostSong } from '@/lib/postSong';
+import { dropPostSound, sentPostSound, usePostSound } from '@/lib/postSound';
 import { fetchPlusAllowances, type PlusAllowances } from '@/lib/plusExtras';
 import { discardUpload, markUsed, prepareUpload, type Prepared, type UploadFolder } from '@/lib/preupload';
 import type { Profile } from '@/lib/types';
@@ -70,6 +74,8 @@ export default function Share() {
   const fromDrop = drop === '1';
   const fromGuess = guess === '1';
   const { userId, profile } = useMe();
+  // 🔒 Under 18 or no birthday: your account always counts as private (lib/accountPrivacy.ts).
+  const myBirthday = useMyBirthday(userId);
   const plus = usePlus();
   // No restart for a new app version while you're choosing where it goes.
   useNoRestartWhileOpen();
@@ -106,6 +112,11 @@ export default function Share() {
   const song = usePostSong();
   useEffect(() => {
     setPostSong(null);
+  }, []);
+  // 🔊 Your own sound for this post (optional). A new "Send to…" starts without one.
+  const sound = usePostSound();
+  useEffect(() => {
+    dropPostSound();
   }, []);
   // 📍 The place shown under your name on the post (optional).
   const [place, setPlace] = useState<string | null>(null);
@@ -291,11 +302,15 @@ export default function Share() {
       audience: who.audience,
       ...(who.people ? { audiencePeople: who.people } : {}),
       ...(song && (postToProfile || toDrop) ? { song } : {}),
+      ...(sound && (postToProfile || toDrop) ? { sound: sound.path } : {}),
       ...(place && (postToProfile || toDrop) ? { place } : {}),
       post: toDrop ? { drop: true, rewind } : null,
     };
     queueShare(userId, plan, upload);
     setPostSong(null);
+    // The post has the sound now (kept); one picked but not used for a post is deleted.
+    if (plan.sound) sentPostSound();
+    else dropPostSound();
     markUsed(upload);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const leave = () => {
@@ -413,7 +428,7 @@ export default function Share() {
               }}
               friends={friends}
               peopleAvailable={peopleAvailable}
-              publicAccount={profile?.is_private === false}
+              publicAccount={countsAsPublic(profile?.is_private, myBirthday)}
             />
           ) : null}
           {postToProfile || toDrop || toGuess ? (
@@ -428,6 +443,8 @@ export default function Share() {
           ) : null}
           {/* 🎵 A song on the post (profile and drop posts – not a story, a peek or Guess Who). */}
           {postToProfile || toDrop ? <AddSong /> : null}
+          {/* 🔊 Your own sound on the post (the same posts as a song). */}
+          {postToProfile || toDrop ? <AddSound userId={userId} /> : null}
           {postToProfile || toDrop ? <AddPlace value={place} onChange={setPlace} /> : null}
 
           {toGuess ? null : (

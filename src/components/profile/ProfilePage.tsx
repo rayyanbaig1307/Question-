@@ -14,7 +14,9 @@ import { ProfilePhotoZoom, zoomBuzz } from '@/components/ProfilePhotoZoom';
 import { BrandIconButton, RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { SocialPills } from '@/components/SocialPills';
 import { SongCard } from '@/components/SongCard';
+import { SoundButton } from '@/components/SoundButton';
 import { StoryAvatar } from '@/components/StoryAvatar';
+import { alwaysPrivate } from '@/lib/accountPrivacy';
 import { useMe } from '@/lib/auth';
 import { pinBestie, TOO_MANY_BESTIES, unpinBestie, useBesties } from '@/lib/besties';
 import { friendlyError } from '@/lib/errors';
@@ -30,10 +32,13 @@ import {
   type ProfileAbout,
 } from '@/lib/follows';
 import { recordProfileView } from '@/lib/insights';
+import { useMyBirthday } from '@/lib/myBirthday';
 import { fetchUserPosts } from '@/lib/posts';
+import { useNewProfileScreenshots, useProfileScreenshots } from '@/lib/profileShots';
 import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
 import { fetchSocials, socialPills, type ProfileSocials } from '@/lib/socials';
-import { profileSong, songOf } from '@/lib/songs';
+import { profileSong, songOf, SONGS_ON } from '@/lib/songs';
+import { pickSound, saveProfileSound, SOUND_PICKER_AVAILABLE, soundOf, soundProblem, uploadSound } from '@/lib/sounds';
 import { fetchStoryRing } from '@/lib/stories';
 import type { StoryBadge } from '@/lib/storyRings';
 import type { Post, Profile } from '@/lib/types';
@@ -88,6 +93,8 @@ export function ProfilePage({ id, active, tab }: {
 }) {
   const { userId, profile: myProfile } = useMe();
   const isMe = id === userId;
+  // 🔒 Your own profile: under 18 or no birthday saved, your account always counts as private (lib/accountPrivacy.ts).
+  const myAlwaysPrivate = alwaysPrivate(useMyBirthday(isMe ? userId : null)) === true;
   const { showOptions, showToast } = useOverlays();
   const { report, confirmBlock } = useSafetyActions();
   const fontScale = useWindowDimensions().fontScale || 1;
@@ -214,6 +221,48 @@ export function ProfilePage({ id, active, tab }: {
   // The bio and song: from the server's rule when it has one, else from the profile. Nothing when locked.
   const bio = locked ? '' : about ? about.bio : (profile?.bio ?? '');
   const song = locked ? null : about ? songOf(about.song) : profileSong(profile);
+  // 📸 A screenshot while someone else's profile is on screen tells them (one push per person; Glimpse+ shows
+  // them who). On your own profile: how many new screenshots of it wait in Profile views.
+  useProfileScreenshots(userId, profile ? id : null, active && !isMe);
+  const newShots = useNewProfileScreenshots(userId, active && isMe).fresh;
+  // 🔊 Their own sound (lib/sounds.ts). The server only hands the file to people who may hear it.
+  const sound = locked ? null : soundOf(profile);
+  const [soundBusy, setSoundBusy] = useState(false);
+  // Pick a sound file for your profile (it replaces the one before).
+  async function addSound() {
+    if (soundBusy) return;
+    try {
+      const file = await pickSound();
+      if (!file) return;
+      const problem = soundProblem(file);
+      if (problem) {
+        showToast(problem);
+        return;
+      }
+      setSoundBusy(true);
+      const path = await uploadSound(userId, file);
+      await saveProfileSound(userId, path, sound);
+      await load();
+      showToast('Sound added 🔊');
+    } catch (error) {
+      showToast(error instanceof Error && error.message ? error.message : "That sound couldn't be added. Try again.");
+    } finally {
+      setSoundBusy(false);
+    }
+  }
+  async function removeSound() {
+    if (soundBusy) return;
+    setSoundBusy(true);
+    try {
+      await saveProfileSound(userId, null, sound);
+      await load();
+      showToast('Sound removed');
+    } catch {
+      showToast("That didn't work. Try again.");
+    } finally {
+      setSoundBusy(false);
+    }
+  }
   // 💗 Your pinned besties (only you see them; not needed on your own profile).
   const besties = useBesties(userId, active && !isMe);
   // 🔗 Only for the person shown right now (never someone else's from a moment ago).
@@ -364,7 +413,9 @@ export function ProfilePage({ id, active, tab }: {
             @{profile.username}
           </Text>
           <PlusBadge userId={profile.id} />
-          {profile.is_private ? (
+          {/* 🔒 Their switch is on, or the server keeps it private for you (under 18 or no birthday – it says so by
+              hiding the bio), or it's your own account and you're under 18 / have no birthday saved. */}
+          {profile.is_private || locked || (isMe && myAlwaysPrivate) ? (
             <Text style={styles.badge} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
               🔒 Private
             </Text>
@@ -420,8 +471,26 @@ export function ProfilePage({ id, active, tab }: {
               ) : undefined
             }
           />
-        ) : isMe ? (
+        ) : isMe && SONGS_ON ? (
           <Button title="Add a profile song 🎵" variant="secondary" small onPress={() => router.push('/song')} />
+        ) : null}
+        {/* 🔊 Their own sound: plays only when you tap it. On your own profile: add one, or take it off. */}
+        {sound ? (
+          <View style={styles.soundRow}>
+            <SoundButton key={songTake} path={sound} label="Profile sound" active={active} />
+            {isMe ? (
+              <Button title="Remove" variant="secondary" small loading={soundBusy} accessibilityLabel="Remove your profile sound" onPress={removeSound} />
+            ) : null}
+          </View>
+        ) : isMe && SOUND_PICKER_AVAILABLE ? (
+          <Button
+            title="Add a profile sound"
+            icon="volume-medium-outline"
+            variant="secondary"
+            small
+            loading={soundBusy}
+            onPress={addSound}
+          />
         ) : null}
       </View>
 
@@ -447,7 +516,12 @@ export function ProfilePage({ id, active, tab }: {
         </View>
       ) : null}
       {isMe ? (
-        <Button title="👀 Profile views" variant="secondary" small onPress={() => router.push('/profile-views')} />
+        <Button
+          title={newShots > 0 ? `👀 Profile views · 📸 ${newShots} new` : '👀 Profile views'}
+          variant="secondary"
+          small
+          onPress={() => router.push('/profile-views')}
+        />
       ) : data.relation.kind === 'friends' ? (
         // A friend (you follow each other): one tidy row of small buttons – Message, Bestie, Pull up, Friends.
         <FriendActions
@@ -604,6 +678,11 @@ const styles = StyleSheet.create({
     ...font.small,
   },
   // A little room between your social links and the button under them.
+  soundRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
   share: {
     marginTop: space.xs,
   },

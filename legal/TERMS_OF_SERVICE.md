@@ -1,7 +1,7 @@
 # Glimpse – Terms of Service
 
 **Effective date:** 6 November 2026
-**Last updated:** 14 December 2026 (Peekaboo is now called Glimpse – only the name and the icon changed, your account and everything in it stay the same; dares have been removed from the app, so section 4 is now about drops and other challenges, and 4.9 says what still applies to dares done before; new 3.9 about Communities; before that, 8 December 2026 – 3.8: you can add one link to your profile, and you are responsible for where it goes; before that, 7 December 2026 – 3.7: a song can be added to a post too, not only to a profile; before that, 3 December 2026 – the public chat has been closed, so section 6.5 about it is gone; before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)
+**Last updated:** 15 December 2026 (new 3.10: you can add your own sound to your profile or a post – only sound that is yours; 3.7: songs on profiles and posts are switched off; before that, 14 December 2026 – Peekaboo is now called Glimpse – only the name and the icon changed, your account and everything in it stay the same; dares have been removed from the app, so section 4 is now about drops and other challenges, and 4.9 says what still applies to dares done before; new 3.9 about Communities; before that, 8 December 2026 – 3.8: you can add one link to your profile, and you are responsible for where it goes; before that, 7 December 2026 – 3.7: a song can be added to a post too, not only to a profile; before that, 3 December 2026 – the public chat has been closed, so section 6.5 about it is gone; before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)
 **Operator:** 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net ("Glimpse", "we", "us")
 
 Please read these Terms carefully. They are a legal agreement between you and the operator of the Glimpse app. By creating an account or using Glimpse you agree to them, to our [Privacy Policy](PRIVACY_POLICY.md), and our [Community Guidelines](COMMUNITY_GUIDELINES.md), which are all part of these Terms. If you do not agree, do not use Glimpse.
@@ -28,7 +28,7 @@ Please read these Terms carefully. They are a legal agreement between you and th
 
 ## 3. Your content
 
-3.1 "Content" means anything you post or send on Glimpse: photos, videos, voice notes, stories, peeks, drops, Guess Who posts, community posts and replies, captions, comments, messages, reactions, hit ups and votes.
+3.1 "Content" means anything you post or send on Glimpse: photos, videos, voice notes, sounds you upload, stories, peeks, drops, Guess Who posts, community posts and replies, captions, comments, messages, reactions, hit ups and votes.
 
 3.2 **You own your content.** You give us a worldwide, non-exclusive, royalty-free licence to host, store, copy, display, transmit and adapt (for example resize or compress) your content, only so that Glimpse can work as designed: showing it to the people you chose, delivering it to their devices, making thumbnails, and keeping backups. The licence ends when you delete the content or your account, except for copies that the people you sent it to have already received, screenshots or saves they have made, and backups we delete in the normal course of business.
 
@@ -40,11 +40,13 @@ Please read these Terms carefully. They are a legal agreement between you and th
 
 3.6 **Copyright complaints.** If you believe content on Glimpse infringes your copyright, email rbaig18@z2automation.net with: the content (a screenshot or description), where it appears, your contact details, a statement that you own the rights or act for the owner, and a statement that your complaint is accurate. We act on valid complaints and may terminate repeat infringers.
 
-3.7 Songs on profiles and on posts are 30-second previews provided by Apple's iTunes Search service and remain subject to Apple's terms. Glimpse does not sell or distribute music.
+3.7 **Songs are switched off (since 15 December 2026).** You can't add a song to a profile or a post, and songs added before are not shown or played in the newest version of the app. Before that: Songs on profiles and on posts are 30-second previews provided by Apple's iTunes Search service and remain subject to Apple's terms (this still applies in older versions of the app). Glimpse does not sell or distribute music.
 
 3.8 **Your profile link.** You can add one web link to your profile (for example your shop, your music or your channel). It is public, like your bio: anyone on Glimpse who can see your profile can see it. You are responsible for where it goes: it must follow the [Community Guidelines](COMMUNITY_GUIDELINES.md) – no harmful, adult or scam links, nothing illegal, and nothing that pretends to be someone else. The websites people link to are not ours, and we are not responsible for them. We may remove a link at any time.
 
 3.9 **Communities.** Anyone can make a community or join one, and they are open to people of all ages. What you post in a community can be seen by everyone in it, including people you don't know. Never share your address, school, phone number or other contact details there – links and phone numbers can't be posted in communities. A community's owner and moderators can remove posts and members; we can too. Photos in communities are for people 18 and over.
+
+3.10 **Your own sounds.** You can pick a sound file from your phone and add it to your profile or to a post. It plays only when someone taps play. **Only upload sound that is yours** – your own voice, or a recording or sound you made or have the right to use. Do not upload songs, music or other recordings that belong to someone else: that breaks 3.3, we remove it when we find it or when the owner complains (3.6), and accounts that keep doing it are closed. Sounds must also follow the [Community Guidelines](COMMUNITY_GUIDELINES.md). A sound is at most 5 MB and plays for up to 30 seconds.
 
 ## 4. Drops and other challenges – important
 

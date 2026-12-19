@@ -19,6 +19,12 @@ import type { Profile, PullUp, PullUpAnswer, PullUpInvitee } from './types';
 // people who are friends with them too, and it sends the notifications. This file keeps one shared copy for every
 // screen, loads it again now and then, and hides the whole feature quietly when the server doesn't have it yet (an
 // app update that arrives before the database change).
+//
+// The Plans tab (18 Dec 2026, supabase/migrations/20270214000000_plans_tab.sql) calls this "a plan for picked
+// friends" and sends it a new way – `inviteToPlan`: the place may be left empty, and it ends 3 hours after its start.
+// It is saved in the same tables, so it shows here and in "Today's plans" alike. The older way (`sendPullUp`: a place
+// is needed, 6 hours) is still here for the old screens and for phones that haven't updated. On a server without
+// the new part the tab hides picking friends (`canInvite` in usePullUps) – it never quietly sends the old kind.
 // ---------------------------------------------------------------------------
 
 // The server's limits (it checks them too).
@@ -29,6 +35,8 @@ export const PULL_UPS_PER_DAY = 10;
 export const PULL_UP_PEOPLE_PER_DAY = 60;
 // A pull up ends this many hours after its start time.
 export const PULL_UP_HOURS = 6;
+// A plan for picked friends (inviteToPlan) ends this many hours after its start time.
+export const INVITE_HOURS = 3;
 
 const MINUTE_MS = 60_000;
 // A screen that opens loads it again only if the copy is older than this (unless it says "force").
@@ -67,6 +75,11 @@ let base: PullUp[] = [];
 // calling off right now. They're shown straight away, on top of the server's list.
 const answering = new Map<string, { answer: PullUpAnswer; at: string }>();
 const cancelling = new Set<string>();
+// The server answered that it has no `invite_to_plan` (the database change for the Plans tab isn't there yet). The
+// server is the same for every account, so this stays when the account changes. It is forgotten when the app comes
+// back to the front (see usePullUps), so a phone recovers by itself once the server has been updated.
+// (Whether the server has the change at all is known up front from the plans list – see plans.ts, plansTabHere.)
+let noInviteToPlan = false;
 let loadedAt = 0;
 let loading: Promise<boolean> | null = null;
 // Live updates waiting to make their one load.
@@ -144,9 +157,10 @@ export async function fetchPullUps(): Promise<PullUp[] | null> {
     if (serverHasNoPullUps(error, status)) return null;
     throw error;
   }
+  // The place is always text: a plan for picked friends may have none (empty text).
   return ((data ?? []) as unknown as PullUp[])
     .filter((pullUp) => pullUp && pullUp.id && pullUp.sender)
-    .map((pullUp) => ({ ...pullUp, invitees: (pullUp.invitees ?? []).filter((invitee) => invitee && invitee.person) }));
+    .map((pullUp) => ({ ...pullUp, place: typeof pullUp.place === 'string' ? pullUp.place.trim() : '', invitees: (pullUp.invitees ?? []).filter((invitee) => invitee && invitee.person) }));
 }
 
 // Load it again (only if the copy is older than 30 seconds, unless `force`). Never throws: when the server doesn't
@@ -247,14 +261,12 @@ export function maybeSent(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { maybeSent?: unknown }).maybeSent === true;
 }
 
-// Sends a pull up to some friends. Gives back how many got it (the server quietly leaves out anyone who can't get
-// one from you right now). `startsAt` null means "now" (the server's own clock). On a clear "no" the server's own
-// words are thrown. When the answer got lost (no signal, or it took too long), the server may have saved it anyway,
-// so it asks the server: if the pull up is there, it was sent.
-export async function sendPullUp(
-  me: string,
-  invite: { id: string; friends: string[]; note: string; place: string; startsAt: Date | null },
-): Promise<number> {
+// Sends an invite with one of the two server functions. Gives back how many got it (the server quietly leaves out
+// anyone who can't get one from you right now). On a clear "no" the server's own words are thrown. When the answer
+// got lost (no signal, or it took too long), the server may have saved it anyway, so it asks the server: if the
+// invite is there, it was sent.
+type Invite = { id: string; friends: string[]; note: string; place: string; startsAt: Date | null };
+async function sendInvite(me: string, invite: Invite, fn: 'send_pull_up' | 'invite_to_plan'): Promise<number> {
   if (state.owner !== me) startOver(me);
   const lost = async (original: unknown): Promise<number> => {
     await refreshPullUps(me, true);
@@ -264,7 +276,7 @@ export async function sendPullUp(
   };
   let answer;
   try {
-    answer = await supabase.rpc('send_pull_up', {
+    answer = await supabase.rpc(fn, {
       invite_id: invite.id,
       friend_ids: invite.friends,
       note_text: invite.note,
@@ -278,10 +290,20 @@ export async function sendPullUp(
   }
   const { data, error, status } = answer;
   if (error) {
+    // The Plans tab's way isn't on this server yet (its database change hasn't been run): say so, and the tab hides
+    // picking friends. It never sends the old kind instead (that one needs a place and lasts 6 hours).
+    if (fn === 'invite_to_plan' && (NO_FUNCTION.has(error.code ?? '') || (status === 404 && !error.code))) {
+      noInviteToPlan = true;
+      if (state.owner === me) publish();
+      throw Object.assign(new Error("Plans aren't available right now."), { code: error.code, notAvailable: true });
+    }
     if (serverHasNoPullUps(error, status)) {
       // Not on this server (or switched off): the table itself says whether to hide Pull up everywhere.
       void refreshPullUps(me, true);
-      throw notHere(error.code);
+      throw Object.assign(fn === 'invite_to_plan' ? new Error("Plans aren't available right now.") : notHere(error.code), {
+        code: error.code,
+        notAvailable: true,
+      });
     }
     const failure = Object.assign(new Error(error.message), { code: error.code });
     if (isClearRefusal(error, status)) throw failure;
@@ -290,6 +312,66 @@ export async function sendPullUp(
   void refreshPullUps(me, true);
   const count = typeof data === 'number' ? data : Number(data);
   return Number.isFinite(count) ? count : invite.friends.length;
+}
+
+// Only "the function isn't there" (not the off switch, which hides the whole feature).
+const NO_FUNCTION = new Set(['PGRST202', '42883']);
+
+// The older way (the old invite screen): sends a pull up to some friends. A place is needed; it ends 6 hours after
+// its start. `startsAt` null means "now" (the server's own clock).
+export function sendPullUp(me: string, invite: Invite): Promise<number> {
+  return sendInvite(me, invite, 'send_pull_up');
+}
+
+// The Plans tab's way: a plan for the friends you picked (1 to 12). The place may be empty text; it ends 3 hours
+// after its start. `startsAt` null means now. Gives back how many friends got it. Keep the same `id` for every try
+// (newPullUpId), so trying again after a lost answer can never send it twice.
+// Errors never say "pull up" here (see planWords): the Plans tab only talks about plans.
+export function inviteToPlan(me: string, invite: Invite): Promise<number> {
+  return sendInvite(me, { ...invite, note: invite.note.trim(), place: invite.place.trim() }, 'invite_to_plan').catch((error) => {
+    throw planError(error);
+  });
+}
+
+// A plan for picked friends is saved as a pull up, so the server (and this file) can answer with a sentence about
+// "pull ups". On anything opened from the Plans tab people only ever read about plans, so the sentences we know are
+// swapped for the same thing in plan words. A sentence we don't know has just the two words swapped. Anything
+// else is left exactly as it is.
+const PLAN_WORDS: Record<string, string> = {
+  'This pull up has ended or was called off.': 'This plan is over or was called off.',
+  "Pull ups aren't available on your account right now.": "Plans aren't available on your account right now.",
+  "Pull up isn't available right now.": "Plans aren't available right now.",
+  'None of the friends you picked can get a pull up from you right now.': 'None of the friends you picked can get a plan from you right now.',
+  "You've sent a lot of pull ups today – try again tomorrow.": "You've invited friends to a lot of plans today – try again tomorrow.",
+};
+export function planWords(message: string): string {
+  if (typeof message !== 'string') return message;
+  const known = PLAN_WORDS[message.trim()];
+  if (known) return known;
+  return message
+    .replace(/\bPull ups\b/g, 'Plans')
+    .replace(/\bpull ups\b/gi, 'plans')
+    .replace(/\bPull up\b/g, 'Plan')
+    .replace(/\bpull up\b/gi, 'plan');
+}
+
+// The same error (its code and its "maybe sent" / "not available" marks stay), with its words about plans.
+export function planError<T>(error: T): T {
+  if (typeof error === 'object' && error !== null && typeof (error as { message?: unknown }).message === 'string') {
+    const words = planWords((error as unknown as { message: string }).message);
+    try {
+      (error as unknown as { message: string }).message = words;
+    } catch {
+      // An error whose words can't be changed keeps them.
+    }
+  }
+  return error;
+}
+
+// Is this error "inviting picked friends isn't on this server yet"? (Thrown by inviteToPlan; `canInvite` in
+// usePullUps says the same.)
+export function inviteNotAvailable(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { notAvailable?: unknown }).notAvailable === true;
 }
 
 // Answer a pull up you're invited to: "I'm coming" (coming = true) or "Can't make it". Shows straight away, totals
@@ -396,16 +478,21 @@ function subscribe(listener: () => void) {
 }
 const read = () => state;
 
-type PullUpsView = {
+export type PullUpsView = {
   available: boolean; // the server has Pull up (false while that isn't known yet)
   checked: boolean; // the server has answered for this account (yes or no)
   list: PullUp[]; // the ones still on, soonest first
   waiting: number; // pull ups friends invited you to that you haven't answered yet
   callingOff: PullUp[]; // your pull ups you're calling off right now (no longer in `list`; the pull up's own screen
   // keeps showing it until it goes back, instead of flashing "This pull up is over")
+  // False after the server said it has no `invite_to_plan` (forgotten again when you come back to the app). This
+  // alone only knows about a send that failed. For the "Pick friends" button use `canMakeForPicked` from
+  // useTodaysPlans (todaysPlans.ts): it also hides the button UP FRONT on a server without the Plans tab's database
+  // change (known from the plans list, before anyone taps).
+  canInvite: boolean;
 };
-const NOTHING: PullUpsView = { available: false, checked: false, list: [], waiting: 0, callingOff: [] };
-const NOT_HERE: PullUpsView = { available: false, checked: true, list: [], waiting: 0, callingOff: [] };
+const NOTHING: PullUpsView = { available: false, checked: false, list: [], waiting: 0, callingOff: [], canInvite: false };
+const NOT_HERE: PullUpsView = { available: false, checked: true, list: [], waiting: 0, callingOff: [], canInvite: false };
 
 // Does the server have Pull up, and which pull ups you may see (only ones that haven't ended). With `load`, it
 // loads when the screen opens, when you come back to the app (at most every 30 seconds) and when a Pull up
@@ -423,7 +510,13 @@ export function usePullUps(me: string, load = true): PullUpsView {
     if (!me || !load) return;
     void refreshPullUps(me);
     const app = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void refreshPullUps(me);
+      if (next !== 'active') return;
+      // Back in the app: a "not here" from a failed send is forgotten (the server may have been updated meanwhile).
+      if (noInviteToPlan) {
+        noInviteToPlan = false;
+        if (state.owner === me) publish();
+      }
+      void refreshPullUps(me);
     });
     const stopArrived = onNotificationArrived('pull_up', () => pullUpsChanged(me, null));
     return () => {
@@ -443,7 +536,7 @@ export function usePullUps(me: string, load = true): PullUpsView {
   const now = phoneNow();
   const list = current.list.filter((pullUp) => Date.parse(pullUp.ends_at) > now);
   const waiting = list.filter((pullUp) => pullUp.sender_id !== me && myAnswer(pullUp, me) === 'waiting').length;
-  return { available: true, checked: true, list, waiting, callingOff: current.leaving };
+  return { available: true, checked: true, list, waiting, callingOff: current.leaving, canInvite: !noInviteToPlan };
 }
 
 // Your answer on a pull up you're invited to (null: it's yours, or you're not on it).
@@ -478,6 +571,13 @@ export function pullUpPeople(pullUp: PullUp, me: string): PullUpPeople {
     hiddenCant: Math.max(0, pullUp.cant_count - cant.length),
     hiddenWaiting: Math.max(0, waitingTotal - waiting.length),
   };
+}
+
+// The place line on a card or screen: "📍 Tim Hortons", or null when there is no place (a plan for picked friends
+// may have none). Draw nothing for null – never a lone 📍.
+export function placeLine(place: string | null | undefined): string | null {
+  const text = (place ?? '').trim();
+  return text ? `📍 ${text}` : null;
 }
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,12 @@ import type { Profile } from './types';
 // keep the song's details and links: a 30-second preview to play, and the full song on Apple Music. No music is stored.
 // ---------------------------------------------------------------------------
 
+// Music is switched off (15 Dec 2026, the owner: "remove music from profiles and from posts for now").
+// While this is false: nobody can pick a song, no song is shown or played anywhere, and the app never asks
+// Apple for songs. Songs already saved on profiles and posts stay in the database, just hidden.
+// To bring music back, set it to true.
+export const SONGS_ON: boolean = false;
+
 export type Song = {
   id: number;
   title: string;
@@ -30,7 +36,7 @@ function appleUrl(value: unknown): value is string {
 
 export async function searchSongs(term: string): Promise<Song[]> {
   const query = term.trim();
-  if (!query) return [];
+  if (!SONGS_ON || !query) return [];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
@@ -70,6 +76,7 @@ export type SongRow = {
 
 // The song saved on a profile or a post (or null if there isn't one, or it isn't a whole, proper Apple song).
 export function songOf(row: SongRow | null | undefined): Song | null {
+  if (!SONGS_ON) return null;
   if (!row?.song_title || !row.song_artist || !row.song_artwork_url || !row.song_preview_url || !row.song_link_url) {
     return null;
   }

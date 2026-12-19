@@ -239,6 +239,18 @@ Deno.serve(async (req) => {
       console.warn('Check-in photos could not be removed now (the daily cleanup will)', error);
     }
 
+    // Their own sounds 🔊 (the "sounds" store – profile and post sounds). Best effort: once the account is gone
+    // no profile or post uses them, and nobody else can open them.
+    try {
+      const paths = await listAll('sounds', userId);
+      for (let i = 0; i < paths.length; i += 100) {
+        const { error } = await admin.storage.from('sounds').remove(paths.slice(i, i + 100));
+        if (error) throw error;
+      }
+    } catch (error) {
+      console.warn('Sounds could not be removed now', error);
+    }
+
     // 2. Their login – and with it everything else.
     const { error } = await admin.auth.admin.deleteUser(userId);
     if (error) throw error;
