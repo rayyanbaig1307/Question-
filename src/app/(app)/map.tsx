@@ -138,6 +138,17 @@ const ROUGH_AREA_RADIUS_M = 1100;
 
 const pointsOf = (spots: FriendLocation[]): LatLng[] => spots.map((spot) => ({ latitude: spot.latitude, longitude: spot.longitude }));
 
+// 🏙️ The map opens on YOUR area (the owner, 18 Dec 2026: "zoomed on my area, not the whole Earth"): about a city
+// around you – this many degrees each way (about 25 km across). Two corners of that box are fitted above the card,
+// the same way "fit everyone" is, so you are in the middle of the map you can see.
+const MY_AREA_HALF = 0.12;
+function areaAround(spot: { latitude: number; longitude: number }): LatLng[] {
+  return [
+    { latitude: spot.latitude + MY_AREA_HALF, longitude: spot.longitude - MY_AREA_HALF },
+    { latitude: spot.latitude - MY_AREA_HALF, longitude: spot.longitude + MY_AREA_HALF },
+  ];
+}
+
 // ---------------------------------------------------------------------------
 // The card at the bottom folds down: tap its handle (or swipe it down) and it shrinks to a slim bar, so the map
 // shows; tap the bar (or swipe it up) and it opens again. Folded with friends picked, it shows just the Pull up row.
@@ -188,7 +199,10 @@ function swipeEnds(folded: boolean, dy: number, vy: number): boolean | null {
 // but hidden never shows here – only in the friends list.)
 // Pull up 📍: while the server has it, tapping a friend's bubble picks them (an orange ring with a ✓), and the card at
 // the bottom invites the friends you picked (folded, it shows just the Pull up row then). Without Pull up, tapping a
-// bubble opens their profile, as before.
+// bubble opens their profile, as before. Since 18 Dec 2026 the invite is a plan for the friends you picked
+// (/pull-up/new saves it with inviteToPlan), so it shows in "Today's plans" on their Plans tab and yours.
+// 🏙️ It opens on your area, about a city (firstZoom below), not the whole Earth – or fits everyone when it can't
+// tell where you are. It never asks the phone for your location by itself.
 export default function FriendMap() {
   const { userId, profile, setProfile } = useMe();
   const { showToast } = useOverlays();
@@ -198,7 +212,9 @@ export default function FriendMap() {
   // Where everyone is (the latest list), how tall the card at the bottom is (with the space around it), and the last
   // zoom: how much room it left at the bottom, and when it was done. Kept here, not only on screen: the card can be
   // measured a moment before or after a new list is drawn.
-  const everyone = useRef<LatLng[]>([]);
+  // What the last zoom fitted: your area (when the map knows where you are) or everyone. A new card height fits
+  // the same again.
+  const fitted = useRef<LatLng[]>([]);
   const cardArea = useRef(0);
   const lastFit = useRef<{ bottom: number; at: number } | null>(null);
   // You moved the map yourself since that zoom: from then on it stays where you put it.
@@ -234,7 +250,7 @@ export default function FriendMap() {
   const [intro, setIntro] = useState<'first' | 'share' | null>(null);
   const down = useDownNow(userId);
   const pull = usePullUps(userId);
-  // Plans 📋: a button at the top right opens the Plans board (only once the server has it).
+  // Plans 📋: a button at the top right opens the Plans tab (only once the server has it).
   const plans = usePlans(userId);
   // The friends picked for a pull up (by tapping their bubbles).
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
@@ -244,27 +260,43 @@ export default function FriendMap() {
   const dragged = useSharedValue(0);
   const draggedStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragged.get() }] }));
 
-  // Zoom so everyone fits above the card (as tall as it is right now).
+  // Zoom so these points fit above the card (as tall as it is right now).
   const fitEveryone = useCallback((points: LatLng[]) => {
     const bottom = roomAtBottom(cardArea.current);
     lastFit.current = { bottom, at: Date.now() };
+    fitted.current = points;
     mapRef.current?.fitToCoordinates(points, { edgePadding: { top: ROOM_AT_TOP, right: 80, bottom, left: 80 }, animated: true });
   }, []);
+
+  // The first zoom: your area, about a city (your own spot on the map, or else where the phone is – only if Glimpse
+  // may already use the location: whereAmI never asks, and nothing is saved). When neither is known, everyone fits
+  // on screen, as before. Not when you moved the map yourself while the phone was looking.
+  const firstZoom = useCallback(
+    async (found: FriendLocation[]) => {
+      const mine = found.find((spot) => spot.user_id === userId);
+      const here = mine ? { latitude: mine.latitude, longitude: mine.longitude } : await whereAmI();
+      if (movedByHand.current) return;
+      if (here) fitEveryone(areaAround(here));
+      else if (found.length > 0) fitEveryone(pointsOf(found));
+      // Nothing to show yet: the next load tries again.
+      else zoomedIn.current = false;
+    },
+    [fitEveryone, userId],
+  );
 
   const load = useCallback(() => {
     fetchMapLocations()
       .then((found) => {
         setSpots(found);
-        everyone.current = pointsOf(found);
-        // The first time, zoom so everyone fits on screen.
-        if (!zoomedIn.current && found.length > 0) {
+        // The first time: zoom to your area (or, when the map can't tell where you are, so everyone fits).
+        if (!zoomedIn.current) {
           zoomedIn.current = true;
           movedByHand.current = false;
-          fitEveryone(everyone.current);
+          void firstZoom(found);
         }
       })
       .catch(() => setSpots((current) => current ?? []));
-  }, [fitEveryone]);
+  }, [firstZoom]);
 
   // Load now, and move friends around live when they update their spot. Down now listens on a channel of its own.
   useFocusEffect(
@@ -289,8 +321,8 @@ export default function FriendMap() {
     cardArea.current = event.nativeEvent.layout.height;
     setCardHeight(Math.round(cardArea.current));
     const last = lastFit.current;
-    if (!last || movedByHand.current || everyone.current.length === 0) return;
-    if (Math.abs(roomAtBottom(cardArea.current) - last.bottom) >= CHANGED_A_LOT) fitEveryone(everyone.current);
+    if (!last || movedByHand.current || fitted.current.length === 0) return;
+    if (Math.abs(roomAtBottom(cardArea.current) - last.bottom) >= CHANGED_A_LOT) fitEveryone(fitted.current);
   }
 
   // A finger on the map: if it moves the map (or a second finger pinches), that's you.
@@ -467,7 +499,7 @@ export default function FriendMap() {
         return;
       }
       setProfile(updated);
-      // Zoom again to fit everyone (also after you moved the map yourself).
+      // Zoom again (your area, or everyone) – also after you moved the map yourself.
       zoomedIn.current = false;
       load();
       showToast(updated.location_sharing ? '👀 Your friends can see you now' : "🙈 You're hidden on the map");
@@ -755,16 +787,16 @@ export default function FriendMap() {
           </View>
         </View>
         {/* Plans 📋 (in the empty space on the right, so the card at the bottom and the zoom stay the same). The same 📋
-            as on Home, so it's clear what it opens. */}
+            as on Home: it opens the Plans tab. */}
         {plans.available ? (
           <Pressable
             onPress={() => {
               Haptics.selectionAsync();
-              router.push('/plans');
+              router.dismissTo({ pathname: '/', params: { page: 'plans' } });
             }}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Plans board"
+            accessibilityLabel="Plans"
             style={styles.plansButton}>
             <Text style={styles.plansEmoji} allowFontScaling={false}>
               📋

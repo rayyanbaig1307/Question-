@@ -459,10 +459,17 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/home/HomeTabBar': { HomeTabBar: host('HomeTabBar'), TAB_BAR_HEIGHT: 64, useTabBarSpace: () => 0 },
     './HomeTabBar': { HomeTabBar: host('HomeTabBar'), TAB_BAR_HEIGHT: 64, useTabBarSpace: () => 0 },
     '@/components/home/FriendsPage': { FriendsPage: host('FriendsPage') },
+    // 📅 The Plans tab's page (the second tab since 18 Dec 2026) and Home's thin "3 friends are down · 2 plans today"
+    // bar: stand-ins that keep what they were given (their own tests load the real ones).
+    '@/components/home/PlansPage': { PlansPage: host('PlansPage') },
+    './PlansBar': { PlansBar: host('PlansBar') },
     '@/components/home/MePage': { MePage: host('MePage') },
     '@/components/communities/CommunitiesPage': { CommunitiesPage: host('CommunitiesPage') },
     // Home's Friends | Communities switch (components/home/HomeSwitch.tsx): a stand-in that keeps what it was given.
     './HomeSwitch': { HomeSwitch: host('HomeSwitch') },
+    // 👥 Communities are hidden in the app since 18 Dec 2026 (COMMUNITIES_SHOWN = false in lib/communities.ts), as
+    // here. A test that checks Communities themselves brings its own '@/lib/communities' with the switch on.
+    '@/lib/communities': { COMMUNITIES_SHOWN: false },
     // 📍 Geotags (lib/geotag.ts): "Add location" on the posting screens, the place line under a poster's name, and the
     // place search (a stand-in that finds one area). Their own tests: tests/unit/geotag.test.mjs, geotags.test.cjs.
     '@/components/AddPlace': { AddPlace: host('AddPlace') },

@@ -13,6 +13,8 @@ test('friends not in it get Add; adding says so and turns the button into Added;
     '@/components/ui/PillButton': { PillButton: host('PillButton') },
     '@/lib/friends': { fetchFriends: async () => [sam, jo] },
     '@/lib/communities': {
+      // Communities are hidden in the app (since 18 Dec 2026); this checks the screen as it is when switched on.
+      COMMUNITIES_SHOWN: true,
       fetchCommunityMembers: async () => [{ user_id: 'jo', role: 'member' }],
       addToCommunity: async (...args) => { added.push(args); },
     },

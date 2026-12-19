@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readSource } = require('./harness.cjs');
 
 // The bar at the bottom of the home screen (src/components/home/HomeTabBar.tsx), the new look of 7 Dec 2026:
-// Home · Friends · (round camera button) · Chat · Me.
-const { HOME, FRIENDS, CAMERA, CHAT, ME } = loadPure('src/lib/homeTabs.ts');
+// Home · Plans · (round camera button) · Chat · Me. (Plans took the place of Friends on 18 Dec 2026 – the owner.)
+const { HOME, PLANS, CAMERA, CHAT, ME } = loadPure('src/lib/homeTabs.ts');
 const COLORS = { text: 'TEXT', textMuted: 'MUTED', white: 'WHITE', pink: 'PINK', blue: 'BLUE', accent: 'ACCENT', onAccent: 'ON_ACCENT', bg: '#000000', border: 'BORDER' };
 // The main color as a blend of one color (the round camera button: plain white, black in Light).
 const GRADIENTS = { brand: ['ACCENT', 'ACCENT'] };
@@ -58,23 +58,23 @@ async function draw(screen, props) {
   return { tree, tabs, tab, badge, selected };
 }
 
-test('five tabs in order – Home, Friends, Camera, Chat, Me – and each one opens its page', async () => {
+test('five tabs in order – Home, Plans, Camera, Chat, Me – and each one opens its page', async () => {
   const bar = await draw(loadBar(), {});
   try {
-    assert.deepEqual(bar.tabs().map((node) => node.props.accessibilityLabel), ['Home', 'Friends', 'Camera', 'Chat', 'Me']);
+    assert.deepEqual(bar.tabs().map((node) => node.props.accessibilityLabel), ['Home', 'Plans', 'Camera', 'Chat', 'Me']);
     assert.ok(bar.tabs().every((node) => node.props.accessibilityRole === 'tab'));
     // The bar itself is a list of tabs for a screen reader.
     assert.equal(bar.tree.root.findAllByType('View').find((node) => node.props.accessibilityRole === 'tablist') !== undefined, true);
     // A word under each icon; the round camera button has none.
-    assert.deepEqual(bar.tree.root.findAllByType('Text').map(textOf), ['Home', 'Friends', 'Chat', 'Me']);
+    assert.deepEqual(bar.tree.root.findAllByType('Text').map(textOf), ['Home', 'Plans', 'Chat', 'Me']);
     for (const node of bar.tabs()) await act(() => node.props.onPress());
-    assert.deepEqual(bar.selected, [HOME, FRIENDS, CAMERA, CHAT, ME]);
+    assert.deepEqual(bar.selected, [HOME, PLANS, CAMERA, CHAT, ME]);
   } finally { await unmount(bar.tree); }
 });
 
 test('the tab you are on is marked as selected, with a filled icon in the text color; the others are grey outlines', async () => {
-  const icons = { Home: ['home', 'home-outline'], Friends: ['people', 'people-outline'], Chat: ['chatbubble', 'chatbubble-outline'], Me: ['person', 'person-outline'] };
-  for (const [page, name] of [[HOME, 'Home'], [FRIENDS, 'Friends'], [CHAT, 'Chat'], [ME, 'Me']]) {
+  const icons = { Home: ['home', 'home-outline'], Plans: ['calendar', 'calendar-outline'], Chat: ['chatbubble', 'chatbubble-outline'], Me: ['person', 'person-outline'] };
+  for (const [page, name] of [[HOME, 'Home'], [PLANS, 'Plans'], [CHAT, 'Chat'], [ME, 'Me']]) {
     const bar = await draw(loadBar(), { page });
     try {
       assert.deepEqual(bar.tabs().filter((node) => node.props.accessibilityState.selected).map((node) => node.props.accessibilityLabel), [name]);
@@ -137,13 +137,13 @@ test('five slots of the same width, so the bar fits a 320-wide phone (64 each) a
 test('on the Camera page the round button is not drawn (the shutter sits above that gap), the bar is see-through and the icons are white', async () => {
   const bar = await draw(loadBar(), { page: CAMERA, unread: 2 });
   try {
-    assert.deepEqual(bar.tabs().map((node) => node.props.accessibilityLabel), ['Home', 'Friends', 'Chat, 2 unread', 'Me']);
+    assert.deepEqual(bar.tabs().map((node) => node.props.accessibilityLabel), ['Home', 'Plans', 'Chat, 2 unread', 'Me']);
     assert.equal(bar.tree.root.findAllByType('Ionicons').some((node) => node.props.name === 'camera'), false);
     assert.equal(bar.tabs().some((node) => node.props.accessibilityState.selected || node.props['aria-selected']), false);
     // No solid background anywhere in the bar.
     assert.equal(bar.tree.root.findAllByType('View').some((node) => flat(node.props.style).backgroundColor === COLORS.bg), false);
     for (const node of bar.tree.root.findAllByType('Ionicons')) assert.equal(node.props.color, COLORS.white);
-    for (const node of bar.tree.root.findAllByType('Text').filter((text) => ['Home', 'Friends', 'Chat', 'Me'].includes(textOf(text)))) {
+    for (const node of bar.tree.root.findAllByType('Text').filter((text) => ['Home', 'Plans', 'Chat', 'Me'].includes(textOf(text)))) {
       const style = flat(node.props.style);
       assert.equal(style.color, COLORS.white);
       assert.ok(style.textShadowRadius > 0, 'a soft shadow keeps the words readable on a bright picture');
@@ -160,7 +160,7 @@ test('on the Camera page the round button is not drawn (the shutter sits above t
     }
     // The other four still open their pages from here.
     for (const node of bar.tabs()) await act(() => node.props.onPress());
-    assert.deepEqual(bar.selected, [HOME, FRIENDS, CHAT, ME]);
+    assert.deepEqual(bar.selected, [HOME, PLANS, CHAT, ME]);
   } finally { await unmount(bar.tree); }
   // The camera page leaves room for the bar by its real height.
   assert.match(readSource('src/components/home/CameraPage.tsx'), /bottomAboveTabs: \{\s*paddingBottom: TAB_BAR_HEIGHT \+ space\.md,/);
@@ -214,7 +214,7 @@ test('on the Camera page a soft dark fade sits behind the bar, so the white icon
 });
 
 test('away from the camera there is no dark fade and no shadow: the bar has its own solid background', async () => {
-  for (const page of [HOME, FRIENDS, CHAT, ME]) {
+  for (const page of [HOME, PLANS, CHAT, ME]) {
     const bar = await draw(loadBar(), { page });
     try {
       // The only gradient is the round camera button's own pink → purple.
@@ -240,11 +240,11 @@ test('away from the camera the bar is solid with a thin line on top; a little se
   } finally { await unmount(bar.tree); }
 });
 
-test('blue marks: unread chats on Chat, friend requests on Friends (9+ above 9), a small dot on Home', async () => {
+test('blue marks: unread chats on Chat, follow requests on Plans (9+ above 9), a small dot on Home', async () => {
   const pink = (node) => node.findAllByType('View').map((view) => flat(view.props.style)).filter((style) => style.backgroundColor === COLORS.blue);
   let bar = await draw(loadBar(), {});
   try {
-    for (const name of ['Home', 'Friends', 'Chat', 'Me']) {
+    for (const name of ['Home', 'Plans', 'Chat', 'Me']) {
       assert.equal(bar.badge(name), '', `${name}: no number`);
       assert.equal(pink(bar.tab(name)).length, 0, `${name}: nothing pink`);
     }
@@ -253,11 +253,11 @@ test('blue marks: unread chats on Chat, friend requests on Friends (9+ above 9),
   bar = await draw(loadBar(), { unread: 2, requests: 1, homeDot: true });
   try {
     assert.equal(bar.badge('Chat'), '2');
-    assert.equal(bar.badge('Friends'), '1');
+    assert.equal(bar.badge('Plans'), '1');
     assert.equal(bar.badge('Home'), '', 'Home has a dot, not a number');
     assert.equal(bar.badge('Me'), '');
     // Pink with white numbers (not the old red).
-    for (const name of ['Chat', 'Friends']) {
+    for (const name of ['Chat', 'Plans']) {
       assert.equal(pink(bar.tab(name)).length, 1, name);
       const number = bar.tab(name).findAllByType('Text').find((node) => textOf(node) !== name);
       assert.equal(flat(number.props.style).color, COLORS.white);
@@ -271,12 +271,12 @@ test('blue marks: unread chats on Chat, friend requests on Friends (9+ above 9),
   bar = await draw(loadBar(), { unread: 9, requests: 10 });
   try {
     assert.equal(bar.badge('Chat'), '9');
-    assert.equal(bar.badge('Friends'), '9+');
+    assert.equal(bar.badge('Plans'), '9+');
   } finally { await unmount(bar.tree); }
   bar = await draw(loadBar(), { unread: 137, requests: 9 });
   try {
     assert.equal(bar.badge('Chat'), '9+');
-    assert.equal(bar.badge('Friends'), '9');
+    assert.equal(bar.badge('Plans'), '9');
   } finally { await unmount(bar.tree); }
 });
 
@@ -285,11 +285,14 @@ test('a screen reader hears what is waiting in words, with the real number', asy
     const bar = await draw(loadBar(), props);
     try { return bar.tabs().map((node) => node.props.accessibilityLabel); } finally { await unmount(bar.tree); }
   };
-  assert.deepEqual(await labels({ unread: 2 }), ['Home', 'Friends', 'Camera', 'Chat, 2 unread', 'Me']);
-  assert.deepEqual(await labels({ unread: 1, requests: 1 }), ['Home', 'Friends, 1 friend request', 'Camera', 'Chat, 1 unread', 'Me']);
+  assert.deepEqual(await labels({ unread: 2 }), ['Home', 'Plans', 'Camera', 'Chat, 2 unread', 'Me']);
+  assert.deepEqual(await labels({ unread: 1, requests: 1 }), ['Home', 'Plans, 1 follow request', 'Camera', 'Chat, 1 unread', 'Me']);
   // The badge says 9+, the words say how many there really are.
-  assert.deepEqual(await labels({ unread: 12, requests: 30, homeDot: true }), ['Home, new in your Inbox', 'Friends, 30 friend requests', 'Camera', 'Chat, 12 unread', 'Me']);
-  assert.deepEqual(await labels({ page: CHAT, unread: 3 }), ['Home', 'Friends', 'Camera', 'Chat, 3 unread', 'Me']);
+  assert.deepEqual(await labels({ unread: 12, requests: 30, homeDot: true }), ['Home, new in your Inbox', 'Plans, 30 follow requests', 'Camera', 'Chat, 12 unread', 'Me']);
+  // Plan invites waiting for your answer are said apart from follow requests.
+  assert.deepEqual(await labels({ invites: 1 }), ['Home', 'Plans, 1 plan invite', 'Camera', 'Chat', 'Me']);
+  assert.deepEqual(await labels({ requests: 2, invites: 3 }), ['Home', 'Plans, 2 follow requests, 3 plan invites', 'Camera', 'Chat', 'Me']);
+  assert.deepEqual(await labels({ page: CHAT, unread: 3 }), ['Home', 'Plans', 'Camera', 'Chat, 3 unread', 'Me']);
 });
 
 test('big text: the words in the bar grow only a little and stay on one line, so nothing is cut off', async () => {
@@ -301,7 +304,7 @@ test('big text: the words in the bar grow only a little and stay on one line, so
       assert.ok(node.props.maxFontSizeMultiplier <= 1.2, textOf(node));
       assert.notEqual(node.props.allowFontScaling, false);
     }
-    for (const node of texts.filter((text) => ['Home', 'Friends', 'Chat', 'Me'].includes(textOf(text)))) {
+    for (const node of texts.filter((text) => ['Home', 'Plans', 'Chat', 'Me'].includes(textOf(text)))) {
       assert.equal(node.props.numberOfLines, 1);
       const style = flat(node.props.style);
       assert.equal(style.fontSize, 11);
@@ -332,4 +335,31 @@ test('the bar sits above the phone\'s home-bar area, and pages leave that much r
   await act(async () => { tree = renderer.create(React.createElement(Probe)); });
   assert.equal(space, 34 + 64);
   await unmount(tree);
+});
+
+test('the number on Plans is follow requests and plan invites together (9+ above 9); nothing below zero', async () => {
+  for (const [props, number] of [
+    [{ invites: 1 }, '1'],
+    [{ requests: 2, invites: 3 }, '5'],
+    [{ requests: 6, invites: 4 }, '9+'],
+    [{ requests: 0, invites: 0 }, ''],
+    [{ requests: -3, invites: 2 }, '2'],
+  ]) {
+    const bar = await draw(loadBar(), props);
+    try {
+      assert.equal(bar.badge('Plans'), number, JSON.stringify(props));
+      // Nothing about plans on Home, Chat or Me.
+      for (const name of ['Home', 'Chat', 'Me']) assert.equal(bar.badge(name), '', name);
+    } finally { await unmount(bar.tree); }
+  }
+});
+
+test('the Plans tab is in the same slot Friends had (page 1), and no other tab changed', () => {
+  assert.equal(PLANS, 1);
+  const source = readSource('src/components/home/HomeTabBar.tsx');
+  assert.match(source, /const PLANS_TAB: Tab = \{ page: PLANS, label: 'Plans', on: 'calendar', off: 'calendar-outline' \};/);
+  assert.match(source, /const HOME_TAB: Tab = \{ page: HOME, label: 'Home', on: 'home', off: 'home-outline' \};/);
+  assert.match(source, /const CHAT_TAB: Tab = \{ page: CHAT, label: 'Chat', on: 'chatbubble', off: 'chatbubble-outline' \};/);
+  assert.match(source, /const ME_TAB: Tab = \{ page: ME, label: 'Me', on: 'person', off: 'person-outline' \};/);
+  assert.doesNotMatch(source, /'Friends'/);
 });

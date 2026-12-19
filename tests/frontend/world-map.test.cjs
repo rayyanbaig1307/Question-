@@ -22,7 +22,7 @@ const checkIn = (changes = {}) => ({
 // The friend map
 // ---------------------------------------------------------------------------
 function mapScreen({ sharing = true, spots = [], os = 'ios', checkIns = null, settings = null, introSeen = true, neverAsked = false, title = 'Milton', here = null, globe = false, down = [], insets = null } = {}) {
-  const calls = { camera: [], region: [], fits: [], pushed: [], toasts: [], seen: [], stopped: [], shared: [] };
+  const calls = { camera: [], region: [], fits: [], pushed: [], toasts: [], seen: [], stopped: [], shared: [], whereAmI: 0 };
   class MapView extends React.Component {
     fitToCoordinates(...args) { calls.fits.push(args); }
     animateCamera(...args) { calls.camera.push(args); }
@@ -44,7 +44,8 @@ function mapScreen({ sharing = true, spots = [], os = 'ios', checkIns = null, se
     '@/lib/auth': { useMe: () => ({ userId: 'alice', profile, setProfile: next => { profile = next; } }) },
     '@/lib/location': { fetchMapLocations: async () => spots, setLocationSharing: async (me, share) => { calls.shared.push([me, share]); return { ...profile, location_sharing: share }; } },
     '@/lib/worldMap': {
-      whereAmI: async () => here, locationNeverAsked: async () => neverAsked,
+      // `here` may be a function (a test that decides when the phone answers).
+      whereAmI: async () => { calls.whereAmI += 1; return typeof here === 'function' ? here() : here; }, locationNeverAsked: async () => neverAsked,
       useLocationSettings: () => ({ settings, setSettings() {}, reload() {} }),
     },
     '@/lib/mapTitle': { useMapTitle: () => ({ title, mapStopped: region => calls.stopped.push(region) }) },
@@ -278,6 +279,73 @@ test('🌍 "Back to me" on the globe closes it and flies to you; a globe that ca
     assert.equal(globeOf(tree), undefined);
     assert.equal(tree.root.findByType('MapView').props.mapType, 'hybridFlyover');
     assert.equal(calls.camera.length, 1);
+  } finally { await unmount(tree); }
+});
+
+// 🏙️ The map opens on your own area, about a city (18 Dec 2026), not zoomed out to fit friends all over the world.
+const corners = fit => plain(fit[0]).map(({ latitude, longitude }) => [Number(latitude.toFixed(2)), Number(longitude.toFixed(2))]);
+
+test('the map opens on your area (about a city) around your own spot – not on everyone, even with friends far away', async () => {
+  const { screen, calls } = mapScreen({ spots: [spot('alice', { latitude: 10, longitude: 20 }), spot('bob', { latitude: 51.5, longitude: -0.1 })] });
+  const tree = await render(screen);
+  try {
+    assert.equal(calls.fits.length, 1, 'one first zoom');
+    assert.deepEqual(corners(calls.fits[0]), [[10.12, 19.88], [9.88, 20.12]]);
+    // Your spot is enough: the phone isn't even asked where it is.
+    assert.equal(calls.whereAmI, 0);
+    // The card's height arriving later fits the same area again (never "everyone" instead).
+    const card = tree.root.find(node => node.type === 'AnimatedView' && node.props.onLayout);
+    await act(async () => card.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 450 } } }));
+    assert.equal(calls.fits.length, 2);
+    assert.deepEqual(corners(calls.fits[1]), [[10.12, 19.88], [9.88, 20.12]]);
+  } finally { await unmount(tree); }
+});
+
+test('hidden from the map, it opens on where the phone is (only if Glimpse may already use the location); with neither, everyone fits', async () => {
+  const hidden = mapScreen({ sharing: false, spots: [spot('bob')], here: { latitude: 30, longitude: 40 } });
+  let tree = await render(hidden.screen);
+  try {
+    assert.equal(hidden.calls.whereAmI, 1);
+    assert.equal(hidden.calls.fits.length, 1);
+    assert.deepEqual(corners(hidden.calls.fits[0]), [[30.12, 39.88], [29.88, 40.12]]);
+  } finally { await unmount(tree); }
+  // Nobody on the map yet, but the phone knows where it is: still your area (no empty Earth).
+  const alone = mapScreen({ sharing: false, spots: [], here: { latitude: 30, longitude: 40 } });
+  tree = await render(alone.screen);
+  try {
+    assert.deepEqual(corners(alone.calls.fits[0]), [[30.12, 39.88], [29.88, 40.12]]);
+  } finally { await unmount(tree); }
+  // No spot of yours and no position (location never allowed): friends fit on screen, as before.
+  const nowhere = mapScreen({ sharing: false, spots: [spot('bob', { latitude: 43.6, longitude: -79.8 }), spot('cara', { latitude: 45.5, longitude: -73.6 })] });
+  tree = await render(nowhere.screen);
+  try {
+    assert.equal(nowhere.calls.fits.length, 1);
+    assert.deepEqual(corners(nowhere.calls.fits[0]), [[43.6, -79.8], [45.5, -73.6]]);
+  } finally { await unmount(tree); }
+});
+
+test('the first zoom never asks the phone for your location, and leaves the map alone if you moved it while the phone was looking', async () => {
+  // whereAmI only reads a position Glimpse may already use: it never pops the phone's question.
+  const { readSource } = require('./harness.cjs');
+  const lib = readSource('src/lib/worldMap.ts');
+  const whereAmI = lib.slice(lib.indexOf('export async function whereAmI'), lib.indexOf('export async function locationNeverAsked'));
+  assert.match(whereAmI, /getForegroundPermissionsAsync/);
+  assert.doesNotMatch(whereAmI, /request/i);
+  const map = readSource('src/app/(app)/map.tsx');
+  const firstZoom = map.slice(map.indexOf('const firstZoom'), map.indexOf('const load = useCallback'));
+  assert.doesNotMatch(firstZoom, /request|Permission/);
+
+  let answer;
+  const slow = mapScreen({ sharing: false, spots: [spot('bob')], here: () => new Promise(resolve => { answer = resolve; }) });
+  const tree = await render(slow.screen);
+  try {
+    assert.equal(slow.calls.fits.length, 0, 'waiting for the phone');
+    // A finger drags the map before the phone answers.
+    const map = tree.root.findByType('MapView');
+    await act(() => map.props.onTouchStart(touch(100, 100, 1000)));
+    await act(() => map.props.onTouchMove(touch(200, 220, 1040)));
+    await act(async () => { answer({ latitude: 30, longitude: 40 }); await flush(); });
+    assert.equal(slow.calls.fits.length, 0, 'it stays where you put it');
   } finally { await unmount(tree); }
 });
 

@@ -393,7 +393,9 @@ describe('legal documents', () => {
     for (const constant of ['PULL_UP_MAX_FRIENDS = 12', 'PULL_UP_NOTE_MAX = 100', 'PULL_UP_PLACE_MAX = 60', 'PULL_UPS_PER_DAY = 10', 'PULL_UP_PEOPLE_PER_DAY = 60', 'PULL_UP_HOURS = 6']) {
       expect(app).toContain(`export const ${constant};`);
     }
-    expect(file('src/app/(app)/settings.tsx')).toContain('title="Pull up invites"');
+    // (Called "Plan invites" since the Plans tab, 18 Dec 2026 – the words live in src/lib/notificationPrefs.ts.)
+    expect(file('src/app/(app)/settings.tsx')).toContain('title={PLAN_PREF_WORDS.pull_ups.title}');
+    expect(file('src/lib/notificationPrefs.ts')).toContain("title: 'Plan invites'");
     expect(file('src/app/(app)/pull-up/new.tsx')).toContain('Only the friends you invite see this.');
     // No new Terms to agree to.
     expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
@@ -457,9 +459,11 @@ describe('legal documents', () => {
     for (const constant of ['PLAN_NOTE_MAX = 100', 'PLANS_OPEN_MAX = 3', 'PLANS_PER_DAY = 10', 'PLAN_PUSHES_PER_DAY = 3', 'PLAN_HOURS = 24', 'PLAN_MIN_LEAD_MINUTES = 5']) {
       expect(app).toContain(`export const ${constant};`);
     }
-    expect(file('src/app/(app)/settings.tsx')).toContain('title="New plans"');
+    // (Called "Friends' plans" since the Plans tab, 18 Dec 2026 – the words live in src/lib/notificationPrefs.ts.)
+    expect(file('src/app/(app)/settings.tsx')).toContain('title={PLAN_PREF_WORDS.plans.title}');
+    expect(file('src/lib/notificationPrefs.ts')).toContain(`title: "Friends' plans"`);
     expect(file('src/app/(app)/plans/new.tsx')).toContain('Only your friends see it.');
-    expect(file('src/app/(app)/plans/index.tsx')).toContain('Only your friends see plans. Each one disappears when its time has passed, or after 24 hours.');
+    // (/plans only opens the Plans tab since 18 Dec 2026; the tab says who sees plans.)
     // No new Terms to agree to.
     expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
   });

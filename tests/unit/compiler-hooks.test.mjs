@@ -160,7 +160,7 @@ it.each([
   ['src/components/Plans.tsx', 'PlanCard', 'export function PlanCard(', true],
   ['src/components/Plans.tsx', 'PlansHomeButton', 'export function PlansHomeButton(', true],
   ['src/components/Plans.tsx', 'PlansRow', 'export function PlansRow(', true],
-  ['src/app/(app)/plans/index.tsx', 'PlansScreen', 'export default function PlansScreen(', true],
+  // (src/app/(app)/plans/index.tsx is no longer here: since 18 Dec 2026 it only opens the Plans tab – no clock.)
   ['src/app/(app)/plans/new.tsx', 'NewPlan', 'export default function NewPlan(', false],
   ['src/app/(app)/plans/[id].tsx', 'PlanScreen', 'export default function PlanScreen(', true],
   ['src/lib/plans.ts', 'usePlans', 'export function usePlans(', true],

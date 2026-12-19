@@ -2,10 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, renderScreen, act, textOf, button, unmount, host, readSource } = require('./harness.cjs');
 
-// The Plans board 📋 on the screens: the board (src/app/(app)/plans/index.tsx), posting a plan (plans/new.tsx), one
-// plan (plans/[id].tsx), the real Home button, friends-list row, web map button, card and "I'm in" button
-// (src/components/Plans.tsx), and the other ways in (the friend map's 📋, My friends, the web map, Settings). Before
-// the server has it, none of it shows. The rules themselves are on the server (tests/database/plans.test.mjs) and in
+// Plans 📋 on the screens: /plans (once the board, now it only opens the Plans tab – plans/index.tsx), making a plan
+// for all friends (plans/new.tsx), one plan (plans/[id].tsx), the real Home button, web map row, card and "I'm in"
+// button (src/components/Plans.tsx), and the other ways in (the friend map's 📋, the web map, Settings). Before the
+// server has it, none of it shows. (The Plans tab itself has its own tests.) The rules themselves are on the server (tests/database/plans.test.mjs) and in
 // src/lib/plans.ts (tests/unit/plans-client.test.mjs).
 
 const ALICE = 'alice'; // the person logged in (tests/frontend/harness.cjs)
@@ -39,15 +39,20 @@ const HELPERS = [
   'PLAN_GONE', 'PLANS_FULL', 'PLAN_TIME_WORDS', 'PLAN_COLUMNS', 'PICK_STEP_MINUTES', 'isIn', 'planPeople', 'joinedLine',
   'sortPlans', 'planTimeChoices', 'planStartsAt', 'planTimeProblem', 'planTimeLine', 'planGoneLine', 'serverHasNoPlans',
   'maybePosted', 'clockTime', 'defaultPick', 'stepPick', 'whenLabel', 'startsIn', 'startOfLocalDay', 'pickDaysAhead',
+  // The Plans tab's words and times (18 Dec 2026).
+  'placeLine', 'PLAN_PLACE_MAX', 'PLAN_QUICK_PICKS', 'quickPickNote', 'PLAN_STAYS_HOURS', 'PLAN_AHEAD_HOURS', 'PLAN_WHEN_WORDS',
+  'planWhenChoices', 'planWhenProblem', 'planWhenStartsAt', 'planWhenWords',
 ];
 
-const SHOWN = { available: true, checked: true, list: [], mine: [], friends: [], fresh: 0, deleting: [] };
-const HIDDEN = { available: false, checked: true, list: [], mine: [], friends: [], fresh: 0, deleting: [] };
+const SHOWN = { available: true, checked: true, list: [], mine: [], friends: [], fresh: 0, deleting: [], canMake: true };
+const HIDDEN = { available: false, checked: true, list: [], mine: [], friends: [], fresh: 0, deleting: [], canMake: false };
+// Where the Plans tab is opened from a screen on top of the home screen.
+const TO_PLANS_TAB = ['dismissTo', { pathname: '/', params: { page: 'plans' } }];
 
 // A stand-in for src/lib/plans.ts: what usePlans answers (`set` changes it, and every screen using it draws again),
 // and what was asked.
 function plansLib(initial = {}, extra = {}) {
-  const calls = { use: [], listen: [], stops: 0, refresh: [], find: [], seen: [], post: [], join: [], remove: [], report: [] };
+  const calls = { use: [], listen: [], stops: 0, refresh: [], find: [], seen: [], post: [], make: [], join: [], remove: [], report: [] };
   let view = { ...SHOWN, ...initial };
   const listeners = new Set();
   const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
@@ -65,6 +70,8 @@ function plansLib(initial = {}, extra = {}) {
     plansChanged() {},
     markPlansSeen: (me) => { calls.seen.push(me); },
     postPlan: async (me, plan) => { calls.post.push([me, plain({ ...plan, startsAt: plan.startsAt && plan.startsAt.toISOString() })]); return iso(Date.now() + 24 * HOUR); },
+    // The Plans tab's way (make_plan): what /plans/new uses since 18 Dec 2026.
+    makePlan: async (me, plan) => { calls.make.push([me, plain({ ...plan, startsAt: plan.startsAt && plan.startsAt.toISOString() })]); return iso(Date.now() + 3 * HOUR); },
     joinPlan: async (me, id, joining, profile) => { calls.join.push([me, id, joining, profile?.id ?? null]); return joining; },
     deletePlan: async (me, id) => { calls.remove.push([me, id]); },
     reportPlan: async (me, plan, reason) => { calls.report.push([me, plan.id, reason]); },
@@ -179,7 +186,7 @@ test('the Home 📋: loads once the app has finished opening and Home is on scre
   } finally { await unmount(tree); }
 });
 
-test('the Home 📋: a ring and a dot only when friends posted plans you haven\'t seen; a tap opens the board', async () => {
+test('the Home 📋: a ring and a dot only when friends posted plans you haven\'t seen; a tap opens the Plans tab', async () => {
   const routes = [];
   const lib = plansLib();
   const screen = realComponents(lib, { routes });
@@ -189,134 +196,49 @@ test('the Home 📋: a ring and a dot only when friends posted plans you haven\'
     const dots = () => tree.root.findAll((node) => node.type === 'View' && node.props.style === styles.dot).length;
     const pressable = () => tree.root.findByType('Pressable');
     assert.equal(dots(), 0);
-    assert.equal(pressable().props.accessibilityLabel, 'Plans board');
+    assert.equal(pressable().props.accessibilityLabel, 'Plans');
     assert.deepEqual(stylesOf(pressable(), styles), ['homeButton']);
     await act(() => lib.set({ fresh: 2 }));
     assert.equal(dots(), 1);
-    assert.equal(pressable().props.accessibilityLabel, 'Plans board, 2 new from friends');
+    assert.equal(pressable().props.accessibilityLabel, 'Plans, 2 new from friends');
     assert.deepEqual(stylesOf(pressable(), styles), ['homeButton', 'homeButtonNew']);
+    // Without a callback (anywhere but Home): back to the home screen, on the Plans tab.
     await act(() => pressable().props.onPress());
-    assert.deepEqual(routes, [['push', '/plans']]);
+    assert.deepEqual(plain(routes), [TO_PLANS_TAB]);
   } finally { await unmount(tree); }
+  // On Home: the home screen's own callback switches the tab (no screen opens on top).
+  let opened = 0;
+  const onHome = await renderElement(React.createElement(screen.exports.PlansHomeButton, { visible: true, onOpen: () => { opened++; } }));
+  try {
+    await act(() => onHome.root.findByType('Pressable').props.onPress());
+    assert.equal(opened, 1);
+    assert.deepEqual(plain(routes), [TO_PLANS_TAB], 'nothing pushed');
+  } finally { await unmount(onHome); }
 });
 
 // ---------------------------------------------------------------------------
-// The board
+// /plans – once the board, now the way to the Plans tab
 // ---------------------------------------------------------------------------
 
-function boardScreen(lib, { components, shared = [] } = {}) {
+test('/plans (the old board) opens the Plans tab straight away: no second list of plans, nothing loaded', async () => {
   const routes = [];
-  const screen = loadScreen('src/app/(app)/plans/index.tsx', {
-    'expo-router': { router: routesRecorder(routes), useFocusEffect: focusEffect },
-    // Invite friends opens the share sheet straight away (your username + the App Store link).
-    '@/lib/invite': { inviteFriends: async (username) => { shared.push(username); } },
-    '@/lib/plans': lib,
-    ...(components ? { '@/components/Plans': components } : {}),
-  });
-  return { screen, routes };
-}
-
-test('the board: your plans, then friends\' plans in the order given (with a time first, the soonest first), the post card and the footnote', async () => {
-  const mine = planRow({ id: 'mine', poster: ALICE, startsIn: 2 * HOUR });
-  const soon = planRow({ id: 'soon', startsIn: 30 * MINUTE });
-  const later = planRow({ id: 'later', poster: 'bob', startsIn: 3 * HOUR });
-  const any = planRow({ id: 'any', poster: 'cara' });
-  const lib = plansLib({ list: [mine, soon, later, any], mine: [mine], friends: real.sortPlans([any, later, soon]) });
-  const { screen, routes } = boardScreen(lib);
-  const tree = await renderScreen(screen);
-  try {
-    // The same name as everywhere else (the row, Home's 📋 and the map's 📋).
-    assert.equal(tree.root.findByType('ScreenHeader').props.title, 'Plans board 📋');
-    assert.deepEqual(tree.root.findAllByType('PlanCard').map((card) => card.props.plan.id), ['mine', 'soon', 'later', 'any']);
-    assert.ok(tree.root.findAllByType('PlanCard').every((card) => card.props.me === ALICE));
-    const text = textOf(tree.toJSON());
-    assert.ok(text.indexOf('Your plans') < text.indexOf("Friends' plans"));
-    for (const part of ["What's the plan?", "Gym at 6? Anyone down for food? Post it and see who's in.", 'Post',
-      'Only your friends see plans. Each one disappears when its time has passed, or after 24 hours.']) assert.ok(text.includes(part), part);
-    // The card at the top opens the post screen.
-    const prompt = tree.root.findAll((node) => node.type === 'Pressable' && textOf(node).includes("What's the plan?"))[0];
-    await act(() => prompt.props.onPress());
-    assert.deepEqual(routes, [['push', '/plans/new']]);
-    assert.deepEqual(screen.calls.alerts, []);
-    // Pull down: loads again (forced).
-    await act(() => tree.root.findByType('ScrollView').props.refreshControl.props.onRefresh());
-    assert.deepEqual(lib.calls.refresh.at(-1), [ALICE, true]);
-  } finally { await unmount(tree); }
-});
-
-test('the board: live while open, and friends\' plans count as seen when you open it and when you leave', async () => {
   const lib = plansLib();
-  const { screen } = boardScreen(lib);
-  const tree = await renderScreen(screen);
-  assert.deepEqual(lib.calls.listen, [ALICE]);
-  assert.deepEqual(lib.calls.seen, [ALICE]);
-  assert.ok(lib.calls.use.some(([, load]) => load === true), 'loads while open');
-  await unmount(tree);
-  assert.equal(lib.calls.stops, 1);
-  assert.deepEqual(lib.calls.seen, [ALICE, ALICE]);
-});
-
-test('the board: no plans at all, only yours, and 3 of yours up (the card says so, and a tap explains)', async () => {
-  const shared = [];
-  let { screen, routes } = boardScreen(plansLib(), { shared });
-  let tree = await renderScreen(screen);
-  assert.equal(tree.root.findByType('EmptyState').props.title, 'No plans right now');
-  // A way on for someone with few or no friends: invite some, so they see your plans.
-  assert.equal(tree.root.findByType('EmptyState').props.message, 'Post one, or invite friends so they see your plans!');
-  const invite = button(tree, 'Invite friends');
-  assert.equal(invite.props.variant, 'secondary');
-  await act(() => invite.props.onPress());
-  // The share sheet opens straight away with your username – no page in between.
-  assert.deepEqual(shared, ['alice']);
-  assert.deepEqual(routes, []);
-  assert.ok(!textOf(tree.toJSON()).includes("Friends' plans"));
-  await unmount(tree);
-
-  const mine = planRow({ id: 'mine', poster: ALICE });
-  ({ screen } = boardScreen(plansLib({ list: [mine], mine: [mine] })));
-  tree = await renderScreen(screen);
-  assert.equal(tree.root.findAllByType('EmptyState').length, 0);
-  // You already posted one, so it doesn't tell you to post.
-  assert.ok(textOf(tree.toJSON()).includes('Nothing from your friends yet – their plans show up here.'));
-  await unmount(tree);
-
-  const three = ['a', 'b', 'c'].map((id) => planRow({ id, poster: ALICE }));
-  const full = boardScreen(plansLib({ list: three, mine: three }));
-  tree = await renderScreen(full.screen);
-  try {
-    // It says how: open one to delete it (the plan's own screen has a Delete plan button).
-    assert.ok(textOf(tree.toJSON()).includes('You have 3 plans up – open one to delete it.'));
-    const prompt = tree.root.findAll((node) => node.type === 'Pressable' && textOf(node).includes("What's the plan?"))[0];
-    await act(() => prompt.props.onPress());
-    assert.deepEqual(full.screen.calls.alerts, [['You have 3 plans up', 'Delete one first, or wait until one is over.']]);
-    assert.deepEqual(full.routes, []);
-  } finally { await unmount(tree); }
-});
-
-test('the board: a spinner while it loads; "Couldn\'t load plans" with Try again when there\'s no answer; "Plans aren\'t here yet" on an older server', async () => {
-  const slow = plansLib({ available: false, checked: false }, { refreshPlans: () => new Promise(() => {}) });
-  let tree = await renderScreen(boardScreen(slow).screen);
-  assert.equal(tree.root.findAllByType('ActivityIndicator').length, 1);
-  await unmount(tree);
-
-  const offline = plansLib({ available: false, checked: false }, {
-    refreshPlans: async (me, force) => { offline.calls.refresh.push([me, force]); return false; },
+  const screen = loadScreen('src/app/(app)/plans/index.tsx', {
+    'expo-router': { router: routesRecorder(routes) },
+    // The real openPlansTab, with this test's router.
+    '@/components/Plans': realComponents(lib, { routes }).exports,
+    '@/lib/plans': lib,
   });
-  tree = await renderScreen(boardScreen(offline).screen);
+  const tree = await renderScreen(screen);
   try {
-    await act(async () => {});
-    assert.equal(tree.root.findByType('EmptyState').props.title, "Couldn't load plans");
-    assert.equal(tree.root.findByType('EmptyState').props.message, 'Check your connection and try again.');
-    const asked = offline.calls.refresh.length;
-    await act(() => button(tree, 'Try again').props.onPress());
-    await act(async () => {});
-    assert.equal(offline.calls.refresh.length, asked + 1);
+    assert.deepEqual(plain(routes), [TO_PLANS_TAB]);
+    // Only a spinner for the moment it takes: no cards, no "Post" card, nothing asked of the server.
+    assert.equal(tree.root.findAllByType('ActivityIndicator').length, 1);
+    assert.equal(tree.root.findAllByType('PlanCard').length, 0);
+    assert.deepEqual(lib.calls.use, []);
+    assert.deepEqual(lib.calls.refresh, []);
   } finally { await unmount(tree); }
-
-  tree = await renderScreen(boardScreen(plansLib(HIDDEN)).screen);
-  assert.equal(tree.root.findByType('EmptyState').props.title, "Plans aren't here yet");
-  assert.equal(tree.root.findByType('EmptyState').props.message, 'Check back soon!');
-  await unmount(tree);
+  assert.doesNotMatch(readSource('src/app/(app)/plans/index.tsx'), /usePlans|<Text/);
 });
 
 // ---------------------------------------------------------------------------
@@ -432,7 +354,22 @@ test('your own plan on the board: "Your plan", an accent border, who\'s in, and 
   await unmount(tree);
 });
 
-test('the friends-list (and web map) row: how many plans friends have up (or an idea), and a tap opens the board', async () => {
+test('a plan card shows its place only when it has one (never a lone 📍)', async () => {
+  const { exports } = realComponents(plansLib());
+  let tree = await renderElement(React.createElement(exports.PlanCard, { plan: { ...planRow(), place: 'The park' }, me: ALICE }));
+  try {
+    assert.ok(textOf(tree.toJSON()).includes('📍 The park'));
+    assert.match(tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityRole === 'button')[0].props.accessibilityLabel, /^SAM: 🏋️ Gym at 6, 📍 The park, /);
+  } finally { await unmount(tree); }
+  for (const place of ['', '   ', undefined]) {
+    tree = await renderElement(React.createElement(exports.PlanCard, { plan: { ...planRow(), place }, me: ALICE }));
+    try {
+      assert.ok(!textOf(tree.toJSON()).includes('📍'), JSON.stringify(place));
+    } finally { await unmount(tree); }
+  }
+});
+
+test('the web map row: how many plans friends have up (or an idea), and a tap opens the Plans tab', async () => {
   const routes = [];
   const lib = plansLib({ friends: [planRow(), planRow({ id: 'p2' })] });
   const { exports } = realComponents(lib, { routes });
@@ -440,11 +377,12 @@ test('the friends-list (and web map) row: how many plans friends have up (or an 
   try {
     const text = textOf(tree.toJSON());
     // The big 📋 on the left is enough: the title has no second one.
-    assert.ok(text.includes('Plans board'));
-    assert.ok(!text.includes('Plans board 📋'));
+    assert.ok(text.includes('Plans'));
+    assert.ok(!text.includes('Plans 📋'));
+    assert.ok(!text.includes('board'));
     assert.ok(text.includes('2 plans from friends right now'));
     await act(() => tree.root.findByType('Pressable').props.onPress());
-    assert.deepEqual(routes, [['push', '/plans']]);
+    assert.deepEqual(plain(routes), [TO_PLANS_TAB]);
     assert.ok(lib.calls.use.some(([, load]) => load === true), 'it loads');
   } finally { await unmount(tree); }
   await act(() => lib.set({ friends: [planRow()] }));
@@ -453,7 +391,7 @@ test('the friends-list (and web map) row: how many plans friends have up (or an 
   await unmount(tree);
   await act(() => lib.set({ friends: [] }));
   tree = await renderElement(React.createElement(exports.PlansRow));
-  assert.ok(textOf(tree.toJSON()).includes('Post a plan, like “gym at 6” or “anyone down for food?”'));
+  assert.ok(textOf(tree.toJSON()).includes('Make a plan, like “gym at 6” or “anyone down for food?”'));
   await unmount(tree);
   // The web map uses this same row now (no separate button).
   assert.equal(exports.PlansBoardButton, undefined);
@@ -529,6 +467,26 @@ test('a plan nobody is in yet: "Nobody\'s in yet" (yours) or "be the first!" (a 
   assert.equal(me.props.disabled, true);
   assert.ok(button(tree, "✓ You're in"));
   await unmount(tree);
+});
+
+test('one plan: the place shows under the plan when it has one, and nothing when it has none; a started plan says so', async () => {
+  let tree = await renderScreen(detailScreen(plansLib({ list: [{ ...planRow(), place: 'Tim Hortons' }] })).screen);
+  try {
+    assert.ok(textOf(tree.toJSON()).includes('📍 Tim Hortons'));
+  } finally { await unmount(tree); }
+  tree = await renderScreen(detailScreen(plansLib({ list: [{ ...planRow(), place: '' }] })).screen);
+  try {
+    assert.ok(!textOf(tree.toJSON()).includes('📍'));
+  } finally { await unmount(tree); }
+  // A plan from the Plans tab that started 40 minutes ago (it stays up 3 hours after its start).
+  const started = { ...planRow({ startsIn: -40 * MINUTE }), place: '' };
+  started.expires_at = iso(Date.parse(started.starts_at) + 3 * HOUR);
+  tree = await renderScreen(detailScreen(plansLib({ list: [started] })).screen);
+  try {
+    const text = textOf(tree.toJSON());
+    assert.match(text, /⏰ Started at .* · happening now/);
+    assert.match(text, /⌛ Stays up until /);
+  } finally { await unmount(tree); }
 });
 
 test('your own plan: everyone who is in, no "I\'m in" button; ⋯ → Delete plan asks first, then it\'s gone', async () => {
@@ -637,9 +595,9 @@ test('a plan that is gone: it asks the server once (for that plan by its id), th
     assert.deepEqual(lib.calls.refresh, []);
     assert.equal(tree.root.findByType('EmptyState').props.title, 'This plan is over');
     assert.equal(tree.root.findByType('EmptyState').props.message, 'Its time has passed, or it was deleted.');
-    // Never a dead end (it's often a notification tapped a bit late): back to the board, never a second one on top.
+    // Never a dead end (it's often a notification tapped a bit late): back to the Plans tab.
     await act(() => button(tree, 'See other plans').props.onPress());
-    assert.deepEqual(gone.routes, [['dismissTo', '/plans']]);
+    assert.deepEqual(plain(gone.routes), [TO_PLANS_TAB]);
   } finally { await unmount(tree); }
 
   const offline = plansLib({}, { findPlan: async (me, id) => { offline.calls.find.push([me, id]); return false; } });
@@ -678,7 +636,9 @@ function newScreen({ lib = plansLib(), clean, haptics } = {}) {
   const screen = loadScreen('src/app/(app)/plans/new.tsx', overrides);
   return { screen, routes, lib };
 }
-const field = (tree) => tree.root.findByType('TextField');
+// The plan box (the first box) and the Where box (the second).
+const field = (tree) => tree.root.findAllByType('TextField')[0];
+const placeField = (tree) => tree.root.findAllByType('TextField')[1];
 const chip = (tree, text) => tree.root.findAll((node) => node.type === 'Pressable' && textOf(node) === text)[0];
 const post = (tree) => button(tree, 'Post plan');
 const iconButton = (tree, label) => tree.root.findAllByType('IconButton').find((node) => node.props.label === label);
@@ -698,7 +658,7 @@ function setClock(screen, at) {
 }
 const noonToday = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d.getTime(); };
 
-test('posting: the text box, the ideas (never over words you typed), "No time" picked, and Post waits for words', async () => {
+test('posting: the text box, the same six ideas as the Plans tab (never over words you typed), "Now" picked, and Post waits for words', async () => {
   const { screen } = newScreen();
   const tree = await renderScreen(screen);
   try {
@@ -708,23 +668,26 @@ test('posting: the text box, the ideas (never over words you typed), "No time" p
     assert.equal(field(tree).props.maxLength, 100);
     const text = textOf(tree.toJSON());
     assert.ok(text.includes('Only your friends see it.'));
-    assert.ok(text.includes('No set time – it disappears in 24 hours.'));
-    assert.equal(chip(tree, 'No time').props.accessibilityState.selected, true);
+    assert.ok(text.includes('Now – it stays up for 3 hours after it starts.'));
+    assert.equal(chip(tree, 'Now').props.accessibilityState.selected, true);
+    // The same "When?" as the Plans tab: no "No time" and no "In 30 min" any more.
+    assert.equal(chip(tree, 'No time'), undefined);
+    assert.equal(chip(tree, 'In 30 min'), undefined);
     assert.equal(post(tree).props.icon, 'add-circle');
     assert.equal(post(tree).props.disabled, true, 'nothing written yet');
     // Pressed anyway: it says why, and posts nothing.
     await act(() => post(tree).props.onPress());
     assert.deepEqual(screen.calls.alerts, [['Plan not posted', 'Write what the plan is.']]);
 
-    await act(() => chip(tree, '🍕 Food').props.onPress());
-    assert.equal(field(tree).props.value, '🍕 Food');
+    await act(() => chip(tree, '🍔 Food').props.onPress());
+    assert.equal(field(tree).props.value, '🍔 Food');
     assert.equal(post(tree).props.disabled, false);
-    await act(() => chip(tree, '☕ Coffee').props.onPress());
-    assert.equal(field(tree).props.value, '☕ Coffee');
+    await act(() => chip(tree, '📚 Study').props.onPress());
+    assert.equal(field(tree).props.value, '📚 Study');
     await act(() => field(tree).props.onChangeText('Gym at 6'));
-    await act(() => chip(tree, '🎮 Games').props.onPress());
+    await act(() => chip(tree, '🎉 Party').props.onPress());
     assert.equal(field(tree).props.value, 'Gym at 6');
-    for (const idea of ['🏋️ Gym', '🍕 Food', '☕ Coffee', '🎮 Games', '🎬 Movie', '🛍️ Shopping']) assert.ok(chip(tree, idea), idea);
+    for (const idea of ['🍔 Food', '🏋️ Gym', '🎮 Chill', '📚 Study', '🎉 Party', '🚗 Drive']) assert.ok(chip(tree, idea), idea);
   } finally { await unmount(tree); }
 });
 
@@ -735,13 +698,13 @@ test('posting: once you type your own words the ideas fade (a tap would do nothi
   const faded = (idea) => [chip(tree, idea).props.style].flat(Infinity).includes(styles.off);
   try {
     // An idea: the others still work, and screen readers hear which one is in the box.
-    await act(() => chip(tree, '🍕 Food').props.onPress());
-    assert.deepEqual(plain(chip(tree, '🍕 Food').props.accessibilityState), { selected: true, disabled: false });
-    assert.deepEqual(plain(chip(tree, '☕ Coffee').props.accessibilityState), { selected: false, disabled: false });
-    assert.equal(faded('☕ Coffee'), false);
+    await act(() => chip(tree, '🍔 Food').props.onPress());
+    assert.deepEqual(plain(chip(tree, '🍔 Food').props.accessibilityState), { selected: true, disabled: false });
+    assert.deepEqual(plain(chip(tree, '📚 Study').props.accessibilityState), { selected: false, disabled: false });
+    assert.equal(faded('📚 Study'), false);
     // Your own words: every idea fades and can't be tapped.
     await act(() => field(tree).props.onChangeText('Gym at 6'));
-    for (const idea of ['🏋️ Gym', '🍕 Food', '☕ Coffee']) {
+    for (const idea of ['🏋️ Gym', '🍔 Food', '📚 Study']) {
       assert.equal(chip(tree, idea).props.disabled, true, idea);
       assert.deepEqual(plain(chip(tree, idea).props.accessibilityState), { selected: false, disabled: true }, idea);
       assert.equal(faded(idea), true, idea);
@@ -847,29 +810,31 @@ test('IconButton `repeat`: holding it presses again every 120 ms with the newest
   await unmount(once);
 });
 
-test('posting: Post sends the words with no time, says so, and opens the plan', async () => {
+test('posting: Post makes the plan for now (no time = the server\'s now) with no place, says so, and opens the plan', async () => {
   const { screen, routes, lib } = newScreen();
   const tree = await renderScreen(screen);
   try {
-    await act(() => chip(tree, '🍕 Food').props.onPress());
+    await act(() => chip(tree, '🍔 Food').props.onPress());
     await act(() => post(tree).props.onPress());
-    assert.deepEqual(lib.calls.post, [[ALICE, { id: 'qa-plan', note: '🍕 Food', startsAt: null }]]);
+    assert.deepEqual(lib.calls.make, [[ALICE, { id: 'qa-plan', note: '🍔 Food', place: '', startsAt: null }]]);
+    // Never the older way (that one disappears when it starts).
+    assert.deepEqual(lib.calls.post, []);
     assert.deepEqual(screen.calls.toasts, [['📋 Plan posted! Your friends can see it.']]);
     assert.deepEqual(routes, [['replace', '/plans/qa-plan']]);
   } finally { await unmount(tree); }
 });
 
-test('posting: "In 1 hour" says when it disappears and sends that time', async () => {
+test('posting: "In 1 hour" says how long it stays up and sends that time', async () => {
   const { screen, lib } = newScreen();
   const tree = await renderScreen(screen);
   try {
     await act(() => field(tree).props.onChangeText('Gym at 6'));
     await act(() => chip(tree, 'In 1 hour').props.onPress());
-    assert.match(textOf(tree.toJSON()), /(Today|Tomorrow) at .* – it disappears then\./);
+    assert.match(textOf(tree.toJSON()), /(Today|Tomorrow) at .* – it stays up for 3 hours after it starts\./);
     const before = Date.now();
     await act(() => post(tree).props.onPress());
     const after = Date.now();
-    const at = Date.parse(lib.calls.post[0][1].startsAt);
+    const at = Date.parse(lib.calls.make[0][1].startsAt);
     assert.ok(at >= before + HOUR && at <= after + HOUR, 'one hour from now');
   } finally { await unmount(tree); }
 });
@@ -892,7 +857,7 @@ test('posting: "Pick a time" steps 15 minutes; too soon or more than 24 hours aw
     // Back on "Today" until it's too soon (12:00 AM today always is).
     await act(() => chip(tree, 'Today').props.onPress());
     for (let n = 0; n < 96 && red().length === 0; n++) await act(() => iconButton(tree, '15 minutes earlier').props.onPress());
-    assert.deepEqual(red(), ['That time is too soon or has passed – pick a later one.']);
+    assert.deepEqual(red(), ['That time has passed – pick a later one.']);
     assert.equal(post(tree).props.disabled, true);
 
     // "Tomorrow" at a later time than now is more than 24 hours away (not possible in the last quarter hour of the day).
@@ -905,8 +870,8 @@ test('posting: "Pick a time" steps 15 minutes; too soon or more than 24 hours aw
       assert.deepEqual(red(), ['Pick a time in the next 24 hours.']);
       assert.equal(post(tree).props.disabled, true);
     }
-    // Back to "No time": fine again.
-    await act(() => chip(tree, 'No time').props.onPress());
+    // Back to "Now": fine again.
+    await act(() => chip(tree, 'Now').props.onPress());
     assert.deepEqual(red(), []);
     assert.equal(post(tree).props.disabled, false);
   } finally { await unmount(tree); }
@@ -914,7 +879,7 @@ test('posting: "Pick a time" steps 15 minutes; too soon or more than 24 hours aw
 
 test('posting: a slur or a "no" says "Plan not posted" with the reason, and the same id is used for every try', async () => {
   const lib = plansLib({}, {
-    postPlan: async (me, plan) => { lib.calls.post.push(plan.id); throw new Error("You've posted a lot of plans today – try again tomorrow."); },
+    makePlan: async (me, plan) => { lib.calls.make.push(plan.id); throw new Error("You've posted a lot of plans today – try again tomorrow."); },
   });
   const { screen, routes } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Glimpse." : null) });
   const tree = await renderScreen(screen);
@@ -922,12 +887,12 @@ test('posting: a slur or a "no" says "Plan not posted" with the reason, and the 
     await act(() => field(tree).props.onChangeText('a slur here'));
     await act(() => post(tree).props.onPress());
     assert.deepEqual(screen.calls.alerts, [['Plan not posted', "That word isn't allowed on Glimpse."]]);
-    assert.deepEqual(lib.calls.post, []);
+    assert.deepEqual(lib.calls.make, []);
     await act(() => field(tree).props.onChangeText('Food?'));
     await act(() => post(tree).props.onPress());
     await act(() => post(tree).props.onPress());
     assert.deepEqual(screen.calls.alerts.at(-1), ['Plan not posted', "You've posted a lot of plans today – try again tomorrow."]);
-    assert.deepEqual(lib.calls.post, ['qa-plan', 'qa-plan']);
+    assert.deepEqual(lib.calls.make, ['qa-plan', 'qa-plan']);
     assert.deepEqual(routes, []);
     // A clear "no" leaves everything changeable.
     assert.equal(field(tree).props.editable, true);
@@ -940,27 +905,28 @@ test('posting: after a lost answer nothing can be changed until a try gets a cle
     () => { throw Object.assign(new Error("Can't reach the internet – check your connection."), { maybePosted: true }); },
     () => iso(Date.now() + 24 * HOUR),
   ];
-  const lib = plansLib({}, { postPlan: async (me, plan) => { tries.push(plain(plan)); return answers[tries.length - 1](); } });
+  const lib = plansLib({}, { makePlan: async (me, plan) => { tries.push(plain(plan)); return answers[tries.length - 1](); } });
   const { screen, routes } = newScreen({ lib });
   const tree = await renderScreen(screen);
   try {
-    await act(() => chip(tree, '🍕 Food').props.onPress());
+    await act(() => chip(tree, '🍔 Food').props.onPress());
     await act(() => post(tree).props.onPress());
     // It may have gone through, so the alert never says "not posted" (someone who believed it might post it again).
     assert.deepEqual(screen.calls.alerts.at(-1), ['Not sure it went through 📶', "Your signal dropped. Tap Post plan again to check – it won't be posted twice."]);
     const line = "📶 Not sure it went through – tap Post plan to check. It won't post twice.";
     assert.ok(textOf(tree.toJSON()).includes(line));
-    // Locked (and faded): the words, the ideas and the time.
+    // Locked (and faded): the words, the ideas, the place and the time.
     const styles = screen.getBinding('styles');
     const locked = tree.root.findAll((node) => node.type === 'View' && [node.props.style].flat(Infinity).includes(styles.locked));
-    assert.equal(locked.length, 2);
+    assert.equal(locked.length, 3);
     // Nothing in them reacts to a tap either.
-    assert.deepEqual(locked.map((node) => node.props.pointerEvents), ['none', 'none']);
+    assert.deepEqual(locked.map((node) => node.props.pointerEvents), ['none', 'none', 'none']);
     assert.equal(field(tree).props.editable, false);
-    assert.equal(chip(tree, '☕ Coffee').props.disabled, true);
+    assert.equal(placeField(tree).props.editable, false);
+    assert.equal(chip(tree, '📚 Study').props.disabled, true);
     assert.equal(chip(tree, 'In 1 hour').props.disabled, true);
-    await act(() => chip(tree, '☕ Coffee').props.onPress());
-    assert.equal(field(tree).props.value, '🍕 Food');
+    await act(() => chip(tree, '📚 Study').props.onPress());
+    assert.equal(field(tree).props.value, '🍔 Food');
     await act(() => post(tree).props.onPress());
     assert.deepEqual(tries[1], tries[0], 'exactly the same plan');
     assert.deepEqual(routes, [['replace', '/plans/qa-plan']]);
@@ -973,7 +939,7 @@ test('posting: after a lost answer with "Pick a time", the day and the −/+ but
     () => { throw Object.assign(new Error("Can't reach the internet – check your connection."), { maybePosted: true }); },
     () => iso(Date.now() + 24 * HOUR),
   ];
-  const lib = plansLib({}, { postPlan: async (me, plan) => { tries.push(plain({ ...plan, startsAt: plan.startsAt && plan.startsAt.toISOString() })); return answers[tries.length - 1](); } });
+  const lib = plansLib({}, { makePlan: async (me, plan) => { tries.push(plain({ ...plan, startsAt: plan.startsAt && plan.startsAt.toISOString() })); return answers[tries.length - 1](); } });
   const { screen } = newScreen({ lib });
   const styles = screen.getBinding('styles');
   const tree = await renderScreen(screen);
@@ -1002,7 +968,7 @@ test('posting: after a lost answer the time can become too soon – Post still a
     () => { throw Object.assign(new Error("Can't reach the internet – check your connection."), { maybePosted: true }); },
     () => { throw new Error('That time is too soon or has passed – pick a later one.'); },
   ];
-  const lib = plansLib({}, { postPlan: async (me, plan) => { tries.push(plain({ ...plan, startsAt: plan.startsAt && plan.startsAt.toISOString() })); return answers[tries.length - 1](); } });
+  const lib = plansLib({}, { makePlan: async (me, plan) => { tries.push(plain({ ...plan, startsAt: plan.startsAt && plan.startsAt.toISOString() })); return answers[tries.length - 1](); } });
   const { screen } = newScreen({ lib });
   const styles = screen.getBinding('styles');
   const start = noonToday();
@@ -1024,7 +990,7 @@ test('posting: after a lost answer the time can become too soon – Post still a
     // say whether the first try was saved.
     setClock(screen, start + HOUR);
     await act(() => [...screen.calls.intervals.values()].forEach((tick) => tick()));
-    assert.deepEqual(red(), ['That time is too soon or has passed – pick a later one.']);
+    assert.deepEqual(red(), ['That time has passed – pick a later one.']);
     assert.equal(post(tree).props.disabled, false);
     await act(() => post(tree).props.onPress());
     assert.equal(tries.length, 2);
@@ -1069,46 +1035,46 @@ test('posting: a "Pick a time" made before midnight still posts that time after 
     await act(() => field(tree).props.onChangeText('Late snack'));
     await act(() => chip(tree, 'Pick a time').props.onPress());
     assert.equal(chip(tree, 'Tomorrow').props.accessibilityState.selected, true);
-    assert.match(textOf(tree.toJSON()), /Tomorrow at .* – it disappears then\./);
+    assert.match(textOf(tree.toJSON()), /Tomorrow at .* – it stays up for 3 hours after it starts\./);
     const oneAm = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 1, 0).getTime();
     // 22 minutes later it's the next day (the screen draws again by itself).
     clockAt(oneAm - 58 * MINUTE);
     await act(() => [...screen.calls.intervals.values()].forEach((tick) => tick()));
     assert.deepEqual(red(), []);
     assert.equal(chip(tree, 'Today').props.accessibilityState.selected, true, 'it is today now');
-    assert.match(textOf(tree.toJSON()), /Today at .* – it disappears then\./);
+    assert.match(textOf(tree.toJSON()), /Today at .* – it stays up for 3 hours after it starts\./);
     assert.equal(post(tree).props.disabled, false);
     await act(() => post(tree).props.onPress());
-    assert.equal(lib.calls.post[0][1].startsAt, iso(oneAm), 'the 1:00 AM that was picked, about an hour away');
+    assert.equal(lib.calls.make[0][1].startsAt, iso(oneAm), 'the 1:00 AM that was picked, about an hour away');
   } finally { await unmount(tree); }
 });
 
-test('posting: the screen draws again by itself every 30 seconds, so "Today at … – it disappears then" follows the clock', async () => {
+test('posting: the screen draws again by itself every 30 seconds, so "Today at … – it stays up for 3 hours" follows the clock', async () => {
   const { screen, lib } = newScreen();
   const start = noonToday();
   setClock(screen, start);
   const tree = await renderScreen(screen);
   try {
     await act(() => field(tree).props.onChangeText('Gym'));
-    await act(() => chip(tree, 'In 30 min').props.onPress());
-    const helper = (at) => `${real.whenLabel(new Date(at), new Date(start))} – it disappears then.`;
-    assert.ok(textOf(tree.toJSON()).includes(helper(start + 30 * MINUTE)));
+    await act(() => chip(tree, 'In 1 hour').props.onPress());
+    const helper = (at) => `${real.whenLabel(new Date(at), new Date(start))} – it stays up for 3 hours after it starts.`;
+    assert.ok(textOf(tree.toJSON()).includes(helper(start + 60 * MINUTE)));
     assert.deepEqual([...screen.calls.intervalMs.values()], [30_000]);
     // 20 minutes later, with nothing tapped:
     setClock(screen, start + 20 * MINUTE);
     await act(() => [...screen.calls.intervals.values()][0]());
-    assert.ok(textOf(tree.toJSON()).includes(helper(start + 50 * MINUTE)), textOf(tree.toJSON()));
+    assert.ok(textOf(tree.toJSON()).includes(helper(start + 80 * MINUTE)), textOf(tree.toJSON()));
     await act(() => post(tree).props.onPress());
-    assert.equal(lib.calls.post[0][1].startsAt, iso(start + 50 * MINUTE));
+    assert.equal(lib.calls.make[0][1].startsAt, iso(start + 80 * MINUTE));
   } finally { await unmount(tree); }
 });
 
-test('posting: with 3 plans up already it says so and Post waits; an older server says Plans aren\'t here yet', async () => {
+test('posting: with 3 plans up already it says so and Post waits; an older server (or one without the Plans tab yet) says Plans aren\'t here yet', async () => {
   const three = ['a', 'b', 'c'].map((id) => planRow({ id, poster: ALICE }));
   let { screen } = newScreen({ lib: plansLib({ list: three, mine: three }) });
   let tree = await renderScreen(screen);
   try {
-    await act(() => chip(tree, '🍕 Food').props.onPress());
+    await act(() => chip(tree, '🍔 Food').props.onPress());
     assert.ok(textOf(tree.toJSON()).includes('You have 3 plans up already – delete one first.'));
     assert.equal(post(tree).props.disabled, true);
   } finally { await unmount(tree); }
@@ -1116,16 +1082,44 @@ test('posting: with 3 plans up already it says so and Post waits; an older serve
   const withThis = [planRow({ id: 'qa-plan', poster: ALICE }), ...three.slice(0, 2)];
   ({ screen } = newScreen({ lib: plansLib({ list: withThis, mine: withThis }) }));
   tree = await renderScreen(screen);
-  await act(() => chip(tree, '🍕 Food').props.onPress());
+  await act(() => chip(tree, '🍔 Food').props.onPress());
   assert.equal(post(tree).props.disabled, false);
   await unmount(tree);
 
-  ({ screen } = newScreen({ lib: plansLib(HIDDEN) }));
-  tree = await renderScreen(screen);
-  assert.equal(tree.root.findByType('EmptyState').props.title, "Plans aren't here yet");
-  assert.equal(tree.root.findAllByType('TextField').length, 0);
-  await unmount(tree);
+  for (const view of [HIDDEN, { canMake: false }]) {
+    ({ screen } = newScreen({ lib: plansLib(view) }));
+    tree = await renderScreen(screen);
+    assert.equal(tree.root.findByType('EmptyState').props.title, "Plans aren't here yet", JSON.stringify(view));
+    assert.equal(tree.root.findAllByType('TextField').length, 0);
+    await unmount(tree);
+  }
 });
+
+test('posting: "Where?" is up to you – a place goes with the plan; an address is the server\'s to refuse', async () => {
+  const lib = plansLib();
+  const { screen } = newScreen({ lib });
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(placeField(tree).props.label, 'Where? (if you want)');
+    assert.equal(placeField(tree).props.maxLength, 60);
+    assert.ok(textOf(tree.toJSON()).includes('Name a spot, not an address.'));
+    await act(() => chip(tree, '🍔 Food').props.onPress());
+    await act(() => placeField(tree).props.onChangeText('The park'));
+    await act(() => post(tree).props.onPress());
+    assert.deepEqual(lib.calls.make, [[ALICE, { id: 'qa-plan', note: '🍔 Food', place: 'The park', startsAt: null }]]);
+  } finally { await unmount(tree); }
+  // A place with a word that isn't allowed is stopped on the phone, like the plan itself.
+  const clean = newScreen({ clean: (text) => (text.includes('slur') ? "That word isn't allowed on Glimpse." : null) });
+  const again = await renderScreen(clean.screen);
+  try {
+    await act(() => field(again).props.onChangeText('Food'));
+    await act(() => placeField(again).props.onChangeText('slur street'));
+    await act(() => post(again).props.onPress());
+    assert.deepEqual(clean.screen.calls.alerts, [['Plan not posted', "That word isn't allowed on Glimpse."]]);
+    assert.deepEqual(clean.lib.calls.make, []);
+  } finally { await unmount(again); }
+});
+
 
 // ---------------------------------------------------------------------------
 // The other ways in: the friend map, the web map, My friends, Settings
@@ -1156,9 +1150,9 @@ function mapScreen(lib) {
   return { screen, routes };
 }
 
-const mapPlansButton = (tree) => tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'Plans board');
+const mapPlansButton = (tree) => tree.root.findAll((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'Plans');
 
-test('the friend map: a 📋 at the top right opens the board; before the server has it, the empty space stays', async () => {
+test('the friend map: a 📋 at the top right opens the Plans tab; before the server has it, the empty space stays', async () => {
   const { screen, routes } = mapScreen(plansLib());
   let tree = await renderScreen(screen);
   try {
@@ -1174,7 +1168,7 @@ test('the friend map: a 📋 at the top right opens the board; before the server
     assert.equal(textOf(emoji), '📋');
     assert.equal(emoji.props.allowFontScaling, false, 'never grows out of its circle');
     await act(() => board.props.onPress());
-    assert.deepEqual(routes, [['push', '/plans']]);
+    assert.deepEqual(plain(routes), [TO_PLANS_TAB]);
     assert.equal(tree.root.findAll((node) => node.type === 'View' && node.props.style === styles.topSpacer).length, 0);
   } finally { await unmount(tree); }
 
@@ -1189,7 +1183,7 @@ test('the friend map: a 📋 at the top right opens the board; before the server
   } finally { await unmount(tree); }
 });
 
-test('the web map and My friends: the Plans row comes right after Pull up\'s', async () => {
+test('the web map: the Plans row comes right after Pull up\'s', async () => {
   const web = loadScreen('src/app/(app)/map.web.tsx', {
     'expo-router': { router: { push() {}, back() {} }, useFocusEffect: focusEffect },
     '@/components/IconButton': { IconButton: host('IconButton') },
@@ -1223,6 +1217,7 @@ function settingsScreen(lib, saves) {
     '@/lib/location': { setLocationSharing: async () => null },
     '@/lib/notificationPrefs': {
       ALL_ON: {},
+      PLAN_PREF_WORDS: loadScreen('src/lib/notificationPrefs.ts', { './supabase': { supabase: {} } }).exports.PLAN_PREF_WORDS,
       fetchNotificationPrefs: async () => ({ messages: true, friend_requests: true, likes: true, comments: true, drops: true, lives: true, pull_ups: true, plans: true }),
       saveNotificationPrefs: async (...args) => { saves.push(args); },
     },
@@ -1233,16 +1228,16 @@ function settingsScreen(lib, saves) {
   });
 }
 
-test('Settings: "New plans" only once the server has Plans; every switch saves with that in mind', async () => {
+test('Settings: "Friends\' plans" only once the server has Plans; every switch saves with that in mind', async () => {
   const saves = [];
   const screen = settingsScreen(plansLib(), saves);
   let tree = await renderScreen(screen);
   try {
     await act(async () => {});
     const Row = screen.getBinding('Row');
-    const row = tree.root.findAllByType(Row).find((node) => node.props.title === 'New plans');
+    const row = tree.root.findAllByType(Row).find((node) => node.props.title === "Friends' plans");
     assert.ok(row, 'the row is there');
-    assert.equal(row.props.subtitle, "Friends' new plans, and who's in on yours");
+    assert.equal(row.props.subtitle, "Plans your friends make for everyone, and who's in on yours");
     assert.equal(row.props.icon, 'clipboard');
     await act(() => row.findByType('Switch').props.onValueChange(false));
     assert.equal(saves.length, 1);
@@ -1257,15 +1252,16 @@ test('Settings: "New plans" only once the server has Plans; every switch saves w
   try {
     await act(async () => {});
     const Row = before.getBinding('Row');
-    assert.equal(tree.root.findAllByType(Row).filter((node) => node.props.title === 'New plans').length, 0);
+    assert.equal(tree.root.findAllByType(Row).filter((node) => node.props.title === "Friends' plans").length, 0);
     const likes = tree.root.findAllByType(Row).find((node) => node.props.title === 'Likes');
     await act(() => likes.findByType('Switch').props.onValueChange(false));
     assert.equal(savesBefore[0][3], false, "a server without Plans isn't sent its setting");
   } finally { await unmount(tree); }
 });
 
-test('Home: the 📋 sits at the top, first of the round buttons', async () => {
-  // (Home's new top, 7 Dec 2026: the 📋 is the first of the round buttons on the right, beside the logo.)
-  assert.match(readSource('src/components/home/HomePage.tsx'), /<TabHeader\s+logo\s+right=\{\s*<>\s*(\{\/\*[^*]*\*\/\}\s*)?<PlansHomeButton visible=\{visible\} \/>/);
+test('Home: the 📋 sits at the top, first of the round buttons, and opens the Plans tab', async () => {
+  // (Home's new top, 7 Dec 2026: the 📋 is the first of the round buttons on the right, beside the logo. It stays
+  // since the Plans tab came, 18 Dec 2026, and now opens that tab.)
+  assert.match(readSource('src/components/home/HomePage.tsx'), /<TabHeader\s+logo\s+right=\{\s*<>\s*(\{\/\*[^*]*\*\/\}\s*)?<PlansHomeButton visible=\{visible\} onOpen=\{onPlans\} \/>/);
 });
 

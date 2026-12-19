@@ -254,8 +254,9 @@ export default function NewPullUp() {
     }
     // Worked out again now (the screen may have been open a while). After a lost answer the time can't be changed,
     // so the server checks it: if the first try was saved, it says so; if not, it says why, and it can be changed.
-    const at = startsAtFor(choice, pick, new Date(), pickDay);
-    const late = unsure ? null : planWhenProblem(at);
+    const sentAt = new Date();
+    const at = startsAtFor(choice, pick, sentAt, pickDay);
+    const late = unsure ? null : planWhenProblem(at, sentAt.getTime());
     if (late) {
       Alert.alert('Plan not sent', PLAN_WHEN_WORDS[late]);
       return;
@@ -344,7 +345,7 @@ export default function NewPullUp() {
             maxLength={PULL_UP_PLACE_MAX}
             returnKeyType="done"
           />
-          <Text style={styles.helper}>Name a spot, not an address. Only the friends you invite see this – it shows in their plans for today.</Text>
+          <Text style={styles.helper}>Name a spot, not an address. Only the friends you invite see this. It shows in their plans for today.</Text>
         </View>
         <View style={styles.group}>
           <Text style={styles.label}>When</Text>
