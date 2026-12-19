@@ -5,8 +5,8 @@ const { React, loadScreen, renderScreen, act, option, unmount, textOf, host } = 
 // `app`: what the app download itself says about its version (expo-application's native part), or null when it
 // isn't there; `environment`: 'storeClient' in Expo Go, 'standalone' in a real download; `configVersion`: the
 // version in the app settings an update carries.
-// `birthday`: your saved birthday – an adult's unless a test says otherwise (null = none saved; under 18 or none
-// means the Private account switch is locked on).
+// `birthday`: your saved birthday – an adult's unless a test says otherwise (null = none saved, and only then is the
+// Private account switch locked on).
 function settingsHarness({ birthday = '1990-01-01', delayWrite = false, delayLocation = false, signOut = async () => {}, deleteAccount, refreshProfile, storePlus = false, plus = storePlus, app = null, environment = 'standalone', configVersion } = {}) {
   let release;
   const pending = new Promise(resolve => { release = resolve; });
@@ -475,30 +475,58 @@ test('turning a notification switch on asks the phone when needed, and says when
   }
 });
 
-// 🔒 Under 18 (or no birthday saved) = always private (the owner, 19 Dec 2026; 20270215000000_teens_always_private.sql).
+// 🔒 Who is private (the owner, 19 Dec 2026; 20270216000000_teens_private_by_default.sql): only with NO birthday
+// saved is the switch locked on. Under 18 starts with the switch on (the server does that), and can turn it off.
 const privateRow = tree => tree.root.findAll(node => node.props && node.props.title === 'Private account')[0];
 const privateSwitch = tree => tree.root.findAll(node => node.type === 'Switch' && node.props.accessibilityLabel === 'Private account')[0];
 
-for (const [who, birthday, words] of [
-  ['under 18', '2011-06-01', /Always on for everyone under 18/],
-  ['no birthday saved', null, /Always on until you add your birthday/],
-]) {
-  test(`Settings: ${who} – the Private account switch is on, locked, and says why (the saved choice is kept)`, async () => {
-    const fixture = settingsHarness({ birthday });
-    fixture.state.profile.is_private = false;
-    fixture.saved.is_private = false;
-    const tree = await renderScreen(fixture.screen);
+test('Settings: no birthday saved – the Private account switch is on, locked, and says why (the saved choice is kept)', async () => {
+  const fixture = settingsHarness({ birthday: null });
+  fixture.state.profile.is_private = false;
+  fixture.saved.is_private = false;
+  const tree = await renderScreen(fixture.screen);
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+  try {
+    assert.deepEqual([privateSwitch(tree).props.value, privateSwitch(tree).props.disabled], [true, true]);
+    assert.match(privateRow(tree).props.subtitle, /^Always on until you add your birthday/);
+    // Even if the switch were pressed, nothing is saved.
+    await act(() => privateSwitch(tree).props.onValueChange(false));
+    assert.equal(fixture.state.writes, 0);
+    assert.equal(fixture.saved.is_private, false, 'the saved choice is not changed');
+  } finally { await unmount(tree); }
+});
+
+test('Settings: under 18 – the switch is not locked: it shows your own choice and you can turn it off (go public)', async () => {
+  // A teen starts private (the server turned the switch on when the birthday was saved).
+  const fixture = settingsHarness({ birthday: '2011-06-01' });
+  fixture.state.profile.is_private = true;
+  fixture.saved.is_private = true;
+  const tree = await renderScreen(fixture.screen);
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+  try {
+    assert.deepEqual([privateSwitch(tree).props.value, !!privateSwitch(tree).props.disabled], [true, false]);
+    assert.doesNotMatch(privateRow(tree).props.subtitle, /Always on/);
+    assert.doesNotMatch(textOf(tree.root), /Always on for everyone under 18/);
+    await act(() => privateSwitch(tree).props.onValueChange(false));
     await act(() => new Promise(resolve => setTimeout(resolve, 0)));
-    try {
-      assert.deepEqual([privateSwitch(tree).props.value, privateSwitch(tree).props.disabled], [true, true]);
-      assert.match(privateRow(tree).props.subtitle, words);
-      // Even if the switch were pressed, nothing is saved.
-      await act(() => privateSwitch(tree).props.onValueChange(false));
-      assert.equal(fixture.state.writes, 0);
-      assert.equal(fixture.saved.is_private, false, 'the saved choice is not changed');
-    } finally { await unmount(tree); }
-  });
-}
+    assert.equal(fixture.saved.is_private, false, 'the teen chose public, and it is saved');
+    assert.equal(privateSwitch(tree).props.value, false);
+  } finally { await unmount(tree); }
+});
+
+test('Settings: under 18 with the switch already off – it shows off, not locked on', async () => {
+  const fixture = settingsHarness({ birthday: '2011-06-01' });
+  fixture.state.profile.is_private = false;
+  fixture.saved.is_private = false;
+  const tree = await renderScreen(fixture.screen);
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+  try {
+    assert.deepEqual([privateSwitch(tree).props.value, !!privateSwitch(tree).props.disabled], [false, false]);
+    assert.match(privateRow(tree).props.subtitle, /^New followers need your OK/);
+    await act(() => privateSwitch(tree).props.onValueChange(true));
+    assert.equal(fixture.saved.is_private, true, 'and they can turn it back on');
+  } finally { await unmount(tree); }
+});
 
 test('Settings: 18 or over – the Private account switch is your own choice, as before', async () => {
   const fixture = settingsHarness({ birthday: '2000-01-01' });

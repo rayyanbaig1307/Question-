@@ -852,16 +852,21 @@ describe('legal documents', () => {
     expect(file('src/lib/legal.ts')).toContain("TERMS_VERSION = '2026-11-06'");
   });
 
-  it('under 18 = always private (19 Dec 2026): the documents match the server rule', () => {
-    const sql = file('supabase/migrations/20270215000000_teens_always_private.sql');
-    expect(sql).toContain("or private.age_group(person) is distinct from 'adult'");
+  it('under 18 starts private and may switch to public (19 Dec 2026): the documents match the server rule', () => {
+    const sql = file('supabase/migrations/20270216000000_teens_private_by_default.sql');
+    expect(sql).toContain('or private.age_group(person) is null;');
+    expect(sql).toContain('create trigger age_checks_teens_start_private');
     expect(effectiveDate(privacy)).toBe('2026-12-19');
-    expect(privacy).toContain('**If you are under 18 (or haven\'t saved your birthday), your account is always private**');
+    expect(privacy).toContain('**If you are under 18, your account starts private**');
+    expect(privacy).toContain('**Until you save your birthday, your account is always private.**');
+    expect(privacy).not.toContain('your account is always private** (from 19 December 2026)');
     expect(privacy).not.toContain('If you are under 18, your link is public too');
-    expect(privacy).toContain('Accounts of people under 18 (or with no saved birthday) are always private (from 19 December 2026)');
-    expect(guidelines).toContain("If you are under 18 (or haven't saved your birthday), people always have to send you a request first, and your account is always private");
-    expect(file('src/lib/legalDocs.ts')).toContain('your account is always private**');
-    expect(file('website/privacy.html')).toContain('your account is always private</strong>');
+    expect(privacy).toContain('Accounts of people under 18 start private (from 19 December 2026)');
+    expect(privacy).toContain('people still always have to send them a follow request');
+    expect(guidelines).toContain("people always have to send you a request first, and your account starts private");
+    expect(guidelines).not.toContain('your account is always private');
+    expect(file('src/lib/legalDocs.ts')).toContain('your account starts private**');
+    expect(file('website/privacy.html')).toContain('your account starts private</strong>');
     // Nothing new to agree to (it only protects people more): the Terms and TERMS_VERSION stay.
     expect(effectiveDate(terms)).toBe('2026-11-06');
   });

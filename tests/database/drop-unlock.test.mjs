@@ -68,7 +68,7 @@ test('No drop of your own: every drop stays a blurry preview', async () => {
 });
 
 test('Posting your drop opens every drop you can see – friends\' and public accounts\', old ones too', async () => {
-  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  // An adult's public account (an under-18 account starts private, and no birthday always counts as private – 20270216000000_teens_private_by_default.sql).
   await db.query("insert into age_checks(user_id, birthday, blocked) values ($1, current_date - interval '30 years', false)", [users[2]]);
   await friend(db, users[0], users[1]);
   const friendsToday = await currentDrop(0);
@@ -83,7 +83,7 @@ test('Posting your drop opens every drop you can see – friends\' and public ac
 });
 
 test('Who may see a drop at all is unchanged: private accounts, close friends and blocks still win', async () => {
-  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  // An adult's public account (an under-18 account starts private, and no birthday always counts as private – 20270216000000_teens_private_by_default.sql).
   await db.query("insert into age_checks(user_id, birthday, blocked) values ($1, current_date - interval '30 years', false)", [users[4]]);
   await friend(db, users[0], users[1]);
   await currentDrop(1);

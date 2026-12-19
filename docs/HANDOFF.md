@@ -97,6 +97,22 @@ and the owner's standing preferences.
   are letters, not photos (a photo could come out blank on Android); the empty Friends line now says
   "Tap 🔍 at the top to find people by username, or invite your friends."
 
+## 19 Dec (later) – Under 18 STARTS private, may switch to public 🔓 (the owner: "Under 18 accounts … are created private by default, and … if they want to switch it to public accounts, they can") – database file NOT applied yet
+
+- **What** (replaces "always private" below): private = the "Private account" switch is on OR no birthday saved.
+  Saving an under-18 birthday turns the switch ON (trigger `age_checks_teens_start_private`, also when a birthday
+  is changed from adult to under 18); every teen who has it off today gets it turned on once (`private.done_once`,
+  step `teens_switch_on_20270216`). A teen may then turn it off in Settings, like anyone. Following an under-18 is
+  still always a request (`follow_needs_request`). Likes from strangers outside your age group send no push
+  (`push_like` now asks `may_push_comment`, like comments).
+- **Files**: `supabase/migrations/20270216000000_teens_private_by_default.sql`, `src/lib/accountPrivacy.ts` (locked
+  only with no birthday), `src/components/BirthdayForm.tsx` (reloads the profile after saving, so Edit profile
+  never saves the old switch back), legal docs (Privacy 12/56/57/68/153, Guidelines 10) + `website/`. Tests:
+  `tests/database/teens-private.test.mjs`, `tests/unit/account-privacy.test.mjs`, `tests/unit/legal-docs.test.mjs`.
+- **To do**: apply the database file on the live project (Supabase pop-up), then publish the app.
+- **Re-run order**: after `20270202000000_follows.sql`, `20270211000000_own_sounds.sql` or
+  `20270131000000_profile_link.sql`, run 20270215 and then 20270216.
+
 ## 19 Dec – Under 18 = always private 🔒 (the owner said yes, 19 Dec) – database file LIVE, on `testing`; NOT on `production`
 
 - **What**: an account counts as private when its owner turned "Private account" on, OR is under 18, OR has no

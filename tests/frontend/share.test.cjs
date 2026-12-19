@@ -496,10 +496,11 @@ test('a peek to a friend never carries a song, even if one is still picked', asy
   } finally { await unmount(tree); }
 });
 
-// 🔒 Under 18 (or no birthday saved) = always private (the owner, 19 Dec 2026): "Send to…" never tells them "Your
-// account is public: anyone can see your posts", even when their own switch is off.
-test('"Who sees this": a public account counts as public only when you are 18 or over', async () => {
-  for (const [day, expected] of [['1990-01-01', true], ['2012-01-01', false], [null, false], [undefined, false]]) {
+// 🔒 Who is private (the owner, 19 Dec 2026): "Send to…" says "Your account is public: anyone can see your posts" only
+// when your own switch is off AND a birthday is saved – a teen who turned the switch off too. With no birthday saved
+// (or while it is still loading) it never says so.
+test('"Who sees this": a public account counts as public once a birthday is saved, under 18 too', async () => {
+  for (const [day, expected] of [['1990-01-01', true], ['2012-01-01', true], [null, false], [undefined, false]]) {
     const screen = loadScreen('src/app/(app)/share.tsx', {
       '@/lib/auth': { useMe: () => ({ userId: 'alice', profile: { id: 'alice', username: 'alice', display_name: 'Alice', is_private: false } }) },
       '@/lib/myBirthday': { useMyBirthday: () => day },

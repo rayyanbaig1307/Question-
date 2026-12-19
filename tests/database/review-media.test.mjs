@@ -25,8 +25,8 @@ const evidence = async () => (await db.query('select object_name from private.re
 const claims = async () => (await db.query('select count(*)::int as n from private.media_cleanup_claims')).rows[0].n;
 const outcome = (run) => run.then(() => 'ok', (error) => `error: ${error.message}`);
 
-// Adults with public accounts: strangers may see (and so report) their "Everyone" posts. Under 18 or no birthday
-// always counts as private (20270215000000_teens_always_private.sql).
+// Adults with public accounts: strangers may see (and so report) their "Everyone" posts. An under-18 account starts
+// private, and no birthday always counts as private (20270216000000_teens_private_by_default.sql).
 async function adults(...people) {
   for (const i of people) {
     await db.query("insert into age_checks(user_id,birthday,blocked) values($1,current_date-interval '30 years',false) on conflict (user_id) do update set birthday=excluded.birthday,blocked=false", [users[i]]);

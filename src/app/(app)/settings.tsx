@@ -67,7 +67,7 @@ export default function Settings() {
   const plans = usePlans(userId);
   // Your birthday: undefined while loading, null if you haven't added it yet.
   const [birthday, setBirthday] = useState<string | null | undefined>(undefined);
-  // Under 18 or no birthday saved: your account is always private (lib/accountPrivacy.ts).
+  // No birthday saved yet: your account is always private (lib/accountPrivacy.ts).
   const privateLocked = alwaysPrivate(birthday) === true;
   // "Show me in Profile views" (null while loading, or if it can't be loaded yet).
   const [showInViews, setShowInViews] = useState<boolean | null>(null);
@@ -261,7 +261,7 @@ export default function Settings() {
   );
 
   async function setPrivate(value: boolean) {
-    // Locked on (under 18 or no birthday): nothing to change.
+    // Locked on (no birthday saved yet): nothing to change.
     if (privateLocked) return;
     try {
       await savePrivacyInOrder(
@@ -406,8 +406,8 @@ export default function Settings() {
           <Row icon="apps" title="App icon" onPress={() => router.push('/app-icon')} />
         </Section>
         <Section title="Privacy & safety">
-          {/* 🔒 Under 18 or no birthday: always private (the server says so too), so the switch is on, locked, and
-              says why. Your own choice is kept and counts again from your 18th birthday. */}
+          {/* 🔒 No birthday saved yet: always private (the server says so too), so the switch is on, locked, and says
+              why. Under 18 starts with the switch on, and can turn it off (the owner, 19 Dec 2026). */}
           <Row
             icon="lock-closed"
             title="Private account"

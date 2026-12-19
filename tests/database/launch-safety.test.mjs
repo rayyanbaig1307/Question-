@@ -45,6 +45,9 @@ test('Adding a public under-18 sends a request they must accept, and the adder s
   await birthday(0, 30);
   await birthday(1, 15);
   await db.query("insert into push_tokens(token,user_id,platform) values('ExponentPushToken[qa-teen]',$1,'ios')", [users[1]]);
+  // An under-18 account starts private (20270216000000_teens_private_by_default.sql); this teen turns it off (public).
+  assert.equal((await db.query('select is_private from profiles where id=$1', [users[1]])).rows[0].is_private, true);
+  await rpc(1, 'update profiles set is_private = false where id = $1', [users[1]]);
   assert.equal((await db.query('select is_private from profiles where id=$1', [users[1]])).rows[0].is_private, false);
 
   assert.equal(await add(0, 1), 'pending');

@@ -472,7 +472,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // 👥 Communities: hidden 18 Dec 2026, shown again 19 Dec (COMMUNITIES_SHOWN = true in lib/communities.ts), as
     // here. A test that checks Communities themselves brings its own '@/lib/communities'.
     '@/lib/communities': { COMMUNITIES_SHOWN: true },
-    // 🔒 Under 18 (or no birthday) = always private (lib/accountPrivacy.ts, the real file). Your own birthday
+    // 🔒 No birthday saved = always private (lib/accountPrivacy.ts, the real file). Your own birthday
     // (lib/myBirthday.ts): an adult's, unless a test brings its own, so a public account still counts as public.
     '@/lib/accountPrivacy': loadPure('src/lib/accountPrivacy.ts'),
     '@/lib/myBirthday': { useMyBirthday: () => '1990-01-01' },

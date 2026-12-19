@@ -80,7 +80,7 @@ test('A post for specific people can only be loaded by them (and the poster): th
 });
 
 test('A public account can limit a post too: someone who is not on the list never gets it', async () => {
-  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  // An adult's public account (an under-18 account starts private, and no birthday always counts as private – 20270216000000_teens_private_by_default.sql).
   await db.query("insert into age_checks(user_id, birthday, blocked) values ($1, current_date - interval '30 years', false)", [users[0]]);
   await db.query('update profiles set is_private = false where id = $1', [users[0]]);
   for (const i of [1, 2]) await friend(db, users[0], users[i]);

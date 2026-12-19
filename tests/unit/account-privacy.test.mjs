@@ -1,45 +1,58 @@
-// 🔒 Under 18 (or no birthday saved) = always private (src/lib/accountPrivacy.ts, the owner 19 Dec 2026). The app's
-// answer must match the server's private.acts_private / private.age_group (20270215000000_teens_always_private.sql).
+// 🔒 Who is private (src/lib/accountPrivacy.ts, the owner 19 Dec 2026: "Under 18 accounts are created private by
+// default, and under-18 users can switch to public if they want"). The app's answer must match the server's
+// private.acts_private (20270216000000_teens_private_by_default.sql): private = your own switch is on, OR no birthday
+// is saved yet. Under 18 is no longer private by itself – the server turns a teen's switch on, and they may turn it off.
 import { describe, expect, it } from 'vitest';
 
 import { alwaysPrivate, alwaysPrivateWhy, countsAsPublic } from '@/lib/accountPrivacy';
 
-const NOW = new Date('2026-12-19T12:00:00Z');
-
 describe('alwaysPrivate', () => {
-  it('is true under 18 and with no birthday, false from the 18th birthday, unknown while loading', () => {
-    expect(alwaysPrivate('2010-06-01', NOW)).toBe(true);
-    expect(alwaysPrivate('2008-12-20', NOW)).toBe(true); // 18 tomorrow
-    expect(alwaysPrivate('2008-12-19', NOW)).toBe(false); // 18 today
-    expect(alwaysPrivate('1990-01-01', NOW)).toBe(false);
-    expect(alwaysPrivate(null, NOW)).toBe(true);
-    expect(alwaysPrivate('', NOW)).toBe(true);
-    expect(alwaysPrivate('not a date', NOW)).toBe(true);
-    expect(alwaysPrivate(undefined, NOW)).toBe(null);
+  it('is true only with no birthday saved, unknown while loading', () => {
+    expect(alwaysPrivate(null)).toBe(true);
+    expect(alwaysPrivate('')).toBe(true);
+    expect(alwaysPrivate('not a date')).toBe(true);
+    expect(alwaysPrivate('2010-6-1')).toBe(true); // not a real saved date
+    expect(alwaysPrivate(undefined)).toBe(null);
   });
 
-  it('works the 18th birthday out the way the server does (the date in UTC)', () => {
-    // 23:30 on 18 Dec in New York is already 19 Dec in UTC: the server says 18 today.
-    expect(alwaysPrivate('2008-12-19', new Date('2026-12-19T04:30:00Z'))).toBe(false);
-    expect(alwaysPrivate('2008-12-19', new Date('2026-12-18T23:59:59Z'))).toBe(true);
+  it('is false with any saved birthday – under 18 too: then your own switch decides', () => {
+    expect(alwaysPrivate('2014-06-01')).toBe(false); // 12
+    expect(alwaysPrivate('2010-06-01')).toBe(false); // 16
+    expect(alwaysPrivate('2008-12-20')).toBe(false); // 18 tomorrow
+    expect(alwaysPrivate('2008-12-19')).toBe(false);
+    expect(alwaysPrivate('1990-01-01')).toBe(false);
   });
 });
 
 describe('countsAsPublic', () => {
-  it('is only true for an adult whose own switch is off', () => {
-    expect(countsAsPublic(false, '1990-01-01', NOW)).toBe(true);
-    expect(countsAsPublic(true, '1990-01-01', NOW)).toBe(false);
-    expect(countsAsPublic(false, '2012-01-01', NOW)).toBe(false);
-    expect(countsAsPublic(false, null, NOW)).toBe(false);
-    // While the birthday is still loading: never promise less privacy than the server gives.
-    expect(countsAsPublic(false, undefined, NOW)).toBe(false);
-    expect(countsAsPublic(undefined, '1990-01-01', NOW)).toBe(false);
+  it('is true when your own switch is off and a birthday is saved, at any age', () => {
+    expect(countsAsPublic(false, '1990-01-01')).toBe(true);
+    // A teen who turned the switch off has a public account now.
+    expect(countsAsPublic(false, '2012-01-01')).toBe(true);
+    expect(countsAsPublic(false, '2008-12-20')).toBe(true);
+  });
+
+  it('is false with the switch on, with no birthday, or while anything is still loading', () => {
+    expect(countsAsPublic(true, '1990-01-01')).toBe(false);
+    expect(countsAsPublic(true, '2012-01-01')).toBe(false); // a teen with the switch on (how they start)
+    expect(countsAsPublic(false, null)).toBe(false);
+    expect(countsAsPublic(false, 'not a date')).toBe(false);
+    // Never promise less privacy than the server gives.
+    expect(countsAsPublic(false, undefined)).toBe(false);
+    expect(countsAsPublic(undefined, '1990-01-01')).toBe(false);
+    expect(countsAsPublic(null, '2012-01-01')).toBe(false);
   });
 });
 
 describe('alwaysPrivateWhy', () => {
-  it('says why in plain words', () => {
-    expect(alwaysPrivateWhy('2012-01-01')).toMatch(/^Always on for everyone under 18/);
+  it('says in plain words that it stays on until you add your birthday', () => {
     expect(alwaysPrivateWhy(null)).toMatch(/^Always on until you add your birthday/);
+    expect(alwaysPrivateWhy()).toMatch(/^Always on until you add your birthday/);
+  });
+
+  it('never says "under 18" any more (teens can choose now)', () => {
+    for (const day of [null, undefined, '2012-01-01', '1990-01-01']) {
+      expect(alwaysPrivateWhy(day)).not.toMatch(/under 18|when you're 18/i);
+    }
   });
 });

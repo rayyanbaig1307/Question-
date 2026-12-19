@@ -356,14 +356,20 @@ test('Me tab: a private account and Glimpse+ show by your @username, like the ol
   } finally { await unmount(tree); }
 });
 
-// 🔒 Under 18 or no birthday saved = always private (the owner, 19 Dec 2026): your own profile says 🔒 Private even
-// with your switch off. 18 or over with the switch off: no badge.
-test('Me tab: under 18 or no birthday, your account shows 🔒 Private even with the switch off', async () => {
-  for (const [day, shown] of [['2011-02-02', true], [null, true], ['1990-01-01', false]]) {
-    const setup = world({ profiles: { [ALICE]: alice({ is_private: false }) }, myBirthday: day });
+// 🔒 Who is private (the owner, 19 Dec 2026): with NO birthday saved your own profile says 🔒 Private even with your
+// switch off. With a birthday saved (under 18 too) your own switch decides: off = no badge, on = 🔒 Private.
+test('Me tab: with no birthday your account shows 🔒 Private even with the switch off; with a birthday (teens too) your switch decides', async () => {
+  for (const [day, isPrivate, shown] of [
+    [null, false, true],
+    ['2011-02-02', false, false], // a teen who turned the switch off: public
+    ['2011-02-02', true, true], // a teen with the switch on (how they start)
+    ['1990-01-01', false, false],
+    ['1990-01-01', true, true],
+  ]) {
+    const setup = world({ profiles: { [ALICE]: alice({ is_private: isPrivate }) }, myBirthday: day });
     const tree = await setup.me();
     try {
-      assert.equal(outline(tree).includes('text:🔒 Private'), shown, String(day));
+      assert.equal(outline(tree).includes('text:🔒 Private'), shown, `${day} ${isPrivate}`);
       assert.equal(setup.calls.birthdayFor, ALICE);
     } finally { await unmount(tree); }
   }

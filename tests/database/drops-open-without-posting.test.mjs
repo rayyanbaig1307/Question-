@@ -47,7 +47,7 @@ const groupHold = async (i, postId) =>
   (await rpc(i, 'select public.group_hold(p) as held from posts p where p.id = $1', [postId])).rows[0].held;
 
 test('Someone who has never posted a drop can open a friend\'s drops – today\'s and old ones', async () => {
-  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  // An adult's public account (an under-18 account starts private, and no birthday always counts as private – 20270216000000_teens_private_by_default.sql).
   await db.query("insert into age_checks(user_id, birthday, blocked) values ($1, current_date - interval '30 years', false)", [users[2]]);
   await friend(db, users[0], users[1]);
   const today = await drop(0, await daysAgo(0));

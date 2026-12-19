@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { changeBirthday, setBirthday } from '@/lib/birthday';
 import { colors, font, keyboardAppearance, radius, space } from '@/theme';
@@ -47,6 +48,10 @@ export function BirthdayForm({ onSaved, change }: { onSaved: () => void; change?
   const [month, setMonth] = useState(() => (savedMonth ? String(Number(savedMonth)) : ''));
   const [year, setYear] = useState(savedYear ?? '');
   const [saving, setSaving] = useState(false);
+  // 🔒 Saving an under-18 birthday turns your "Private account" switch on (the server does it – 20270216). The
+  // profile the app keeps in memory is loaded again afterwards, so Settings, Edit profile and "Who sees this" show
+  // the switch as it really is (and Edit profile never saves the old "public" back).
+  const { refreshProfile } = useMe();
 
   const d = Number(day);
   const m = Number(month);
@@ -82,6 +87,7 @@ export function BirthdayForm({ onSaved, change }: { onSaved: () => void; change?
       const date = `${y}-${pad(m)}-${pad(d)}`;
       if (change) await changeBirthday(change.me, date);
       else await setBirthday(date);
+      await refreshProfile?.();
       onSaved();
     } catch (error) {
       Alert.alert(change ? 'Could not change your date of birth' : 'Could not save your birthday', friendlyError(error));

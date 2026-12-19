@@ -1,6 +1,7 @@
 -- =====================================================================
 -- Followers and Following (the owner, 8 Dec 2026: "Make it followers and following"). Safe to run more than once.
--- If you run this file again, run 20270215000000_teens_always_private.sql right after it (it keeps under-18 accounts private).
+-- If you run this file again, run 20270215000000_teens_always_private.sql and then 20270216000000_teens_private_by_default.sql
+-- right after it (they put back the private-account rule: under 18 starts private, no birthday = private).
 --
 -- Why: the owner wants profiles to show Followers and Following instead of Friends, with real one-way following.
 -- What the owner chose:

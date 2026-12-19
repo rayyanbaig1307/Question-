@@ -46,8 +46,8 @@ export default function EditProfile() {
   const [username, setUsername] = useState(profile?.username ?? '');
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [isPrivate, setIsPrivate] = useState(profile?.is_private ?? false);
-  // 🔒 Under 18 or no birthday saved: always private (lib/accountPrivacy.ts). The switch shows on and can't be
-  // changed; your own choice is kept for when you're 18.
+  // 🔒 No birthday saved yet: always private (lib/accountPrivacy.ts) – the switch shows on and can't be changed.
+  // Under 18 starts with the switch on (the server does that) and may turn it off (the owner, 19 Dec 2026).
   const birthday = useMyBirthday(userId);
   const privateLocked = alwaysPrivate(birthday) === true;
   // 'keep' = leave the picture as it is; otherwise a new photo from the phone, or no photo at all.

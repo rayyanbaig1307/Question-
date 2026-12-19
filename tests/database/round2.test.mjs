@@ -37,7 +37,7 @@ test('OAuth hook trusts server app metadata and rejects user metadata spoofing',
   assert.equal((await run({user:{user_metadata:{provider:'google'},app_metadata:{provider:'email'}}})).rows[0].result.error.http_code,403);
 });
 test('App users cannot invoke the auth creation hook',async()=>{await reject(()=>rpc(0,"select hook_only_apple_or_google_sign_ups('{}'::jsonb)"));});
-// An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+// An adult's public account (an under-18 account starts private, and no birthday always counts as private – 20270216000000_teens_private_by_default.sql).
 const adult=(i)=>db.query("insert into age_checks(user_id,birthday,blocked) values($1,current_date-interval '30 years',false) on conflict (user_id) do update set birthday=excluded.birthday,blocked=false",[users[i]]);
 test('OAuth names create valid profiles and unicode-only names get a safe fallback',async()=>{
   for(const meta of [{full_name:'Alex Smith'},{name:'🙂👀'},{display_name:'x'.repeat(200)}]){

@@ -73,7 +73,7 @@ test('A bad link is refused with a plain message, and nothing is saved', async (
 });
 
 test('Public, like the bio: friends and strangers see it – not someone blocked (either way) or banned, not logged out', async () => {
-  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  // An adult's public account (an under-18 account starts private, and no birthday always counts as private – 20270216000000_teens_private_by_default.sql).
   await birthday(0, 30);
   await saveLink(0, SHOP);
   await friend(db, users[0], users[1]);
@@ -99,7 +99,7 @@ test('Public, like the bio: friends and strangers see it – not someone blocked
 });
 
 test('The usernames stay friends only: a stranger gets the link with empty usernames; no link and no friend = nothing', async () => {
-  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  // An adult's public account (an under-18 account starts private, and no birthday always counts as private – 20270216000000_teens_private_by_default.sql).
   await birthday(0, 30);
   await saveSocials(0, 'ray.snap', 'ray_b', null);
   await saveLink(0, SHOP);
@@ -112,7 +112,7 @@ test('The usernames stay friends only: a stranger gets the link with empty usern
 });
 
 test('"Show my socials to friends" off hides the usernames, not the link', async () => {
-  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  // An adult's public account (an under-18 account starts private, and no birthday always counts as private – 20270216000000_teens_private_by_default.sql).
   await birthday(0, 30);
   await saveSocials(0, 'ray.snap', null, null);
   await saveLink(0, SHOP);
@@ -125,7 +125,7 @@ test('"Show my socials to friends" off hides the usernames, not the link', async
   assert.equal((await seenBy(2, 0)).link, 'https://example.com/new');
 });
 
-test('An under-18 owner: the link only goes to friends and followers (always private); their usernames keep the under-18 rule', async () => {
+test('An under-18 owner: the link only goes to friends and followers while the account is private (it starts private); their usernames keep the under-18 rule', async () => {
   await birthday(0, 15);
   await birthday(2, 30);
   await birthday(3, 30);
@@ -134,8 +134,12 @@ test('An under-18 owner: the link only goes to friends and followers (always pri
   await friend(db, users[0], users[2]);
   await db.query('insert into private.live_unconfirmed_friends(teen, other) values ($1, $2)', [users[0], users[2]]);
   assert.deepEqual(await seenBy(2, 0), { snapchat: null, instagram: null, tiktok: null, link: SHOP, shown: true });
-  // A stranger: nothing, even though the account's own switch says public (20270215000000_teens_always_private.sql).
+  // A stranger: nothing – saving an under-18 birthday turned the account's switch on
+  // (20270216000000_teens_private_by_default.sql).
   assert.equal(await seenBy(3, 0), null, 'an adult stranger');
+  // The teen turns the switch off (public): the link goes to everyone, like an adult's; the usernames stay hidden.
+  await as(0, 'update profiles set is_private = false where id = $1', [users[0]]);
+  assert.deepEqual(await seenBy(3, 0), { snapchat: null, instagram: null, tiktok: null, link: SHOP, shown: true }, 'public teen');
 });
 
 test('save_my_link is only for yourself, only when logged in, and not for a banned account', async () => {
