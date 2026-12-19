@@ -15,6 +15,7 @@ import {
   type GestureResponderEvent,
   type LayoutChangeEvent,
   type PanResponderGestureState,
+  type ViewProps,
 } from 'react-native';
 import MapView, { Circle, Marker, type Details, type LatLng, type Region } from 'react-native-maps';
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -189,10 +190,21 @@ function swipeEnds(folded: boolean, dy: number, vy: number): boolean | null {
 // Pull up 📍: while the server has it, tapping a friend's bubble picks them (an orange ring with a ✓), and the card at
 // the bottom invites the friends you picked (folded, it shows just the Pull up row then). Without Pull up, tapping a
 // bubble opens their profile, as before.
-export default function FriendMap() {
+//
+// Two ways to show it (19 Dec 2026, the owner: "a Pull up tab… the first thing they see"):
+// - its own screen (app/(app)/map.tsx, with a ✕ to close), and
+// - `embedded`: the Pull up tab on Home (no ✕; it sits under Home's top bar and above the tab bar, `bottomSpace`).
+//   It only loads and listens while `active` (the tab is on screen).
+export function FriendMapView({ embedded = false, active = true, bottomSpace = 0 }: {
+  embedded?: boolean;
+  active?: boolean;
+  bottomSpace?: number;
+}) {
   const { userId, profile, setProfile } = useMe();
   const { showToast } = useOverlays();
-  const insets = useSafeAreaInsets();
+  const safeArea = useSafeAreaInsets();
+  // Embedded: Home's top bar is above it already, and the tab bar is under it.
+  const insets = embedded ? { ...safeArea, top: 0, bottom: bottomSpace } : safeArea;
   const mapRef = useRef<MapView>(null);
   const zoomedIn = useRef(false);
   // Where everyone is (the latest list), how tall the card at the bottom is (with the space around it), and the last
@@ -269,6 +281,7 @@ export default function FriendMap() {
   // Load now, and move friends around live when they update their spot. Down now listens on a channel of its own.
   useFocusEffect(
     useCallback(() => {
+      if (!active) return;
       load();
       const stopDown = listenForDownNow(userId);
       const channel = supabase
@@ -279,7 +292,7 @@ export default function FriendMap() {
         stopDown();
         supabase.removeChannel(channel);
       };
-    }, [load, userId]),
+    }, [active, load, userId]),
   );
 
   // The card was drawn (or changed size: folded, opened, a row came in). If that changes the room at the bottom a lot
@@ -386,7 +399,7 @@ export default function FriendMap() {
 
   // The intro pages, once per account on this phone: the first time you open the map while you're hidden.
   useEffect(() => {
-    if (!profile || profile.location_sharing) return;
+    if (!active || !profile || profile.location_sharing) return;
     let current = true;
     void mapIntroSeen(userId).then((seen) => {
       if (current && !seen) setIntro('first');
@@ -396,7 +409,7 @@ export default function FriendMap() {
     };
     // Only when the map opens (not each time the profile changes).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, profile === null]);
+  }, [active, userId, profile === null]);
 
   function closeIntro() {
     setIntro(null);
@@ -609,7 +622,8 @@ export default function FriendMap() {
   // line: the Legal link in the left corner, the logo in the right corner, the same distance from each side and
   // centred on the same line (appleMarks). A phone with no home line has no such strip: there they sit side by side
   // just above the card on the right, and move with it when it folds or opens.
-  const stripUnderCard = insets.bottom >= HOME_STRIP;
+  // (Embedded, the tab bar covers that strip: the marks sit just above the card instead.)
+  const stripUnderCard = !embedded && insets.bottom >= HOME_STRIP;
   const marks = appleMarks(stripUnderCard ? insets.bottom / 2 : cardHeight - (checkIns.available ? CHIP_ROW_MIDDLE : -APPLE_MARKS_ABOVE_CARD));
 
   return (
@@ -744,8 +758,12 @@ export default function FriendMap() {
         />
       ) : null}
 
-      <SafeEdge edge="top" style={styles.top} pointerEvents="box-none">
-        <IconButton icon="close" label="Close map" background={colors.overlayStrong} onPress={() => router.back()} />
+      <TopEdge embedded={embedded} style={styles.top} pointerEvents="box-none">
+        {embedded ? (
+          <View style={styles.topSpacer} />
+        ) : (
+          <IconButton icon="close" label="Close map" background={colors.overlayStrong} onPress={() => router.back()} />
+        )}
         <View style={styles.titlePill}>
           <Text style={styles.title}>Friend Map</Text>
           {/* Two pieces, so on a narrow phone the line breaks at the "·" ("5 friends sharing" / "· 3 down now"). */}
@@ -773,7 +791,7 @@ export default function FriendMap() {
         ) : (
           <View style={styles.topSpacer} />
         )}
-      </SafeEdge>
+      </TopEdge>
 
       {/* 🌍 Under the top bar: where you're looking, big, on the left ("Earth" → "Canada" → "Milton"); the whole-world
           and back-to-me buttons on the right. Only the buttons take taps – the map under the title still moves. */}
@@ -1185,3 +1203,13 @@ const styles = StyleSheet.create({
     ...font.small,
   },
 });
+
+// The top bar keeps clear of the clock/notch on its own screen; embedded, Home's top bar is above it already.
+function TopEdge({ embedded, ...rest }: ViewProps & { embedded: boolean }) {
+  return embedded ? <View {...rest} /> : <SafeEdge edge="top" {...rest} />;
+}
+
+// The screen itself (with a ✕). Home's Pull up tab shows FriendMapView embedded.
+export default function FriendMap() {
+  return <FriendMapView />;
+}

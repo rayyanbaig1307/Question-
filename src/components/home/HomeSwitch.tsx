@@ -4,14 +4,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// The two words at the top of Home: Friends | Communities (the owner, 12 Dec 2026). Like X: plain words, the one
+// The words at the top of Home: Pull up | Friends | Communities (the owner, 12 Dec 2026; Pull up – the friend map – came
+// first on 19 Dec). Like X: plain words, the one
 // you're on is bold with a short line under it, the other is grey. A thin line runs under both.
 // A screen reader reads them as two tabs and says which one is selected.
 // ---------------------------------------------------------------------------
 
-export type HomeView = 'friends' | 'communities';
+export type HomeView = 'pullup' | 'friends' | 'communities';
 
-const VIEWS: { key: HomeView; label: string }[] = [
+export const VIEWS: { key: HomeView; label: string }[] = [
+  { key: 'pullup', label: 'Pull up' },
   { key: 'friends', label: 'Friends' },
   { key: 'communities', label: 'Communities' },
 ];

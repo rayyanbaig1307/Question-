@@ -771,12 +771,8 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
             ]}>
             <View style={[styles.shutterInner, recording && styles.shutterInnerRecording]} />
           </Bouncy>
-          {isHome ? (
-            // 🌍 The friend map (a globe: it's the world map now).
-            <IconButton icon="earth" label="Friend map" onPress={() => router.push('/map')} />
-          ) : (
-            <View style={styles.shutterSpacer} />
-          )}
+          {/* (The 🌍 friend map moved to Home's Pull up tab – the owner, 19 Dec.) */}
+          <View style={styles.shutterSpacer} />
         </View>
         {/* 📍 Under the shutter: your spot, picked from where you are, with "Change spot". */}
         {checkIn ? <CheckInSpotBar dark /> : null}

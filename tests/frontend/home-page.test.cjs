@@ -806,14 +806,18 @@ test('the word "unblur" is nowhere on Home (drops are open to everyone)', () => 
   }
 });
 
-// 👥 Friends | Communities at the top of Home (the owner, 12 Dec 2026).
-test('Friends | Communities: Home opens on Friends; Communities is only built when first opened, and the feed stays loaded underneath', async () => {
+// 👥 Pull up | Friends | Communities at the top of Home (the owner, 12 Dec 2026; Pull up added 19 Dec 2026).
+test('Pull up | Friends | Communities: Home opens on the Pull up map; Communities is only built when first opened, and the feed stays loaded underneath', async () => {
   const setup = loadHome({ posts: [feedPost('p1', 'ann', 1)] });
   const { tree } = await renderHome(setup);
   try {
     const flip = (view) => act(async () => { tree.root.findByType('HomeSwitch').props.onChange(view); });
-    assert.equal(tree.root.findByType('HomeSwitch').props.value, 'friends');
+    assert.equal(tree.root.findByType('HomeSwitch').props.value, 'pullup', 'Home opens on Pull up');
+    assert.equal(tree.root.findByType('FriendMapView').props.active, true, 'the map is on screen');
+    assert.equal(tree.root.findByType('FriendMapView').props.embedded, true);
     assert.equal(tree.root.findAllByType('CommunitiesPage').length, 0, 'not built before it is opened');
+    await flip('friends');
+    assert.equal(tree.root.findByType('FriendMapView').props.active, false, 'the map is told it is off screen');
     await flip('communities');
     const page = tree.root.findByType('CommunitiesPage');
     assert.equal(page.props.visible, true);

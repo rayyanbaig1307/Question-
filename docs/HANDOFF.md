@@ -39,6 +39,14 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 19 Dec – Pull up tab on Home (the owner: "a pull-up tab right beside friends and communities … the first thing they see" / "remove the globe from the camera button and put it over into the home")
+
+- Home's top switch is now **Pull up | Friends | Communities**, and Home opens on **Pull up**: the friend map with the globe and the Pull up row, right inside Home.
+- You can swipe sideways between the three. On the map a sideways swipe moves the map, so to leave it you tap Friends or Communities.
+- The 🌍 button next to the camera's shutter is gone.
+- Code: `FriendMapView` in `src/app/(app)/map.tsx` (and `map.web.tsx`); `src/components/home/HomePage.tsx`; `HomeSwitch.tsx`; `CameraPage.tsx`. No server change.
+- On `testing` only. Not on the App Store app (`production`) until the owner has tried it and says so.
+
 ## 14 Dec – RENAMED TO GLIMPSE + new eye icon (the owner: "Yes, centre the icon and rename everything to Glimpse")
 - Icon: `assets/brand/glimpse-icon.png` (the owner's picture) → `python3 -I scripts/make-glimpse-assets.py` centres it
   and writes every `assets/images/*` file (iOS icon, Android layers on black, splash on black, favicon, notification

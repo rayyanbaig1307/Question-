@@ -1,7 +1,19 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, View, type ListViewToken } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ListViewToken,
+  type ScrollViewInstance,
+  useWindowDimensions,
+} from 'react-native';
 
 import { Button } from '@/components/Button';
 import { DownNowButton } from '@/components/DownNow';
@@ -12,6 +24,7 @@ import { PlansHomeButton } from '@/components/Plans';
 import { CircleButton } from '@/components/ui/CircleButton';
 import { TabHeader } from '@/components/ui/TabHeader';
 import { CommunitiesPage } from '@/components/communities/CommunitiesPage';
+import { FriendMapView } from '@/app/(app)/map';
 import { useMe } from '@/lib/auth';
 import { DROPS_NEED_A_POST, fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
@@ -36,7 +49,7 @@ import { useSafetyActions } from '@/lib/useSafetyActions';
 import { colors, font, space, pageBackground } from '@/theme';
 import { DropLiveCard } from './DropLiveCard';
 import { FeedPills, type FeedTab } from './FeedPills';
-import { HomeSwitch, type HomeView } from './HomeSwitch';
+import { HomeSwitch, VIEWS, type HomeView } from './HomeSwitch';
 import { useTabBarSpace } from './HomeTabBar';
 import { FriendRequestsBanner } from './FriendRequestsBanner';
 import { FriendSuggestionsCard } from './FriendSuggestionsCard';
@@ -72,10 +85,26 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
   const [next, setNext] = useState<DiscoverCursor | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  // 👥 The top switch: Friends (the feed below) or Communities. Communities is only built once it is first opened,
-  // and the feed stays loaded underneath, so switching back keeps your place.
-  const [view, setView] = useState<HomeView>('friends');
+  // 👥 The top switch: Pull up (the friend map – what Home opens on, the owner 19 Dec), Friends (the feed) or
+  // Communities. The three sit side by side: tap a word or swipe sideways (on the map a sideways swipe moves the map,
+  // so from there you tap). Communities is only built once it is first opened; the feed stays loaded, so switching
+  // back keeps your place.
+  const [view, setView] = useState<HomeView>('pullup');
   const [communitiesOpened, setCommunitiesOpened] = useState(false);
+  const pager = useRef<ScrollViewInstance>(null);
+  const screenWidth = useWindowDimensions().width;
+  const [measuredWidth, setPageWidth] = useState(0);
+  const pageWidth = measuredWidth || screenWidth;
+  const pickView = useCallback(
+    (next: HomeView, slide: boolean) => {
+      setView(next);
+      if (next === 'communities') setCommunitiesOpened(true);
+      if (slide) pager.current?.scrollTo({ x: viewIndex(next) * pageWidth, animated: true });
+    },
+    [pageWidth],
+  );
+  // Only the posts on screen play (not while the map or Communities is showing).
+  const feedShown = visible && view === 'friends';
   // The pill you're on: Friends (the usual feed) or Besties (only your besties' posts).
   const [tab, setTab] = useState<FeedTab>('friends');
   // Your besties' own posts, for the Besties pill (null = not asked for yet). They are only loaded once you tap
@@ -542,81 +571,103 @@ export function HomePage({ visible, onCamera, toTop = 0, inboxCount = 0 }: { vis
           </>
         }
       />
-      <HomeSwitch
-        value={view}
-        onChange={(next) => {
-          setView(next);
-          if (next === 'communities') setCommunitiesOpened(true);
+      <HomeSwitch value={view} onChange={(next) => pickView(next, true)} />
+      <ScrollView
+        ref={pager}
+        horizontal
+        pagingEnabled
+        bounces={false}
+        showsHorizontalScrollIndicator={false}
+        // On the map a sideways swipe moves the map, not the page.
+        scrollEnabled={view !== 'pullup'}
+        keyboardShouldPersistTaps="handled"
+        style={styles.fill}
+        onLayout={(event) => {
+          const width = Math.round(event.nativeEvent.layout.width);
+          if (width > 0 && width !== pageWidth) {
+            setPageWidth(width);
+            pager.current?.scrollTo({ x: viewIndex(view) * width, animated: false });
+          }
         }}
-      />
-      {communitiesOpened ? (
-        <View style={[styles.fill, view !== 'communities' && styles.hidden]}>
-          <CommunitiesPage me={userId} visible={visible && view === 'communities'} />
+        onMomentumScrollEnd={(event) => {
+          const next = VIEWS[Math.round(event.nativeEvent.contentOffset.x / pageWidth)]?.key;
+          if (next && next !== view) {
+            Haptics.selectionAsync();
+            pickView(next, false);
+          }
+        }}>
+        <View style={[styles.fill, { width: pageWidth }]}>
+          <FriendMapView embedded active={visible && view === 'pullup'} bottomSpace={tabSpace} />
         </View>
-      ) : null}
-      <View style={[styles.fill, view !== 'friends' && styles.hidden]}>
-        {/* Friends | Besties – only when this server has besties. */}
-        {besties.available ? <FeedPills value={tab} onChange={pickTab} /> : null}
-        <FlatList
-          ref={list}
-          data={showing}
-          keyExtractor={(post) => post.id}
-          contentContainerStyle={[styles.content, { paddingBottom: tabSpace + space.lg }]}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.6}
-          onViewableItemsChanged={onViewableItemsChanged}
-          viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
-          ListHeaderComponent={
-            <View style={styles.top}>
-              {/* 👀 Friend requests waiting for your answer (nothing at all when there are none). */}
-              <FriendRequestsBanner me={userId} watch={visible} />
-              {/* 👯 Fewer than 3 friends: people you may know, and a way to add more (nothing at all otherwise). */}
-              <FriendSuggestionsCard me={userId} watch={visible} />
-              {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}
-              {/* 👀 Today's drop has gone off and you haven't posted yours (nothing at all otherwise). */}
-              {loading ? null : <DropLiveCard me={userId} watch={visible} />}
-            </View>
-          }
-          ListEmptyComponent={empty}
-          ListFooterComponent={
-            onBesties ? (
-              bestieList.length > 0 ? (
-                <Text style={styles.end}>That&apos;s the latest from your besties 💗</Text>
+        <View style={[styles.fill, { width: pageWidth }]}>
+          {/* Friends | Besties – only when this server has besties. */}
+          {besties.available ? <FeedPills value={tab} onChange={pickTab} /> : null}
+          <FlatList
+            ref={list}
+            data={showing}
+            keyExtractor={(post) => post.id}
+            contentContainerStyle={[styles.content, { paddingBottom: tabSpace + space.lg }]}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.6}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
+            ListHeaderComponent={
+              <View style={styles.top}>
+                {/* 👀 Friend requests waiting for your answer (nothing at all when there are none). */}
+                <FriendRequestsBanner me={userId} watch={visible} />
+                {/* 👯 Fewer than 3 friends: people you may know, and a way to add more (nothing at all otherwise). */}
+                <FriendSuggestionsCard me={userId} watch={visible} />
+                {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}
+                {/* 👀 Today's drop has gone off and you haven't posted yours (nothing at all otherwise). */}
+                {loading ? null : <DropLiveCard me={userId} watch={visible} />}
+              </View>
+            }
+            ListEmptyComponent={empty}
+            ListFooterComponent={
+              onBesties ? (
+                bestieList.length > 0 ? (
+                  <Text style={styles.end}>That&apos;s the latest from your besties 💗</Text>
+                ) : undefined
+              ) : loadingMore ? (
+                <ActivityIndicator color={colors.accent} />
+              ) : posts && posts.length > 0 && !next ? (
+                <Text style={styles.end}>You&apos;re all caught up 🌱</Text>
               ) : undefined
-            ) : loadingMore ? (
-              <ActivityIndicator color={colors.accent} />
-            ) : posts && posts.length > 0 && !next ? (
-              <Text style={styles.end}>You&apos;re all caught up 🌱</Text>
-            ) : undefined
-          }
-          renderItem={({ item, index }) => (
-            <>
-              {/* A little divider where the posts of your friends and the people you follow end, and everyone else's
-                  begin. */}
-              {item.fromEveryone && (index === 0 || !showing[index - 1]?.fromEveryone) ? (
-                <Text style={styles.divider}>✨ More from everyone on Glimpse</Text>
-              ) : null}
-              <FeedCard
-                post={item}
-                url={urls[media(item).still ?? '']}
-                videoUrl={urls[media(item).video ?? '']}
-                overlayUrl={urls[media(item).overlay ?? '']}
-                active={visible && inView === item.id}
-                songOn={visible && songInView === item.id}
-                lock={media(item).lock}
-                onLike={(liked) => like(item, liked)}
-                onMenu={() => openMenu(item)}
-                // (No "💗 Bestie" label under the Besties pill: every post there is a bestie's.)
-                bestie={!onBesties && ordered.top.has(item.id)}
-              />
-            </>
-          )}
-        />
-      </View>
+            }
+            renderItem={({ item, index }) => (
+              <>
+                {/* A little divider where the posts of your friends and the people you follow end, and everyone else's
+                    begin. */}
+                {item.fromEveryone && (index === 0 || !showing[index - 1]?.fromEveryone) ? (
+                  <Text style={styles.divider}>✨ More from everyone on Glimpse</Text>
+                ) : null}
+                <FeedCard
+                  post={item}
+                  url={urls[media(item).still ?? '']}
+                  videoUrl={urls[media(item).video ?? '']}
+                  overlayUrl={urls[media(item).overlay ?? '']}
+                  active={feedShown && inView === item.id}
+                  songOn={feedShown && songInView === item.id}
+                  lock={media(item).lock}
+                  onLike={(liked) => like(item, liked)}
+                  onMenu={() => openMenu(item)}
+                  // (No "💗 Bestie" label under the Besties pill: every post there is a bestie's.)
+                  bestie={!onBesties && ordered.top.has(item.id)}
+                />
+              </>
+            )}
+          />
+        </View>
+        <View style={[styles.fill, { width: pageWidth }]}>
+          {communitiesOpened ? <CommunitiesPage me={userId} visible={visible && view === 'communities'} /> : null}
+        </View>
+      </ScrollView>
     </View>
   );
 }
+
+const viewIndex = (view: HomeView) => Math.max(0, VIEWS.findIndex((item) => item.key === view));
 
 const styles = StyleSheet.create({
   hidden: {

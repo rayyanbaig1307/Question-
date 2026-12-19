@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ViewProps } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { IconButton } from '@/components/IconButton';
@@ -19,7 +19,13 @@ import { colors, font, radius, space } from '@/theme';
 // Turning your own sharing on or off is done in the phone app. Friends who are down now 🟢 say so (read only).
 // Pull up 📍: a row to invite friends (picked from a list on the next screen). Plans 📋: a row to the Plans board (the
 // same two rows as on My friends).
-export default function FriendMapWeb() {
+// `embedded`: the Pull up tab on Home (no ✕, under Home's top bar; `bottomSpace` keeps the list clear of the tab bar).
+// It only loads while `active`.
+export function FriendMapView({ embedded = false, active = true, bottomSpace = 0 }: {
+  embedded?: boolean;
+  active?: boolean;
+  bottomSpace?: number;
+}) {
   const { userId } = useMe();
   const [spots, setSpots] = useState<FriendLocation[] | null>(null);
   // (Loaded below each time the page opens.)
@@ -27,6 +33,7 @@ export default function FriendMapWeb() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!active) return;
       let cancelled = false;
       fetchMapLocations()
         .then((found) => !cancelled && setSpots(found))
@@ -35,7 +42,7 @@ export default function FriendMapWeb() {
       return () => {
         cancelled = true;
       };
-    }, [userId]),
+    }, [active, userId]),
   );
 
   // Friends who are down now go first, like on My friends (each keeps its place otherwise).
@@ -47,8 +54,12 @@ export default function FriendMapWeb() {
 
   return (
     <View style={styles.fill}>
-      <SafeEdge edge="top" style={styles.top}>
-        <IconButton icon="close" label="Close map" background={colors.overlayStrong} onPress={() => router.back()} />
+      <TopEdge embedded={embedded} style={styles.top}>
+        {embedded ? (
+          <View style={styles.topSpacer} />
+        ) : (
+          <IconButton icon="close" label="Close map" background={colors.overlayStrong} onPress={() => router.back()} />
+        )}
         <View style={styles.titlePill}>
           <Text style={styles.title}>Friend Map</Text>
           {/* Two pieces, so on a narrow phone the line breaks at the "·" ("5 friends sharing" / "· 3 down now"). */}
@@ -58,9 +69,9 @@ export default function FriendMapWeb() {
           </View>
         </View>
         <View style={styles.topSpacer} />
-      </SafeEdge>
+      </TopEdge>
 
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView contentContainerStyle={[styles.list, bottomSpace > 0 && { paddingBottom: bottomSpace + space.lg }]}>
         <Text style={styles.note}>
           🗺️ The map itself works in the Glimpse phone app. That&apos;s also where you choose to show or hide your spot.
         </Text>
@@ -171,3 +182,12 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 });
+
+function TopEdge({ embedded, ...rest }: ViewProps & { embedded: boolean }) {
+  return embedded ? <View {...rest} /> : <SafeEdge edge="top" {...rest} />;
+}
+
+// The screen itself (with a ✕). Home's Pull up tab shows FriendMapView embedded.
+export default function FriendMapWeb() {
+  return <FriendMapView />;
+}

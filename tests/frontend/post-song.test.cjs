@@ -488,7 +488,7 @@ test('the feed card shows the song under the name, plays it by itself, and never
   assert.match(card, /muted=\{muted \|\| songSound\}/);
   assert.match(card, /quiet=\{songSound\}/);
   const home = readSource('src/components/home/HomePage.tsx');
-  assert.match(home, /songOn=\{visible && songInView === item\.id\}/);
+  assert.match(home, /songOn=\{feedShown && songInView === item\.id\}/, "only while the Friends feed is the page on screen");
 });
 
 test('the opened post shows the song under the name too, plays it while you are on the screen, and its own video stays silent', () => {

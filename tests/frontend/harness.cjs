@@ -435,6 +435,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/home/FriendsPage': { FriendsPage: host('FriendsPage') },
     '@/components/home/MePage': { MePage: host('MePage') },
     '@/components/communities/CommunitiesPage': { CommunitiesPage: host('CommunitiesPage') },
+    // Home's Pull up tab shows the friend map inside Home (app/(app)/map.tsx FriendMapView). Its own tests load map.tsx.
+    '@/app/(app)/map': { FriendMapView: host('FriendMapView'), default: host('FriendMap') },
     // Home's Friends | Communities switch (components/home/HomeSwitch.tsx): a stand-in that keeps what it was given.
     './HomeSwitch': { HomeSwitch: host('HomeSwitch') },
     // 📍 Geotags (lib/geotag.ts): "Add location" on the posting screens, the place line under a poster's name, and the
