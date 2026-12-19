@@ -122,17 +122,36 @@ test('The map card: no map while the tab is hidden (the page is kept, hidden, be
   } finally { await unmount(tree); }
 });
 
-test('The map card: nobody sharing – "No friends on the map yet." and Invite friends; loading and a failed load never say "nobody"', async () => {
-  const { calls, MapPreviewCard } = card();
-  for (const spots of [[], [spot(ME, 1, 1)]]) {
-    const tree = await render(React.createElement(MapPreviewCard, { me: ME, visible: true, spots, failed: false }));
+test('The map card: nobody sharing – your own city when Glimpse knows where you are, else words; always "No friends on the map yet." and Invite friends', async () => {
+  // Glimpse doesn't know where you are (no saved spot, location not allowed): words and two buttons, no map.
+  {
+    const { calls, MapPreviewCard } = card();
+    const tree = await render(React.createElement(MapPreviewCard, { me: ME, visible: true, spots: [], failed: false }));
     try {
       assert.ok(words(tree).includes('🗺️ No friends on the map yet.'));
       assert.equal(tree.root.findAllByType('MapView').length, 0);
       await act(() => pill(tree, 'Invite friends').props.onPress());
       assert.deepEqual(calls.routes.at(-1), ['push', '/invite-friends']);
+      await act(() => pill(tree, 'Open the map').props.onPress());
+      assert.deepEqual(calls.routes.at(-1), ['push', '/map']);
     } finally { await unmount(tree); }
   }
+  // Your saved spot, or where the phone is: a still map of your own city with nobody on it, never the whole Earth.
+  for (const [spots, phone] of [[[spot(ME, 43.65, -79.38)], null], [[], { latitude: 43.65, longitude: -79.38 }]]) {
+    const { calls, MapPreviewCard } = card({ phone });
+    const tree = await render(React.createElement(MapPreviewCard, { me: ME, visible: true, spots, failed: false }));
+    try {
+      await act(async () => {});
+      assert.ok(words(tree).includes('🗺️ No friends on the map yet.'));
+      const maps = tree.root.findAllByType('MapView');
+      assert.equal(maps.length, 1);
+      assert.ok(maps[0].props.region.latitudeDelta < 1, 'a city, not the world');
+      assert.equal(tree.root.findAllByType('Marker').length, 0);
+      await act(() => pill(tree, 'Invite friends').props.onPress());
+      assert.deepEqual(calls.routes.at(-1), ['push', '/invite-friends']);
+    } finally { await unmount(tree); }
+  }
+  const { calls, MapPreviewCard } = card();
   const loading = await render(React.createElement(MapPreviewCard, { me: ME, visible: true, spots: null, failed: false }));
   try {
     assert.equal(words(loading).length, 0);

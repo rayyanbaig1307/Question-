@@ -29,7 +29,8 @@ export function pinLetter(name: string): string {
 // already use the location – it never asks here), else the biggest group of friends; always city-sized, never the
 // whole Earth (mapPreview.ts). A friend who shares only a rough area (everyone under 18) is a soft circle, not a pin. A pin is a letter, never a
 // photo (pinLetter: a photo could come out blank on Android).
-// Nobody sharing: "No friends on the map yet." and Invite friends.
+// Nobody sharing: still your own city when Glimpse knows where you are, with "No friends on the map yet." and Invite
+// friends; when it doesn't know, the words with Invite friends and Open the map.
 // `visible`: the Plans tab is on screen. The map is only there while it is (a hidden page draws no map).
 // `spots`: everyone on your map (lib/location.ts fetchMapLocations, loaded by the page); null while loading.
 // `failed`: the spots couldn't be loaded (no signal) – never "nobody" then.
@@ -44,7 +45,8 @@ export function MapPreviewCard({ me, visible, spots, failed }: {
   const mineSaved = (spots ?? []).some((spot) => spot.user_id === me);
   // Where the phone is, only when there is no saved spot of yours. Asked each time the tab comes on screen.
   const [phone, setPhone] = useState<{ latitude: number; longitude: number } | null>(null);
-  const wantsPhone = visible && spots !== null && !mineSaved && friends.length > 0;
+  // (Also with no friends on the map: then the card still shows your own city, so it never looks empty.)
+  const wantsPhone = visible && spots !== null && !mineSaved;
   useEffect(() => {
     if (!wantsPhone) return;
     let current = true;
@@ -79,18 +81,25 @@ export function MapPreviewCard({ me, visible, spots, failed }: {
     );
   }
 
-  if (friends.length === 0) {
+  const centre = previewCentre(spots, me, phone);
+  const invite = () => router.push('/invite-friends');
+
+  if (friends.length === 0 && !centre) {
+    // Nobody on the map, and Glimpse doesn't know where you are (no saved spot, location not allowed): words only.
+    // The Friend Map is still one tap away – that's where you can share your own spot.
     return (
       <View style={[styles.card, styles.textCard]}>
         <Text style={styles.title} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
           🗺️ No friends on the map yet.
         </Text>
-        <PillButton title="Invite friends" tone="soft" small icon="paper-plane" onPress={() => router.push('/invite-friends')} />
+        <View style={styles.buttons}>
+          <PillButton title="Invite friends" tone="soft" small icon="paper-plane" onPress={invite} />
+          <PillButton title="Open the map" tone="soft" small icon="map" onPress={openMap} />
+        </View>
       </View>
     );
   }
 
-  const centre = previewCentre(spots, me, phone);
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
@@ -146,14 +155,24 @@ export function MapPreviewCard({ me, visible, spots, failed }: {
           </MapView>
         ) : null}
       </View>
-      <View style={styles.footer}>
-        <Text style={styles.footerText} numberOfLines={1} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
-          🗺️ {onMapWords(friends.length)}
-        </Text>
-        <Text style={styles.open} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
-          Open ›
-        </Text>
-      </View>
+      {friends.length === 0 ? (
+        // Your own city with nobody on it yet.
+        <View style={styles.footer}>
+          <Text style={styles.footerText} numberOfLines={1} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+            🗺️ No friends on the map yet.
+          </Text>
+          <PillButton title="Invite friends" tone="soft" small icon="paper-plane" onPress={invite} />
+        </View>
+      ) : (
+        <View style={styles.footer}>
+          <Text style={styles.footerText} numberOfLines={1} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+            🗺️ {onMapWords(friends.length)}
+          </Text>
+          <Text style={styles.open} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+            Open ›
+          </Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -173,6 +192,11 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.md,
     alignItems: 'flex-start',
+  },
+  buttons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.sm,
   },
   pressed: {
     opacity: 0.8,
