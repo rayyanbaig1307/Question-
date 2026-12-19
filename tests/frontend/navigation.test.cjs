@@ -18,7 +18,7 @@ test('switching directly between two signed-in users discards the previous navig
     'react-native-gesture-handler': { GestureHandlerRootView: props => props.children },
     '@/components/Overlays': { OverlayProvider: props => props.children },
     '@/components/SetupNeeded': { SetupNeeded: () => null },
-    '@/lib/appUpdates': { useStayUpToDate() {} },
+    '@/lib/appUpdates': { useStayUpToDate() {}, setLoggedOutForUpdates() {} },
     '@/lib/auth': { useAuth: () => ({ session: { user: { id: user } }, initializing: false }) },
     '@/lib/supabase': { isSupabaseConfigured: true },
   });
@@ -46,7 +46,7 @@ test('account changes also discard open menus and their pending actions', async 
     'expo-status-bar': { StatusBar: () => null },
     'react-native-gesture-handler': { GestureHandlerRootView: props => props.children },
     '@/components/Overlays': { OverlayProvider }, '@/components/SetupNeeded': { SetupNeeded: () => null },
-    '@/lib/appUpdates': { useStayUpToDate() {} },
+    '@/lib/appUpdates': { useStayUpToDate() {}, setLoggedOutForUpdates() {} },
     '@/lib/auth': { AuthProvider: props => props.children, useAuth: () => ({ session: { user: { id: user } }, userId: user, initializing: false }) },
     '@/lib/supabase': { isSupabaseConfigured: true },
   });
@@ -74,7 +74,7 @@ test('no screen is shown (and the splash screen stays up) until the saved login 
     'react-native-gesture-handler': { GestureHandlerRootView: props => props.children },
     '@/components/Overlays': { OverlayProvider: props => props.children },
     '@/components/SetupNeeded': { SetupNeeded: () => null },
-    '@/lib/appUpdates': { useStayUpToDate() {} },
+    '@/lib/appUpdates': { useStayUpToDate() {}, setLoggedOutForUpdates() {} },
     '@/lib/auth': { useAuth: () => ({ session: initializing ? null : { user: { id: 'alice' } }, initializing }) },
     '@/lib/supabase': { isSupabaseConfigured: true },
   });

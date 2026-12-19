@@ -543,7 +543,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // passes its own.
     '@/lib/startup': { useStartupDone: () => true, startupDone: () => true, afterStartup: async () => {}, noteHomeDrawn() {}, subscribeStartup: () => () => {} },
     // No restart for a new app version while the editor or "Send to…" is open: nothing to do in tests.
-    '@/lib/appUpdates': { useNoRestartWhileOpen() {}, useStayUpToDate() {} },
+    '@/lib/appUpdates': { useNoRestartWhileOpen() {}, useStayUpToDate() {}, setLoggedOutForUpdates() {} },
     '@/components/OutboxBanner': { SendingPill: host('SendingPill'), OutboxToasts: host('OutboxToasts') },
     '@/lib/chat': { sendSnap: async () => {}, sendChatPhoto: async () => {}, isChatPhoto: () => false },
     '@/lib/posts': { onPostEdited: () => () => {}, createPost: async () => ({ id: 'qa-post', drop_late_seconds: 0 }) },

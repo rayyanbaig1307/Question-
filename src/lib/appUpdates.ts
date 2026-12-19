@@ -17,7 +17,26 @@ import { outboxBusy } from './outbox';
 // Never while something is still being sent (lib/outbox.ts), while the editor or "Send to…" is open, or during
 // the 2 minutes of the drop either: the downloaded version is kept and used the next time you come back to the
 // app with nothing sending (or the next time the app starts – expo-updates does that by itself).
+// 19 Dec 2026 (the owner: the Glimpse / "Continue with Apple" page "kind of flickers back and forth"): a fresh
+// install always starts on the older version built into the download, so the restart came right away, on the
+// welcome page, with expo-updates' own white restart screen. Now:
+// - never while you're logged out (welcome, log in, the Apple / Google sheet) – the new version is used the next
+//   time the app starts, or once you're logged in and come back to the app;
+// - the restart screen is black with no spinner (like the black splash), not a white flash.
 // ---------------------------------------------------------------------------
+
+// What shows for the moment the app restarts into a new version: plain black, like the splash.
+export const RESTART_SCREEN = { backgroundColor: '#000000', spinner: { enabled: false }, fade: true } as const;
+
+function restart(): Promise<void> {
+  return Updates.reloadAsync({ reloadScreenOptions: RESTART_SCREEN }).catch(() => Updates.reloadAsync());
+}
+
+// Logged out (the welcome / sign-in screens, maybe mid sign-in): no restart. Set by the root layout.
+let loggedOut = false;
+export function setLoggedOutForUpdates(value: boolean) {
+  loggedOut = value;
+}
 
 let busy = false;
 // A new version is downloaded and waiting for a quiet moment.
@@ -26,7 +45,7 @@ let waitingToRestart = false;
 let composing = 0;
 
 function quietMoment(): boolean {
-  return !outboxBusy() && composing === 0 && dropStatus().kind !== 'live';
+  return !loggedOut && !outboxBusy() && composing === 0 && dropStatus().kind !== 'live';
 }
 
 // The editor and "Send to…" call this: no restart for a new version while they're open.
@@ -44,23 +63,26 @@ export async function updateNow() {
   busy = true;
   try {
     if (waitingToRestart) {
-      if (quietMoment()) await Updates.reloadAsync();
+      if (quietMoment()) await restart();
       return;
     }
+    // Started while logged out (a fresh install on the welcome page)? Then no restart when it's downloaded either,
+    // even if you've signed in meanwhile – you may be typing your name on the next screen. Kept for later.
+    const startedLoggedOut = loggedOut;
     const check = await Updates.checkForUpdateAsync();
     if (!check.isAvailable) return;
     const fetched = await Updates.fetchUpdateAsync();
     if (!fetched.isNew) return;
     // Checked again right before the restart: a live may have started while the update was downloading.
     if (isLiveNow()) {
-      runAfterLive('ota', () => Updates.reloadAsync());
+      runAfterLive('ota', () => restart());
       return;
     }
-    if (!quietMoment()) {
+    if (startedLoggedOut || !quietMoment()) {
       waitingToRestart = true;
       return;
     }
-    await Updates.reloadAsync();
+    await restart();
   } catch (error) {
     // No internet, or the update server is busy: try again next time.
     console.warn('Could not check for an update', error);

@@ -39,6 +39,21 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 19 Dec (later) – Flicker on opening fixed; the "old pink logo" explained
+
+- **Flicker** (the owner: the Glimpse / "Continue with Apple" page "flickers back and forth"): a fresh install starts
+  on the older version inside the download, then `lib/appUpdates.ts` downloaded the newest update and restarted at
+  once, on the welcome page, behind expo-updates' white restart screen. Now: no restart while logged out (or while
+  the saved login is still being read – `setLoggedOutForUpdates` from `_layout.tsx`), none when a check that started
+  logged out finishes after you signed in (it waits for the next time you come back to the app), and the restart
+  screen is plain black with no spinner (`RESTART_SCREEN`). Tests: `tests/unit/app-updates.test.mjs`.
+- **Old pink Peekaboo logo for a second after reinstalling**: nothing pink is left in builds 16/17/18 or any update
+  (every picture checked pixel by pixel). It's the iPhone's own saved snapshot of the old opening screen/icon (same
+  bundle id; the 17 Dec notes already show this phone's icon service stuck). Fix on the phone: restart the iPhone.
+  The only other way to see it is installing old build 15 (1.2.0) from TestFlight's earlier builds.
+- **Map, review fix**: leaving Pull up before the first zoom settled came back on a stranger's city and never zoomed
+  again; now it zooms again (`zoomedIn` reset when no place was saved).
+
 ## 19 Dec – Two branches merged; a check before every publish; the map losing friends fixed
 
 - **What went wrong** (the owner: "this is the second time I noticed this glitch"): this session published the Pull up

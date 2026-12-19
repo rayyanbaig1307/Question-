@@ -663,3 +663,19 @@ test('Pull up tab: coming back to the map draws it fresh where you left it, with
     assert.deepEqual(tree.root.findAllByType('Marker').map((m) => m.props.coordinate && m.findAllByType('Text').map((t) => textOf(t))[0]), ['You', 'BOB']);
   } finally { await unmount(tree); }
 });
+
+test('Pull up tab: left before the first zoom settled → coming back zooms to your area again (not a stranger city)', async () => {
+  const down = downNowMock();
+  const { screen, fits } = mapScreen(down, { spots: [spot(ALICE), spot('bob')] });
+  const View = screen.exports.FriendMapView;
+  let tree;
+  await act(async () => { tree = renderer.create(React.createElement(View, { embedded: true, active: true })); });
+  try {
+    const before = fits.length;
+    // Away before the map ever reported a settled place, then back.
+    await act(async () => { tree.update(React.createElement(View, { embedded: true, active: false })); });
+    await act(async () => { tree.update(React.createElement(View, { embedded: true, active: true })); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    assert.ok(fits.length > before, 'zoomed again on the new map');
+  } finally { await unmount(tree); }
+});

@@ -8,7 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { OverlayProvider } from '@/components/Overlays';
 import { SetupNeeded } from '@/components/SetupNeeded';
-import { useStayUpToDate } from '@/lib/appUpdates';
+import { setLoggedOutForUpdates, useStayUpToDate } from '@/lib/appUpdates';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { runAfterLive } from '@/lib/liveAccess';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -73,6 +73,10 @@ function RootNavigator() {
   useEffect(() => {
     if (!initializing) SplashScreen.hideAsync();
   }, [initializing]);
+
+  // No restart into a new version while you're logged out or signing in (see lib/appUpdates.ts). While the saved
+  // login is still being read it counts as logged out too, so a fresh install never restarts on the welcome page.
+  setLoggedOutForUpdates(initializing || !loggedIn);
 
   // Wait for the saved login before showing any screen. Otherwise a link opened at start-up (like /settings,
   // or a tapped notification) is sent to /welcome for a moment and then lands on home. (The splash screen

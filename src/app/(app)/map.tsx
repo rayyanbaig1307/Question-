@@ -257,6 +257,14 @@ export function FriendMapView({ embedded = false, active = true, bottomSpace = 0
     if (active && !wasActive.current) {
       const start = lastRegion.current;
       setFresh((now) => ({ key: now.key + 1, start: start ?? now.start }));
+      if (!start) {
+        // You left before the first zoom had settled: zoom to your area again once the friends are loaded.
+        zoomedIn.current = false;
+        movedByHand.current = false;
+      } else if (lastFit.current) {
+        // The new map reports where it starts: that's us, not your finger (so the card can still refit).
+        lastFit.current = { ...lastFit.current, at: Date.now() };
+      }
     }
     wasActive.current = active;
   }, [active]);
