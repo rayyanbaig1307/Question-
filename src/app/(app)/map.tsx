@@ -29,6 +29,7 @@ import { areaAround, NEUTRAL_REGION, previewCentre } from '@/components/home/pla
 import { IconButton } from '@/components/IconButton';
 import { LocationIntro } from '@/components/map/LocationIntro';
 import { useOverlays } from '@/components/Overlays';
+import { openPlansTab } from '@/components/Plans';
 import { PlusStar } from '@/components/PlusStar';
 import { PullUpMapRow } from '@/components/PullUp';
 import { SafeEdge } from '@/components/SafeEdge';
@@ -835,12 +836,13 @@ export function FriendMapView({ embedded = false, active = true, bottomSpace = 0
           </View>
         </View>
         {/* Plans 📋 (in the empty space on the right, so the card at the bottom and the zoom stay the same). The same 📋
-            as on Home: it opens the Plans tab. */}
+            as on Home: it opens the Plans tab (the Plans screen while that tab is off). */}
         {plans.available ? (
           <Pressable
             onPress={() => {
               Haptics.selectionAsync();
-              router.dismissTo({ pathname: '/', params: { page: 'plans' } });
+              // On Home's Pull up tab the map is part of the home screen itself.
+              openPlansTab({ fromHome: embedded });
             }}
             hitSlop={8}
             accessibilityRole="button"

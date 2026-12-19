@@ -9,6 +9,7 @@ import { Button } from '@/components/Button';
 import { useOverlays } from '@/components/Overlays';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
+import { PLANS_TAB_SHOWN } from '@/lib/homeTabs';
 import { isIn, joinedLine, joinPlan, placeLine, planPeople, planTimeLine, refreshPlans, usePlans } from '@/lib/plans';
 import { useStartupDone } from '@/lib/startup';
 import type { Plan, Profile } from '@/lib/types';
@@ -37,8 +38,17 @@ const HOME_REFRESH_MS = 60_000;
 const personName = (person: Profile | null | undefined, fallback = 'A friend') => person?.display_name || person?.username || fallback;
 
 // Opens the Plans tab from a screen that sits on top of the home screen (or from a link): back to the home screen,
-// on its Plans page.
-export function openPlansTab() {
+// on its Plans page. While the Plans tab is switched off (PLANS_TAB_SHOWN in lib/homeTabs.ts) it opens the Plans
+// screen (/plans) instead:
+// - from the home screen itself (`fromHome` – Home's 📋, the map on the Pull up tab): on top of it;
+// - from any other screen: back to the Plans screen if it is already open underneath (the map or a plan opened from
+//   it), otherwise in that screen's place – so going plans → map → 📋 → map … never piles up screens.
+export function openPlansTab({ fromHome = false }: { fromHome?: boolean } = {}) {
+  if (!PLANS_TAB_SHOWN) {
+    if (fromHome) router.push('/plans');
+    else router.dismissTo('/plans');
+    return;
+  }
   router.dismissTo({ pathname: '/', params: { page: 'plans' } });
 }
 
@@ -83,8 +93,9 @@ export function PlansHomeButton({ visible = true, onOpen = openPlansTab }: { vis
   );
 }
 
-// The "Plans" row on the web map: how many plans friends have up, and a tap opens the Plans tab.
-export function PlansRow() {
+// The "Plans" row on the web map: how many plans friends have up, and a tap opens the Plans tab. `fromHome`: the map
+// is on Home's Pull up tab (see openPlansTab).
+export function PlansRow({ fromHome = false }: { fromHome?: boolean } = {}) {
   'use no memo';
   const { userId } = useMe();
   const plans = usePlans(userId);
@@ -95,7 +106,7 @@ export function PlansRow() {
       ? `${count} ${count === 1 ? 'plan' : 'plans'} from friends right now`
       : 'Make a plan, like “gym at 6” or “anyone down for food?”';
   return (
-    <Pressable style={styles.row} onPress={openPlansTab} accessibilityRole="button" accessibilityLabel={`Plans. ${subtitle}`}>
+    <Pressable style={styles.row} onPress={() => openPlansTab({ fromHome })} accessibilityRole="button" accessibilityLabel={`Plans. ${subtitle}`}>
       <Text style={styles.emoji}>📋</Text>
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={1}>

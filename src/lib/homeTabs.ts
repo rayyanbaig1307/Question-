@@ -14,6 +14,11 @@ export const CAMERA = 2;
 export const CHAT = 3;
 export const ME = 4;
 
+// 📅 Is the second tab Plans? Off for now (the owner, 19 Dec 2026: "Let that stay out. Let the friends tab be exactly
+// how it is"). While off, the second tab is Friends with its people icon, as before, and the plans open on a screen of
+// their own (/plans) from the 📋 on Home and on the map. Set it to true to bring the Plans tab back.
+export const PLANS_TAB_SHOWN: boolean = false;
+
 // The page the app opens on: Home (stories and posts), not the camera (the owner, 7 Nov). The camera only
 // switches on once you go to it.
 export const START_PAGE = HOME;

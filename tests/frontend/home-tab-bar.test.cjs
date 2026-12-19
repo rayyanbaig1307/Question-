@@ -361,5 +361,7 @@ test('the Plans tab is in the same slot Friends had (page 1), and no other tab c
   assert.match(source, /const HOME_TAB: Tab = \{ page: HOME, label: 'Home', on: 'home', off: 'home-outline' \};/);
   assert.match(source, /const CHAT_TAB: Tab = \{ page: CHAT, label: 'Chat', on: 'chatbubble', off: 'chatbubble-outline' \};/);
   assert.match(source, /const ME_TAB: Tab = \{ page: ME, label: 'Me', on: 'person', off: 'person-outline' \};/);
-  assert.doesNotMatch(source, /'Friends'/);
+  // While the Plans tab is switched off (lib/homeTabs.ts) the same slot is Friends, as before Plans.
+  assert.match(source, /const FRIENDS_TAB: Tab = \{ page: FRIENDS, label: 'Friends', on: 'people', off: 'people-outline' \};/);
+  assert.match(source, /\{PLANS_TAB_SHOWN\s*\? tab\(PLANS_TAB,/);
 });

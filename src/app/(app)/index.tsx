@@ -8,6 +8,7 @@ import { CameraPage } from '@/components/home/CameraPage';
 import { ChatPage } from '@/components/home/ChatPage';
 import { HomePage } from '@/components/home/HomePage';
 import { HomeTabBar } from '@/components/home/HomeTabBar';
+import { FriendsPage } from '@/components/home/FriendsPage';
 import { MePage } from '@/components/home/MePage';
 import { PlansPage } from '@/components/home/PlansPage';
 import { useActivity } from '@/lib/activity';
@@ -17,7 +18,8 @@ import { markAddFriendsStepShown, needsAddFriendsStep } from '@/lib/friendSugges
 import { useUnreadCount } from '@/lib/chat';
 import { useIncomingRequestCount } from '@/lib/friends';
 import { useHitUps } from '@/lib/hitups';
-import { CAMERA, CHAT, HOME, ME, PLANS, START_PAGE, tabFromName } from '@/lib/homeTabs';
+import { openPlansTab } from '@/components/Plans';
+import { CAMERA, CHAT, HOME, ME, PLANS, PLANS_TAB_SHOWN, START_PAGE, tabFromName } from '@/lib/homeTabs';
 import { useClearNotificationsWhenOpen } from '@/lib/notifications';
 import { refreshProfileScreenshots, useNewProfileScreenshots } from '@/lib/profileShots';
 import { refreshPullUps, usePullUps } from '@/lib/pullUp';
@@ -25,7 +27,7 @@ import { noteHomeDrawn, useStartupDone } from '@/lib/startup';
 import { colors, isDark, themeScene } from '@/theme';
 import { ThemeScene } from '@/components/ThemeScene';
 
-// The home screen: five pages – Home · Plans · Camera · Chat · Me – and the bar at the bottom to move between
+// The home screen: five pages – Home · Plans (Friends while the Plans tab is off) · Camera · Chat · Me – and the bar at the bottom to move between
 // them (no swiping). Only the page you're on is drawn; the others wait, hidden, exactly as you left them.
 export default function Home() {
   const { userId, profile } = useMe();
@@ -62,8 +64,10 @@ export default function Home() {
   const newShots = useNewProfileScreenshots(userId, badges).fresh;
   const inboxCount = hitUps.length + requestCount + activity.unseen + inviteCount + (newShots > 0 ? 1 : 0);
   // The Home tab gets a small dot when something other than follow requests and plan invites waits there (those two
-  // are already the number on the Plans tab, so nothing lights two tabs).
-  const homeDot = inboxCount - requestCount - inviteCount > 0;
+  // are already the number on the Plans tab, so nothing lights two tabs). While the second tab is Friends
+  // (PLANS_TAB_SHOWN off), it counts only follow requests, so plan invites light the Home dot.
+  const tabTwoCount = requestCount + (PLANS_TAB_SHOWN ? inviteCount : 0);
+  const homeDot = inboxCount - tabTwoCount > 0;
   const { reload: reloadActivity } = activity;
   const refreshInbox = useCallback(() => {
     reloadHitUps();
@@ -127,8 +131,9 @@ export default function Home() {
     Haptics.selectionAsync();
   }, [page]);
   const toCamera = useCallback(() => setPage(CAMERA), []);
-  // 📅 Home's thin "3 friends are down · 2 plans today" bar and its clipboard button open the Plans tab.
-  const toPlans = useCallback(() => setPage(PLANS), []);
+  // 📅 Home's clipboard button (and the thin "3 friends are down · 2 plans today" bar) open the Plans tab – or, while
+  // that tab is switched off (PLANS_TAB_SHOWN), the Plans screen.
+  const toPlans = useCallback(() => (PLANS_TAB_SHOWN ? setPage(PLANS) : openPlansTab({ fromHome: true })), []);
 
   // 🏠 Tapping the Home tab while you're already on Home takes the feed back to the top (the owner, 4 Dec 2026).
   // Each tap raises this number; the Home page scrolls up when it changes.
@@ -163,7 +168,8 @@ export default function Home() {
       </View>
       {plansOpened ? (
         <View style={[styles.page, page !== PLANS && styles.hidden]}>
-          <PlansPage visible={focused && page === PLANS} />
+          {/* The Plans tab, or – while it is switched off (lib/homeTabs.ts) – the Friends tab, exactly as before. */}
+          {PLANS_TAB_SHOWN ? <PlansPage visible={focused && page === PLANS} /> : <FriendsPage visible={focused && page === PLANS} />}
         </View>
       ) : null}
       {/* The camera only runs while its page is showing: it switches off the moment you leave. */}
@@ -179,7 +185,7 @@ export default function Home() {
         </View>
       ) : null}
 
-      <HomeTabBar page={page} onSelect={selectTab} unread={unread} requests={requestCount} invites={inviteCount} homeDot={homeDot} />
+      <HomeTabBar page={page} onSelect={selectTab} unread={unread} requests={requestCount} invites={PLANS_TAB_SHOWN ? inviteCount : 0} homeDot={homeDot} />
       {/* Light status bar over the camera; elsewhere it follows the app's colors. */}
       {focused ? <StatusBar style={page === CAMERA || isDark ? 'light' : 'dark'} /> : null}
     </View>

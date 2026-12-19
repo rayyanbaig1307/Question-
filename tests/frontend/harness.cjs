@@ -81,9 +81,13 @@ function cleanWordsOn() {
 }
 
 // The real page numbers of the home screen (src/lib/homeTabs.ts): numbers and one small function, read once.
+// 📅 Loaded with the Plans tab switched ON (PLANS_TAB_SHOWN), like songsOn above, so the Plans tab's own tests keep
+// checking it. The app ships with it off for now: tests/frontend/plans-tab-off.test.cjs checks that.
+const plansTabOn = (text) =>
+  text.replace('export const PLANS_TAB_SHOWN: boolean = false;', 'export const PLANS_TAB_SHOWN: boolean = true;');
 let homeTabsCache;
 function realHomeTabs() {
-  if (homeTabsCache === undefined) homeTabsCache = loadPure('src/lib/homeTabs.ts');
+  if (homeTabsCache === undefined) homeTabsCache = loadPure('src/lib/homeTabs.ts', {}, plansTabOn);
   return homeTabsCache;
 }
 
@@ -668,7 +672,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       startsIn: () => 'in 2h',
     },
     '@/components/Plans': {
-      PlansHomeButton: host('PlansHomeButton'), PlansRow: host('PlansRow'),
+      PlansHomeButton: host('PlansHomeButton'), PlansRow: host('PlansRow'), openPlansTab() {},
       PlanCard: host('PlanCard'), PlanJoinButton: host('PlanJoinButton'), usePlanJoin: () => ({ busy: false, toggle: async () => {} }),
     },
     '@/lib/guess': { postMystery: async () => {} },
@@ -993,5 +997,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, songsOn, soundsStub, profileShotsStub, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, songsOn, plansTabOn, soundsStub, profileShotsStub, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

@@ -92,7 +92,7 @@ export default function PlanScreen() {
         {lookup === 'done' ? (
           <EmptyState emoji="⌛" title="This plan is over" message="Its time has passed, or it was deleted.">
             {/* Back to the Plans tab, where today's plans are. */}
-            <Button title="See other plans" icon="arrow-forward" onPress={openPlansTab} />
+            <Button title="See other plans" icon="arrow-forward" onPress={() => openPlansTab()} />
           </EmptyState>
         ) : lookup === 'failed' ? (
           <EmptyState emoji="📶" title="Couldn't load this plan" message="Check your connection and try again.">

@@ -1145,6 +1145,7 @@ function mapScreen(lib) {
     '@/lib/supabase': { supabase: { channel() { return { on() { return this; }, subscribe() { return this; } }; }, removeChannel() {} } },
     '@/lib/time': { timeAgo: () => '2m' },
     '@/lib/plans': lib,
+    '@/components/Plans': realComponents(lib, { routes }).exports,
     '@/theme': namedTheme,
   });
   return { screen, routes };
@@ -1197,7 +1198,7 @@ test('the web map: the Plans row comes right after Pull up\'s', async () => {
     assert.equal(tree.root.findAllByType('PullUpButton').length, 1);
     assert.equal(tree.root.findAllByType('PlansRow').length, 1);
   } finally { await unmount(tree); }
-  assert.match(readSource('src/app/(app)/map.web.tsx'), /<PullUpButton \/>\s*<PlansRow \/>/);
+  assert.match(readSource('src/app/(app)/map.web.tsx'), /<PullUpButton \/>\s*<PlansRow fromHome={embedded} \/>/);
   // My friends has no Plans or Pull up row any more (the owner, 28 Nov: Home's 📋 is the way in).
   assert.doesNotMatch(readSource('src/app/(app)/friends.tsx'), /PlansRow|PullUpButton|DownNowRow/);
 });

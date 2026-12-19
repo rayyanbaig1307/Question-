@@ -97,6 +97,19 @@ and the owner's standing preferences.
   are letters, not photos (a photo could come out blank on Android); the empty Friends line now says
   "Tap 🔍 at the top to find people by username, or invite your friends."
 
+## 19 Dec (later) – Plans tab switched OFF, Friends tab back (the owner: "Let that stay out. Let the friends tab be exactly how it is, and make the pull up feature just be its tab on the homepage")
+
+- `PLANS_TAB_SHOWN = false` in `src/lib/homeTabs.ts`. The bar is Home · Friends · camera · Chat · Me again
+  (people icon, the number = follow requests; plan invites light the Home dot instead). `FriendsPage.tsx` is again
+  exactly the page the App Store app has (taken back from commit 1b33b9a: no "My friends" row, cards first) – the
+  Plans tab's friends part (`FriendsSection`) is only used by the Plans tab. The 📋 on Home
+  and on the map open `/plans` – the Plans page as its own screen (`PlansPage asScreen`: back button, I'm down,
+  Who's down, Today's plans, the small map; no friends part). Home's thin Plans bar is hidden. Pull up stays Home's
+  first tab. Set the switch to true to bring the Plans tab back (nothing else to change). `openPlansTab({ fromHome })`:
+  from the home screen it pushes /plans; from other screens `dismissTo('/plans')`, so plans → map → 📋 never piles up.
+- Tests: the harness loads the switch ON (`plansTabOn`), so the Plans tab tests keep working;
+  `tests/frontend/plans-tab-off.test.cjs` checks the shipped (off) state.
+
 ## 19 Dec (later) – Under 18 STARTS private, may switch to public 🔓 (the owner: "Under 18 accounts … are created private by default, and … if they want to switch it to public accounts, they can") – database file NOT applied yet
 
 - **What** (replaces "always private" below): private = the "Private account" switch is on OR no birthday saved.

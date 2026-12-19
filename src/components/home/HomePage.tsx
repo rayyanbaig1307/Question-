@@ -26,6 +26,7 @@ import { TabHeader } from '@/components/ui/TabHeader';
 import { CommunitiesPage } from '@/components/communities/CommunitiesPage';
 import { FriendMapView } from '@/app/(app)/map';
 import { useMe } from '@/lib/auth';
+import { PLANS_TAB_SHOWN } from '@/lib/homeTabs';
 import { COMMUNITIES_SHOWN } from '@/lib/communities';
 import { DROPS_NEED_A_POST, fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
@@ -633,8 +634,8 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
                 <FriendSuggestionsCard me={userId} watch={visible} />
                 {loading || nothingYet ? null : <StoryRow rings={rings} toGuess={toGuess} lives={lives} onCamera={onCamera} />}
                 {/* 📅 "3 friends are down · 2 plans today ›" opens the Plans tab (nothing at all when there is nothing
-                    to say). It shows even when the story row doesn't. */}
-                <PlansBar me={userId} watch={visible} onOpen={onPlans} />
+                    to say). It shows even when the story row doesn't. Not while the Plans tab is off (lib/homeTabs.ts). */}
+                {PLANS_TAB_SHOWN ? <PlansBar me={userId} watch={visible} onOpen={onPlans} /> : null}
                 {/* 👀 Today's drop has gone off and you haven't posted yours (nothing at all otherwise). */}
                 {loading ? null : <DropLiveCard me={userId} watch={visible} />}
               </View>

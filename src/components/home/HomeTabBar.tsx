@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bouncy } from '@/components/Bouncy';
-import { CAMERA, CHAT, HOME, ME, PLANS } from '@/lib/homeTabs';
+import { CAMERA, CHAT, FRIENDS, HOME, ME, PLANS, PLANS_TAB_SHOWN } from '@/lib/homeTabs';
 import { colors, gradients, themeScene } from '@/theme';
 
 // Height of the tab bar, not counting the phone's home-bar area below it.
@@ -22,6 +22,9 @@ type Tab = { page: number; label: string; on: IconName; off: IconName };
 const HOME_TAB: Tab = { page: HOME, label: 'Home', on: 'home', off: 'home-outline' };
 // 📅 Plans (the owner, 18 Dec 2026): the second tab, where Friends was. Everything the Friends tab had is on it too.
 const PLANS_TAB: Tab = { page: PLANS, label: 'Plans', on: 'calendar', off: 'calendar-outline' };
+// 👥 Friends: the second tab while the Plans tab is switched off (PLANS_TAB_SHOWN in lib/homeTabs.ts), exactly as it
+// was before Plans – its number is the follow requests only.
+const FRIENDS_TAB: Tab = { page: FRIENDS, label: 'Friends', on: 'people', off: 'people-outline' };
 const CHAT_TAB: Tab = { page: CHAT, label: 'Chat', on: 'chatbubble', off: 'chatbubble-outline' };
 const ME_TAB: Tab = { page: ME, label: 'Me', on: 'person', off: 'person-outline' };
 
@@ -105,7 +108,9 @@ export function HomeTabBar({ page, onSelect, unread, requests, invites = 0, home
         <View style={styles.background} pointerEvents="none" />
       )}
       {tab(HOME_TAB, 0, homeDot, homeDot ? 'Home, new in your Inbox' : 'Home')}
-      {tab(PLANS_TAB, waiting, false, plansSpoken(requestCount, inviteCount))}
+      {PLANS_TAB_SHOWN
+        ? tab(PLANS_TAB, waiting, false, plansSpoken(requestCount, inviteCount))
+        : tab(FRIENDS_TAB, requestCount, false, requestCount > 0 ? `Friends, ${counted(requestCount, 'friend request', 'friend requests')}` : 'Friends')}
       {overCamera ? (
         // An empty slot keeps the other four where they are.
         <View style={styles.slot} pointerEvents="none" />

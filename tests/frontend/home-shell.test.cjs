@@ -444,10 +444,11 @@ test('Home\'s Plans bar and 📋 open the Plans tab (the onPlans callback), like
   } finally { await unmount(home.tree); }
 });
 
-test('the second page is the Plans page (the FriendsPage is no longer on the home screen)', () => {
+test('the second page is the Plans page – or the Friends page while the Plans tab is switched off (lib/homeTabs.ts)', () => {
   const source = readSource('src/app/(app)/index.tsx');
   assert.match(source, /import \{ PlansPage \} from '@\/components\/home\/PlansPage';/);
-  assert.doesNotMatch(source, /FriendsPage/);
+  assert.match(source, /import \{ FriendsPage \} from '@\/components\/home\/FriendsPage';/);
+  assert.match(source, /\{PLANS_TAB_SHOWN \? <PlansPage visible=\{focused && page === PLANS\} \/> : <FriendsPage visible=\{focused && page === PLANS\} \/>\}/);
   assert.equal(FRIENDS, PLANS, 'the old name is the same page');
 });
 

@@ -76,7 +76,7 @@ export function FriendMapView({ embedded = false, active = true, bottomSpace = 0
           🗺️ The map itself works in the Glimpse phone app. That&apos;s also where you choose to show or hide your spot.
         </Text>
         <PullUpButton />
-        <PlansRow />
+        <PlansRow fromHome={embedded} />
         {friends.map((spot) => {
           const name = spot.profile?.display_name || spot.profile?.username || 'Friend';
           const until = down.friends.get(spot.user_id);

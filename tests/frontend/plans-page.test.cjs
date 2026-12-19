@@ -94,7 +94,7 @@ function outline(tree) {
 
 test('The page takes exactly the props the Friends page took ({ visible }), and the home screen shows it in the second tab', () => {
   const source = readSource('src/components/home/PlansPage.tsx');
-  assert.match(source, /export function PlansPage\(\{ visible \}: \{ visible: boolean \}\)/);
+  assert.match(source, /export function PlansPage\(\{ visible, asScreen = false \}: \{ visible: boolean; asScreen\?: boolean \}\)/);
   assert.match(readSource('src/components/home/FriendsPage.tsx'), /export function FriendsPage\(\{ visible \}: \{ visible: boolean \}\)/);
 });
 

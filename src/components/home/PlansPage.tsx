@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOverlays } from '@/components/Overlays';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { CircleButton } from '@/components/ui/CircleButton';
 import { SearchPill } from '@/components/ui/SearchPill';
 import { TabHeader } from '@/components/ui/TabHeader';
@@ -35,15 +37,20 @@ import { WhoIsDown } from './plans/WhoIsDown';
 //   (f) everything the Friends tab had: follow requests, My friends, Import contacts, Invite friends, Quick Add
 // `visible`: the home screen is showing and this is the page you're on. Nothing is loaded or listened to while it
 // isn't (the page is kept, hidden, when you go to another tab).
-export function PlansPage({ visible }: { visible: boolean }) {
+// `asScreen`: shown as a screen of its own (/plans, while the Plans tab is switched off – PLANS_TAB_SHOWN in
+// lib/homeTabs.ts): a back button instead of the search and "Scan a code", and no friends part at the bottom (the
+// Friends tab has it). Nothing of the friends part is loaded then.
+export function PlansPage({ visible, asScreen = false }: { visible: boolean; asScreen?: boolean }) {
   const { userId, profile } = useMe();
   const tabSpace = useTabBarSpace();
+  const insets = useSafeAreaInsets();
+  const bottomSpace = asScreen ? insets.bottom : tabSpace;
   const { showToast } = useOverlays();
 
   // 🔎 The people search: the button shows the box; what it finds takes the page's place.
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
-  const friendsPart = useFriendsSection(visible, searching ? query : '');
+  const friendsPart = useFriendsSection(visible && !asScreen, searching ? query : '');
 
   // Your friends (for Who's down and for picking friends on the sheet): the list from earlier straight away, then a
   // fresh one each time the page comes on screen. null until there is one.
@@ -96,7 +103,7 @@ export function PlansPage({ visible }: { visible: boolean }) {
   const pullToRefresh = async () => {
     setRefreshing(true);
     await Promise.all([
-      friendsPart.refresh(),
+      asScreen ? null : friendsPart.refresh(),
       loadFriends(),
       loadSpots(),
       refreshDown(userId, true),
@@ -108,7 +115,7 @@ export function PlansPage({ visible }: { visible: boolean }) {
 
   // Someone was blocked from this page: everything they were in is asked for again.
   const blocked = () => {
-    void Promise.all([friendsPart.refresh(), loadFriends(), loadSpots(), refreshDown(userId, true), refreshPlans(userId, true), refreshPullUps(userId, true)]);
+    void Promise.all([asScreen ? null : friendsPart.refresh(), loadFriends(), loadSpots(), refreshDown(userId, true), refreshPlans(userId, true), refreshPullUps(userId, true)]);
   };
 
   const toggleSearch = () => {
@@ -120,15 +127,19 @@ export function PlansPage({ visible }: { visible: boolean }) {
 
   return (
     <View style={styles.fill}>
-      <TabHeader
-        title="Plans"
-        right={
-          <View style={styles.headerButtons}>
-            <CircleButton icon={searching ? 'close' : 'search'} label={searching ? 'Close search' : 'Find people'} onPress={toggleSearch} />
-            <CircleButton icon="qr-code-outline" label="Scan a code" onPress={() => router.push('/scan')} />
-          </View>
-        }
-      />
+      {asScreen ? (
+        <ScreenHeader title="Plans" />
+      ) : (
+        <TabHeader
+          title="Plans"
+          right={
+            <View style={styles.headerButtons}>
+              <CircleButton icon={searching ? 'close' : 'search'} label={searching ? 'Close search' : 'Find people'} onPress={toggleSearch} />
+              <CircleButton icon="qr-code-outline" label="Scan a code" onPress={() => router.push('/scan')} />
+            </View>
+          }
+        />
+      )}
       {searching ? (
         <SearchPill
           value={query}
@@ -140,7 +151,7 @@ export function PlansPage({ visible }: { visible: boolean }) {
         />
       ) : null}
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: tabSpace + space.lg }]}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomSpace + space.lg }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.accent} />}>
@@ -164,7 +175,7 @@ export function PlansPage({ visible }: { visible: boolean }) {
               onBlocked={blocked}
             />
             <MapPreviewCard me={userId} visible={visible} spots={spots} failed={spotsFailed} />
-            <FriendsSection friends={friendsPart} />
+            {asScreen ? null : <FriendsSection friends={friendsPart} />}
           </>
         )}
       </ScrollView>
