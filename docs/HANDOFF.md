@@ -54,14 +54,14 @@ and the owner's standing preferences.
   No new tables: it adds `set_down`, `make_plan`, `invite_to_plan`, a place on plans, 3-hour "down", and
   "Real friends only" rules. The old calls the App Store app uses are unchanged.
 - **Published**: `testing` update group `49ef8bc8-1e59-4f5b-88df-9528b1216451`. **Nothing on `production` yet.**
-- **Review fixes (19 Dec, not published yet)**: the Friend Map never opens on the whole Earth any more – it starts
+- **Review fixes (19 Dec, on `testing` group `5bcabf1b-69e8-40ba-b90a-be64e8add3af`)**: the Friend Map never opens on the whole Earth any more – it starts
   on a city and zooms to your spot, else where the phone is (never asks), else the biggest group of friends, else
   a neutral city (`areaAround` / `previewCentre` / `NEUTRAL_REGION` in `mapPreview.ts`, shared with the small map);
   no Android "better accuracy" pop-up (`whereAmI` passes `mayShowUserSettingsDialog: false`); the small map's pins
   are letters, not photos (a photo could come out blank on Android); the empty Friends line now says
   "Tap 🔍 at the top to find people by username, or invite your friends."
 
-## 19 Dec – Under 18 = always private 🔒 (the owner said yes, 19 Dec) – NOT applied, NOT published
+## 19 Dec – Under 18 = always private 🔒 (the owner said yes, 19 Dec) – database file LIVE, on `testing`; NOT on `production`
 
 - **What**: an account counts as private when its owner turned "Private account" on, OR is under 18, OR has no
   birthday saved. Strangers no longer see a teen's posts (and so photos, likes, comments, drops, post sounds), bio
@@ -71,7 +71,7 @@ and the owner's standing preferences.
   reason), `src/lib/myBirthday.ts`, used by `settings.tsx`, `edit-profile.tsx`, `ProfilePage.tsx`, `share.tsx`,
   `post-new.tsx`, `post-compose.tsx`. Tests: `tests/database/teens-private.test.mjs`,
   `tests/unit/account-privacy.test.mjs`.
-- **Applied?** **No – not applied to the live database yet** (at the time of writing, 19 Dec). Nothing published.
+- **Applied?** Yes – applied to the live project on **19 Dec** (checked: a logged-in stranger with no friends now sees only adults' public posts, 0 teen posts). App: `testing` update group `5bcabf1b-69e8-40ba-b90a-be64e8add3af` (commit d417063), with the Plans tab review fixes. Nothing on `production` yet.
 - **Open items**:
   - A teen's bio and profile song are still readable as plain columns of `public.profiles`, because the App Store
     app reads the whole row. Fix only once everyone is on an app that uses `profile_about`.
