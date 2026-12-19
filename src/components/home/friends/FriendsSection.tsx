@@ -324,7 +324,7 @@ export function FriendsSection({ friends }: { friends: FriendsSectionState }) {
       ) : requestRows.length === 0 && quickAdd.length === 0 ? (
         <View style={styles.nobody}>
           <Text style={styles.nobodyText} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
-            Nobody new to follow right now. Search for a username above, or invite your friends.
+            Nobody new to follow right now. Tap 🔍 at the top to find people by username, or invite your friends.
           </Text>
           <PillButton title="Invite friends" tone="soft" icon="paper-plane" onPress={invite} />
         </View>

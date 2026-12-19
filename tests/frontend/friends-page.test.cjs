@@ -306,7 +306,7 @@ test('Friends: nobody asked to follow you and nobody to suggest – a short frie
     const tree = await page.render();
     try {
       assert.deepEqual(body(tree), ['tap:My friends', 'tap:Invite friends', 'pill:Invite friends']);
-      assert.ok(said(tree).includes('Nobody new to follow right now. Search for a username above, or invite your friends.'));
+      assert.ok(said(tree).includes('Nobody new to follow right now. Tap 🔍 at the top to find people by username, or invite your friends.'));
       assert.deepEqual(page.followPill.calls.alerts, []);
       await act(() => pill(tree, 'Invite friends').props.onPress());
       assert.deepEqual(page.calls.invited, [ALICE]);

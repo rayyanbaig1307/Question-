@@ -25,6 +25,13 @@ const evidence = async () => (await db.query('select object_name from private.re
 const claims = async () => (await db.query('select count(*)::int as n from private.media_cleanup_claims')).rows[0].n;
 const outcome = (run) => run.then(() => 'ok', (error) => `error: ${error.message}`);
 
+// Adults with public accounts: strangers may see (and so report) their "Everyone" posts. Under 18 or no birthday
+// always counts as private (20270215000000_teens_always_private.sql).
+async function adults(...people) {
+  for (const i of people) {
+    await db.query("insert into age_checks(user_id,birthday,blocked) values($1,current_date-interval '30 years',false) on conflict (user_id) do update set birthday=excluded.birthday,blocked=false", [users[i]]);
+  }
+}
 async function upload(i, folder, name = `${randomUUID()}.jpg`) {
   const path = folder === 'mystery' ? `mystery/${name}` : `${users[i]}/${folder}/${name}`;
   await rpc(i, "insert into storage.objects(bucket_id,name) values('media',$1)", [path]);
@@ -146,6 +153,7 @@ test('An old keep row that already points at someone else\'s file cannot pin tha
 // 2. INSERT ... ON CONFLICT DO NOTHING cannot attach evidence to an old report.
 // ---------------------------------------------------------------------------
 test('A skipped report insert (on conflict do nothing) saves no evidence', async () => {
+  await adults(0, 1);
   const mine = await post(1);
   const victim = await post(0);
   const id = await reportId(2, 'post', mine.id, users[1]);
@@ -197,6 +205,7 @@ test('Reports of content the reporter cannot see are refused and pin nothing', a
 });
 
 test('The reported person is taken from the content, not from what the app sends', async () => {
+  await adults(0, 1);
   await friend(db, users[0], users[1]);
   const p = await post(0);
   const s = await story(0);
@@ -287,6 +296,7 @@ test('A comment report does not pin the parent post\'s photo', async () => {
 });
 
 test('A dismissed report releases its evidence; a reviewed report keeps it', async () => {
+  await adults(0, 1);
   const dismissed = await post(0);
   const reviewed = await post(0);
   const a = await reportId(1, 'post', dismissed.id);
@@ -303,6 +313,7 @@ test('A dismissed report releases its evidence; a reviewed report keeps it', asy
 });
 
 test('Only the owner (service role) can release one report\'s evidence', async () => {
+  await adults(0, 1);
   const p = await post(0);
   const id = await reportId(1, 'post', p.id);
   await assert.rejects(() => rpc(1, 'select release_report_evidence($1)', [id]));
@@ -319,6 +330,7 @@ test('Only the owner (service role) can release one report\'s evidence', async (
 });
 
 test('An owner can "delete" a reported file: it is kept for the report, then cleaned up once released', async () => {
+  await adults(0, 1);
   const p = await post(0);
   const id = await reportId(1, 'post', p.id);
   await rpc(0, 'delete from posts where id=$1', [p.id]);
@@ -449,6 +461,7 @@ test('A post, story or Guess Who author sees the same delete result whether or n
 });
 
 test('Every delete by an app user waits for the daily cleanup, reported or not', async () => {
+  await adults(0, 1);
   const quiet = await post(0);
   const reported = await post(0);
   await report(1, 'post', reported.id);
@@ -511,6 +524,7 @@ test('After the daily cleanup an owner sees the same thing whether or not their 
 });
 
 test('App users cannot call the private cleanup or evidence helpers', async () => {
+  await adults(0, 1);
   const p = await post(0);
   await report(1, 'post', p.id);
   for (const sql of [

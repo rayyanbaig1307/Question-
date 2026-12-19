@@ -123,6 +123,8 @@ test('Guess Who captions reject slurs', async () => {
 });
 
 test('Comments reject slurs but allow swearing', async () => {
+  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  await adult(0);
   const id = await post(0);
   await rpc(1, 'insert into comments(user_id,post_id,body) values($1,$2,$3)', [users[1], id, 'fuck yeah']);
   await wordBlocked(() => rpc(1, 'insert into comments(user_id,post_id,body) values($1,$2,$3)', [users[1], id, 'shut up t.r.a.n.n.y']));

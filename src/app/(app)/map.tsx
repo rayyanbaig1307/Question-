@@ -24,6 +24,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { DownNowRow } from '@/components/DownNow';
 import { GLOBE_AVAILABLE, Globe, type GlobePerson, type GlobeSpot } from '@/components/globe/GlobeViewSafe';
+import { areaAround, NEUTRAL_REGION, previewCentre } from '@/components/home/plans/mapPreview';
 import { IconButton } from '@/components/IconButton';
 import { LocationIntro } from '@/components/map/LocationIntro';
 import { useOverlays } from '@/components/Overlays';
@@ -49,6 +50,8 @@ import { colors, font, radius, space } from '@/theme';
 // Each visit gets its own channel name – two listeners on the same name break the realtime library (docs/HANDOFF.md).
 let mapListener = 0;
 
+// Only for the 🌍 button (you asked for the whole world). The map never OPENS on it: it starts on a city
+// (NEUTRAL_REGION) until the first zoom picks your area.
 const WHOLE_WORLD = { latitude: 25, longitude: 0, latitudeDelta: 120, longitudeDelta: 120 };
 
 // Zooming so everyone fits keeps them clear of the card at the bottom: the card's real height (with the space around
@@ -136,18 +139,9 @@ const NEAR_ME = { latitudeDelta: 0.06, longitudeDelta: 0.06 };
 // A rough area is about 2 km wide (the server's squares): the blob drawn for it.
 const ROUGH_AREA_RADIUS_M = 1100;
 
-const pointsOf = (spots: FriendLocation[]): LatLng[] => spots.map((spot) => ({ latitude: spot.latitude, longitude: spot.longitude }));
-
-// 🏙️ The map opens on YOUR area (the owner, 18 Dec 2026: "zoomed on my area, not the whole Earth"): about a city
-// around you – this many degrees each way (about 25 km across). Two corners of that box are fitted above the card,
-// the same way "fit everyone" is, so you are in the middle of the map you can see.
-const MY_AREA_HALF = 0.12;
-function areaAround(spot: { latitude: number; longitude: number }): LatLng[] {
-  return [
-    { latitude: spot.latitude + MY_AREA_HALF, longitude: spot.longitude - MY_AREA_HALF },
-    { latitude: spot.latitude - MY_AREA_HALF, longitude: spot.longitude + MY_AREA_HALF },
-  ];
-}
+// 🏙️ The map opens on YOUR area, about a city (the owner, 18 Dec 2026: "zoomed on my area, not the whole Earth";
+// 19 Dec: never the whole Earth, not even for a moment). The rules are shared with the Plans tab's small map:
+// areaAround, previewCentre and NEUTRAL_REGION in components/home/plans/mapPreview.ts.
 
 // ---------------------------------------------------------------------------
 // The card at the bottom folds down: tap its handle (or swipe it down) and it shrinks to a slim bar, so the map
@@ -209,6 +203,8 @@ export default function FriendMap() {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView>(null);
   const zoomedIn = useRef(false);
+  // The neutral city was shown once already (nobody to show): later loads don't move the map back to it.
+  const neutralShown = useRef(false);
   // Where everyone is (the latest list), how tall the card at the bottom is (with the space around it), and the last
   // zoom: how much room it left at the bottom, and when it was done. Kept here, not only on screen: the card can be
   // measured a moment before or after a new list is drawn.
@@ -268,18 +264,28 @@ export default function FriendMap() {
     mapRef.current?.fitToCoordinates(points, { edgePadding: { top: ROOM_AT_TOP, right: 80, bottom, left: 80 }, animated: true });
   }, []);
 
-  // The first zoom: your area, about a city (your own spot on the map, or else where the phone is – only if Glimpse
-  // may already use the location: whereAmI never asks, and nothing is saved). When neither is known, everyone fits
-  // on screen, as before. Not when you moved the map yourself while the phone was looking.
+  // The first zoom, always about a city (never "fit everyone" – friends in two countries would make that a continent):
+  //   1. your own spot on the map,
+  //   2. else where the phone is – only if Glimpse may already use the location (whereAmI never asks; nothing saved),
+  //   3. else the middle of the biggest group of friends (the same rule as the Plans tab's small map),
+  //   4. with nobody at all, a city to look at (NEUTRAL_REGION) – once; the next load tries again.
+  // Not when you moved the map yourself while the phone was looking.
   const firstZoom = useCallback(
     async (found: FriendLocation[]) => {
-      const mine = found.find((spot) => spot.user_id === userId);
-      const here = mine ? { latitude: mine.latitude, longitude: mine.longitude } : await whereAmI();
+      const mine = found.some((spot) => spot.user_id === userId);
+      const phone = mine ? null : await whereAmI();
       if (movedByHand.current) return;
-      if (here) fitEveryone(areaAround(here));
-      else if (found.length > 0) fitEveryone(pointsOf(found));
-      // Nothing to show yet: the next load tries again.
-      else zoomedIn.current = false;
+      const centre = previewCentre(found, userId, phone);
+      if (centre) {
+        fitEveryone(areaAround(centre));
+        return;
+      }
+      // Nobody to show yet: the next load tries again.
+      zoomedIn.current = false;
+      if (!neutralShown.current) {
+        neutralShown.current = true;
+        fitEveryone(areaAround(NEUTRAL_REGION));
+      }
     },
     [fitEveryone, userId],
   );
@@ -649,7 +655,7 @@ export default function FriendMap() {
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
-        initialRegion={WHOLE_WORLD}
+        initialRegion={NEUTRAL_REGION}
         mapType={APPLE_GLOBE ? 'hybridFlyover' : 'standard'}
         appleLogoInsets={{ top: 0, left: 0, right: APPLE_LOGO_SIDE, bottom: marks.logo }}
         legalLabelInsets={

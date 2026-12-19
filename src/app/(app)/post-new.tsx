@@ -24,11 +24,13 @@ import {
   usableChoice,
   type AudienceChoice,
 } from '@/lib/audience';
+import { countsAsPublic } from '@/lib/accountPrivacy';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { friendlyError } from '@/lib/errors';
 import { cachedFriends, fetchFriends } from '@/lib/friends';
 import { makePoster, type Capture } from '@/lib/media';
+import { useMyBirthday } from '@/lib/myBirthday';
 import { addToPost, movePostItem, swapPostItem, takeEditedPostItem, takeNewPost } from '@/lib/newPost';
 import { leftOutWords, pickedWords } from '@/lib/pickedMedia';
 import { pickMoreForPost } from '@/lib/pickForPost';
@@ -47,6 +49,8 @@ const TILE_HEIGHT = 128;
 // the camera. The first one is the cover; tap one to move or remove it. Nothing is uploaded until you tap Post.
 export default function NewPost() {
   const { userId, profile } = useMe();
+  // 🔒 Under 18 or no birthday: your account always counts as private (lib/accountPrivacy.ts).
+  const myBirthday = useMyBirthday(userId);
   const { showToast, showOptions } = useOverlays();
   const insets = useSafeAreaInsets();
   const plus = usePlus();
@@ -287,7 +291,7 @@ export default function NewPost() {
             }}
             friends={friends}
             peopleAvailable={peopleAvailable}
-            publicAccount={profile?.is_private === false}
+            publicAccount={countsAsPublic(profile?.is_private, myBirthday)}
           />
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>

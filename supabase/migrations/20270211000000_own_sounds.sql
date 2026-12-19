@@ -1,5 +1,6 @@
 -- ---------------------------------------------------------------------
 -- Your own sound 🔊 (the owner, 15 Dec 2026). Safe to run more than once.
+-- If you run this file again, run 20270215000000_teens_always_private.sql right after it (it keeps under-18 accounts private).
 --
 -- Music from Apple is switched off in the app. Instead you can pick a sound file from your phone and put it on
 -- your profile or on a post. People hear it only when they tap play.

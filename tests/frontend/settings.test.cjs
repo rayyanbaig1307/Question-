@@ -5,7 +5,9 @@ const { React, loadScreen, renderScreen, act, option, unmount, textOf, host } = 
 // `app`: what the app download itself says about its version (expo-application's native part), or null when it
 // isn't there; `environment`: 'storeClient' in Expo Go, 'standalone' in a real download; `configVersion`: the
 // version in the app settings an update carries.
-function settingsHarness({ delayWrite = false, delayLocation = false, signOut = async () => {}, deleteAccount, refreshProfile, storePlus = false, plus = storePlus, app = null, environment = 'standalone', configVersion } = {}) {
+// `birthday`: your saved birthday – an adult's unless a test says otherwise (null = none saved; under 18 or none
+// means the Private account switch is locked on).
+function settingsHarness({ birthday = '1990-01-01', delayWrite = false, delayLocation = false, signOut = async () => {}, deleteAccount, refreshProfile, storePlus = false, plus = storePlus, app = null, environment = 'standalone', configVersion } = {}) {
   let release;
   const pending = new Promise(resolve => { release = resolve; });
   // `signedIn` is who the phone is logged in as right now (it can change while a request is still running).
@@ -19,7 +21,7 @@ function settingsHarness({ delayWrite = false, delayLocation = false, signOut = 
     '@/components/DeleteAccountCheck': { DeleteAccountCheck: host('DeleteAccountCheck') },
     '@/components/Overlays': { useOverlays: () => ({ showToast() {}, showOptions: value => state.options.push(value) }) },
     '@/lib/auth': { useMe: () => { const [profile, set] = React.useState(state.profile); return { userId: 'alice', profile, setProfile: value => { state.profile = value; set(value); }, signOut, currentUserId: () => state.signedIn, refreshProfile: refreshProfile ? () => refreshProfile(state, saved) : async () => { state.refreshes++; return { ...saved }; } }; } },
-    '@/lib/birthday': { fetchMyBirthday: async () => null },
+    '@/lib/birthday': { fetchMyBirthday: async () => birthday },
     // "Invite friends" opens the share sheet straight away. Settings no longer loads an invite code early.
     '@/lib/invite': { inviteFriends: async username => { state.shared.push(username); }, prefetchInviteCode: me => state.prefetched.push(me) },
     '@/lib/legal': { contactEmail: () => null }, '@/lib/legalDocs': { LEGAL_DOCS: { terms: '' } },
@@ -418,7 +420,7 @@ test('Birthday row: just the word "Birthday"; with a date saved it opens the cha
     await act(() => option(tree, 'Birthday').props.onPress());
     assert.deepEqual(JSON.parse(JSON.stringify(saved.state.routes)), [{ pathname: '/birthday', params: { change: '1' } }]);
   } finally { await unmount(tree); }
-  const none = settingsHarness();
+  const none = settingsHarness({ birthday: null });
   tree = await renderScreen(none.screen);
   await act(() => new Promise(resolve => setTimeout(resolve, 0)));
   try {
@@ -471,4 +473,43 @@ test('turning a notification switch on asks the phone when needed, and says when
       }
     } finally { await unmount(tree); }
   }
+});
+
+// 🔒 Under 18 (or no birthday saved) = always private (the owner, 19 Dec 2026; 20270215000000_teens_always_private.sql).
+const privateRow = tree => tree.root.findAll(node => node.props && node.props.title === 'Private account')[0];
+const privateSwitch = tree => tree.root.findAll(node => node.type === 'Switch' && node.props.accessibilityLabel === 'Private account')[0];
+
+for (const [who, birthday, words] of [
+  ['under 18', '2011-06-01', /Always on for everyone under 18/],
+  ['no birthday saved', null, /Always on until you add your birthday/],
+]) {
+  test(`Settings: ${who} – the Private account switch is on, locked, and says why (the saved choice is kept)`, async () => {
+    const fixture = settingsHarness({ birthday });
+    fixture.state.profile.is_private = false;
+    fixture.saved.is_private = false;
+    const tree = await renderScreen(fixture.screen);
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+    try {
+      assert.deepEqual([privateSwitch(tree).props.value, privateSwitch(tree).props.disabled], [true, true]);
+      assert.match(privateRow(tree).props.subtitle, words);
+      // Even if the switch were pressed, nothing is saved.
+      await act(() => privateSwitch(tree).props.onValueChange(false));
+      assert.equal(fixture.state.writes, 0);
+      assert.equal(fixture.saved.is_private, false, 'the saved choice is not changed');
+    } finally { await unmount(tree); }
+  });
+}
+
+test('Settings: 18 or over – the Private account switch is your own choice, as before', async () => {
+  const fixture = settingsHarness({ birthday: '2000-01-01' });
+  fixture.state.profile.is_private = false;
+  fixture.saved.is_private = false;
+  const tree = await renderScreen(fixture.screen);
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+  try {
+    assert.deepEqual([privateSwitch(tree).props.value, !!privateSwitch(tree).props.disabled], [false, false]);
+    assert.match(privateRow(tree).props.subtitle, /^New followers need your OK/);
+    await act(() => privateSwitch(tree).props.onValueChange(true));
+    assert.equal(fixture.saved.is_private, true);
+  } finally { await unmount(tree); }
 });

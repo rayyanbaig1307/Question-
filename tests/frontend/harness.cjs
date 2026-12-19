@@ -470,6 +470,12 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // 👥 Communities are hidden in the app since 18 Dec 2026 (COMMUNITIES_SHOWN = false in lib/communities.ts), as
     // here. A test that checks Communities themselves brings its own '@/lib/communities' with the switch on.
     '@/lib/communities': { COMMUNITIES_SHOWN: false },
+    // 🔒 Under 18 (or no birthday) = always private (lib/accountPrivacy.ts, the real file). Your own birthday
+    // (lib/myBirthday.ts): an adult's, unless a test brings its own, so a public account still counts as public.
+    '@/lib/accountPrivacy': loadPure('src/lib/accountPrivacy.ts'),
+    '@/lib/myBirthday': { useMyBirthday: () => '1990-01-01' },
+    // 🏙️ Where a map opens (the Friend Map and the Plans tab's small map): the real rules (plain code).
+    '@/components/home/plans/mapPreview': loadPure('src/components/home/plans/mapPreview.ts'),
     // 📍 Geotags (lib/geotag.ts): "Add location" on the posting screens, the place line under a poster's name, and the
     // place search (a stand-in that finds one area). Their own tests: tests/unit/geotag.test.mjs, geotags.test.cjs.
     '@/components/AddPlace': { AddPlace: host('AddPlace') },

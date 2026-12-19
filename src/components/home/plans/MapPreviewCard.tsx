@@ -4,11 +4,10 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker } from 'react-native-maps';
 
-import { Avatar } from '@/components/Avatar';
 import { PillButton } from '@/components/ui/PillButton';
 import type { FriendLocation } from '@/lib/location';
 import { whereAmI } from '@/lib/worldMap';
-import { colors, font, radius, space } from '@/theme';
+import { colors, font, gradients, radius, space } from '@/theme';
 import { friendSpots, onMapWords, previewCentre, previewRegion } from './mapPreview';
 
 // How much the words may grow with the phone's big-text setting.
@@ -16,11 +15,20 @@ const BIG_TEXT_LIMIT = 1.4;
 // A rough area is about 2 km wide (the server's squares) – the same soft blob as on the friend map.
 const ROUGH_AREA_RADIUS_M = 1100;
 const MAP_HEIGHT = 160;
+const PIN_SIZE = 28;
+
+// A pin is the friend's first letter on a plain dot – never a photo. Android draws a pin once, as a still picture,
+// when it can't follow changes (tracksViewChanges off): a photo still loading then would leave the pin blank. A
+// letter is there from the first moment. (Array.from keeps an emoji whole.)
+export function pinLetter(name: string): string {
+  return (Array.from(name.trim())[0] ?? '?').toUpperCase();
+}
 
 // 🗺️ The small map on the Plans tab: your city with the friends who share their spot. It can't be moved or zoomed –
 // a tap anywhere opens the Friend Map. Centred on your own saved spot, else where the phone is (only if Glimpse may
 // already use the location – it never asks here), else the biggest group of friends; always city-sized, never the
-// whole Earth (mapPreview.ts). A friend who shares only a rough area (everyone under 18) is a soft circle, not a pin.
+// whole Earth (mapPreview.ts). A friend who shares only a rough area (everyone under 18) is a soft circle, not a pin. A pin is a letter, never a
+// photo (pinLetter: a photo could come out blank on Android).
 // Nobody sharing: "No friends on the map yet." and Invite friends.
 // `visible`: the Plans tab is on screen. The map is only there while it is (a hidden page draws no map).
 // `spots`: everyone on your map (lib/location.ts fetchMapLocations, loaded by the page); null while loading.
@@ -122,9 +130,15 @@ export function MapPreviewCard({ me, visible, spots, failed }: {
                   strokeWidth={1.5}
                 />
               ) : (
-                <Marker key={spot.user_id} coordinate={{ latitude: spot.latitude, longitude: spot.longitude }} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
+                <Marker
+                  key={spot.user_id}
+                  coordinate={{ latitude: spot.latitude, longitude: spot.longitude }}
+                  anchor={{ x: 0.5, y: 0.5 }}
+                  tracksViewChanges={false}>
                   <View style={styles.pin}>
-                    <Avatar path={spot.profile?.avatar_path} name={name} size={28} />
+                    <Text style={styles.pinLetter} allowFontScaling={false}>
+                      {pinLetter(name)}
+                    </Text>
                   </View>
                 </Marker>
               );
@@ -168,9 +182,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
   },
   pin: {
-    borderRadius: 16,
+    width: PIN_SIZE,
+    height: PIN_SIZE,
+    borderRadius: PIN_SIZE / 2,
     borderWidth: 2,
     borderColor: colors.white,
+    // The same colour as a person with no photo (the letter in white on gradients.ocean).
+    backgroundColor: gradients.ocean[0],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pinLetter: {
+    color: colors.white,
+    fontSize: 12,
+    fontWeight: '700',
   },
   footer: {
     flexDirection: 'row',

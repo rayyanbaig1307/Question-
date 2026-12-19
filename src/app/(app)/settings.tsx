@@ -10,6 +10,7 @@ import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
 import { thinIcon } from '@/lib/thinIcon';
+import { alwaysPrivate, alwaysPrivateWhy } from '@/lib/accountPrivacy';
 import { fetchMyBirthday } from '@/lib/birthday';
 import { fetchBirthdaySharing, setBirthdaySharing } from '@/lib/birthdays';
 import { friendlyError } from '@/lib/errors';
@@ -66,6 +67,8 @@ export default function Settings() {
   const plans = usePlans(userId);
   // Your birthday: undefined while loading, null if you haven't added it yet.
   const [birthday, setBirthday] = useState<string | null | undefined>(undefined);
+  // Under 18 or no birthday saved: your account is always private (lib/accountPrivacy.ts).
+  const privateLocked = alwaysPrivate(birthday) === true;
   // "Show me in Profile views" (null while loading, or if it can't be loaded yet).
   const [showInViews, setShowInViews] = useState<boolean | null>(null);
   // "Show when I'm online" (null while loading, or before the server has it – then the switch isn't shown).
@@ -258,6 +261,8 @@ export default function Settings() {
   );
 
   async function setPrivate(value: boolean) {
+    // Locked on (under 18 or no birthday): nothing to change.
+    if (privateLocked) return;
     try {
       await savePrivacyInOrder(
         () => updateMyProfile(userId, { is_private: value }),
@@ -401,14 +406,22 @@ export default function Settings() {
           <Row icon="apps" title="App icon" onPress={() => router.push('/app-icon')} />
         </Section>
         <Section title="Privacy & safety">
+          {/* 🔒 Under 18 or no birthday: always private (the server says so too), so the switch is on, locked, and
+              says why. Your own choice is kept and counts again from your 18th birthday. */}
           <Row
             icon="lock-closed"
             title="Private account"
-            subtitle="New followers need your OK. Only your friends and followers see your posts and stories. People who already follow you stay – you can remove them under Followers on your profile."
+            subtitle={
+              privateLocked
+                ? alwaysPrivateWhy(birthday)
+                : 'New followers need your OK. Only your friends and followers see your posts and stories. People who already follow you stay – you can remove them under Followers on your profile.'
+            }
             right={
               <Switch
-                value={profile?.is_private ?? false}
+                value={privateLocked || (profile?.is_private ?? false)}
                 onValueChange={setPrivate}
+                disabled={privateLocked}
+                accessibilityLabel="Private account"
                 trackColor={switchTrack}
                 thumbColor={colors.white}
               />

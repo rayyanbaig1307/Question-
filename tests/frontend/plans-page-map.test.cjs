@@ -34,6 +34,10 @@ test('Zoom: always about a city across, whatever the centre', () => {
   assert.equal(rules.onMapWords(1), '1 friend on the map');
   assert.equal(rules.onMapWords(3), '3 friends on the map');
   assert.deepEqual(plain(rules.friendSpots([spot(ME, 1, 1), spot('sam', 2, 2)], ME).map((one) => one.user_id)), ['sam']);
+  // The Friend Map's first zoom (map.tsx) uses the same rules: about a city around the centre, and with nobody at all
+  // a neutral city – never the whole Earth.
+  assert.deepEqual(plain(rules.areaAround({ latitude: 10, longitude: 20 })), [{ latitude: 10.12, longitude: 19.88 }, { latitude: 9.88, longitude: 20.12 }]);
+  assert.ok(rules.NEUTRAL_REGION.latitudeDelta < 1 && rules.NEUTRAL_REGION.longitudeDelta < 1, 'a city, not the world');
 });
 
 function card({ phone = null } = {}) {
@@ -48,7 +52,7 @@ function card({ phone = null } = {}) {
     '@/lib/worldMap': { whereAmI: async () => { calls.asked += 1; return phone; } },
     './mapPreview': rules,
   });
-  return { calls, MapPreviewCard: screen.exports.MapPreviewCard };
+  return { calls, MapPreviewCard: screen.exports.MapPreviewCard, pinLetter: screen.exports.pinLetter };
 }
 
 test('The map card: friends who share – a still map of the city, pins for friends, a soft circle for a rough area; a tap opens the Friend Map', async () => {
@@ -74,6 +78,28 @@ test('The map card: friends who share – a still map of the city, pins for frie
     await act(() => pressable(tree, 'Friend Map, 2 friends on the map').props.onPress());
     assert.deepEqual(calls.routes, [['push', '/map']]);
   } finally { await unmount(tree); }
+});
+
+test('The map card: a pin is the friend\'s first letter, never a photo – so it can\'t come out blank on Android', async () => {
+  const { MapPreviewCard } = card();
+  const withPhoto = { ...spot('sam', ...TORONTO), profile: { ...person('sam', 'sam'), avatar_path: 'sam/me.jpg' } };
+  const tree = await render(React.createElement(MapPreviewCard, { me: ME, visible: true, spots: [withPhoto, spot('zoe', 43.66, -79.39)], failed: false }));
+  try {
+    const pins = tree.root.findAllByType('Marker');
+    assert.equal(pins.length, 2);
+    for (const pin of pins) {
+      // Drawn once (Android takes a still picture of it): only a letter in it, nothing that loads later.
+      assert.equal(pin.props.tracksViewChanges, false);
+      assert.equal(pin.findAll((node) => node.type === 'Avatar' || node.type === 'Image').length, 0);
+    }
+    const letters = pins.map((pin) => pin.findAllByType('Text').map((text) => [].concat(text.props.children).join('')).join(''));
+    assert.deepEqual(letters, ['S', 'Z']);
+  } finally { await unmount(tree); }
+  const { pinLetter } = card();
+  assert.equal(pinLetter('🦋Mia'), '🦋');
+  assert.equal(pinLetter('  zoe'), 'Z');
+  assert.equal(pinLetter(''), '?');
+  assert.doesNotMatch(readSource('src/components/home/plans/MapPreviewCard.tsx'), /<Avatar/);
 });
 
 test('The map card: my own saved spot is the centre, and the phone is not asked', async () => {

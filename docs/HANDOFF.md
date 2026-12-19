@@ -39,6 +39,48 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 19 Dec – Plans tab 📋 (the owner, 18 Dec) – on `testing`, database file LIVE; NOT on `production`
+
+- **What it is**: the second tab is now **Plans** (it was Friends). From the top: the "I'm down" switch (3 hours),
+  Who's down, Today's plans (one list of plans for all friends and plans for picked friends), Make a plan, a small
+  map of your city, and the old Friends part (requests, Quick Add, invite) underneath. Home shows a thin
+  "3 friends are down · 2 plans today" bar and no Communities switch.
+- **Files**: `src/components/home/PlansPage.tsx`, `src/components/home/plans/*` (`DownToggle`, `WhoIsDown`,
+  `TodaysPlans`, `PlanCard`, `MakePlanSheet`, `MapPreviewCard` + `.web`, `mapPreview.ts`),
+  `src/components/home/PlansBar.tsx`, `src/components/home/friends/FriendsSection.tsx`, `lib/todaysPlans.ts`,
+  `lib/plans.ts`, `lib/pullUp.ts`, `lib/downNow.ts`, `lib/homeTabs.ts`. Tests: `tests/frontend/plans-page*.test.cjs`,
+  `tests/database/plans-tab.test.mjs`, `tests/unit/todays-plans.test.mjs`.
+- **Database**: `supabase/migrations/20270214000000_plans_tab.sql` was applied to the live project on **19 Dec**.
+  No new tables: it adds `set_down`, `make_plan`, `invite_to_plan`, a place on plans, 3-hour "down", and
+  "Real friends only" rules. The old calls the App Store app uses are unchanged.
+- **Published**: `testing` update group `49ef8bc8-1e59-4f5b-88df-9528b1216451`. **Nothing on `production` yet.**
+- **Review fixes (19 Dec, not published yet)**: the Friend Map never opens on the whole Earth any more – it starts
+  on a city and zooms to your spot, else where the phone is (never asks), else the biggest group of friends, else
+  a neutral city (`areaAround` / `previewCentre` / `NEUTRAL_REGION` in `mapPreview.ts`, shared with the small map);
+  no Android "better accuracy" pop-up (`whereAmI` passes `mayShowUserSettingsDialog: false`); the small map's pins
+  are letters, not photos (a photo could come out blank on Android); the empty Friends line now says
+  "Tap 🔍 at the top to find people by username, or invite your friends."
+
+## 19 Dec – Under 18 = always private 🔒 (the owner said yes, 19 Dec) – NOT applied, NOT published
+
+- **What**: an account counts as private when its owner turned "Private account" on, OR is under 18, OR has no
+  birthday saved. Strangers no longer see a teen's posts (and so photos, likes, comments, drops, post sounds), bio
+  and song in the new app, profile link or profile sound. Nothing saved changes: at 18 their own switch counts again.
+- **Files**: `supabase/migrations/20270215000000_teens_always_private.sql` (one helper, `private.acts_private`),
+  `src/lib/accountPrivacy.ts` (the app SAYS the same: the "Private account" switch is locked on with a short
+  reason), `src/lib/myBirthday.ts`, used by `settings.tsx`, `edit-profile.tsx`, `ProfilePage.tsx`, `share.tsx`,
+  `post-new.tsx`, `post-compose.tsx`. Tests: `tests/database/teens-private.test.mjs`,
+  `tests/unit/account-privacy.test.mjs`.
+- **Applied?** **No – not applied to the live database yet** (at the time of writing, 19 Dec). Nothing published.
+- **Open items**:
+  - A teen's bio and profile song are still readable as plain columns of `public.profiles`, because the App Store
+    app reads the whole row. Fix only once everyone is on an app that uses `profile_about`.
+  - Community posts are seen by everyone in the community, by design (one space for all ages).
+  - The follower / following numbers still show on a teen's profile (so people can ask to follow).
+  - Running `20270202000000_follows.sql`, `20270211000000_own_sounds.sql` or `20270131000000_profile_link.sql`
+    again puts the old functions back: run `20270215000000_teens_always_private.sql` right after (each of those
+    files now says so at the top).
+
 ## 17 Dec – "The updated icon and glimpse name isn't showing for existing users" (the owner) – Update card, LIVE
 
 - **Why they don't see it:** the eye icon and the name Glimpse under it are part of the App Store download

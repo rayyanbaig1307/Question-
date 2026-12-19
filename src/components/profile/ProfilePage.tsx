@@ -16,6 +16,7 @@ import { SocialPills } from '@/components/SocialPills';
 import { SongCard } from '@/components/SongCard';
 import { SoundButton } from '@/components/SoundButton';
 import { StoryAvatar } from '@/components/StoryAvatar';
+import { alwaysPrivate } from '@/lib/accountPrivacy';
 import { useMe } from '@/lib/auth';
 import { pinBestie, TOO_MANY_BESTIES, unpinBestie, useBesties } from '@/lib/besties';
 import { friendlyError } from '@/lib/errors';
@@ -31,6 +32,7 @@ import {
   type ProfileAbout,
 } from '@/lib/follows';
 import { recordProfileView } from '@/lib/insights';
+import { useMyBirthday } from '@/lib/myBirthday';
 import { fetchUserPosts } from '@/lib/posts';
 import { useNewProfileScreenshots, useProfileScreenshots } from '@/lib/profileShots';
 import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
@@ -91,6 +93,8 @@ export function ProfilePage({ id, active, tab }: {
 }) {
   const { userId, profile: myProfile } = useMe();
   const isMe = id === userId;
+  // 🔒 Your own profile: under 18 or no birthday saved, your account always counts as private (lib/accountPrivacy.ts).
+  const myAlwaysPrivate = alwaysPrivate(useMyBirthday(isMe ? userId : null)) === true;
   const { showOptions, showToast } = useOverlays();
   const { report, confirmBlock } = useSafetyActions();
   const fontScale = useWindowDimensions().fontScale || 1;
@@ -409,7 +413,9 @@ export function ProfilePage({ id, active, tab }: {
             @{profile.username}
           </Text>
           <PlusBadge userId={profile.id} />
-          {profile.is_private ? (
+          {/* 🔒 Their switch is on, or the server keeps it private for you (under 18 or no birthday – it says so by
+              hiding the bio), or it's your own account and you're under 18 / have no birthday saved. */}
+          {profile.is_private || locked || (isMe && myAlwaysPrivate) ? (
             <Text style={styles.badge} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
               🔒 Private
             </Text>

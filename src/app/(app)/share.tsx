@@ -29,11 +29,13 @@ import {
   usableChoice,
   type AudienceChoice,
 } from '@/lib/audience';
+import { countsAsPublic } from '@/lib/accountPrivacy';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { cachedFriends, fetchFriends, filterPeople } from '@/lib/friends';
 import type { Capture } from '@/lib/media';
 import { dropStatus } from '@/lib/drop';
+import { useMyBirthday } from '@/lib/myBirthday';
 import { startNewPost } from '@/lib/newPost';
 import { dropSendingKey, queueShare, useDropSending, type SharePlan } from '@/lib/outbox';
 import { leftOutWords } from '@/lib/pickedMedia';
@@ -72,6 +74,8 @@ export default function Share() {
   const fromDrop = drop === '1';
   const fromGuess = guess === '1';
   const { userId, profile } = useMe();
+  // 🔒 Under 18 or no birthday: your account always counts as private (lib/accountPrivacy.ts).
+  const myBirthday = useMyBirthday(userId);
   const plus = usePlus();
   // No restart for a new app version while you're choosing where it goes.
   useNoRestartWhileOpen();
@@ -424,7 +428,7 @@ export default function Share() {
               }}
               friends={friends}
               peopleAvailable={peopleAvailable}
-              publicAccount={profile?.is_private === false}
+              publicAccount={countsAsPublic(profile?.is_private, myBirthday)}
             />
           ) : null}
           {postToProfile || toDrop || toGuess ? (

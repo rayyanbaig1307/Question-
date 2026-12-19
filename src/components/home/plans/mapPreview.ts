@@ -1,5 +1,6 @@
-// The small map on the Plans tab (MapPreviewCard.tsx and its web twin): where it is centred and how far it is zoomed.
-// Plain code with no imports, so both cards and the tests use the same rules.
+// The small map on the Plans tab (MapPreviewCard.tsx and its web twin) AND the Friend Map's first zoom
+// (src/app/(app)/map.tsx): where the map is centred and how far it is zoomed.
+// Plain code with no imports, so the cards, the Friend Map and the tests all use the same rules.
 //
 // The owner (18 Dec 2026): "zoomed to my city … not the whole Earth". So the map is ALWAYS city-sized, never a fit
 // of everyone (friends in two countries would make that a continent):
@@ -55,6 +56,28 @@ export function previewCentre(
   }
   return { latitude: best.latitude, longitude: best.longitude, from: 'friends' };
 }
+
+// 🏙️ The Friend Map (map.tsx) opens on about a city around the centre: this many degrees each way (about 25 km
+// across). Two corners of that box are fitted above the card at the bottom, so the centre is in the middle of the
+// map you can see.
+export const MY_AREA_HALF = 0.12;
+export function areaAround(spot: { latitude: number; longitude: number }): { latitude: number; longitude: number }[] {
+  return [
+    { latitude: spot.latitude + MY_AREA_HALF, longitude: spot.longitude - MY_AREA_HALF },
+    { latitude: spot.latitude - MY_AREA_HALF, longitude: spot.longitude + MY_AREA_HALF },
+  ];
+}
+
+// With nobody at all (no spot of mine, no phone position, no friends on the map), the Friend Map still shows a
+// city – never the whole Earth (the owner, 19 Dec 2026). London is just a well-known city to look at until there is
+// someone to show; it says nothing about where you are.
+export const NEUTRAL_CITY = { latitude: 51.5074, longitude: -0.1278 };
+export const NEUTRAL_REGION = {
+  latitude: NEUTRAL_CITY.latitude,
+  longitude: NEUTRAL_CITY.longitude,
+  latitudeDelta: MY_AREA_HALF * 2,
+  longitudeDelta: MY_AREA_HALF * 2,
+};
 
 // The map's region: always city-sized around the centre.
 export function previewRegion(centre: { latitude: number; longitude: number }) {

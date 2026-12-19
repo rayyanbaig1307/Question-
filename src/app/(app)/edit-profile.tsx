@@ -8,11 +8,13 @@ import { Button } from '@/components/Button';
 import { FormScreen } from '@/components/FormScreen';
 import { useOverlays } from '@/components/Overlays';
 import { TextField } from '@/components/TextField';
+import { alwaysPrivate, alwaysPrivateWhy } from '@/lib/accountPrivacy';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { friendlyError } from '@/lib/errors';
 import { deleteAvatar } from '@/lib/media';
 import { checkLink, cleanLink, LINK_MAX, saveMyLink } from '@/lib/profileLink';
+import { useMyBirthday } from '@/lib/myBirthday';
 import { avatarReady, discardAvatar, markAvatarUsed, prepareAvatar, type PreparedAvatar } from '@/lib/preupload';
 import {
   checkUsernameFormat,
@@ -44,6 +46,10 @@ export default function EditProfile() {
   const [username, setUsername] = useState(profile?.username ?? '');
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [isPrivate, setIsPrivate] = useState(profile?.is_private ?? false);
+  // 🔒 Under 18 or no birthday saved: always private (lib/accountPrivacy.ts). The switch shows on and can't be
+  // changed; your own choice is kept for when you're 18.
+  const birthday = useMyBirthday(userId);
+  const privateLocked = alwaysPrivate(birthday) === true;
   // 'keep' = leave the picture as it is; otherwise a new photo from the phone, or no photo at all.
   const [photo, setPhoto] = useState<{ kind: 'keep' } | { kind: 'new'; uri: string } | { kind: 'remove' }>({ kind: 'keep' });
   const [usernameError, setUsernameError] = useState<string | null>(null);
@@ -308,11 +314,17 @@ export default function EditProfile() {
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
           <Text style={styles.switchTitle}>🔒 Private account</Text>
-          <Text style={styles.switchHint}>Only your friends can see your posts – strangers don&apos;t see them on Home.</Text>
+          <Text style={styles.switchHint}>
+            {privateLocked
+              ? alwaysPrivateWhy(birthday)
+              : "Only your friends and followers see your posts – strangers don't see them on Home."}
+          </Text>
         </View>
         <Switch
-          value={isPrivate}
+          value={privateLocked || isPrivate}
           onValueChange={setIsPrivate}
+          disabled={privateLocked}
+          accessibilityLabel="Private account"
           trackColor={switchTrack}
           thumbColor={colors.white}
         />

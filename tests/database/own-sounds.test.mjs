@@ -81,6 +81,8 @@ test('A sound nobody put on a profile or a post is only for its owner', async ()
 });
 
 test('A profile sound: a public account – anyone logged in; a private one – friends only; never a blocked person', async () => {
+  // An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+  await db.query("insert into age_checks(user_id, birthday, blocked) values ($1, current_date - interval '30 years', false)", [users[OWNER]]);
   const path = await uploadSound(OWNER);
   await rpc(OWNER, 'update profiles set sound_path = $1 where id = $2', [path, users[OWNER]]);
   await db.query('update profiles set is_private = false where id = $1', [users[OWNER]]);

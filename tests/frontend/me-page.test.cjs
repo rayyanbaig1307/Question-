@@ -60,7 +60,7 @@ function later() {
 // A pretend server and phone. `state` can be changed by a test while a page is open (what the server has, what fails,
 // what waits); `calls` notes what the pages asked for and where they went.
 // `server`: a pretend server WITH follows (harness followsServer). Without it, the server has no follows yet.
-function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats = { posts: 21, friends: 134 }, posts = [post('p1'), post('p2')], relation = { kind: 'none' }, socials = SNAP, story = null, tabSpace = 80, fontScale, server } = {}) {
+function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats = { posts: 21, friends: 134 }, posts = [post('p1'), post('p2')], relation = { kind: 'none' }, socials = SNAP, story = null, tabSpace = 80, fontScale, server, myBirthday = '1990-01-01' } = {}) {
   const calls = { routes: [], profile: [], stats: [], posts: [], relation: [], story: [], socials: [], viewed: [], bestiesWatch: [], sheets: [], songCards: [] };
   const state = { profiles, stats, posts, relation, socials, story, focused: true, id: 'bob', fail: new Set(), wait: {} };
   // Each server call: waits when the test asks it to, fails when the test says so, else gives what `state` has.
@@ -81,6 +81,8 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
     '@/theme': theme,
     './HomeTabBar': { useTabBarSpace: () => tabSpace },
     '@/lib/auth': { useMe: () => ({ userId: ALICE, profile: profiles[ALICE] }) },
+    // Your own birthday (lib/myBirthday.ts): only asked for on your own profile.
+    '@/lib/myBirthday': { useMyBirthday: (me) => { calls.birthdayFor = me; return me ? myBirthday : undefined; } },
     '@/lib/profiles': {
       fetchProfile: (id) => { calls.profile.push(id); return answer('profile', () => state.profiles[id] ?? null); },
       fetchProfileStats: (id) => { calls.stats.push(id); return answer('stats', () => state.stats); },
@@ -352,6 +354,19 @@ test('Me tab: a private account and Glimpse+ show by your @username, like the ol
     assert.deepEqual(order.slice(order.indexOf('name:alice'), order.indexOf('socials')), ['name:alice', 'text:@alice', 'plus', 'text:🔒 Private']);
     assert.equal(tree.root.findByType('PlusBadge').props.userId, ALICE);
   } finally { await unmount(tree); }
+});
+
+// 🔒 Under 18 or no birthday saved = always private (the owner, 19 Dec 2026): your own profile says 🔒 Private even
+// with your switch off. 18 or over with the switch off: no badge.
+test('Me tab: under 18 or no birthday, your account shows 🔒 Private even with the switch off', async () => {
+  for (const [day, shown] of [['2011-02-02', true], [null, true], ['1990-01-01', false]]) {
+    const setup = world({ profiles: { [ALICE]: alice({ is_private: false }) }, myBirthday: day });
+    const tree = await setup.me();
+    try {
+      assert.equal(outline(tree).includes('text:🔒 Private'), shown, String(day));
+      assert.equal(setup.calls.birthdayFor, ALICE);
+    } finally { await unmount(tree); }
+  }
 });
 
 test('Me tab: your picture shows your story ring, and a tap (or a hold) shows it big', async () => {

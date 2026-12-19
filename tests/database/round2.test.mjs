@@ -37,6 +37,8 @@ test('OAuth hook trusts server app metadata and rejects user metadata spoofing',
   assert.equal((await run({user:{user_metadata:{provider:'google'},app_metadata:{provider:'email'}}})).rows[0].result.error.http_code,403);
 });
 test('App users cannot invoke the auth creation hook',async()=>{await reject(()=>rpc(0,"select hook_only_apple_or_google_sign_ups('{}'::jsonb)"));});
+// An adult's public account (under 18 or no birthday always counts as private – 20270215000000_teens_always_private.sql).
+const adult=(i)=>db.query("insert into age_checks(user_id,birthday,blocked) values($1,current_date-interval '30 years',false) on conflict (user_id) do update set birthday=excluded.birthday,blocked=false",[users[i]]);
 test('OAuth names create valid profiles and unicode-only names get a safe fallback',async()=>{
   for(const meta of [{full_name:'Alex Smith'},{name:'🙂👀'},{display_name:'x'.repeat(200)}]){
     const id=randomUUID();await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)',[id,meta]);
@@ -45,6 +47,7 @@ test('OAuth names create valid profiles and unicode-only names get a safe fallba
   }
 });
 test('Activity cannot reveal replies on posts that became private',async()=>{
+  await adult(0);
   const p=(await rpc(0,'insert into posts(user_id,media_path) values($1,$2) returning id',[users[0],`${users[0]}/posts/a.jpg`])).rows[0].id;
   const c=(await rpc(1,"insert into comments(user_id,post_id,body) values($1,$2,'old public comment') returning id",[users[1],p])).rows[0].id;
   await friend(db,users[0],users[2]);await rpc(0,'update profiles set is_private=true where id=$1',[users[0]]);
@@ -53,6 +56,7 @@ test('Activity cannot reveal replies on posts that became private',async()=>{
   assert.equal((await rpc(1,'select * from my_activity()')).rows.length,0);
 });
 test('Activity excludes self actions and blocked actors',async()=>{
+  await adult(0);
   const p=(await rpc(0,'insert into posts(user_id,media_path) values($1,$2) returning id',[users[0],`${users[0]}/posts/a.jpg`])).rows[0].id;
   for(const i of [0,1])await rpc(i,'insert into likes(user_id,post_id) values($1,$2)',[users[i],p]);
   assert.equal((await rpc(0,'select * from my_activity()')).rows.length,1);
@@ -303,6 +307,7 @@ test('A block confirmation is bound to the account that opened it',async()=>{
   assert.equal((await db.query('select blocker_id from blocks')).rows[0].blocker_id,users[0]);
 });
 test('A reported photo remains protected after its author deletes the content row',async()=>{
+  await adult(0);
   const path=`${users[0]}/posts/reported-deleted.jpg`;
   await rpc(0,"insert into storage.objects(bucket_id,name) values('media',$1)",[path]);
   const p=(await rpc(0,'insert into posts(user_id,media_path) values($1,$2) returning id',[users[0],path])).rows[0].id;

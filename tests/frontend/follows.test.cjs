@@ -836,7 +836,7 @@ test('/friends and the Inbox list people who follow you and sent an old friend r
 
 test('Settings: the Private account words match followers (new followers need your OK; existing ones stay)', () => {
   const source = readSource('src/app/(app)/settings.tsx');
-  assert.match(source, /subtitle="New followers need your OK\. Only your friends and followers see your posts and stories\. People who already follow you stay – you can remove them under Followers on your profile\."/);
+  assert.match(source, /'New followers need your OK\. Only your friends and followers see your posts and stories\. People who already follow you stay – you can remove them under Followers on your profile\.'/);
   assert.doesNotMatch(source, /Only friends see your posts/);
   assert.match(source, /title="Follow requests and new followers" right=\{notifySwitch\('friend_requests'\)\}/);
 });

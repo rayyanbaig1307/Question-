@@ -1,6 +1,7 @@
 -- =====================================================================
 -- One link on your profile (the owner, 8 Dec 2026: "so maybe somebody wants to promote something in their bio").
 -- Safe to run more than once.
+-- If you run this file again, run 20270215000000_teens_always_private.sql right after it (it keeps under-18 accounts private).
 --
 -- Next to your Snapchat / Instagram / TikTok you can now add ONE web link (your shop, your music, your
 -- YouTube…). It is kept next to the social links (public.profile_socials, one more column), and the server decides
