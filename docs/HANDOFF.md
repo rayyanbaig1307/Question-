@@ -39,6 +39,24 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 19 Dec – Profile sound row: LIVE on the App Store app (`production`), the owner: "Push it to the live app"
+
+- The owner didn't like the small play pill next to the bigger Remove button on Me. Now the profile's sound button is
+  as tall as a small button (38) with the same roundness and text size, and on your own profile it takes the rest of
+  the row with Remove on the right (`SoundButton` got `big` and `fill`; `ProfilePage.tsx` uses them). Feed and post
+  pills are unchanged.
+- **How it went live**: NOT from this branch's tip (that would have put the Plans tab, Pull up and the other
+  `testing`-only work on the App Store app). The fix was put on top of the live commit `1b33b9a` as commit `8ba0f80`
+  and published from there: `production` update group `46e8cdd6-0296-4128-b449-a2067d506929` (iOS
+  `01a2904e-952c-7d81-8468-bce39342063e`, Android `01a2904e-952c-7f37-9785-2bcb179c98b1`). To take it back:
+  republish `9fda1de3-c7d1-450c-aa51-d425d1c6cc9d`.
+- Checked first: Apple reviewing nothing (1.2.1 Ready for Sale), `check-before-publish.mjs production` OK, typecheck,
+  lint, all tests, and the bundle holds the real project address. Not tried on a real phone (the owner: it's only a
+  button size).
+- **`8ba0f80` is on branch `claude/peaceful-darwin-dr65m1` only** (merged into its tip). `claude/festive-dirac-6bcgh2`
+  does not have it yet: merge `claude/peaceful-darwin-dr65m1` into it before the next `production` publish, or
+  `check-before-publish.mjs production` will stop. `testing` does not have the fix until then either.
+
 ## 19 Dec – Two branches merged; a check before every publish; the map losing friends fixed
 
 - **What went wrong** (the owner: "this is the second time I noticed this glitch"): this session published the Pull up
