@@ -471,7 +471,7 @@ export function ProfilePage({ id, active, tab }: {
         {/* 🔊 Their own sound: plays only when you tap it. On your own profile: add one, or take it off. */}
         {sound ? (
           <View style={styles.soundRow}>
-            <SoundButton key={songTake} path={sound} label="Profile sound" active={active} />
+            <SoundButton key={songTake} path={sound} label="Profile sound" active={active} big fill={isMe} />
             {isMe ? (
               <Button title="Remove" variant="secondary" small loading={soundBusy} accessibilityLabel="Remove your profile sound" onPress={removeSound} />
             ) : null}
@@ -672,10 +672,11 @@ const styles = StyleSheet.create({
     ...font.small,
   },
   // A little room between your social links and the button under them.
+  // Your sound and Remove: one row, the same height, the sound taking the room that's left.
   soundRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
+    gap: space.sm,
   },
   share: {
     marginTop: space.xs,
