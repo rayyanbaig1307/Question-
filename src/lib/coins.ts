@@ -382,3 +382,69 @@ export async function fetchBadgesOf(people: readonly string[]): Promise<OwnedBad
     return [];
   }
 }
+
+// ---------------------------------------------------------------------------
+// The rich list 👑: who gave away the most coins this week. It starts over every Monday (00:00 UTC).
+// Coins a friend sends straight back to you don't count, so nobody can climb by passing coins back and forth.
+// ---------------------------------------------------------------------------
+
+export type RichScope = 'everyone' | 'community';
+export type RichRow = { userId: string; rank: number; given: number };
+export type RichList = {
+  weekStart: string;
+  // When this board starts over.
+  weekEnd: string;
+  // Up to 50, best first.
+  top: RichRow[];
+  // You: rank is null when you gave nothing this week.
+  me: { rank: number | null; given: number };
+};
+
+// A week's board. `lastWeek` = the finished board of the week before (its top 10 wear the crown and badges now).
+export async function fetchRichList(scope: RichScope, community?: string | null, lastWeek = false): Promise<RichList> {
+  const { data, error } = await supabase.rpc('rich_list', {
+    scope,
+    community: scope === 'community' ? (community ?? null) : null,
+    week_offset: lastWeek ? -1 : 0,
+  });
+  if (error) throw error;
+  const raw = (data ?? {}) as {
+    week_start: string;
+    week_end: string;
+    top?: { user_id: string; rank: number; given: number }[];
+    me?: { rank: number | null; given: number };
+  };
+  return {
+    weekStart: raw.week_start,
+    weekEnd: raw.week_end,
+    top: (raw.top ?? []).map((row) => ({ userId: row.user_id, rank: row.rank, given: Number(row.given) })),
+    me: { rank: raw.me?.rank ?? null, given: Number(raw.me?.given ?? 0) },
+  };
+}
+
+// "resets in 3d 4h" / "resets in 5h 12m" / "resets in 4m"
+export function resetsInText(weekEnd: string, now: number = Date.now()): string {
+  const minutes = Math.max(0, Math.floor((new Date(weekEnd).getTime() - now) / 60000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  if (days > 0) return `resets in ${days}d ${hours}h`;
+  if (hours > 0) return `resets in ${hours}h ${minutes % 60}m`;
+  return `resets in ${minutes}m`;
+}
+
+// Last week's winners among these people: rank 1 wears the gold crown this week, ranks 2–10 a top-10 badge.
+// Never throws: nobody is a winner when it can't load.
+export async function fetchRichBadges(people: readonly string[]): Promise<Map<string, { rank: number; given: number }>> {
+  const winners = new Map<string, { rank: number; given: number }>();
+  if (people.length === 0) return winners;
+  try {
+    const { data, error } = await supabase.rpc('rich_badges', { people: [...people].slice(0, 200) });
+    if (error) return winners;
+    for (const row of (data ?? []) as { user_id: string; rank: number; given: number }[]) {
+      winners.set(row.user_id, { rank: row.rank, given: Number(row.given) });
+    }
+  } catch {
+    // no winners shown
+  }
+  return winners;
+}
