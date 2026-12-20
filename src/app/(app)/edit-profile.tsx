@@ -8,7 +8,7 @@ import { Button } from '@/components/Button';
 import { FormScreen } from '@/components/FormScreen';
 import { useOverlays } from '@/components/Overlays';
 import { TextField } from '@/components/TextField';
-import { alwaysPrivate, alwaysPrivateWhy } from '@/lib/accountPrivacy';
+import { alwaysPrivate, alwaysPrivateWhy, asksBeforePublic, TEEN_GO_PUBLIC } from '@/lib/accountPrivacy';
 import { useMe } from '@/lib/auth';
 import { checkClean } from '@/lib/cleanWords';
 import { friendlyError } from '@/lib/errors';
@@ -50,6 +50,18 @@ export default function EditProfile() {
   // Under 18 starts with the switch on (the server does that) and may turn it off (the owner, 19 Dec 2026).
   const birthday = useMyBirthday(userId);
   const privateLocked = alwaysPrivate(birthday) === true;
+  // 🔓 Under 18 (or the birthday not known yet) turning "Private account" off: asked first (lib/accountPrivacy.ts). Only "Make public" turns it off
+  // here; it is saved with the rest when you tap Save.
+  const choosePrivate = (value: boolean) => {
+    if (!value && asksBeforePublic(birthday)) {
+      Alert.alert(TEEN_GO_PUBLIC.title, TEEN_GO_PUBLIC.message, [
+        { text: TEEN_GO_PUBLIC.keep, style: 'cancel' },
+        { text: TEEN_GO_PUBLIC.confirm, onPress: () => setIsPrivate(false) },
+      ]);
+      return;
+    }
+    setIsPrivate(value);
+  };
   // 'keep' = leave the picture as it is; otherwise a new photo from the phone, or no photo at all.
   const [photo, setPhoto] = useState<{ kind: 'keep' } | { kind: 'new'; uri: string } | { kind: 'remove' }>({ kind: 'keep' });
   const [usernameError, setUsernameError] = useState<string | null>(null);
@@ -322,7 +334,7 @@ export default function EditProfile() {
         </View>
         <Switch
           value={privateLocked || isPrivate}
-          onValueChange={setIsPrivate}
+          onValueChange={choosePrivate}
           disabled={privateLocked}
           accessibilityLabel="Private account"
           trackColor={switchTrack}

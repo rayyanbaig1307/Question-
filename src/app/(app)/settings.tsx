@@ -10,7 +10,7 @@ import { useOverlays } from '@/components/Overlays';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
 import { thinIcon } from '@/lib/thinIcon';
-import { alwaysPrivate, alwaysPrivateWhy } from '@/lib/accountPrivacy';
+import { alwaysPrivate, alwaysPrivateWhy, asksBeforePublic, TEEN_GO_PUBLIC } from '@/lib/accountPrivacy';
 import { fetchMyBirthday } from '@/lib/birthday';
 import { fetchBirthdaySharing, setBirthdaySharing } from '@/lib/birthdays';
 import { friendlyError } from '@/lib/errors';
@@ -260,9 +260,22 @@ export default function Settings() {
     />
   );
 
-  async function setPrivate(value: boolean) {
+  function setPrivate(value: boolean) {
     // Locked on (no birthday saved yet): nothing to change.
     if (privateLocked) return;
+    // 🔓 Under 18 (or the birthday not known yet) turning it off: asked first. Only "Make public" saves it; otherwise
+    // the switch stays on.
+    if (!value && asksBeforePublic(birthday)) {
+      Alert.alert(TEEN_GO_PUBLIC.title, TEEN_GO_PUBLIC.message, [
+        { text: TEEN_GO_PUBLIC.keep, style: 'cancel' },
+        { text: TEEN_GO_PUBLIC.confirm, onPress: () => void savePrivate(value) },
+      ]);
+      return;
+    }
+    void savePrivate(value);
+  }
+
+  async function savePrivate(value: boolean) {
     try {
       await savePrivacyInOrder(
         () => updateMyProfile(userId, { is_private: value }),

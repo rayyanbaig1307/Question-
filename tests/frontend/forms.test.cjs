@@ -269,7 +269,18 @@ test('edit profile: under 18 – the switch shows your own choice, is not locked
     const toggle = () => tree.root.findAll(node => node.type === 'Switch' && node.props.accessibilityLabel === 'Private account')[0];
     assert.deepEqual([toggle().props.value, !!toggle().props.disabled], [true, false]);
     assert.doesNotMatch(textOf(tree.root), /Always on/);
+    // 🔓 Turning it off asks first. "Keep private" leaves it on.
     await act(() => toggle().props.onValueChange(false));
+    assert.equal(screen.calls.alerts.length, 1);
+    const [title, , buttons] = screen.calls.alerts[0];
+    assert.equal(title, 'Make your account public?');
+    assert.equal(buttons.map(choice => choice.text).join(' | '), 'Keep private | Make public');
+    assert.equal(toggle().props.value, true);
+    await act(() => buttons[0].onPress?.());
+    assert.equal(toggle().props.value, true, '"Keep private" changes nothing');
+    // "Make public" turns it off (saved with the rest on Save).
+    await act(() => toggle().props.onValueChange(false));
+    await act(() => screen.calls.alerts[1][2][1].onPress());
     assert.equal(toggle().props.value, false);
     await act(() => button(tree, 'Save').props.onPress());
     assert.equal(saved[0].is_private, false, 'the teen chose public, and it is saved');
@@ -285,5 +296,21 @@ test('edit profile: 18 or over – the Private account switch is your own choice
     await act(() => toggle.props.onValueChange(true));
     await act(() => button(tree, 'Save').props.onPress());
     assert.equal(saved[0].is_private, true);
+    assert.equal(screen.calls.alerts.length, 0, 'no "are you sure?" for an adult');
+  } finally { await unmount(tree); }
+});
+
+test('edit profile: the birthday is not known yet – turning Private account off asks first', async () => {
+  const { screen } = editProfileHarness({
+    '@/lib/myBirthday': { useMyBirthday: () => undefined },
+    '@/lib/auth': { useMe: () => ({ userId: 'alice', profile: { id: 'alice', username: 'alice', display_name: 'Alice', bio: '', is_private: true, avatar_path: null }, setProfile() {} }) },
+  });
+  const tree = await renderScreen(screen);
+  try {
+    const toggle = () => tree.root.findAll(node => node.type === 'Switch' && node.props.accessibilityLabel === 'Private account')[0];
+    await act(() => toggle().props.onValueChange(false));
+    assert.equal(screen.calls.alerts.length, 1);
+    assert.equal(screen.calls.alerts[0][0], 'Make your account public?');
+    assert.equal(toggle().props.value, true);
   } finally { await unmount(tree); }
 });

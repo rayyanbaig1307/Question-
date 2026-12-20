@@ -110,7 +110,7 @@ and the owner's standing preferences.
 - Tests: the harness loads the switch ON (`plansTabOn`), so the Plans tab tests keep working;
   `tests/frontend/plans-tab-off.test.cjs` checks the shipped (off) state.
 
-## 19 Dec (later) – Under 18 STARTS private, may switch to public 🔓 (the owner: "Under 18 accounts … are created private by default, and … if they want to switch it to public accounts, they can") – database file NOT applied yet
+## 19 Dec (later) – Under 18 STARTS private, may switch to public 🔓 (the owner: "Under 18 accounts … are created private by default, and … if they want to switch it to public accounts, they can") – database file LIVE (applied 19 Dec ~23:50 UTC: all 94 teen accounts now have the switch on)
 
 - **What** (replaces "always private" below): private = the "Private account" switch is on OR no birthday saved.
   Saving an under-18 birthday turns the switch ON (trigger `age_checks_teens_start_private`, also when a birthday
@@ -122,7 +122,10 @@ and the owner's standing preferences.
   only with no birthday), `src/components/BirthdayForm.tsx` (reloads the profile after saving, so Edit profile
   never saves the old switch back), legal docs (Privacy 12/56/57/68/153, Guidelines 10) + `website/`. Tests:
   `tests/database/teens-private.test.mjs`, `tests/unit/account-privacy.test.mjs`, `tests/unit/legal-docs.test.mjs`.
-- **To do**: apply the database file on the live project (Supabase pop-up), then publish the app.
+- **"Make your account public?"** 🔓: turning "Private account" off asks first when you are under 18, or while the
+  birthday isn't known yet (loading or failed) – `asksBeforePublic` / `TEEN_GO_PUBLIC` in `src/lib/accountPrivacy.ts`,
+  used by `settings.tsx` and `edit-profile.tsx`. Only "Make public" turns it off.
+- **Applied?** Database: yes (checked after: 0 of 94 teens with the switch off, trigger + new functions in place).
 - **Re-run order**: after `20270202000000_follows.sql`, `20270211000000_own_sounds.sql` or
   `20270131000000_profile_link.sql`, run 20270215 and then 20270216.
 

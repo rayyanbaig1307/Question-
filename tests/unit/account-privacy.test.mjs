@@ -4,7 +4,7 @@
 // is saved yet. Under 18 is no longer private by itself – the server turns a teen's switch on, and they may turn it off.
 import { describe, expect, it } from 'vitest';
 
-import { alwaysPrivate, alwaysPrivateWhy, countsAsPublic } from '@/lib/accountPrivacy';
+import { alwaysPrivate, alwaysPrivateWhy, asksBeforePublic, countsAsPublic, isUnder18, TEEN_GO_PUBLIC } from '@/lib/accountPrivacy';
 
 describe('alwaysPrivate', () => {
   it('is true only with no birthday saved, unknown while loading', () => {
@@ -54,5 +54,40 @@ describe('alwaysPrivateWhy', () => {
     for (const day of [null, undefined, '2012-01-01', '1990-01-01']) {
       expect(alwaysPrivateWhy(day)).not.toMatch(/under 18|when you're 18/i);
     }
+  });
+});
+
+describe('isUnder18 (only for the "Make your account public?" ask)', () => {
+  const today = new Date(2026, 11, 19); // 19 Dec 2026, the phone's own day
+  it('counts whole years by the calendar day', () => {
+    expect(isUnder18('2010-06-01', today)).toBe(true); // 16
+    expect(isUnder18('2008-12-20', today)).toBe(true); // 18 tomorrow
+    expect(isUnder18('2008-12-19', today)).toBe(false); // 18 today
+    expect(isUnder18('2008-01-01', today)).toBe(false);
+    expect(isUnder18('1990-01-01', today)).toBe(false);
+  });
+  it('no birthday or something that is not a date: no', () => {
+    expect(isUnder18(null, today)).toBe(false);
+    expect(isUnder18(undefined, today)).toBe(false);
+    expect(isUnder18('', today)).toBe(false);
+    expect(isUnder18('2010-6-1', today)).toBe(false);
+  });
+  it('the ask says who will see what, and that following still needs their OK', () => {
+    expect(TEEN_GO_PUBLIC.title).toBe('Make your account public?');
+    expect(TEEN_GO_PUBLIC.message).toMatch(/People still need your OK to follow you/);
+    expect(TEEN_GO_PUBLIC.message).toMatch(/your bio, your link and your profile sound/);
+    expect([TEEN_GO_PUBLIC.keep, TEEN_GO_PUBLIC.confirm]).toEqual(['Keep private', 'Make public']);
+  });
+});
+
+describe('asksBeforePublic', () => {
+  const today = new Date(2026, 11, 19);
+  it('asks under 18, and while the birthday is not known yet (loading or could not load)', () => {
+    expect(asksBeforePublic('2010-06-01', today)).toBe(true);
+    expect(asksBeforePublic(undefined, today)).toBe(true);
+  });
+  it('does not ask an adult (no birthday saved: the switch is locked on anyway)', () => {
+    expect(asksBeforePublic('1990-01-01', today)).toBe(false);
+    expect(asksBeforePublic(null, today)).toBe(false);
   });
 });

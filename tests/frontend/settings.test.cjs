@@ -507,7 +507,24 @@ test('Settings: under 18 – the switch is not locked: it shows your own choice 
     assert.deepEqual([privateSwitch(tree).props.value, !!privateSwitch(tree).props.disabled], [true, false]);
     assert.doesNotMatch(privateRow(tree).props.subtitle, /Always on/);
     assert.doesNotMatch(textOf(tree.root), /Always on for everyone under 18/);
+    // 🔓 Turning it off asks first ("Make your account public?"). "Keep private" changes nothing.
     await act(() => privateSwitch(tree).props.onValueChange(false));
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+    assert.equal(fixture.screen.calls.alerts.length, 1);
+    const [title, body, buttons] = fixture.screen.calls.alerts[0];
+    assert.equal(title, 'Make your account public?');
+    assert.match(body, /^Anyone on Glimpse will be able to see the posts you share with everyone/);
+    assert.match(body, /People still need your OK to follow you/);
+    assert.equal(buttons.map(choice => choice.text).join(' | '), 'Keep private | Make public');
+    assert.equal(buttons[0].style, 'cancel');
+    assert.equal(fixture.state.writes, 0, 'nothing saved before an answer');
+    assert.equal(privateSwitch(tree).props.value, true, 'the switch stays on while asking');
+    await act(() => buttons[0].onPress?.());
+    assert.equal(fixture.state.writes, 0, '"Keep private" saves nothing');
+    assert.equal(fixture.saved.is_private, true);
+    // "Make public" saves it.
+    await act(() => privateSwitch(tree).props.onValueChange(false));
+    await act(() => fixture.screen.calls.alerts[1][2][1].onPress());
     await act(() => new Promise(resolve => setTimeout(resolve, 0)));
     assert.equal(fixture.saved.is_private, false, 'the teen chose public, and it is saved');
     assert.equal(privateSwitch(tree).props.value, false);
@@ -539,5 +556,25 @@ test('Settings: 18 or over – the Private account switch is your own choice, as
     assert.match(privateRow(tree).props.subtitle, /^New followers need your OK/);
     await act(() => privateSwitch(tree).props.onValueChange(true));
     assert.equal(fixture.saved.is_private, true);
+    // Turning it off again: no "are you sure?" for an adult.
+    await act(() => privateSwitch(tree).props.onValueChange(false));
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+    assert.equal(fixture.saved.is_private, false);
+    assert.equal(fixture.screen.calls.alerts.length, 0);
+  } finally { await unmount(tree); }
+});
+
+test('Settings: the birthday could not be loaded – turning Private account off still asks first (a teen is never made public without it)', async () => {
+  const fixture = settingsHarness();
+  Object.assign(fixture.screen.modules['@/lib/birthday'], { fetchMyBirthday: async () => { throw new Error('no signal'); } });
+  fixture.state.profile.is_private = true;
+  fixture.saved.is_private = true;
+  const tree = await renderScreen(fixture.screen);
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+  try {
+    await act(() => privateSwitch(tree).props.onValueChange(false));
+    assert.equal(fixture.screen.calls.alerts.length, 1);
+    assert.equal(fixture.screen.calls.alerts[0][0], 'Make your account public?');
+    assert.equal(fixture.state.writes, 0, 'nothing saved before an answer');
   } finally { await unmount(tree); }
 });

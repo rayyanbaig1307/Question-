@@ -27,3 +27,32 @@ export function alwaysPrivateWhy(_birthday?: string | null): string {
 export function countsAsPublic(isPrivate: boolean | null | undefined, birthday: string | null | undefined): boolean {
   return isPrivate === false && alwaysPrivate(birthday) === false;
 }
+
+// Is this birthday under 18 today? `birthday` is 'YYYY-MM-DD' (anything else: no). `today` is for tests.
+// Used only for the "Make your account public?" ask below – the server decides everything else by itself.
+export function isUnder18(birthday: string | null | undefined, today: Date = new Date()): boolean {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthday ?? '');
+  if (!parts) return false;
+  const [year, month, day] = [Number(parts[1]), Number(parts[2]), Number(parts[3])];
+  const nowYear = today.getFullYear();
+  const nowMonth = today.getMonth() + 1;
+  const nowDay = today.getDate();
+  const hadBirthdayThisYear = nowMonth > month || (nowMonth === month && nowDay >= day);
+  return nowYear - year - (hadBirthdayThisYear ? 0 : 1) < 18;
+}
+
+// Should turning "Private account" off ask first? Under 18 – and also while the birthday is still unknown (loading,
+// or it could not be loaded), so a teen on a weak signal is never made public without the ask.
+export function asksBeforePublic(birthday: string | null | undefined, today: Date = new Date()): boolean {
+  return birthday === undefined || isUnder18(birthday, today);
+}
+
+// 🔓 The ask when someone under 18 turns "Private account" off (the owner, 19 Dec 2026: teens start private and may
+// go public). Only a "Make public" tap turns it off; "Keep private" or closing the box changes nothing.
+export const TEEN_GO_PUBLIC = {
+  title: 'Make your account public?',
+  message:
+    'Anyone on Glimpse will be able to see the posts you share with everyone, your bio, your link and your profile sound. People still need your OK to follow you. You can switch back to private any time.',
+  keep: 'Keep private',
+  confirm: 'Make public',
+} as const;
