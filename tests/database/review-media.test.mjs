@@ -666,6 +666,8 @@ const AUTHENTICATED_ALLOWED = [
   'public.my_activity()',
   'public.my_broken_streaks()',
   'public.my_chat_partners(expected_user_id uuid)',
+  // Gold coins (piece 1): your own balance. Buying and refunds are server-only.
+  'public.my_coins()',
   'public.my_group_chats()',
   'public.my_invite_code()',
   'public.my_location_settings()',

@@ -15,7 +15,9 @@ import { asUser, createLocalDatabase, friend, seedUsers, FIRST_FIX_MIGRATION } f
 // files there are: an account with 3 peeks and 2 posts used the same 403 as
 // this heavy one (8 Dec 2026, with Save to Keeps and Followers both added).
 // Each new table adds a few entries, so the limit has a little room for them.
-const MAX_LOCK_ENTRIES = 440;
+// (20 Dec 2026: the coin history table brought it to 441, so the limit moved from 440 to 480 to leave room
+// for the other coin tables.)
+const MAX_LOCK_ENTRIES = 480;
 
 const one = async (db, sql, args = []) => (await db.query(sql, args)).rows[0];
 const outcome = (run) => Promise.resolve().then(run).then(() => 'ok', (error) => `error: ${error.message}`);
