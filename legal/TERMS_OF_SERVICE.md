@@ -2,7 +2,7 @@
 
 **Effective date:** 6 November 2026
 **Last updated:** 15 December 2026 (new 3.10: you can add your own sound to your profile or a post – only sound that is yours; 3.7: songs on profiles and posts are switched off; before that, 14 December 2026 – Peekaboo is now called Glimpse – only the name and the icon changed, your account and everything in it stay the same; dares have been removed from the app, so section 4 is now about drops and other challenges, and 4.9 says what still applies to dares done before; new 3.9 about Communities; before that, 8 December 2026 – 3.8: you can add one link to your profile, and you are responsible for where it goes; before that, 7 December 2026 – 3.7: a song can be added to a post too, not only to a profile; before that, 3 December 2026 – the public chat has been closed, so section 6.5 about it is gone; before that, 1 December 2026 – 6.2: if you typed your date of birth wrong, you can correct it in Settings; and 29 November 2026 – 6.2: friends can see 🎂 on your birthday, only if you turn that on)
-**Operator:** 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net ("Glimpse", "we", "us")
+**Operator:** 2865113 Ontario Inc. (Ontario, Canada), Jadterakgi.barber@gmail.com ("Glimpse", "we", "us")
 
 Please read these Terms carefully. They are a legal agreement between you and the operator of the Glimpse app. By creating an account or using Glimpse you agree to them, to our [Privacy Policy](PRIVACY_POLICY.md), and our [Community Guidelines](COMMUNITY_GUIDELINES.md), which are all part of these Terms. If you do not agree, do not use Glimpse.
 
@@ -38,7 +38,7 @@ Please read these Terms carefully. They are a legal agreement between you and th
 
 3.5 We do not check content before it is posted. We may remove any content and restrict any account at our discretion, including for reports from other users, without notice.
 
-3.6 **Copyright complaints.** If you believe content on Glimpse infringes your copyright, email rbaig18@z2automation.net with: the content (a screenshot or description), where it appears, your contact details, a statement that you own the rights or act for the owner, and a statement that your complaint is accurate. We act on valid complaints and may terminate repeat infringers.
+3.6 **Copyright complaints.** If you believe content on Glimpse infringes your copyright, email Jadterakgi.barber@gmail.com with: the content (a screenshot or description), where it appears, your contact details, a statement that you own the rights or act for the owner, and a statement that your complaint is accurate. We act on valid complaints and may terminate repeat infringers.
 
 3.7 **Songs are switched off (since 15 December 2026).** You can't add a song to a profile or a post, and songs added before are not shown or played in the newest version of the app. Before that: Songs on profiles and on posts are 30-second previews provided by Apple's iTunes Search service and remain subject to Apple's terms (this still applies in older versions of the app). Glimpse does not sell or distribute music.
 
@@ -152,7 +152,7 @@ We may update these Terms. For important changes we will either ask you to agree
 
 14.1 These Terms are governed by the laws of the Province of Ontario and the federal laws of Canada that apply there, without regard to conflict-of-law rules.
 
-14.2 **Talk to us first.** If you have a problem, email rbaig18@z2automation.net; most issues can be fixed quickly.
+14.2 **Talk to us first.** If you have a problem, email Jadterakgi.barber@gmail.com; most issues can be fixed quickly.
 
 14.3 Any dispute that cannot be settled will be decided by the courts of Ontario, Canada, and you agree to their jurisdiction – except that, if you are a consumer, you may bring a claim in the courts of the place where you live, and nothing here takes away your right to use a small-claims court or any right under consumer-protection law that cannot be waived (for example under Ontario's Consumer Protection Act, 2002).
 
@@ -183,4 +183,4 @@ If you downloaded Glimpse from Apple's App Store, the following also applies, as
 ## 17. Contact
 
 2865113 Ontario Inc. (Ontario, Canada)
-rbaig18@z2automation.net
+Jadterakgi.barber@gmail.com

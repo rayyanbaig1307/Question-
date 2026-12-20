@@ -37,7 +37,7 @@ and the owner's standing preferences.
 | Owner's app account | `@coolname`, user id `df5aae76-7e6a-4e91-9645-5b897a533156` (Sign in with Apple, since 4 Nov 2026; the old id d3614487-… was deleted). Gets report alerts and a lifetime Plus row (product_id 'tester') in plus_members |
 | Test account | `@ayaan` (owner's brother), birthday 8 Jul 2007, friends with the owner |
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
-| Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
+| Legal operator | 2865113 Ontario Inc. (Ontario, Canada), Jadterakgi.barber@gmail.com. There's no mailing address, on purpose. |
 
 ## 20 Dec – Old Peekaboo logo at app open: cleared by the app itself (the owner: "it's showing the old Peekaboo purple logo for a split second, then switching over to the Glimpse logo")
 

@@ -65,4 +65,4 @@ Glimpse is for sharing real moments with friends and the communities you're part
 
 ## Contact
 
-Questions or appeals: rbaig18@z2automation.net
+Questions or appeals: Jadterakgi.barber@gmail.com

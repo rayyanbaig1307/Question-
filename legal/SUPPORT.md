@@ -2,7 +2,7 @@
 
 Need help with Glimpse? We're here.
 
-**Email:** rbaig18@z2automation.net – we usually reply within 2 days.
+**Email:** Jadterakgi.barber@gmail.com – we usually reply within 2 days.
 
 ## Common questions
 

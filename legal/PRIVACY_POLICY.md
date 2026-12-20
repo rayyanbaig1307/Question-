@@ -1,7 +1,7 @@
 # Glimpse – Privacy Policy
 
 **Effective date:** 19 December 2026
-**Who is responsible for your data ("data controller"):** 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net
+**Who is responsible for your data ("data controller"):** 2865113 Ontario Inc. (Ontario, Canada), Jadterakgi.barber@gmail.com
 
 This policy explains what Glimpse collects, why, where it goes, and what you can do about it. It is written to match what the app really does. If we change how the app works, we update this policy and tell you in the app.
 
@@ -48,7 +48,7 @@ This policy explains what Glimpse collects, why, where it goes, and what you can
 
 We do **not** collect: contacts/address book, health data, payment card or bank details (Apple handles payments), advertising identifiers, or precise location when sharing is off. We do not show ads, and we do not use advertising or tracking tools. The only outside tools in the app that send data to their makers are Expo (app updates), RevenueCat (subscriptions – it also gives us summary charts, such as how many people subscribe), Google ML Kit (basic technical data and a random code for this install, as above), LiveKit (only while you're in a live) and Photon by komoot (the letters you type when searching for a place, with your area rounded to about 10 km). See section 4.
 
-**Photos of other people.** If you post a photo or video with other people in it, you are responsible for having their permission. Anyone who finds themselves in content on Glimpse without consent can email rbaig18@z2automation.net and we will remove it.
+**Photos of other people.** If you post a photo or video with other people in it, you are responsible for having their permission. Anyone who finds themselves in content on Glimpse without consent can email Jadterakgi.barber@gmail.com and we will remove it.
 
 ## 3. Who can see what (inside the app)
 
@@ -141,7 +141,7 @@ Glimpse is operated from Canada and stores data in the United States. Live video
 
 ## 7. Your rights
 
-Wherever you live, you can: see the data we hold about you; correct it (most of it from Edit profile; your date of birth from Settings → Birthday); delete it (Delete account, or email us); withdraw consent for location and notifications (phone settings / in-app switches); stop your profile visits being saved ("Show me in Profile views"); stop friends seeing when you're online, and delete the time we saved ("Show when I'm online"); choose whether friends see 🎂 on your birthday ("Let friends know when it's my birthday"); and ask us questions. Email rbaig18@z2automation.net; we answer within 30 days and may ask you to confirm it is your account.
+Wherever you live, you can: see the data we hold about you; correct it (most of it from Edit profile; your date of birth from Settings → Birthday); delete it (Delete account, or email us); withdraw consent for location and notifications (phone settings / in-app switches); stop your profile visits being saved ("Show me in Profile views"); stop friends seeing when you're online, and delete the time we saved ("Show when I'm online"); choose whether friends see 🎂 on your birthday ("Let friends know when it's my birthday"); and ask us questions. Email Jadterakgi.barber@gmail.com; we answer within 30 days and may ask you to confirm it is your account.
 
 - **Canada (PIPEDA and provincial laws):** you may complain to the Office of the Privacy Commissioner of Canada (priv.gc.ca) if you are not satisfied with our answer.
 - **European Economic Area / United Kingdom (GDPR / UK GDPR):** you also have the rights to restrict or object to processing, to data portability, and to complain to your local data-protection authority. Our legal bases are listed in section 2.
@@ -150,7 +150,7 @@ Wherever you live, you can: see the data we hold about you; correct it (most of 
 
 ## 8. Children
 
-Glimpse is not for children under 13 and we do not knowingly collect their data. If you believe a child under 13 has an account, email rbaig18@z2automation.net and we will delete it. Users aged 13–17 need a parent's or guardian's permission (also before buying Glimpse+), and hit ups are not available to them: hit ups are only for people 18 and over. Nobody can follow or add someone under 18 straight away: they always get a request that they can accept or decline. Accounts of people under 18 start private (from 19 December 2026): only their friends and the followers they accepted see their posts, stories, bio, song, sound and link – strangers only see their picture, name, username and their Followers and Following numbers. A teen can switch their account to public in Settings; people still always have to send them a follow request. Accounts with no saved birthday are always private. A like from a stranger who isn't in your age group doesn't send you a notification.
+Glimpse is not for children under 13 and we do not knowingly collect their data. If you believe a child under 13 has an account, email Jadterakgi.barber@gmail.com and we will delete it. Users aged 13–17 need a parent's or guardian's permission (also before buying Glimpse+), and hit ups are not available to them: hit ups are only for people 18 and over. Nobody can follow or add someone under 18 straight away: they always get a request that they can accept or decline. Accounts of people under 18 start private (from 19 December 2026): only their friends and the followers they accepted see their posts, stories, bio, song, sound and link – strangers only see their picture, name, username and their Followers and Following numbers. A teen can switch their account to public in Settings; people still always have to send them a follow request. Accounts with no saved birthday are always private. A like from a stranger who isn't in your age group doesn't send you a notification.
 
 **Teens, the friend map and check-ins.** If you are under 18 (or haven't saved your birthday), friends only ever see your rough area on the friend map – never your exact spot – and this can't be switched off. Your check-ins only show an area (like a city or neighbourhood), never a place name.
 
@@ -171,4 +171,4 @@ We will post changes here and, for significant changes, show a notice in the app
 ## 12. Contact
 
 2865113 Ontario Inc. (Ontario, Canada)
-rbaig18@z2automation.net
+Jadterakgi.barber@gmail.com
