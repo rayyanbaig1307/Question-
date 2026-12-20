@@ -1262,7 +1262,8 @@ test('Settings: "Friends\' plans" only once the server has Plans; every switch s
 
 test('Home: the 📋 sits at the top, first of the round buttons, and opens the Plans tab', async () => {
   // (Home's new top, 7 Dec 2026: the 📋 is the first of the round buttons on the right, beside the logo. It stays
-  // since the Plans tab came, 18 Dec 2026, and now opens that tab.)
-  assert.match(readSource('src/components/home/HomePage.tsx'), /<TabHeader\s+logo\s+right=\{\s*<>\s*(\{\/\*[^*]*\*\/\}\s*)?<PlansHomeButton visible=\{visible\} onOpen=\{onPlans\} \/>/);
+  // since the Plans tab came, 18 Dec 2026, and now opens that tab. The 🪙 coin chip, 20 Dec 2026, sits before it:
+  // it is a pill, not a round button.)
+  assert.match(readSource('src/components/home/HomePage.tsx'), /<TabHeader\s+logo\s+right=\{\s*<>\s*(\{\/\*[^*]*\*\/\}\s*<CoinChip active=\{visible\} \/>\s*)?(\{\/\*[^*]*\*\/\}\s*)?<PlansHomeButton visible=\{visible\} onOpen=\{onPlans\} \/>/);
 });
 

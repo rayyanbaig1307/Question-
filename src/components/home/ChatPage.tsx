@@ -19,6 +19,7 @@ import { PillButton } from '@/components/ui/PillButton';
 import { SearchPill } from '@/components/ui/SearchPill';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { TabHeader } from '@/components/ui/TabHeader';
+import { CoinChip } from '@/components/coins/CoinChip';
 import { useMe } from '@/lib/auth';
 import { localDay, refreshFriendsBirthdays, useFriendsBirthdays } from '@/lib/birthdays';
 import { MAX_PINS, pinKeyForFriend, pinKeyForGroup, sortByPins, useChatPins } from '@/lib/chatPins';
@@ -447,7 +448,13 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
     <View style={styles.fill}>
       <TabHeader
         title="Chat"
-        right={<CircleButton icon="create-outline" label="New chat" onPress={() => searchBox.current?.focus()} />}
+        right={
+          <>
+            {/* 🪙 How many coins you have; opens the coin store. */}
+            <CoinChip active={visible} />
+            <CircleButton icon="create-outline" label="New chat" onPress={() => searchBox.current?.focus()} />
+          </>
+        }
       />
       <SearchPill
         value={query}

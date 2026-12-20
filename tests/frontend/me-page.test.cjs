@@ -60,7 +60,7 @@ function later() {
 // A pretend server and phone. `state` can be changed by a test while a page is open (what the server has, what fails,
 // what waits); `calls` notes what the pages asked for and where they went.
 // `server`: a pretend server WITH follows (harness followsServer). Without it, the server has no follows yet.
-function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats = { posts: 21, friends: 134 }, posts = [post('p1'), post('p2')], relation = { kind: 'none' }, socials = SNAP, story = null, tabSpace = 80, fontScale, server, myBirthday = '1990-01-01' } = {}) {
+function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats = { posts: 21, friends: 134 }, posts = [post('p1'), post('p2')], relation = { kind: 'none' }, socials = SNAP, story = null, tabSpace = 80, fontScale, server, myBirthday = '1990-01-01', coins = false } = {}) {
   const calls = { routes: [], profile: [], stats: [], posts: [], relation: [], story: [], socials: [], viewed: [], bestiesWatch: [], sheets: [], songCards: [] };
   const state = { profiles, stats, posts, relation, socials, story, focused: true, id: 'bob', fail: new Set(), wait: {} };
   // Each server call: waits when the test asks it to, fails when the test says so, else gives what `state` has.
@@ -136,6 +136,8 @@ function world({ profiles = { [ALICE]: alice(SONG), bob: person('bob') }, stats 
     '@/components/ProfilePhotoZoom': { ProfilePhotoZoom: host('ProfilePhotoZoom'), zoomBuzz() {} },
   };
   if (server) mocks['@/lib/follows'] = followsLib(mocks['@/lib/friends'], server);
+  // 🪙 `coins`: this server has gold coins (then your own top bar has the balance chip).
+  if (coins) mocks['@/lib/coins'] = { gold: {}, useCoinsHere: () => true, useCoins: () => 1250, refreshCoins: async () => {} };
   if (fontScale) {
     const base = loadScreen('src/components/profile/ProfilePage.tsx', mocks).modules['react-native'];
     mocks['react-native'] = { ...base, useWindowDimensions: () => ({ width: 320, height: 568, fontScale }) };
@@ -830,5 +832,41 @@ test('the three numbers share the room evenly, with a gap, so they never run int
       assert.equal(flat(share.props.style).flex, 1);
       assert.equal(flat(share.props.style).minWidth, 0);
     }
+  } finally { await unmount(tree); }
+});
+
+test('Me tab with gold coins: the balance chip sits before the settings gear, and only on your own profile', async () => {
+  const setup = world({ coins: true });
+  const tree = await setup.me();
+  try {
+    const top = tree.root.findByType('ScreenHeader');
+    assert.equal(top.props.rightWide, true, 'the top bar gives the chip and the gear the room they need');
+    const kinds = top.findAll((node) => node.type === 'CoinChip' || node.type === 'BrandIconButton').map((node) => node.type);
+    assert.deepEqual(kinds, ['CoinChip', 'BrandIconButton']);
+    // The chip only asks for the balance while the Me tab is the one on screen.
+    assert.equal(top.findByType('CoinChip').props.active, true);
+    await tree.show(false);
+    assert.equal(tree.root.findByType('ScreenHeader').findByType('CoinChip').props.active, false);
+    await tree.show(true);
+    assert.deepEqual(await goes(setup, tree.root.findByType('ScreenHeader').findByType('BrandIconButton')), [['push', '/settings']]);
+  } finally { await unmount(tree); }
+
+  // Someone else's profile: no chip, and the top bar is the usual one.
+  const other = await setup.profile('bob');
+  try {
+    const top = other.root.findByType('ScreenHeader');
+    assert.equal(other.root.findAllByType('CoinChip').length, 0);
+    assert.ok(!top.props.rightWide);
+  } finally { await unmount(other); }
+});
+
+test('Me tab without gold coins on the server: the top bar is the gear alone, as before', async () => {
+  const setup = world();
+  const tree = await setup.me();
+  try {
+    const top = tree.root.findByType('ScreenHeader');
+    assert.equal(tree.root.findAllByType('CoinChip').length, 0);
+    assert.ok(!top.props.rightWide);
+    assert.equal(top.props.right.props.icon, 'settings-sharp');
   } finally { await unmount(tree); }
 });

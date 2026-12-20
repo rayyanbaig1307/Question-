@@ -21,6 +21,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { FeedCard } from '@/components/FeedCard';
 import { useOverlays } from '@/components/Overlays';
 import { PlansHomeButton } from '@/components/Plans';
+import { CoinChip } from '@/components/coins/CoinChip';
 import { CircleButton } from '@/components/ui/CircleButton';
 import { TabHeader } from '@/components/ui/TabHeader';
 import { CommunitiesPage } from '@/components/communities/CommunitiesPage';
@@ -570,6 +571,8 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
         logo
         right={
           <>
+            {/* 🪙 How many coins you have; opens the coin store. */}
+            <CoinChip active={visible} />
             {/* 📋 Plans and 🙋 Down now: each one only shows once the server has it. The clipboard opens the Plans tab. */}
             <PlansHomeButton visible={visible} onOpen={onPlans} />
             <DownNowButton visible={visible} />

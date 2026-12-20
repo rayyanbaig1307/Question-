@@ -5,6 +5,8 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View, useWindowD
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { FriendActions } from '@/components/FriendActions';
+import { CoinChip } from '@/components/coins/CoinChip';
+import { useCoinsHere } from '@/lib/coins';
 import { ProfileBadgePills } from '@/components/coins/ProfileGoldBadge';
 import { ProfileCrown, ProfileRichPill } from '@/components/coins/ProfileRichBadge';
 import { ProfileSendCoins } from '@/components/coins/ProfileSendCoins';
@@ -96,6 +98,8 @@ export function ProfilePage({ id, active, tab }: {
 }) {
   const { userId, profile: myProfile } = useMe();
   const isMe = id === userId;
+  // False when this server has no coins yet (then there is no coin chip in your top bar).
+  const coinsHere = useCoinsHere();
   // 🔒 Your own profile: with no birthday saved, your account always counts as private (lib/accountPrivacy.ts).
   const myAlwaysPrivate = alwaysPrivate(useMyBirthday(isMe ? userId : null)) === true;
   const { showOptions, showToast } = useOverlays();
@@ -325,8 +329,15 @@ export function ProfilePage({ id, active, tab }: {
       title={username ? `@${username}` : ''}
       showBack={!tab}
       background={tab ? pageBackground : undefined}
+      rightWide={isMe && coinsHere}
       right={
-        isMe ? (
+        isMe && coinsHere ? (
+          <View style={styles.headerRight}>
+            {/* 🪙 How many coins you have; opens the coin store. */}
+            <CoinChip active={active} />
+            <BrandIconButton icon="settings-sharp" label="Settings" onPress={() => router.push('/settings')} />
+          </View>
+        ) : isMe ? (
           <BrandIconButton icon="settings-sharp" label="Settings" onPress={() => router.push('/settings')} />
         ) : profile ? (
           <RoundIconButton icon="ellipsis-horizontal" label="More" onPress={openMenu} />
@@ -613,6 +624,12 @@ function Stat({ number, label }: { number: number; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  // Your own top bar: the coin chip and the settings gear, side by side.
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
   fill: {
     flex: 1,
     backgroundColor: colors.bg,

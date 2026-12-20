@@ -878,6 +878,15 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // 🔗 The one link on a profile: the real tidying and checking; nothing is saved or opened.
     '@/lib/profileLink': { ...realProfileLink(), saveMyLink: async () => null, openProfileLink: async () => {} },
     '@/components/SocialPills': { SocialPills: host('SocialPills') },
+    // 🪙 Gold coins: the server doesn't have them (no chip, no coin buttons), unless a test says so. The coin parts
+    // of other screens are stand-ins that keep what they were given (their own tests load the real ones).
+    '@/lib/coins': { gold: {}, COINS_SMALL_PRINT: 'Coins are only for use inside Glimpse.', useCoinsHere: () => false, useCoins: () => null, refreshCoins: async () => {} },
+    '@/components/coins/CoinChip': { CoinChip: host('CoinChip') },
+    '@/components/coins/CoinArt': { CoinIcon: host('CoinIcon'), CoinStack: host('CoinStack'), CrownIcon: host('CrownIcon'), Sparkle: host('Sparkle') },
+    '@/components/coins/ProfileGoldBadge': { ProfileBadgePills: host('ProfileBadgePills') },
+    '@/components/coins/ProfileRichBadge': { ProfileCrown: host('ProfileCrown'), ProfileRichPill: host('ProfileRichPill') },
+    '@/components/coins/ProfileSendCoins': { ProfileSendCoins: host('ProfileSendCoins') },
+    '@/components/coins/StoreBadgeDrop': { StoreBadgeDrop: host('StoreBadgeDrop') },
     // 🖼️ The camera roll button next to the message box in a 1-on-1 chat (its own test is roll-button.test.cjs).
     '@/components/chat/RollButton': { RollButton: host('RollButton') },
     '@/components/map/LocationIntro': { LocationIntro: host('LocationIntro') },

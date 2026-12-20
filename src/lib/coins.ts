@@ -545,3 +545,55 @@ export async function fetchNextSponsored(onScreen: readonly string[]): Promise<{
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// The balance chip and the coin history screen.
+// ---------------------------------------------------------------------------
+
+// The balance in as few letters as possible, for the small chip at the top of a page: "1,250" stays as it is,
+// above 9,999 it gets short – 12,400 → "12.4k", 3,000,000 → "3M". Always cut down, never rounded up, so the
+// chip can't show more coins than you have. `tight` (a very narrow phone): short already above 999 – "1.2k".
+export function coinChipText(coins: number, tight = false): string {
+  const whole = Math.trunc(coins);
+  const size = Math.abs(whole);
+  if (size <= (tight ? 999 : 9999)) return coinText(whole);
+  const [unit, letter] = size >= 1_000_000 ? [1_000_000, 'M'] : [1000, 'k'];
+  const tenths = Math.floor((size * 10) / unit);
+  const short = tenths % 10 === 0 ? String(tenths / 10) : (tenths / 10).toFixed(1);
+  return `${whole < 0 ? '-' : ''}${short}${letter}`;
+}
+
+// The @usernames of these people, by id (for "Sent to maya" in the coin history). Accounts that are gone are
+// simply missing. Never throws: without a name the screen says "someone".
+export async function fetchCoinNames(people: readonly string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  const ids = [...new Set(people)];
+  if (ids.length === 0) return names;
+  try {
+    const { data, error } = await supabase.from('profiles').select('id, username').in('id', ids);
+    if (error) return names;
+    for (const row of (data ?? []) as { id: string; username: string | null }[]) if (row.username) names.set(row.id, row.username);
+  } catch {
+    // No internet: no names this time.
+  }
+  return names;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// The day of a history row on this phone's clock: "Today", "Yesterday", "3 Dec", or "3 Dec 2025" for another year.
+export function coinDayText(iso: string, now: Date = new Date()): string {
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) return '';
+  const dayNumber = (date: Date) => Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+  const ago = dayNumber(now) - dayNumber(when);
+  if (ago === 0) return 'Today';
+  if (ago === 1) return 'Yesterday';
+  const day = `${when.getDate()} ${MONTHS[when.getMonth()]}`;
+  return when.getFullYear() === now.getFullYear() ? day : `${day} ${when.getFullYear()}`;
+}
+
+// A history row's amount with its sign: 550 → "+550", -50 → "-50".
+export function coinSignedText(amount: number): string {
+  return amount > 0 ? `+${coinText(amount)}` : coinText(amount);
+}

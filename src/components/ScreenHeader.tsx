@@ -14,7 +14,10 @@ import { thinIcon } from '@/lib/thinIcon';
 // It is drawn by the app itself (not the phone), so it always matches the app's colors.
 // `background`: the bar's colour, when it isn't the usual one (the Me tab passes theme.ts pageBackground, so a
 // Glimpse+ theme's moving picture shows through like on the other tabs).
-export function ScreenHeader({ title, titleContent, right, onBack, showBack = true, background }: {
+// `rightWide`: the right side holds more than one round button (the coin chip + the gear on your own profile), so
+// it takes the room it needs and the title gets what is left (with no back button, the empty left side gives its
+// room to the title too).
+export function ScreenHeader({ title, titleContent, right, onBack, showBack = true, background, rightWide = false }: {
   title?: string;
   // Something richer than plain text in the middle (e.g. a picture + name).
   titleContent?: ReactNode;
@@ -22,12 +25,13 @@ export function ScreenHeader({ title, titleContent, right, onBack, showBack = tr
   onBack?: () => void;
   showBack?: boolean;
   background?: string;
+  rightWide?: boolean;
 }) {
   const insets = useSafeAreaInsets();
 
   return (
     <View style={[styles.bar, { paddingTop: insets.top + space.sm }, background ? { backgroundColor: background } : null]}>
-      <View style={styles.side}>
+      <View style={[styles.side, rightWide && !showBack ? styles.none : null]}>
         {showBack ? <BackButton onPress={onBack ?? (() => router.back())} /> : null}
       </View>
       <View style={styles.middle}>
@@ -37,7 +41,7 @@ export function ScreenHeader({ title, titleContent, right, onBack, showBack = tr
           </Text>
         )}
       </View>
-      <View style={[styles.side, styles.right]}>{right}</View>
+      <View style={[styles.side, styles.right, rightWide ? styles.wide : null]}>{right}</View>
     </View>
   );
 }
@@ -108,8 +112,17 @@ const styles = StyleSheet.create({
   right: {
     alignItems: 'flex-end',
   },
+  none: {
+    width: 0,
+  },
+  wide: {
+    width: undefined,
+    minWidth: 56,
+    marginLeft: space.sm,
+  },
   middle: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
   },
   title: {

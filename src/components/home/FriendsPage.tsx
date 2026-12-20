@@ -10,6 +10,7 @@ import { PillButton } from '@/components/ui/PillButton';
 import { SearchPill } from '@/components/ui/SearchPill';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { TabHeader } from '@/components/ui/TabHeader';
+import { CoinChip } from '@/components/coins/CoinChip';
 import { useMe } from '@/lib/auth';
 import { CONTACTS_AVAILABLE } from '@/lib/contacts';
 import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
@@ -229,7 +230,13 @@ export function FriendsPage({ visible }: { visible: boolean }) {
     <View style={styles.fill}>
       <TabHeader
         title="Friends"
-        right={<CircleButton icon="qr-code-outline" label="Scan a code" onPress={() => router.push('/scan')} />}
+        right={
+          <>
+            {/* 🪙 How many coins you have; opens the coin store. */}
+            <CoinChip active={visible} />
+            <CircleButton icon="qr-code-outline" label="Scan a code" onPress={() => router.push('/scan')} />
+          </>
+        }
       />
       <SearchPill
         value={query}
