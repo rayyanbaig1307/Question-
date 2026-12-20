@@ -114,6 +114,21 @@ and the owner's standing preferences.
   are letters, not photos (a photo could come out blank on Android); the empty Friends line now says
   "Tap 🔍 at the top to find people by username, or invite your friends."
 
+## 20 Dec – LIVE on the App Store app (`production`), the owner: "send it to the live app"
+
+- Published commit `7850f74` to `production`: update group `948e3129-f1e6-49a7-b15d-a24c04adc677` (iOS
+  `01a290cd-e170-74ba-88bc-183bfba3308f`, Android `01a290cd-e170-77eb-9956-5323babaff42`). The same commit is on
+  `testing` as `5ceb956e-d992-4ea3-b3b1-da51d599ec09`. To take it back: republish `46e8cdd6-0296-4128-b449-a2067d506929`
+  (the profile sound row fix on top of `1b33b9a`).
+- What App Store users get with it: Home's Pull up | Friends | Communities switch (opens on Pull up, the friend map),
+  no 🌍 on the camera, the Friends tab as before (Plans tab switched off; 📋 opens the plans screen), under 18 starts
+  private and may go public after "Make your account public?", no restart flicker on the welcome page, and everything
+  else that was only on `testing` since 17 Dec (own sound, profile screenshots, update card, Communities …).
+- Checked first: Apple reviewing nothing (1.2.1 Ready for Sale), `check-before-publish.mjs` OK on both channels
+  (after merging `claude/peaceful-darwin-dr65m1`), typecheck, lint, frontend 1636/1636, vitest 1970/1970, database
+  884/884, a review of everything since `1b33b9a` for things that would break the older build 15 (none found), and
+  the bundle holds the real project address.
+
 ## 19 Dec (later) – Plans tab switched OFF, Friends tab back (the owner: "Let that stay out. Let the friends tab be exactly how it is, and make the pull up feature just be its tab on the homepage")
 
 - `PLANS_TAB_SHOWN = false` in `src/lib/homeTabs.ts`. The bar is Home · Friends · camera · Chat · Me again
