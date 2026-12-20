@@ -1826,7 +1826,7 @@ test('the other ways in: a friend\'s profile has a small Pull up button (not the
   const { readSource } = require('./harness.cjs');
   // A friend's profile: the row of small buttons has "Pull up" (strangers get Add friend and Hit up instead).
   const profile = readSource('src/components/profile/ProfilePage.tsx');
-  assert.match(profile, /data\.relation\.kind === 'friends' \? \(\s+\/\/[^\n]*\n\s+<FriendActions/);
+  assert.match(profile, /data\.relation\.kind === 'friends' \? \(\s+\/\/[^\n]*\n\s+(?:<>\s+)?<FriendActions/);
   assert.match(profile, /<HitUpButton person=\{profile\} onConnected=\{load\} \/>/);
   assert.doesNotMatch(profile, /PullUpButton/);
   assert.match(readSource('src/components/FriendActions.tsx'), /pullUps\.available \? \(\s+<Tile\s+icon="location"\s+word="Pull up"/);
