@@ -880,7 +880,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/SocialPills': { SocialPills: host('SocialPills') },
     // 🪙 Gold coins: the server doesn't have them (no chip, no coin buttons), unless a test says so. The coin parts
     // of other screens are stand-ins that keep what they were given (their own tests load the real ones).
-    '@/lib/coins': { gold: {}, COINS_SMALL_PRINT: 'Coins are only for use inside Glimpse.', useCoinsHere: () => false, useCoins: () => null, refreshCoins: async () => {} },
+    // No sponsored post is ever given; where sponsored posts would go is the real helper (plain code).
+    '@/lib/coins': { gold: {}, COINS_SMALL_PRINT: 'Coins are only for use inside Glimpse.', useCoinsHere: () => false, useCoins: () => null, refreshCoins: async () => {}, fetchNextSponsored: async () => null },
+    '@/lib/sponsoredSlots': loadPure('src/lib/sponsoredSlots.ts'),
     '@/components/coins/CoinChip': { CoinChip: host('CoinChip') },
     '@/components/coins/CoinArt': { CoinIcon: host('CoinIcon'), CoinStack: host('CoinStack'), CrownIcon: host('CrownIcon'), Sparkle: host('Sparkle') },
     '@/components/coins/ProfileGoldBadge': { ProfileBadgePills: host('ProfileBadgePills') },

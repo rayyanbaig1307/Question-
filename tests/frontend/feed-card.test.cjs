@@ -290,3 +290,18 @@ test('someone else\'s post, or your own post that is not a drop: no "peeked" pil
     } finally { await unmount(tree); }
   }
 });
+
+// 🚀 Boosts (gold coins): a post someone paid coins for shows a small, quiet "Sponsored" tag by the poster's name.
+test('a sponsored post shows a small "Sponsored" tag; any other post shows none', async () => {
+  const screen = loadCard();
+  const tree = await renderCard(screen, post(), { sponsored: true });
+  try {
+    const tag = tree.root.findAllByType('Text').find((node) => textOf(node) === 'Sponsored');
+    assert.ok(tag, 'the tag is there');
+    assert.ok(flat(tag.props.style).fontSize <= 11, 'small');
+  } finally { await unmount(tree); }
+  const plain = await renderCard(screen, post());
+  try {
+    assert.ok(!words(plain).includes('Sponsored'));
+  } finally { await unmount(plain); }
+});

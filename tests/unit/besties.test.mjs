@@ -114,7 +114,9 @@ describe('how it is wired up', () => {
     const home = read('src/components/home/HomePage.tsx');
     expect(home).toContain('const ordered = bestiesFirst(posts ?? [], besties.ids);');
     // (Home's Friends pill shows this list; the Besties pill shows only your besties' posts, without the label.)
-    expect(home).toContain('const showing = onBesties ? bestieList : ordered.list;');
+    // (Since boosts 🚀: the Friends list is the besties-first list with the sponsored posts put in their spots.)
+    expect(home).toContain('const mixed = mixSponsored(ordered.list, sponsored);');
+    expect(home).toContain('const showing = onBesties ? bestieList : mixed.list;');
     expect(home).toContain('data={showing}');
     expect(home).toContain('bestie={!onBesties && ordered.top.has(item.id)}');
     expect(read('src/components/FeedCard.tsx')).toContain('{bestie ? <Text style={styles.bestieTag}>💗 Bestie</Text> : null}');

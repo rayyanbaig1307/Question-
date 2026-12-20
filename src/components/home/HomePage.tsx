@@ -31,7 +31,8 @@ import { PLANS_TAB_SHOWN } from '@/lib/homeTabs';
 import { COMMUNITIES_SHOWN } from '@/lib/communities';
 import { DROPS_NEED_A_POST, fetchMyDrops, NO_DROPS, postMedia, useDropKeyOpen, useMyDropPosts, useWithMyNewDrop, type MyDrops } from '@/lib/drop';
 import { friendlyError } from '@/lib/errors';
-import { fetchDiscover, fetchNewestPostsOf, fetchPostStats, setLiked, type DiscoverCursor, type DiscoverPost } from '@/lib/feed';
+import { fetchNextSponsored, useCoins, useCoinsHere } from '@/lib/coins';
+import { fetchDiscover, fetchFeedPostById, fetchNewestPostsOf, fetchPostStats, setLiked, type DiscoverCursor, type DiscoverPost } from '@/lib/feed';
 import { countUnguessed } from '@/lib/guess';
 import { inviteFriends } from '@/lib/invite';
 import { liveMaybeAvailable } from '@/lib/liveAccess';
@@ -42,6 +43,7 @@ import { noteDropSeen } from '@/lib/peeks';
 import { useMediaUrls } from '@/lib/media';
 import { postHasVideo } from '@/lib/postItems';
 import { songOf } from '@/lib/songs';
+import { mixSponsored, sponsoredSlotDue } from '@/lib/sponsoredSlots';
 import { usePlusFor } from '@/lib/plus';
 import { BESTIE_MAX, bestiePostsSince, bestiesFirst, useBesties } from '@/lib/besties';
 import { deletePost, onPostEdited } from '@/lib/posts';
@@ -134,6 +136,21 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   const [toGuess, setToGuess] = useState(0);
   // Friends who are live right now 🔴 (only on downloads that can open a live).
   const [lives, setLives] = useState<FriendLive[]>([]);
+  // 🚀 Sponsored posts (boosts): what the server gave for each sponsored spot so far, in order – a post, or null
+  // when there was nothing (that spot is then left out). See lib/sponsoredSlots.ts.
+  const coinsHere = useCoinsHere();
+  // (Asking for your balance is how the app finds out whether this server has coins at all.)
+  useCoins();
+  const [sponsored, setSponsored] = useState<(DiscoverPost | null)[]>([]);
+  // How far down the Friends list you have got (the place of the lowest post that has been on screen).
+  const [deepest, setDeepest] = useState(-1);
+  // Only one question at a time; `sponsoredRound` goes up on pull-down, so an old answer is dropped.
+  const askingSponsored = useRef(false);
+  const sponsoredRound = useRef(0);
+  const onBestiesNow = useRef(false);
+  // A sponsored post whose answer came after you pulled down to refresh: the server has already counted you for
+  // it, so it is kept and shown in the next sponsored spot you reach (without asking again).
+  const carriedSponsored = useRef<DiscoverPost | null>(null);
 
   // 💬 A comment you wrote that finished sending after you closed the comments (a slow signal): the number on its post
   // catches up. Only while Home is on screen (coming back to Home loads everything again anyway) and only for posts
@@ -141,8 +158,8 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   // and a feed load that started before a fresh number was asked for keeps that fresh number.
   const shownIds = useRef(new Set<string>());
   useEffect(() => {
-    shownIds.current = new Set([...(posts ?? []), ...(bestiePosts ?? [])].map((post) => post.id));
-  }, [posts, bestiePosts]);
+    shownIds.current = new Set([...(posts ?? []), ...(bestiePosts ?? []), ...sponsored.filter((post) => post !== null)].map((post) => post.id));
+  }, [posts, bestiePosts, sponsored]);
   const latestAsk = useRef(new Map<string, number>());
   const askCount = useRef(0);
   const freshComments = useRef(new Map<string, { count: number; askedAt: number }>());
@@ -164,6 +181,7 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
             current?.map((p) => (p.id === postId ? { ...p, commentCount: stats.commentCount } : p)) ?? null;
           setPosts(withCount);
           setBestiePosts(withCount);
+          setSponsored((current) => current.map((p) => (p?.id === postId ? { ...p, commentCount: stats.commentCount } : p)));
         })
         .catch(() => {});
     });
@@ -212,6 +230,9 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   // you come back to Home on it, when you pin or unpin someone, and on pull-down. The server only gives posts you
   // may see. `current()` says whether this load still counts.
   const onBesties = besties.available && tab === 'besties';
+  useEffect(() => {
+    onBestiesNow.current = onBesties;
+  });
   const loadBestiePosts = useCallback(
     (people: readonly string[], current: () => boolean) => {
       if (people.length === 0) return Promise.resolve();
@@ -348,6 +369,10 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   // Pull down: everything on Home again – and your besties' posts too, when that is the pill you're on.
   async function refresh() {
     setRefreshing(true);
+    // 🚀 The sponsored spots start over too (a post you were already shown isn't given again).
+    sponsoredRound.current += 1;
+    setSponsored([]);
+    setDeepest(-1);
     await Promise.all([loadAll(() => true), onBesties ? loadBestiePosts(besties.ids, () => true) : null]);
     setRefreshing(false);
   }
@@ -378,6 +403,7 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
     const apply = (current: DiscoverPost[] | null) => current?.map((post) => (post.id === id ? change(post) : post)) ?? null;
     setPosts(apply);
     setBestiePosts(apply);
+    setSponsored((current) => current.map((post) => (post?.id === id ? change(post) : post)));
   };
   // ✏️ One of your posts was edited (caption or place): show the change straight away.
   useEffect(
@@ -394,6 +420,8 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
     const apply = (current: DiscoverPost[] | null) => current?.filter((post) => !gone(post)) ?? null;
     setPosts(apply);
     setBestiePosts(apply);
+    // (A sponsored post that goes leaves its spot empty: the spot isn't asked for again.)
+    setSponsored((current) => current.map((post) => (post && gone(post) ? null : post)));
   };
 
   async function like(post: DiscoverPost, liked: boolean) {
@@ -418,6 +446,10 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
           { label: 'Open full screen', onPress: () => router.push(`/post/${post.id}`) },
           // ✏️ Change the caption or the place after it's posted.
           { label: 'Edit post', onPress: () => router.push({ pathname: '/post-compose', params: { post: post.id } }) },
+          // 🚀 Pay coins so more people see it (only posts for Everyone, and only where the server has coins).
+          ...(coinsHere && (post.audience ?? 'everyone') === 'everyone'
+            ? [{ label: '🚀 Boost', onPress: () => router.push(`/boost/${post.id}`) }]
+            : []),
           keepOption(post.id),
           {
             label: 'Delete post',
@@ -464,7 +496,7 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   const media = (post: DiscoverPost) => postMedia(post, userId, myDrops);
   const urls = useMediaUrls([
     ...new Set(
-      [...(posts ?? []), ...(bestiePosts ?? [])]
+      [...(posts ?? []), ...(bestiePosts ?? []), ...sponsored.filter((post) => post !== null)]
         .flatMap((post) => {
           const files = media(post);
           return [files.still, files.video, files.overlay];
@@ -480,6 +512,11 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   // 🎵 The post whose song plays right now.
   const [songInView, setSongInView] = useState<string | null>(null);
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+    // 🚀 How far down the Friends list you have got (for the sponsored spots; the Besties pill has none).
+    if (!onBestiesNow.current) {
+      const lowest = Math.max(-1, ...viewableItems.map((entry) => entry.index ?? -1));
+      setDeepest((current) => Math.max(current, lowest));
+    }
     // (A post with several photos and videos counts when any of them is a video.)
     const firstVideo = viewableItems.find((entry) => postHasVideo(entry.item as DiscoverPost | undefined));
     setInView((firstVideo?.item as DiscoverPost | undefined)?.id ?? null);
@@ -504,11 +541,49 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   const ordered = bestiesFirst(posts ?? [], besties.ids);
   // The Besties pill: only posts by people who are your besties right now (someone you just unpinned goes at once).
   const bestieList = (bestiePosts ?? []).filter((post) => besties.ids.includes(post.user_id));
+  // 🚀 The Friends list with the sponsored posts in their spots (after every 4 posts).
+  const mixed = mixSponsored(ordered.list, sponsored);
   // The posts in the list right now.
-  const showing = onBesties ? bestieList : ordered.list;
+  const showing = onBesties ? bestieList : mixed.list;
+  // Where "More from everyone" goes: before the first post from everyone else (a sponsored post doesn't count).
+  const dividerBefore = new Set(
+    mixed.normal.filter((post, index) => post.fromEveryone && (index === 0 || !mixed.normal[index - 1]?.fromEveryone)).map((post) => post.id),
+  );
+
+  // 🚀 Asking for a sponsored post counts as one person having seen it. So it is only asked for when you have
+  // scrolled right up to its spot on the Friends list, one at a time, and once per spot – never ahead of time.
+  const normalPosts = ordered.list;
+  useEffect(() => {
+    if (!coinsHere || !feedShown || onBesties || askingSponsored.current) return;
+    if (!sponsoredSlotDue(normalPosts, sponsored, deepest)) return;
+    const spot = sponsored.length;
+    const round = sponsoredRound.current;
+    askingSponsored.current = true;
+    const onList = [...normalPosts, ...sponsored.filter((post) => post !== null)].map((post) => post.id);
+    const carried = carriedSponsored.current;
+    carriedSponsored.current = null;
+    const question = carried
+      ? Promise.resolve(carried)
+      : fetchNextSponsored(onList)
+          // The server only says which post: it is loaded like any other post (author, likes, comments). The
+          // server has counted you by now, so a failed load is tried once more before giving up.
+          .then((found) =>
+            found ? fetchFeedPostById(userId, found.postId).catch(() => fetchFeedPostById(userId, found.postId)) : null,
+          )
+          .catch(() => null);
+    question.then((post) => {
+      askingSponsored.current = false;
+      // (Pulled down to refresh meanwhile: this answer was for the old list. It is kept for the next spot.)
+      if (round !== sponsoredRound.current) {
+        if (post) carriedSponsored.current = post;
+        return;
+      }
+      setSponsored((current) => (current.length === spot ? [...current, post] : current));
+    });
+  });
 
   // ⭐ Who has Glimpse+ among the people in the feed: one question for all of them (lib/plus.ts).
-  usePlusFor([...(posts ?? []), ...(bestiePosts ?? [])].map((post) => post.user_id));
+  usePlusFor([...(posts ?? []), ...(bestiePosts ?? []), ...sponsored.filter((post) => post !== null)].map((post) => post.user_id));
 
   const loading = posts === null || rings === null;
   // Nothing at all yet (no friends' stories, no posts): one friendly message instead of two empty sections.
@@ -659,7 +734,7 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
               <>
                 {/* A little divider where the posts of your friends and the people you follow end, and everyone else's
                     begin. */}
-                {item.fromEveryone && (index === 0 || !showing[index - 1]?.fromEveryone) ? (
+                {(onBesties ? item.fromEveryone && (index === 0 || !showing[index - 1]?.fromEveryone) : dividerBefore.has(item.id)) ? (
                   <Text style={styles.divider}>✨ More from everyone on Glimpse</Text>
                 ) : null}
                 <FeedCard
@@ -674,6 +749,8 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
                   onMenu={() => openMenu(item)}
                   // (No "💗 Bestie" label under the Besties pill: every post there is a bestie's.)
                   bestie={!onBesties && ordered.top.has(item.id)}
+                  // 🚀 A boosted post: a small "Sponsored" tag next to the time.
+                  sponsored={!onBesties && mixed.sponsored.has(item.id)}
                 />
               </>
             )}

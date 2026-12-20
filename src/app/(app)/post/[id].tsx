@@ -24,6 +24,7 @@ import { PlusStar } from '@/components/PlusStar';
 import { SafeEdge } from '@/components/SafeEdge';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { useMe } from '@/lib/auth';
+import { useCoins, useCoinsHere } from '@/lib/coins';
 import { friendlyError } from '@/lib/errors';
 import { fetchPostStats, setLiked, type PostStats } from '@/lib/feed';
 import { fetchPostScreenshots, useContentScreenshots } from '@/lib/insights';
@@ -48,6 +49,9 @@ export default function PostViewer() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useMe();
   const { showOptions, showToast } = useOverlays();
+  const coinsHere = useCoinsHere();
+  // (Asking for your balance is how the app finds out whether this server has coins at all.)
+  useCoins();
   // 📦 Is this post in your Keeps? (asked once the post is open; the ⋯ menu offers to save or remove it)
   const keepOption = useKeepPost();
   const [kept, setKept] = useState(false);
@@ -197,6 +201,10 @@ export default function PostViewer() {
             label: 'Edit post',
             onPress: () => router.push({ pathname: '/post-compose', params: { post: post.id } }),
           },
+          // 🚀 Pay coins so more people see it (only posts for Everyone, and only where the server has coins).
+          ...(coinsHere && (post.audience ?? 'everyone') === 'everyone'
+            ? [{ label: '🚀 Boost', onPress: () => router.push(`/boost/${post.id}`) }]
+            : []),
           {
             label: 'Delete post',
             destructive: true,

@@ -164,6 +164,17 @@ export async function fetchDiscover(
   return { posts: [...friendsPosts, ...rest], next: nextAfter(rest, 'everyone') };
 }
 
+// One post by its id, with its author, likes and comments – the same shape as the posts in the feed. (Used for
+// a sponsored post: the server only says which post, and it is then loaded like any other.) null when the post
+// is gone or you may not see it.
+export async function fetchFeedPostById(me: string, postId: string): Promise<DiscoverPost | null> {
+  const { data, error } = await supabase.from('posts').select(POST_FIELDS).eq('id', postId).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const [post] = await withLikes(me, [data as unknown as PostRow]);
+  return { ...post, fromEveryone: true };
+}
+
 // Likes + comments for one post (used on the full-screen photo).
 export async function fetchPostStats(me: string, postId: string): Promise<PostStats | null> {
   const { data, error } = await supabase

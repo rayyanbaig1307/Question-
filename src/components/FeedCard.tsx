@@ -55,6 +55,7 @@ export function FeedCard({
   onLike,
   onMenu,
   bestie = false,
+  sponsored = false,
 }: {
   post: FeedPost;
   // The photo's link (for a video: its still picture) – or, while `locked`, the link of its tiny blurry preview.
@@ -73,6 +74,8 @@ export function FeedCard({
   onMenu: () => void;
   // 💗 This is the newest post of one of your pinned besties, put first on Home (lib/besties.ts).
   bestie?: boolean;
+  // 🚀 A boosted post: its owner paid coins so more people see it. Shows a small "Sponsored" tag.
+  sponsored?: boolean;
 }) {
   const lastTap = useRef(0);
   const locked = lock !== null;
@@ -169,6 +172,12 @@ export function FeedCard({
               </Text>
               {/* 💗 One of your pinned besties (only you see this). */}
               {bestie ? <Text style={styles.bestieTag}>💗 Bestie</Text> : null}
+              {/* 🚀 Someone paid coins for more people to see this post. */}
+              {sponsored ? (
+                <Text style={styles.sponsoredTag} maxFontSizeMultiplier={1.3}>
+                  Sponsored
+                </Text>
+              ) : null}
               {/* ⭐ / 🔒 Not for all friends: close friends, or only the people the poster ticked. */}
               <AudienceTag audience={post.audience} ownerId={post.user_id} style={styles.closeTag} />
             </View>
@@ -452,6 +461,19 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: 11,
     fontWeight: '700',
+    overflow: 'hidden',
+  },
+  // Quiet on purpose: a thin outline and small grey letters.
+  sponsoredTag: {
+    paddingHorizontal: space.sm,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.textMuted,
+    color: colors.textMuted,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.3,
     overflow: 'hidden',
   },
   closeTag: {
