@@ -39,6 +39,16 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 20 Dec – Old Peekaboo logo at app open: cleared by the app itself (the owner: "it's showing the old Peekaboo purple logo for a split second, then switching over to the Glimpse logo")
+
+- The owner's screenshot shows the old pink tile + "peekaboo" fading into the Glimpse eye + "glimpse": the iPhone's
+  saved picture of build 15's start screen (Library/SplashBoard) shown before the real Glimpse one. Restarting the
+  phone was not enough. Builds 16–18 contain only Glimpse (checked from build 18's Xcode log and the files).
+- Fix (JS only, an update): `lib/launchPicture.ts` deletes that folder 3 s after start, once per download, iPhone and
+  build 16+ only (`tests/unit/launch-picture.test.mjs`). The old picture can show ONE more time (the open that
+  receives the update); after that the iPhone draws Glimpse. Apple doesn't document this; if a phone still shows it,
+  delete and reinstall Glimpse (log in again).
+
 ## 19 Dec (later) – Flicker on opening fixed; the "old pink logo" explained
 
 - **Flicker** (the owner: the Glimpse / "Continue with Apple" page "flickers back and forth"): a fresh install starts

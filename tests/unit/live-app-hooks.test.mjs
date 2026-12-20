@@ -124,6 +124,7 @@ it('the "Match phone" theme restart waits for the live to end, then runs once', 
   const live = loadAccess();
   let reloads = 0;
   let onAppearance = null;
+  let launchPictureClears = 0;
   const nothing = () => null;
   const layout = loadTs('src/app/_layout.tsx', {
     expo: { reloadAppAsync: async () => { reloads++; } },
@@ -137,12 +138,15 @@ it('the "Match phone" theme restart waits for the live to end, then runs once', 
     '@/components/Overlays': { OverlayProvider: nothing },
     '@/components/SetupNeeded': { SetupNeeded: nothing },
     '@/lib/appUpdates': { useStayUpToDate() {}, setLoggedOutForUpdates() {} },
+    // The old start-screen picture is cleared once, a little after the app opens (lib/launchPicture.ts).
+    '@/lib/launchPicture': { clearOldLaunchPictureSoon: () => { launchPictureClears++; return () => {}; } },
     '@/lib/auth': { AuthProvider: nothing, useAuth: () => ({}) },
     '@/lib/liveAccess': live,
     '@/lib/supabase': { isSupabaseConfigured: true },
     '@/theme': { colors: {}, isDark: true, navigationTheme: {}, phoneScheme: 'dark', themeChoice: 'system' },
   });
   layout.default();
+  expect(launchPictureClears).toBe(1);
   expect(typeof onAppearance).toBe('function');
   live.setLiveNow('host');
   onAppearance({ colorScheme: 'light' });
