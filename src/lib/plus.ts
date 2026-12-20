@@ -437,6 +437,72 @@ export async function buyPlus(): Promise<BuyResult> {
   return result;
 }
 
+// ---------------------------------------------------------------------------
+// Gold coin packs 🪙 (lib/coins.ts uses these). A pack is a one-off App Store purchase, bought through the same
+// RevenueCat set-up as Glimpse+ so it always goes to the Glimpse account that is logged in. The coins themselves
+// are added by the server once the App Store has confirmed the payment (the RevenueCat webhook) – buying here
+// never changes a balance on the phone.
+// ---------------------------------------------------------------------------
+
+// True when coin packs can be bought on this phone (iPhone with the payments part, like Glimpse+).
+export const CAN_BUY_COINS = Purchases !== null;
+
+type StoreProduct = import('react-native-purchases').PurchasesStoreProduct;
+
+// The App Store's own products for these ids. Only call inside inLine().
+async function coinProducts(productIds: readonly string[]): Promise<StoreProduct[]> {
+  if (!Purchases || productIds.length === 0) return [];
+  return Purchases.getProducts([...productIds], Purchases.PRODUCT_CATEGORY.NON_SUBSCRIPTION);
+}
+
+// The price of each pack in the person's own money ("$0.99", "CA$1.29"), by product id. A pack the App Store
+// doesn't know (not set up yet, or not approved) is simply missing. Never throws.
+export async function getCoinPackPrices(productIds: readonly string[]): Promise<Map<string, string>> {
+  const prices = new Map<string, string>();
+  try {
+    await line;
+    for (const product of await coinProducts(productIds)) prices.set(product.identifier, product.priceString);
+  } catch (error) {
+    console.warn('Could not load the coin pack prices', error);
+  }
+  return prices;
+}
+
+// What happened when you tapped a pack: 'bought' (paid – the coins arrive in a moment), 'cancelled' (you closed
+// Apple's sheet) or 'pending' (waiting for a parent to say yes – the coins arrive by themselves once they do).
+// Any other problem throws an error with a plain message.
+export type BuyCoinsResult = 'bought' | 'cancelled' | 'pending';
+
+export const COINS_WAITING_FOR_PARENT = "Waiting for a parent to approve. Your coins arrive as soon as it's approved.";
+const COINS_NOT_FOR_SALE = "This coin pack isn't for sale right now. Please try again later.";
+
+// Opens Apple's "Buy" sheet for one coin pack.
+export async function buyCoinPack(productId: string): Promise<BuyCoinsResult> {
+  const store = Purchases;
+  if (!store) throw plainError('Coins are coming soon.');
+  const userId = mine.userId;
+  if (!userId) throw plainError('Log in first to buy coins.');
+  const CODE = store.PURCHASES_ERROR_CODE;
+  try {
+    await inLine(async () => {
+      // Make sure the purchase goes to the account that is logged in (the server gives the coins to that one).
+      await switchStoreAccount(userId);
+      const [product] = await coinProducts([productId]);
+      if (!product) throw plainError(COINS_NOT_FOR_SALE);
+      await store.purchaseStoreProduct(product);
+    });
+    return 'bought';
+  } catch (error) {
+    const code = storeErrorCode(error);
+    if (code === CODE.PURCHASE_CANCELLED_ERROR) return 'cancelled';
+    if (code === CODE.PAYMENT_PENDING_ERROR) return 'pending';
+    if (!isPlainError(error)) console.warn('Coin pack purchase failed', error);
+    if (code === CODE.PRODUCT_ALREADY_PURCHASED_ERROR) throw plainError(STORE_TROUBLE);
+    const text = storeErrorText(error);
+    throw plainError(text === WAITING_FOR_PARENT ? COINS_WAITING_FOR_PARENT : text.replace(/Glimpse\+/g, 'coins'));
+  }
+}
+
 // What "Restore purchases" found: 'restored' (you have Plus now), 'not-found', or 'cancelled' (you closed
 // Apple's sign-in).
 export type RestoreResult = 'restored' | 'not-found' | 'cancelled';
