@@ -48,6 +48,8 @@ and the owner's standing preferences.
   build 16+ only (`tests/unit/launch-picture.test.mjs`). The old picture can show ONE more time (the open that
   receives the update); after that the iPhone draws Glimpse. Apple doesn't document this; if a phone still shows it,
   delete and reinstall Glimpse (log in again).
+- Published from 51feca7: `testing` group 52b1e6b9-6a1c-44da-8d7f-a967f1e34855, `production` group
+  49b7d3df-e8a2-4a13-824d-7acf0447db80 (Apple had nothing in review). Rollback: republish 948e3129-f1e6-49a7-b15d-a24c04adc677.
 
 ## 19 Dec (later) – Flicker on opening fixed; the "old pink logo" explained
 
