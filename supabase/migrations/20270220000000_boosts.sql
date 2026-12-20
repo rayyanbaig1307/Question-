@@ -78,8 +78,9 @@ do $plans$
 begin
   if to_regclass('public.plans') is null then
     raise notice 'No plans table here yet – boosts.plan_id is not tied to it.';
-  elsif not exists (select 1 from pg_constraint c
-                     where c.conname = 'boosts_plan_id_fkey' and c.conrelid = 'public.boosts'::regclass) then
+  else
+    -- Taken off first, so running this file again never stops on "already there".
+    alter table public.boosts drop constraint if exists boosts_plan_id_fkey;
     alter table public.boosts
       add constraint boosts_plan_id_fkey foreign key (plan_id) references public.plans (id) on delete cascade;
   end if;
