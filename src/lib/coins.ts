@@ -1,0 +1,384 @@
+import { useEffect, useSyncExternalStore } from 'react';
+
+import { runAfterSignOut, useMe } from './auth';
+import { buyCoinPack, CAN_BUY_COINS, getCoinPackPrices, type BuyCoinsResult } from './plus';
+import { supabase } from './supabase';
+
+// ---------------------------------------------------------------------------
+// Gold coins 🪙 – your balance, the coin packs, and everything coins can do.
+//
+// The server owns the coins. Every buy, spend, gift and refund is one row in the coin history
+// (public.coin_ledger) and your balance is those rows added up. This file only ASKS the server to do things
+// (send coins, unlock, boost, buy a badge) and shows what the server answers – the app can never change a
+// balance itself. Coins are only for use inside Glimpse and can never be turned back into money.
+//
+// If the database isn't updated yet, COINS simply stay hidden (`coinsHere` is false) instead of crashing.
+// ---------------------------------------------------------------------------
+
+// The gold look (the same in every theme): a dark page, gold for coin things, white words.
+export const gold = {
+  bg: '#0B0B0C',
+  card: '#16171A',
+  cardGold: '#1F1A0E',
+  border: '#26272B',
+  gold: '#F5C542',
+  goldLight: '#FFE58A',
+  goldDeep: '#B8860B',
+  onGold: '#141005',
+  text: '#FFFFFF',
+  textMuted: '#A7A7AD',
+} as const;
+
+// Shown wherever coins are sold or spent (Apple asks for it, and so do the Terms).
+export const COINS_SMALL_PRINT = 'Coins are only for use inside Glimpse. They have no cash value and can’t be cashed out.';
+
+// 1250 → "1,250"; 12400 → "12,400". (Balances can be below zero after a refund.)
+export function coinText(coins: number): string {
+  const whole = Math.trunc(coins);
+  const digits = String(Math.abs(whole)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return whole < 0 ? `-${digits}` : digits;
+}
+
+// "1 coin", "50 coins".
+export function coinsWord(coins: number): string {
+  return `${coinText(coins)} ${Math.abs(coins) === 1 ? 'coin' : 'coins'}`;
+}
+
+// ---------------------------------------------------------------------------
+// The server's short error words, in plain words.
+// ---------------------------------------------------------------------------
+
+const PLAIN: Record<string, string> = {
+  not_enough_coins: "You don't have enough coins for that.",
+  bad_amount: 'Pick how many coins to send (at least 1).',
+  not_yourself: "You can't send coins to yourself.",
+  no_such_person: "That person isn't on Glimpse any more.",
+  not_friends: 'You can only send coins to people you follow who follow you back.',
+  blocked: "You can't send coins to this person.",
+  not_allowed: "Coins aren't available on your account right now.",
+  gift_id_used: "That didn't go through. Please try again.",
+  bad_gift: "That didn't go through. Please try again.",
+  sharing_off: 'Turn on "Show me in Profile views" in Settings first.',
+  sold_out: 'Sold out. They are all gone, forever.',
+  already_owned: 'You already have this badge.',
+  not_for_sale: "This isn't for sale right now.",
+  no_such_drop: "This isn't for sale right now.",
+};
+
+const messageOf = (error: unknown): string =>
+  typeof error === 'object' && error !== null && 'message' in error ? String((error as { message: unknown }).message) : String(error ?? '');
+
+// The server's short word inside an error ('not_enough_coins', 'sold_out', …), or null.
+export function coinErrorWord(error: unknown): string | null {
+  const message = messageOf(error);
+  for (const word of Object.keys(PLAIN)) if (message.includes(word)) return word;
+  return null;
+}
+
+// Not enough coins? (Screens then offer "Get coins" instead of just saying no.)
+export const needsMoreCoins = (error: unknown): boolean => coinErrorWord(error) === 'not_enough_coins';
+
+// Plain words for a coin problem.
+export function coinErrorText(error: unknown): string {
+  const word = coinErrorWord(error);
+  if (word) return PLAIN[word];
+  const message = messageOf(error);
+  if (/login has changed|log in again/i.test(message)) return 'Please log in again.';
+  if (/network|fetch|timed? ?out/i.test(message)) return 'No internet. Try again.';
+  return "That didn't work. Please try again.";
+}
+
+// "This server has no coins yet" (the database file hasn't been run): the function or table is unknown.
+function noCoinsHere(error: { code?: string; message?: string } | null, status?: number): boolean {
+  if (!error) return false;
+  return status === 404 || error.code === 'PGRST202' || error.code === 'PGRST205' || error.code === '42883' || error.code === '42P01';
+}
+
+// A fresh id for one send / boost. Keep the SAME id for every try of the same tap, so trying again after a lost
+// answer can never charge twice (the server does each id once).
+export function newCoinId(): string {
+  const bytes = new Uint8Array(16);
+  (globalThis.crypto as { getRandomValues?: (array: Uint8Array) => void } | undefined)?.getRandomValues?.(bytes);
+  if (bytes.every((byte) => byte === 0)) for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Your balance (kept in one place, so the chip and every screen update together).
+// ---------------------------------------------------------------------------
+
+type MyCoins = {
+  userId: string | null;
+  // null = not loaded yet.
+  balance: number | null;
+  // false once the server has said it has no coins at all (then nothing about coins is shown).
+  here: boolean;
+};
+const NOBODY: MyCoins = { userId: null, balance: null, here: true };
+let mine: MyCoins = NOBODY;
+const watchers = new Set<() => void>();
+const watch = (callback: () => void) => {
+  watchers.add(callback);
+  return () => {
+    watchers.delete(callback);
+  };
+};
+function setMine(next: MyCoins) {
+  mine = next;
+  watchers.forEach((callback) => callback());
+}
+
+let reading: { userId: string; done: Promise<void> } | null = null;
+
+// Asks the server for your balance. Several screens asking at once share one question. Never throws.
+export function refreshCoins(userId: string | null | undefined = mine.userId): Promise<void> {
+  if (!userId) return Promise.resolve();
+  if (mine.userId !== userId) setMine({ ...NOBODY, userId });
+  if (reading?.userId === userId) return reading.done;
+  const done = (async () => {
+    try {
+      const { data, error, status } = await supabase.rpc('my_coins');
+      if (mine.userId !== userId) return;
+      if (error) {
+        if (noCoinsHere(error, status)) setMine({ ...mine, here: false });
+        return;
+      }
+      setMine({ userId, balance: Number(data ?? 0), here: true });
+    } catch {
+      // No internet: keep what we had.
+    }
+  })().finally(() => {
+    if (reading?.done === done) reading = null;
+  });
+  reading = { userId, done };
+  return done;
+}
+
+// The server just told us the new balance (after a send, a spend…): show it everywhere right away.
+function showBalance(userId: string, balance: unknown) {
+  const number = Number(balance);
+  if (mine.userId === userId && Number.isFinite(number)) setMine({ userId, balance: number, here: true });
+}
+
+// After buying, the coins are added by the server a moment later (when the App Store's message arrives). Ask a
+// few times, a little further apart each time, and stop as soon as the balance has changed.
+let checks: ReturnType<typeof setTimeout>[] = [];
+function checkBalanceSoon(userId: string) {
+  checks.forEach((check) => clearTimeout(check));
+  const before = mine.balance;
+  checks = [1500, 4000, 8000, 15000, 30000, 60000].map((wait) =>
+    setTimeout(() => {
+      if (mine.userId !== userId || (mine.balance !== null && mine.balance !== before)) return;
+      void refreshCoins(userId);
+    }, wait),
+  );
+}
+
+runAfterSignOut(() => {
+  checks.forEach((check) => clearTimeout(check));
+  checks = [];
+  setMine(NOBODY);
+});
+
+// Your balance: a number, or null while it's loading. Loads it the first time it's needed.
+export function useCoins(): number | null {
+  'use no memo';
+  const { userId } = useMe();
+  const now = useSyncExternalStore(watch, () => mine);
+  useEffect(() => {
+    if (userId && (now.userId !== userId || now.balance === null)) void refreshCoins(userId);
+  }, [userId, now.userId, now.balance]);
+  return now.userId === userId ? now.balance : null;
+}
+
+// False when this server has no coins yet: hide the chip and every coin button.
+export function useCoinsHere(): boolean {
+  const now = useSyncExternalStore(watch, () => mine);
+  return now.here;
+}
+
+// ---------------------------------------------------------------------------
+// Coin packs (the store).
+// ---------------------------------------------------------------------------
+
+export type CoinPack = {
+  productId: string;
+  // How many coins you get in all (the bonus is inside this number).
+  coins: number;
+  bonus: number;
+  // The App Store's price in your own money ("$4.99"). null = the App Store doesn't sell it here (yet).
+  price: string | null;
+  // The price in US dollars from our table – only a stand-in to show while the real price loads.
+  priceUsd: number;
+};
+
+// True when coin packs can be bought on this phone.
+export { CAN_BUY_COINS, type BuyCoinsResult };
+
+// The packs for sale, smallest first, with the App Store's prices.
+export async function fetchCoinPacks(): Promise<CoinPack[]> {
+  const { data, error } = await supabase
+    .from('coin_packs')
+    .select('product_id, coins, bonus_coins, price_usd')
+    .eq('active', true)
+    .order('sort_order', { ascending: true });
+  if (error) throw error;
+  const rows = (data ?? []) as { product_id: string; coins: number; bonus_coins: number; price_usd: number | string }[];
+  const prices = await getCoinPackPrices(rows.map((row) => row.product_id));
+  return rows.map((row) => ({
+    productId: row.product_id,
+    coins: row.coins,
+    bonus: row.bonus_coins,
+    price: prices.get(row.product_id) ?? null,
+    priceUsd: Number(row.price_usd),
+  }));
+}
+
+// Opens Apple's sheet for one pack. 'bought' = paid: the coins show up a moment later by themselves.
+// Problems throw an error with a plain message (show `error.message`).
+export async function buyCoins(me: string, productId: string): Promise<BuyCoinsResult> {
+  const result = await buyCoinPack(productId);
+  if (result === 'bought') {
+    void refreshCoins(me);
+    checkBalanceSoon(me);
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Sending coins to a friend.
+// ---------------------------------------------------------------------------
+
+// Sends coins to someone you follow who follows you back. `giftId` comes from newCoinId() – keep it for every
+// try of the same send. Gives back true when coins moved, false when this same send had already gone through.
+export async function sendCoins(me: string, to: string, coins: number, giftId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('send_coins', { receiver: to, coins, gift_id: giftId, expected_user_id: me });
+  if (error) throw error;
+  const answer = (data ?? {}) as { balance?: number; sent?: boolean };
+  showBalance(me, answer.balance);
+  return answer.sent !== false;
+}
+
+export type CoinHistoryRow = {
+  id: number;
+  // Plus = coins in, minus = coins out.
+  amount: number;
+  kind: 'purchase' | 'refund' | 'gift_sent' | 'gift_received' | 'spend' | 'reward' | 'adjust';
+  reason: string | null;
+  createdAt: string;
+  // For a gift: the other person (null if that account is gone).
+  otherUser: string | null;
+};
+
+// Your coin history, newest first. For the next page pass the last row's id.
+export async function fetchCoinHistory(beforeId?: number): Promise<CoinHistoryRow[]> {
+  const { data, error } = await supabase.rpc('coin_history', { before_id: beforeId ?? null, page: 30 });
+  if (error) throw error;
+  return ((data ?? []) as { id: number; amount: number; kind: CoinHistoryRow['kind']; reason: string | null; created_at: string; other_user: string | null }[]).map(
+    (row) => ({ id: Number(row.id), amount: row.amount, kind: row.kind, reason: row.reason, createdAt: row.created_at, otherUser: row.other_user }),
+  );
+}
+
+// One history row in plain words ("Bought 550 coins", "Boosted a post"). Gifts are worded by the screen, which
+// knows the other person's name.
+export function coinHistoryText(row: Pick<CoinHistoryRow, 'kind' | 'reason' | 'amount'>): string {
+  switch (row.kind) {
+    case 'purchase':
+      return `Bought ${coinsWord(row.amount)}`;
+    case 'refund':
+      return 'Refund from the App Store';
+    case 'gift_sent':
+      return 'Sent coins';
+    case 'gift_received':
+      return 'Got coins';
+    case 'reward':
+      return 'Free coins';
+    case 'spend':
+      if (row.reason === 'who_viewed') return 'Saw who viewed you';
+      if (row.reason === 'boost') return 'Boosted a post';
+      if (row.reason === 'badge') return 'Bought a badge';
+      return 'Spent coins';
+    default:
+      return 'Coins';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// "Who viewed you": pay coins to see the names for a few days.
+// ---------------------------------------------------------------------------
+
+// Unlocks the names on Profile views. Gives back until when, and whether coins were taken (false when the names
+// were already unlocked, or you have Glimpse+).
+export async function unlockProfileViews(me: string): Promise<{ until: string | null; charged: boolean }> {
+  const { data, error } = await supabase.rpc('unlock_profile_views', { expected_user_id: me });
+  if (error) throw error;
+  const answer = (data ?? {}) as { unlocked_until?: string | null; balance?: number; charged?: boolean };
+  showBalance(me, answer.balance);
+  return { until: answer.unlocked_until ?? null, charged: answer.charged === true };
+}
+
+// ---------------------------------------------------------------------------
+// Limited badges ("Gold Eye #7 of 100").
+// ---------------------------------------------------------------------------
+
+export const GOLD_EYE = 'gold_eye';
+
+export type BadgeDrop = {
+  id: string;
+  name: string;
+  total: number;
+  sold: number;
+  left: number;
+  price: number;
+  // For sale right now (switched on and started).
+  active: boolean;
+  // Your own number, or null if you don't have one.
+  mine: number | null;
+};
+
+// How a drop is doing, or null if it can't be loaded (or isn't on this server).
+export async function fetchBadgeDrop(dropId: string = GOLD_EYE): Promise<BadgeDrop | null> {
+  try {
+    const { data, error } = await supabase.rpc('badge_drop_status', { drop_id: dropId });
+    if (error || !data) return null;
+    const raw = data as { id: string; name: string; total: number; sold: number; left: number; price_coins: number; active: boolean; mine: number | null };
+    return { id: raw.id, name: raw.name, total: raw.total, sold: raw.sold, left: raw.left, price: raw.price_coins, active: raw.active, mine: raw.mine ?? null };
+  } catch {
+    return null;
+  }
+}
+
+// Buys the next number of a drop. You see the number you'd get before (sold + 1) – nothing is random.
+export async function buyBadge(me: string, dropId: string = GOLD_EYE): Promise<{ number: number; total: number; name: string }> {
+  const { data, error } = await supabase.rpc('buy_badge', { drop_id: dropId, expected_user_id: me });
+  if (error) throw error;
+  const answer = data as { number: number; total: number; name: string; balance?: number };
+  showBalance(me, answer.balance);
+  return { number: answer.number, total: answer.total, name: answer.name };
+}
+
+export type OwnedBadge = { userId: string; dropId: string; name: string; number: number; total: number };
+
+// "Gold Eye #7 of 100"
+export const badgeText = (badge: Pick<OwnedBadge, 'name' | 'number' | 'total'>): string => `${badge.name} #${badge.number} of ${badge.total}`;
+
+// The badges of some people (for profiles and lists). Never throws: no badges is the answer when it can't load.
+export async function fetchBadgesOf(people: readonly string[]): Promise<OwnedBadge[]> {
+  if (people.length === 0) return [];
+  try {
+    const { data, error } = await supabase.rpc('badges_of', { people: [...people].slice(0, 200) });
+    if (error) return [];
+    return ((data ?? []) as { user_id: string; drop_id: string; name: string; number: number; total: number }[]).map((row) => ({
+      userId: row.user_id,
+      dropId: row.drop_id,
+      name: row.name,
+      number: row.number,
+      total: row.total,
+    }));
+  } catch {
+    return [];
+  }
+}
