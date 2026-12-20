@@ -14,6 +14,7 @@ import { useOverlays } from '@/components/Overlays';
 import { RoundIconButton, ScreenHeader } from '@/components/ScreenHeader';
 import { PillButton } from '@/components/ui/PillButton';
 import { useMe } from '@/lib/auth';
+import { useCoinsHere } from '@/lib/coins';
 import {
   deleteCommunity,
   fetchCommunity,
@@ -42,6 +43,8 @@ function CommunityScreen() {
   const { userId } = useMe();
   const { showOptions, showToast } = useOverlays();
   const insets = useSafeAreaInsets();
+  // 👑 The rich list row is only there when this server has coins.
+  const coinsHere = useCoinsHere();
   const [community, setCommunity] = useState<Community | null | undefined>(undefined);
   const [role, setRole] = useState<CommunityRole | null>(null);
   const [sort, setSort] = useState<Sort>('new');
@@ -266,6 +269,17 @@ function CommunityScreen() {
           </Text>
         </Pressable>
         {role ? null : <PillButton title="Join" onPress={join} loading={joining} style={styles.join} />}
+        {/* 👑 Who gave away the most coins this week, among this community's members. */}
+        {coinsHere ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/rich-list', params: { community: community.id } })}
+            style={({ pressed }) => [styles.richList, pressed && styles.composePressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Rich list of this community">
+            <Text style={styles.richListText}>👑 Rich list</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
       </View>
       <View style={styles.sorts} accessibilityRole="tablist">
         {(['new', 'top'] as const).map((key) => {
@@ -410,6 +424,20 @@ const styles = StyleSheet.create({
   join: {
     alignSelf: 'flex-start',
     minWidth: 120,
+  },
+  richList: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.md,
+    paddingVertical: space.md,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  richListText: {
+    ...font.body,
+    fontWeight: '600',
   },
   sorts: {
     flexDirection: 'row',

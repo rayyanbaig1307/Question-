@@ -613,3 +613,19 @@ export async function fetchWhoViewedDays(): Promise<number> {
     return 7;
   }
 }
+
+// ---------------------------------------------------------------------------
+// The people behind a list of ids (names and photos for the rich list, the coin history…).
+// Ids that can't be read (a deleted account, someone you can't see) are simply not in the answer.
+// ---------------------------------------------------------------------------
+export type CoinPerson = { id: string; username: string; display_name: string; avatar_path: string | null };
+
+export async function fetchCoinPeople(ids: readonly string[]): Promise<Map<string, CoinPerson>> {
+  const found = new Map<string, CoinPerson>();
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return found;
+  const { data, error } = await supabase.from('profiles').select('id, username, display_name, avatar_path').in('id', wanted);
+  if (error) throw error;
+  for (const person of (data ?? []) as CoinPerson[]) found.set(person.id, person);
+  return found;
+}
