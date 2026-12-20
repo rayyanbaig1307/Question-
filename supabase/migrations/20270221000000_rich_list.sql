@@ -3,19 +3,38 @@
 --
 -- How it works, in plain words:
 -- * A week runs from Monday 00:00 (UTC) to the next Monday 00:00 (UTC). Then the board starts over.
--- * Your score for a week is what you really gave away: all the coins you SENT that week MINUS all the coins
---   you were SENT by anyone that week or in the 7 days before it (never below zero).
---   So passing the same coins around scores nothing – not between two friends, not round a ring of three or
---   more (A to B to C and back to A), and not by sending on Sunday and getting them back on Monday.
---   Only coins you got some other way (bought them) and then gave away make a score.
---   For the owner to know – what this does NOT stop: coins that come back to you MORE than a week later are
---   no longer taken off. So two accounts could score with the same coins again about every second week.
---   (They still had to be bought once, and each time only one of the two scores.)
+-- * Your score for a week: all the coins you SENT that week, MINUS the coins other people had sent YOU
+--   before your last gift of that week (counting from 7 days before the week started). Never below zero.
+--   In other words: coins that were handed to you and that you then passed on are not "giving". Only coins
+--   you got some other way (bought them) and then gave away make a score.
+--
+--   What this stops:
+--   - Counting the same coins again and again. Two friends sending 100 coins back and forth ten times, or a
+--     ring of three or more (A to B to C and back to A) going round ten times, score 100 in all – for the
+--     one the coins started with – not 1,000 or 3,000. Nobody can score more than the coins that exist.
+--   - Sending on Sunday and getting the coins back on Monday to score with them again the next week.
+--   - Knocking the leader off: coins a rival sends TO the leader after the leader's last gift change nothing.
+--
+--   What this does NOT stop (for the owner to know):
+--   - Coins that come back to you AFTER your last gift of the week. Your score stays, although you hold the
+--     coins again. So two friends who planned it can put one of them on the board with coins that are handed
+--     straight back. The board can't tell that from a real thank-you gift. It is never more than the coins
+--     they really bought, and it does not work again the week after (see the next point).
+--   - Coins that come back to you MORE than a week before the next week starts are no longer taken off. So
+--     the same coins can score again about every second week. (Each time only one account scores.)
+--   - If the leader is sent coins and then gives AGAIN in the same week, the coins that came in before that
+--     gift do come off. So the leader's score drops until they have given those coins away too (or sent them
+--     back) – and if that happens just before Monday and they don't, it stays lower for that week.
+--     Whoever does this has to be the leader's friend (they follow each other) and really loses the coins.
 -- * Coins from test purchases can't be sent at all (20270218000000_coin_gifts.sql), so they never count.
 -- * Who you see: banned accounts are never on a board, and neither are people you blocked or who blocked
---   you. On the 'everyone' board you only see people in your own age group (under 18 / 18 and over), your
---   friends, and yourself. The places are numbered 1, 2, 3 … among the people YOU see. A community board
---   shows all of its members (a community is one space for all ages).
+--   you. Someone whose coins are below zero (they got their money back from Apple after giving the coins
+--   away) is not on any board and wears no crown, for as long as they are below zero.
+--   On the 'everyone' board you only see people in your own age group (under 18 / 18 and over), your
+--   friends, and yourself. Someone whose birthday was ever changed across 18 sees only friends and
+--   themselves there, and is shown only to friends (the same rule as Quick Add). The places are numbered
+--   1, 2, 3 … among the people YOU see. A community board shows all of its members (a community is one
+--   space for all ages).
 -- * Everything is worked out from the coin history (public.coin_ledger). There is no separate "score" number
 --   that could drift away from the truth.
 -- * Last week's winners wear a crown (number 1) or a top-10 badge (numbers 2-10) for the whole of this week.
@@ -47,7 +66,7 @@ create table if not exists private.rich_list_weeks (
 create table if not exists private.rich_list_scores (
   week_start timestamptz not null references private.rich_list_weeks (week_start) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
-  -- Their score: coins sent that week, after taking off the coins they were sent.
+  -- Their score: coins sent that week, after taking off the coins they had been sent before their last gift.
   given bigint not null check (given > 0),
   -- When (and which history row) the last gift they sent that week was. Only used to settle ties:
   -- whoever finished giving first is higher.
@@ -76,10 +95,15 @@ $$;
 revoke all on function private.rich_week_start(integer) from public, anon, authenticated;
 
 -- Everyone's score for the time between two moments (one week), worked out fresh from the coin history.
--- Score = coins sent in that time MINUS coins received as gifts from 7 days before its start until its end.
--- People with a score of 0 or less are left out.
--- It doesn't matter who the coins went to or came from, or whether that account still exists: a gift whose
--- other person was deleted is taken off in just the same way.
+-- Score = coins sent in that time MINUS coins received as gifts BEFORE the person's last gift of that time
+-- (looking back to 7 days before its start). People with a score of 0 or less are left out.
+-- * "Before" goes by the order the rows were written to the history (their id), not by the clock, so two
+--   gifts in the same second are still in the right order.
+-- * Coins that arrive after someone's last gift are NOT taken off. That is what stops a rival from wiping
+--   the leader's score by sending them coins. If the person gives again, those coins count as "came in
+--   before" from then on, so passing them on scores nothing.
+-- * It doesn't matter who the coins went to or came from, or whether that account still exists: a gift whose
+--   other person was deleted is taken off in just the same way.
 create or replace function private.rich_scores_live(from_time timestamptz, to_time timestamptz)
 returns table (user_id uuid, given bigint, last_at timestamptz, last_id bigint)
 language sql stable security definer set search_path = '' as $$
@@ -92,17 +116,21 @@ language sql stable security definer set search_path = '' as $$
      where l.kind = 'gift_sent'
        and l.created_at >= from_time and l.created_at < to_time
      group by l.user_id
-  ), got as (
-    select l.user_id, sum(l.amount::bigint) as coins
-      from public.coin_ledger l
-     where l.kind = 'gift_received'
-       and l.created_at >= from_time - interval '7 days' and l.created_at < to_time
-     group by l.user_id
+  ), scored as (
+    select s.user_id, s.last_at, s.last_id,
+           s.coins - coalesce((
+             select sum(l.amount::bigint)
+               from public.coin_ledger l
+              where l.user_id = s.user_id
+                and l.kind = 'gift_received'
+                and l.created_at >= from_time - interval '7 days' and l.created_at < to_time
+                -- Only what came in before this person's last gift of the week.
+                and l.id < s.last_id), 0) as given
+      from sent s
   )
-  select s.user_id, (s.coins - coalesce(g.coins, 0))::bigint, s.last_at, s.last_id
-    from sent s
-    left join got g on g.user_id = s.user_id
-   where s.coins - coalesce(g.coins, 0) > 0;
+  select c.user_id, c.given::bigint, c.last_at, c.last_id
+    from scored c
+   where c.given > 0;
 $$;
 revoke all on function private.rich_scores_live(timestamptz, timestamptz) from public, anon, authenticated;
 
@@ -158,9 +186,13 @@ revoke all on function private.rich_scores(timestamptz, boolean) from public, an
 -- scope: 'everyone', or 'community' (then `community` says which one, and only its members are ranked).
 -- week_offset: 0 = this week so far, -1 = last week's final board.
 -- Gives back: { week_start, week_end, top: [ { user_id, rank, given } ... up to 50 ], me: { rank, given } }.
--- Never on a board: banned accounts, and people you blocked or who blocked you.
+-- Never on a board: banned accounts, people you blocked or who blocked you, and anyone whose coins are below
+-- zero right now (a refund took back coins they had already given away). All three are checked each time the
+-- board is read, so a ban or a refund that comes later still takes someone off a saved week.
 -- 'everyone': you only see people in your own age group, your friends and yourself. (Someone with no birthday
--- saved sees only their friends and themselves, and is shown only to their friends.)
+-- saved sees only their friends and themselves, and is shown only to their friends. The same goes for someone
+-- whose birthday was ever changed across 18, either way – private.birthday_changes, like Quick Add: a
+-- birthday is only what someone typed, so changing it must not open the other age group's board.)
 -- 'community': all of its members, whatever their age. A member's score is the same number as on the
 -- 'everyone' board (ALL the coins they sent and were sent, not only to and from other members). Counting
 -- only gifts between members would open the ring trick again: pass the coins round through one account
@@ -172,6 +204,8 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
   my_age text;
+  -- Your birthday was changed across 18 at some point (either way): no strangers for you.
+  me_crossed boolean;
   week timestamptz;
   saved boolean := false;
   result jsonb;
@@ -200,12 +234,15 @@ begin
   end if;
   -- 'adult', 'teen', or empty when no birthday is saved (the same helper Quick Add and Boosts use).
   my_age := private.age_group(me);
+  me_crossed := exists (select 1 from private.birthday_changes b where b.user_id = me and b.was_adult <> b.is_adult);
 
   with seen as (
     -- The people this person may see on this board.
     select s.user_id, s.given, s.last_at, s.last_id
       from private.rich_scores(week, saved) s
      where not private.is_banned(s.user_id)
+       -- Below zero = a refund took back coins that were already given away. (Also hides you from yourself.)
+       and private.coin_balance(s.user_id) >= 0
        and (s.user_id = me or not private.is_blocked(me, s.user_id))
        and case
              when community is not null then
@@ -213,8 +250,13 @@ begin
                         where m.community_id = community and m.user_id = s.user_id)
              else
                s.user_id = me
-               or coalesce(private.age_group(s.user_id) = my_age, false)
                or private.are_friends(me, s.user_id)
+               -- Strangers: only your own age group, and never across a birthday that was changed over 18.
+               or (not me_crossed
+                   and coalesce(private.age_group(s.user_id) = my_age, false)
+                   and not exists (
+                     select 1 from private.birthday_changes b
+                      where b.user_id = s.user_id and b.was_adult <> b.is_adult))
            end
   ), ranked as (
     select s.user_id, s.given,
@@ -245,6 +287,7 @@ grant execute on function public.rich_list(text, uuid, integer) to authenticated
 -- week across all of Glimpse, as [ { user_id, rank, given } ... ]. Rank 1 wears the gold crown, 2-10 the
 -- top-10 badge. Everyone else is simply not in the answer.
 -- * A banned account never wears one: it is taken out first, and the people below it move up a place.
+--   The same for an account whose coins are below zero right now (a refund after giving the coins away).
 -- * The crown is the same for everyone who looks (it is not worked out per age group like the board), so it
 --   shows on any profile you can open. People you blocked, or who blocked you, are left out of YOUR answer.
 create or replace function public.rich_badges(people uuid[])
@@ -259,7 +302,7 @@ begin
   if asked is null or cardinality(asked) = 0 then return '[]'::jsonb; end if;
 
   if private.rich_save_week(week) then
-    -- The usual case: read the first 10 lines of the saved board (skipping banned accounts).
+    -- The usual case: read the first 10 lines of the saved board (skipping banned and below-zero accounts).
     with winners as (
       select s.user_id, s.given,
              row_number() over (order by s.given desc, s.last_at, s.last_id, s.user_id) as rank
@@ -267,6 +310,7 @@ begin
                 from private.rich_list_scores t
                where t.week_start = week
                  and not private.is_banned(t.user_id)
+                 and private.coin_balance(t.user_id) >= 0
                order by t.given desc, t.last_at, t.last_id, t.user_id
                limit 10) s
     )
@@ -282,6 +326,7 @@ begin
              row_number() over (order by s.given desc, s.last_at, s.last_id, s.user_id) as rank
         from private.rich_scores(week, false) s
        where not private.is_banned(s.user_id)
+         and private.coin_balance(s.user_id) >= 0
     )
     select coalesce(jsonb_agg(jsonb_build_object('user_id', w.user_id, 'rank', w.rank, 'given', w.given) order by w.rank), '[]'::jsonb)
       into result

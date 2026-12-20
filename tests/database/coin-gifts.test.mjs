@@ -198,6 +198,126 @@ test('Someone with test coins can still send their other coins – exactly those
   assert.deepEqual(await send(0, 1, 100, 5), { balance: 0, sent: true });
 });
 
+test('Spending uses up test coins first: a tester who spent them can send real coins bought later', async () => {
+  await friend(db, users[0], users[1]);
+  // 3,000 test coins and 100 real ones.
+  await buy(0, 'glimpse_coins_3000', 'test-1', true);
+  await buy(0, 'glimpse_coins_100', 'tx-1');
+  await refuses(send(0, 1, 101, 1), /test_coins_stay/);
+  // They spend 3,000 inside the app: that is the test coins gone. The 100 real coins are what is left.
+  await spend(0, 3000);
+  assert.equal(await balance(0), 100);
+  await refuses(send(0, 1, 101, 2), /not_enough_coins/);
+  assert.deepEqual(await send(0, 1, 100, 3), { balance: 0, sent: true });
+  assert.equal(await balance(1), 100);
+  // Real coins bought after the test coins were spent can be sent too – all of them, and no more.
+  await buy(0, 'glimpse_coins_550', 'tx-2');
+  await refuses(send(0, 1, 551, 4), /not_enough_coins/);
+  assert.deepEqual(await send(0, 1, 550, 5), { balance: 0, sent: true });
+});
+
+test('Spending part of the test coins: only the real coins can be sent, never more', async () => {
+  for (const [a, b] of [[0, 1], [0, 2]]) await friend(db, users[a], users[b]);
+  // 3,000 test coins, then 500 real coins from a friend, then 200 spent.
+  await buy(0, 'glimpse_coins_3000', 'test-1', true);
+  await buy(2, 'glimpse_coins_550', 'tx-2');
+  await send(2, 0, 500, 1);
+  await spend(0, 200);
+  assert.equal(await balance(0), 3300);
+  // The 200 came out of the test coins: 2,800 of those are left and stay. The friend's 500 can go.
+  await refuses(send(0, 1, 501, 2), /test_coins_stay/);
+  assert.deepEqual(await send(0, 1, 500, 3), { balance: 2800, sent: true });
+  await refuses(send(0, 1, 1, 4), /test_coins_stay/);
+  // Spending more than the test coins that are left eats into real coins, it never frees test coins.
+  await buy(0, 'glimpse_coins_100', 'tx-3');
+  await spend(0, 2850);
+  assert.equal(await balance(0), 50);
+  await refuses(send(0, 1, 51, 5), /not_enough_coins/);
+  assert.deepEqual(await send(0, 1, 50, 6), { balance: 0, sent: true });
+});
+
+test('Test coins cannot be turned into coins that can be sent by spending real coins first', async () => {
+  await friend(db, users[0], users[1]);
+  // 100 real coins bought and spent BEFORE any test coins: that spending used real coins, not test coins.
+  await buy(0, 'glimpse_coins_100', 'tx-1');
+  await spend(0, 100);
+  await buy(0, 'glimpse_coins_1200', 'test-1', true);
+  assert.equal(await balance(0), 1200);
+  await refuses(send(0, 1, 100, 1), /test_coins_stay/);
+  await refuses(send(0, 1, 1, 2), /test_coins_stay/);
+  // The same in the middle: 100 test + 550 real, 650 spent (all of both), then 1,200 new test coins.
+  await buy(1, 'glimpse_coins_100', 'test-2', true);
+  await buy(1, 'glimpse_coins_550', 'tx-2');
+  await db.query("select private.coin_spend($1, 650, 'test')", [users[1]]);
+  await buy(1, 'glimpse_coins_1200', 'test-3', true);
+  assert.equal(await balance(1), 1200);
+  await refuses(send(1, 0, 1, 3), /test_coins_stay/);
+  // However the spending and buying are mixed, the coins someone has sent are never more than their real coins.
+  await buy(1, 'glimpse_coins_100', 'tx-3');
+  await db.query("select private.coin_spend($1, 300, 'test')", [users[1]]);
+  await refuses(send(1, 0, 101, 4), /test_coins_stay/);
+  assert.deepEqual(await send(1, 0, 100, 5), { balance: 900, sent: true });
+  await refuses(send(1, 0, 1, 6), /test_coins_stay/);
+  // A test purchase that is taken back after part of it was spent leaves nothing to send.
+  assert.equal(await refund('test-3', 'glimpse_coins_1200'), 'refunded');
+  assert.equal(await balance(1), -300);
+  await refuses(send(1, 0, 1, 7), /not_enough_coins/);
+});
+
+test('Mixed up any way: test coins held back always match "spending uses test coins first", and nobody sends more than their real coins', async () => {
+  await friend(db, users[0], users[1]);
+  // The same made-up "random" steps every run.
+  let seedNo = 20270218;
+  const pick = (n) => { seedNo = (seedNo * 1103515245 + 12345) % 2147483648; return seedNo % n; };
+  const packs = { glimpse_coins_100: 100, glimpse_coins_550: 550, glimpse_coins_1200: 1200 };
+  const names = Object.keys(packs);
+  // What the numbers should be, worked out here step by step.
+  let coins = 0; let testCoins = 0; let realIn = 0; let sent = 0; let giftNo = 100;
+  const done = { testBuys: 0, spends: 0, sends: 0, refunds: 0 };
+  const testBuys = [];
+  for (let step = 0; step < 70; step++) {
+    const what = pick(9);
+    if (step % 20 === 19 && testBuys.length > 0) {
+      // Now and then a test purchase is taken back.
+      const [tx, product] = testBuys.pop();
+      assert.equal(await refund(tx, product), 'refunded');
+      coins -= packs[product]; testCoins = Math.max(testCoins - packs[product], 0);
+      done.refunds++;
+    } else if (what < 2) {
+      const product = names[pick(3)];
+      if (await buy(0, product, `mix-test-${step}`, true) === 'added') {
+        coins += packs[product]; testCoins += packs[product]; testBuys.push([`mix-test-${step}`, product]);
+        done.testBuys++;
+      }
+    } else if (what < 4) {
+      const product = names[pick(2)];
+      await buy(0, product, `mix-real-${step}`);
+      coins += packs[product]; realIn += packs[product];
+    } else if (what < 7 && coins > 0) {
+      const amount = 1 + pick(Math.min(coins, 700));
+      await spend(0, amount);
+      coins -= amount; testCoins = Math.max(testCoins - amount, 0);
+      done.spends++;
+    } else if (what < 9 && coins > 0) {
+      const canSend = coins - testCoins;
+      await refuses(send(0, 1, canSend + 1, giftNo++), canSend === coins ? /not_enough_coins/ : /test_coins_stay/);
+      const amount = canSend > 0 ? 1 + pick(canSend) : 0;
+      if (amount > 0) {
+        assert.deepEqual(await send(0, 1, amount, giftNo++), { balance: coins - amount, sent: true });
+        coins -= amount; sent += amount;
+        done.sends++;
+      }
+    }
+    assert.equal(await balance(0), coins, `balance after step ${step}`);
+    const held = Number((await db.query('select private.coin_test_coins($1) as n', [users[0]])).rows[0].n);
+    assert.equal(held, testCoins, `test coins held back after step ${step}`);
+    assert.ok(sent <= realIn, `sent ${sent} of ${realIn} real coins after step ${step}`);
+  }
+  // The steps really did a bit of everything.
+  for (const [name, times] of Object.entries(done)) assert.ok(times > 0, `${name} happened`);
+  assert.equal(await balance(1), sent);
+});
+
 test('Test coins cannot be piled up on one account by sending them from many', async () => {
   for (const i of [1, 2, 3]) await friend(db, users[0], users[i]);
   for (const i of [1, 2, 3]) {

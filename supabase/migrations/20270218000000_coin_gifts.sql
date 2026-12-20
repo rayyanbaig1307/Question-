@@ -6,6 +6,7 @@
 --   There is no daily limit and no age rule.
 -- * Two kinds of coins stay with you and can't be sent (they can still be SPENT inside the app):
 --   1. Coins from test purchases (TestFlight, Apple's reviewers – no real money was paid). Always.
+--      Spending inside the app uses up your test coins first, so once they are spent nothing is held back.
 --   2. Coins you bought in the last few hours – ONLY while the setting 'gift_hold_hours' is above 0.
 --      It starts at 0, which means this rule is off and nothing is held back.
 -- * One gift is TWO rows in the coin history (public.coin_ledger), written together: "sent" (minus) for the
@@ -35,15 +36,43 @@ insert into public.coin_settings (key, value, note) values
   ('gift_hold_hours', 0, 'Sending coins: for how many hours freshly bought coins can''t be sent to someone else (they can still be spent). 0 = off: bought coins can be sent at once.')
 on conflict (key) do nothing;
 
--- How many of this person's coins came from test purchases (no real money). A test purchase that was taken
--- back again no longer counts. These coins can be spent but never sent.
--- Kept simple on purpose: spending does not make this number smaller. So someone who made test purchases can
--- only send what they have ABOVE this number.
+-- How many test coins (from test purchases – no real money) this person still has. These can be spent but
+-- never sent: someone who made test purchases can only send what they have ABOVE this number.
+--
+-- Spending inside the app uses up test coins FIRST. The history is read in the order it happened:
+--   a test purchase         adds its coins to the test coins
+--   spending (kind 'spend') takes from the test coins that are there at that moment, never below zero
+--   a test purchase taken back (refund) takes its coins off again, never below zero
+-- So a tester who spent all their test coins can send real coins they buy later.
+--
+-- Why this can't turn test coins into coins that can be sent:
+-- * A spent coin is gone for good. Spending only ever takes coins out (boosts, profile views, badges) –
+--   nobody gets them, and nothing gives them back. So "spent test coins" can't come back as other coins.
+-- * What someone can send is their balance minus this number. Worked through, the coins a person has sent
+--   in all can never be more than their REAL coins (bought with real money, or sent to them by friends):
+--   every test coin either is still here (held back) or was spent (gone).
+-- * Spending only counts against test coins that were ALREADY there. Otherwise someone could buy 100 real
+--   coins, spend them, then get 3,000 test coins and send 100 of those – the earlier spending would be
+--   counted a second time. That is why the order matters and a plain "test coins minus everything ever
+--   spent" is not used.
+-- * If a later change ever GIVES BACK spent coins (say, a boost that is cancelled), it must put test coins
+--   back as test coins. Giving them back as a plain row would make them sendable.
+--
+-- (How it is worked out: a running total of the rows above that is never allowed below zero. That equals
+-- the plain total minus the lowest point the running total ever reached, when that point is below zero.)
 create or replace function private.coin_test_coins(person uuid)
 returns bigint language sql stable security definer set search_path = '' as $$
-  select greatest(coalesce(sum(l.amount), 0), 0)::bigint
-    from public.coin_ledger l
-   where l.user_id = person and l.sandbox and l.kind in ('purchase', 'refund');
+  select coalesce(max(w.total) - least(min(w.so_far), 0), 0)::bigint
+    from (
+      select sum(l.amount::bigint) over (order by l.id) as so_far,
+             sum(l.amount::bigint) over () as total
+        from public.coin_ledger l
+       where l.user_id = person
+         and (l.kind = 'spend' or (l.sandbox and l.kind in ('purchase', 'refund')))
+         -- Nearly everyone never made a test purchase: then there is nothing to add up.
+         and exists (select 1 from public.coin_ledger t
+                      where t.user_id = person and t.sandbox and t.kind = 'purchase')
+    ) w;
 $$;
 revoke all on function private.coin_test_coins(uuid) from public, anon, authenticated;
 
@@ -87,8 +116,8 @@ revoke all on function private.coin_held_coins(uuid) from public, anon, authenti
 --   'blocked'           one of you has blocked the other
 --   'not_friends'       you don't follow each other
 --   'not_enough_coins'  you have fewer coins than that (also when a refund left you below zero)
---   'test_coins_stay'   you have enough coins, but only by counting coins from test purchases – and those
---                       can't be sent
+--   'test_coins_stay'   you have enough coins, but only by counting test coins you still have (from test
+--                       purchases, not yet spent) – and those can't be sent
 --   'coins_on_hold'     you have enough coins, but only by counting coins you bought in the last
 --                       'gift_hold_hours' hours (never happens while that setting is 0)
 create or replace function public.send_coins(receiver uuid, coins integer, gift_id uuid, expected_user_id uuid)
