@@ -448,3 +448,95 @@ export async function fetchRichBadges(people: readonly string[]): Promise<Map<st
   }
   return winners;
 }
+
+// ---------------------------------------------------------------------------
+// Boosts 🚀: pay coins so more PEOPLE see one of your posts. Priced by people, not by time: each person counts
+// once, and the boost stops by itself when the number you paid for is reached. A boosted post shows up in
+// other people's Home with a small "Sponsored" tag.
+// ---------------------------------------------------------------------------
+
+// The server's short words for a boost that can't be made, in plain words.
+Object.assign(PLAIN, {
+  bad_people: 'Pick how many people to reach.',
+  too_few_people: 'Pick more people to reach.',
+  too_many_people: "That's more people than one boost can reach.",
+  not_your_post: 'You can only boost your own posts.',
+  post_not_public: 'Only posts for Everyone on a public account can be boosted.',
+  already_boosted: 'This post is already being boosted.',
+  boost_id_taken: "That didn't go through. Please try again.",
+  boost_id_needed: "That didn't go through. Please try again.",
+});
+
+export type BoostPrices = { per100: number; min: number; max: number };
+
+// What a boost costs right now (from the settings table, so the owner can change it without a new app).
+export async function fetchBoostPrices(): Promise<BoostPrices> {
+  const { data, error } = await supabase
+    .from('coin_settings')
+    .select('key, value')
+    .in('key', ['boost_price_per_100', 'boost_min_people', 'boost_max_people']);
+  if (error) throw error;
+  const found = new Map(((data ?? []) as { key: string; value: number }[]).map((row) => [row.key, row.value]));
+  return {
+    per100: found.get('boost_price_per_100') ?? 10,
+    min: found.get('boost_min_people') ?? 100,
+    max: found.get('boost_max_people') ?? 100000,
+  };
+}
+
+// The price of reaching this many people. (The server works out the real price itself; this is for showing.)
+export const boostPrice = (people: number, prices: Pick<BoostPrices, 'per100'>): number => Math.ceil(people / 100) * prices.per100;
+
+export type Boost = {
+  id: string;
+  postId: string | null;
+  // How many people were paid for, and how many have seen it so far.
+  peoplePaid: number;
+  peopleShown: number;
+  coins: number;
+  createdAt: string;
+  // null while it is still running.
+  endedAt: string | null;
+};
+
+type BoostRow = { id: string; post_id: string | null; people_paid: number; people_shown: number; coins: number; created_at: string; ended_at: string | null };
+const readBoost = (row: BoostRow): Boost => ({
+  id: row.id,
+  postId: row.post_id,
+  peoplePaid: row.people_paid,
+  peopleShown: row.people_shown,
+  coins: row.coins,
+  createdAt: row.created_at,
+  endedAt: row.ended_at,
+});
+
+// Boosts one of your own posts to `people` people (a multiple of 100). `boostId` comes from newCoinId() – keep
+// it for every try of the same tap, so it can never be paid for twice.
+export async function boostPost(me: string, postId: string, people: number, boostId: string): Promise<Boost> {
+  const { data, error } = await supabase.rpc('boost_post', { post: postId, people, boost_id: boostId, expected_user_id: me });
+  if (error) throw error;
+  const answer = data as BoostRow & { balance?: number };
+  showBalance(me, answer.balance);
+  return readBoost(answer);
+}
+
+// Your boosts, newest first (for the progress list).
+export async function fetchMyBoosts(): Promise<Boost[]> {
+  const { data, error } = await supabase.rpc('my_boosts');
+  if (error) throw error;
+  return ((data ?? []) as BoostRow[]).map(readBoost);
+}
+
+// The next sponsored post for YOUR Home, or null when there is none for you right now. Asking counts as one
+// person having seen it, so only ask when the post is really going to be shown. `onScreen` = post ids already
+// in the list (never given twice). Never throws.
+export async function fetchNextSponsored(onScreen: readonly string[]): Promise<{ boostId: string; postId: string } | null> {
+  try {
+    const { data, error } = await supabase.rpc('next_sponsored', { skip: [...onScreen] });
+    if (error || !data) return null;
+    const answer = data as { boost_id?: string; post_id?: string };
+    return answer.boost_id && answer.post_id ? { boostId: answer.boost_id, postId: answer.post_id } : null;
+  } catch {
+    return null;
+  }
+}

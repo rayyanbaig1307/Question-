@@ -5,6 +5,9 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View, useWindowD
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { FriendActions } from '@/components/FriendActions';
+import { ProfileBadgePills } from '@/components/coins/ProfileGoldBadge';
+import { ProfileCrown, ProfileRichPill } from '@/components/coins/ProfileRichBadge';
+import { ProfileSendCoins } from '@/components/coins/ProfileSendCoins';
 import { FollowButton } from '@/components/FollowButton';
 import { HitUpButton } from '@/components/HitUpButton';
 import { useOverlays } from '@/components/Overlays';
@@ -371,14 +374,18 @@ export function ProfilePage({ id, active, tab }: {
       <View style={styles.topRow}>
         {/* A glowing ring = they have a story up: tap to watch it (on your own, you can delete from there).
             No story: tap the picture to see it big. Press and hold always shows it big. */}
-        <StoryAvatar
-          person={profile}
-          size={92}
-          badge={locked ? null : data.story}
-          onPress={openPhoto}
-          onLongPress={openPhoto}
-          label={`See ${isMe ? 'your' : `${profile.username}'s`} profile picture`}
-        />
+        <View>
+          <StoryAvatar
+            person={profile}
+            size={92}
+            badge={locked ? null : data.story}
+            onPress={openPhoto}
+            onLongPress={openPhoto}
+            label={`See ${isMe ? 'your' : `${profile.username}'s`} profile picture`}
+          />
+          {/* 👑 Last week's number 1 on the rich list wears the gold crown (it draws nothing for everyone else). */}
+          <ProfileCrown userId={profile.id} avatarSize={92} />
+        </View>
         <View style={styles.stats}>
           {locked ? null : (
             <View style={styles.statButton}>
@@ -429,6 +436,11 @@ export function ProfilePage({ id, active, tab }: {
               Follows you
             </Text>
           ) : null}
+        </View>
+        {/* 🪙 Coin show-offs: a limited badge ("Gold Eye #7 of 100") and last week's rich list place. */}
+        <View style={styles.badges}>
+          <ProfileBadgePills userId={profile.id} />
+          <ProfileRichPill userId={profile.id} />
         </View>
         {bio ? (
           <Text style={styles.bio} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
@@ -524,13 +536,17 @@ export function ProfilePage({ id, active, tab }: {
         />
       ) : data.relation.kind === 'friends' ? (
         // A friend (you follow each other): one tidy row of small buttons – Message, Bestie, Pull up, Friends.
-        <FriendActions
-          person={profile}
-          linkId={data.relation.linkId}
-          bestie={besties.available ? isBestie : undefined}
-          onBestie={toggleBestie}
-          onChanged={load}
-        />
+        <>
+          <FriendActions
+            person={profile}
+            linkId={data.relation.linkId}
+            bestie={besties.available ? isBestie : undefined}
+            onBestie={toggleBestie}
+            onChanged={load}
+          />
+          {/* 🪙 Coins can be sent to people you follow who follow you back. */}
+          <ProfileSendCoins person={profile} />
+        </>
       ) : (
         // Not a friend (yet): follow them, or hit up 👋 (not on a private account you can't see yet).
         <View style={styles.personActions}>

@@ -598,6 +598,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.block_mystery_poster(post uuid)',
   'public.block_user(target uuid)',
   'public.block_user(target uuid, expected_user_id uuid)',
+  'public.boost_post(post uuid, people integer, boost_id uuid, expected_user_id uuid)',
   'public.buy_badge(drop_id text, expected_user_id uuid)',
   'public.can_cleanup_snap(object_name text)',
   'public.cancel_cohost_invite(live uuid)',
@@ -668,6 +669,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.mark_drop_seen(post uuid, did_reveal boolean)',
   'public.mark_group_chat_read(grp uuid)',
   'public.my_activity()',
+  'public.my_boosts()',
   'public.my_broken_streaks()',
   'public.my_chat_partners(expected_user_id uuid)',
   // Gold coins (piece 1): your own balance. Buying and refunds are server-only.
@@ -681,6 +683,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.mystery_feed()',
   'public.mystery_hint(post uuid)',
   'public.needs_heard_about()',
+  'public.next_sponsored(skip uuid[])',
   'public.nudge_group_member(grp uuid, target uuid, day date)',
   'public.open_group_snap(message uuid)',
   'public.open_snap(message_id uuid)',
