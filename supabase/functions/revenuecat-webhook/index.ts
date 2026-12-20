@@ -72,6 +72,9 @@ type RevenueCatEvent = {
   grace_period_expiration_at_ms?: number | null;
   cancel_reason?: string | null;
   store?: string | null;
+  transaction_id?: string | null;
+  original_transaction_id?: string | null;
+  environment?: string | null;
   transferred_from?: string[] | null;
   transferred_to?: string[] | null;
 };
@@ -214,6 +217,70 @@ async function transfer(event: RevenueCatEvent): Promise<Outcome> {
   return {};
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Gold coins 🪙. A coin pack is a one-off purchase (RevenueCat sends NON_RENEWING_PURCHASE once the App Store
+// has confirmed the payment) and a refund arrives as CANCELLATION with the reason CUSTOMER_SUPPORT. The
+// database does the real work (public.coin_purchase / public.coin_refund in 20270217000000_coins.sql): it
+// knows the packs, gives coins once per App Store transaction and takes them back once per refund, so a
+// message that arrives twice, late or out of order changes nothing the second time.
+// Gives back null when the message isn't about a coin pack.
+// ---------------------------------------------------------------------------------------------------------
+async function coins(event: RevenueCatEvent): Promise<Outcome | null> {
+  const type = event.type!;
+  const bought = type === 'NON_RENEWING_PURCHASE';
+  const refunded = type === 'CANCELLATION' && event.cancel_reason === 'CUSTOMER_SUPPORT';
+  if (!bought && !refunded) return null;
+  const product = typeof event.product_id === 'string' ? event.product_id : '';
+  if (!product) return null;
+  const transaction = [event.transaction_id, event.original_transaction_id].find(
+    (id): id is string => typeof id === 'string' && id.trim() !== '',
+  );
+  if (!transaction) return (await isCoinPack(product)) ? ignore(type, 'coins: no transaction id') : null;
+
+  if (bought) {
+    const [person] = await peopleIn(event);
+    // TestFlight testers and Apple's reviewers buy without real money. The database gives those only a few coins.
+    const pretend = event.environment !== 'PRODUCTION';
+    const { data, error } = await admin.rpc('coin_purchase', {
+      buyer: person ?? null,
+      product,
+      transaction_id: transaction,
+      pretend,
+    });
+    if (error) throw error;
+    if (data === 'unknown_product') return null;
+    if (data === 'added') {
+      console.log(`${type}: coins from ${product} added for ${person}${pretend ? ' (test purchase)' : ''}`);
+      return {};
+    }
+    return ignore(type, `coins: ${data}`);
+  }
+
+  const { data, error } = await admin.rpc('coin_refund', { product, transaction_id: transaction });
+  if (error) throw error;
+  if (data === 'unknown_product') return null;
+  if (data === 'refunded') {
+    console.log(`CANCELLATION (refund): coins from ${product} taken back (transaction ${transaction})`);
+    return {};
+  }
+  if (data === 'unknown') {
+    // We never gave coins for this purchase. If the account is gone there is nothing to take back. If the
+    // account is here, the refund message has overtaken the purchase message: say "failed" so RevenueCat
+    // sends it again later, after the purchase has arrived.
+    const people = await peopleIn(event);
+    if (people.length === 0) return ignore(type, 'coins: unknown person');
+    throw new Error('Coin refund before its purchase – try again later');
+  }
+  return ignore(type, `coins: ${data}`);
+}
+
+// Is this product one of the coin packs in public.coin_packs?
+async function isCoinPack(product: string): Promise<boolean> {
+  const { data, error } = await admin.from('coin_packs').select('product_id').eq('product_id', product);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
 async function handle(event: RevenueCatEvent): Promise<Outcome> {
   const type = event.type!;
 
@@ -228,8 +295,8 @@ async function handle(event: RevenueCatEvent): Promise<Outcome> {
     return {};
   }
 
-  // Messages about some other entitlement (if one is ever added), or a product that isn't linked to Plus.
-  if (!aboutPlus(event)) return ignore(type, 'other entitlement');
+  // Not about Plus: it may be a gold coin pack 🪙 (bought or refunded). Anything else changes nothing.
+  if (!aboutPlus(event)) return (await coins(event)) ?? ignore(type, 'other entitlement');
 
   // 1. Bought, renewed, changed plan, turned renewing back on, got extra time: Plus until the new end date,
   //    or longer if we already know a later one (an older message that arrives late never takes time away).

@@ -77,6 +77,14 @@ begin
 end $$;
 revoke all on function private.coin_setting(text) from public, anon, authenticated;
 
+-- Pretend purchases. TestFlight testers and Apple's reviewers "buy" without paying real money (Apple calls
+-- this the sandbox). They must still get coins so buying can be tried – but only a few, or anyone with the
+-- TestFlight link could make free coins and send them to friends.
+insert into public.coin_settings (key, value, note) values
+  ('sandbox_purchases', 1, '1 = pretend purchases (TestFlight, Apple review) give coins. 0 = they give nothing.'),
+  ('sandbox_coins_cap', 3000, 'The most coins one account can ever get from pretend purchases.')
+on conflict (key) do nothing;
+
 -- ---------------------------------------------------------------------
 -- 3. The coin history.
 -- ---------------------------------------------------------------------
@@ -94,6 +102,8 @@ create table if not exists public.coin_ledger (
   other_user uuid references public.profiles (id) on delete set null,
   -- A purchase or refund: Apple's transaction id. Other rows: the id of the thing bought, if any.
   ref text,
+  -- true = a pretend purchase made while testing (TestFlight or Apple's reviewers), paid with no real money.
+  sandbox boolean not null default false,
   created_at timestamptz not null default now(),
   -- Coins in are plus, coins out are minus – a row can't say one thing and do the other.
   constraint coin_ledger_sign check (
@@ -129,8 +139,8 @@ create or replace function private.coin_ledger_never_changes()
 returns trigger language plpgsql set search_path = '' as $$
 begin
   if new.other_user is null
-     and (new.id, new.user_id, new.amount, new.kind, new.reason, new.ref, new.created_at)
-         is not distinct from (old.id, old.user_id, old.amount, old.kind, old.reason, old.ref, old.created_at) then
+     and (new.id, new.user_id, new.amount, new.kind, new.reason, new.ref, new.sandbox, new.created_at)
+         is not distinct from (old.id, old.user_id, old.amount, old.kind, old.reason, old.ref, old.sandbox, old.created_at) then
     return new;
   end if;
   raise exception 'Coin history rows are never changed' using errcode = 'P0001';
@@ -197,16 +207,20 @@ revoke all on function private.coin_spend(uuid, integer, text, text) from public
 -- ---------------------------------------------------------------------
 
 -- Someone paid for a coin pack. Gives the coins once per App Store transaction: the same message arriving a
--- second time adds nothing. Answers with what happened:
+-- second time adds nothing. `pretend` = a test purchase with no real money (see the settings above).
+-- Answers with what happened:
 --   'added'           the coins are in
 --   'already'         this transaction gave its coins before
 --   'unknown_product' not one of our coin packs
 --   'unknown_person'  no such Glimpse account (deleted, or a made-up id)
-create or replace function public.coin_purchase(buyer uuid, product text, transaction_id text)
+--   'sandbox_off'     a pretend purchase while those are switched off
+--   'sandbox_cap'     a pretend purchase by an account that already got all its test coins
+create or replace function public.coin_purchase(buyer uuid, product text, transaction_id text, pretend boolean default false)
 returns text language plpgsql security definer set search_path = '' as $$
 declare
   pack_coins integer;
   added bigint;
+  test_coins bigint;
 begin
   if transaction_id is null or btrim(transaction_id) = '' then
     raise exception 'A purchase needs its transaction id' using errcode = 'P0001';
@@ -219,14 +233,28 @@ begin
     return 'unknown_person';
   end if;
   perform private.coin_lock(buyer);
-  insert into public.coin_ledger (user_id, amount, kind, reason, ref)
-  values (buyer, pack_coins, 'purchase', product, transaction_id)
+  if exists (select 1 from public.coin_ledger l where l.kind = 'purchase' and l.ref = transaction_id) then
+    return 'already';
+  end if;
+  if coalesce(pretend, false) then
+    if private.coin_setting('sandbox_purchases') <> 1 then
+      return 'sandbox_off';
+    end if;
+    select coalesce(sum(l.amount), 0) into test_coins
+      from public.coin_ledger l
+     where l.user_id = buyer and l.kind = 'purchase' and l.sandbox;
+    if test_coins + pack_coins > private.coin_setting('sandbox_coins_cap') then
+      return 'sandbox_cap';
+    end if;
+  end if;
+  insert into public.coin_ledger (user_id, amount, kind, reason, ref, sandbox)
+  values (buyer, pack_coins, 'purchase', product, transaction_id, coalesce(pretend, false))
   on conflict (ref) where kind = 'purchase' do nothing
   returning id into added;
   return case when added is null then 'already' else 'added' end;
 end $$;
-revoke all on function public.coin_purchase(uuid, text, text) from public, anon, authenticated;
-grant execute on function public.coin_purchase(uuid, text, text) to service_role;
+revoke all on function public.coin_purchase(uuid, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.coin_purchase(uuid, text, text, boolean) to service_role;
 
 -- The App Store gave someone their money back for a coin pack. Takes exactly that pack's coins out again,
 -- once. If they already spent them the balance goes below zero, and they can't spend until it is back above.
@@ -250,8 +278,8 @@ begin
     return 'unknown';
   end if;
   perform private.coin_lock(bought.user_id);
-  insert into public.coin_ledger (user_id, amount, kind, reason, ref)
-  values (bought.user_id, -bought.amount, 'refund', bought.reason, transaction_id)
+  insert into public.coin_ledger (user_id, amount, kind, reason, ref, sandbox)
+  values (bought.user_id, -bought.amount, 'refund', bought.reason, transaction_id, bought.sandbox)
   on conflict (ref) where kind = 'refund' do nothing
   returning id into added;
   return case when added is null then 'already' else 'refunded' end;

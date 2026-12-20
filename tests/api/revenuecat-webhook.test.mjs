@@ -35,7 +35,7 @@ afterEach(() => vi.restoreAllMocks());
 // A stand-in for the service-role Supabase client: each supabase-js call becomes one SQL statement in its own
 // transaction (like one PostgREST request), run as service_role. `fail` can make a call return an error.
 // ---------------------------------------------------------------------------------------------------------
-const PRIMARY_KEY = { profiles: 'id', plus_members: 'user_id' };
+const PRIMARY_KEY = { profiles: 'id', plus_members: 'user_id', coin_packs: 'product_id' };
 
 function plusService({ fail } = {}) {
   const calls = [];
@@ -110,9 +110,21 @@ function plusService({ fail } = {}) {
   const rpc = vi.fn(async (fn, args) => {
     const call = { rpc: fn, args };
     calls.push(call);
-    if (fn !== 'log_plus_event') throw new Error(`Unexpected function ${fn}`);
     const injected = fail?.(call);
     if (injected) return { data: null, error: { message: injected } };
+    // Gold coins: the two server-only functions answer with one word.
+    if (fn === 'coin_purchase' || fn === 'coin_refund') {
+      try {
+        const result = fn === 'coin_purchase'
+          ? await run('select public.coin_purchase(buyer => $1, product => $2, transaction_id => $3, pretend => $4) as r',
+              [args.buyer, args.product, args.transaction_id, args.pretend])
+          : await run('select public.coin_refund(product => $1, transaction_id => $2) as r', [args.product, args.transaction_id]);
+        return { data: result.rows[0].r, error: null };
+      } catch (error) {
+        return { data: null, error: { message: error.message } };
+      }
+    }
+    if (fn !== 'log_plus_event') throw new Error(`Unexpected function ${fn}`);
     try {
       await run('select public.log_plus_event(p_event_id => $1, p_event_type => $2, p_app_user_id => $3, p_body => $4::jsonb)',
         [args.p_event_id, args.p_event_type, args.p_app_user_id, JSON.stringify(args.p_body)]);
@@ -714,5 +726,127 @@ describe('only real Glimpse accounts, and only Glimpse+', () => {
     expect(await until(users[0])).toBe(end);
     // The owner's setup check: the log says TEST.
     expect(logSpy.mock.calls.some((args) => String(args[0]).startsWith('TEST'))).toBe(true);
+  });
+});
+
+// =========================================================================================================
+// Gold coins 🪙: a coin pack is a one-off purchase with no entitlement. The database gives the coins once per
+// App Store transaction (public.coin_purchase) and takes them back once per refund (public.coin_refund).
+// =========================================================================================================
+describe('gold coin packs', () => {
+  const coins = async (who) => Number((await db.query('select private.coin_balance($1) as n', [who])).rows[0].n);
+  const ledger = async () => (await db.query('select amount, kind, reason, ref, sandbox from public.coin_ledger order by id')).rows;
+  // A coin pack message: no entitlement, a transaction id, and real money unless said otherwise.
+  const pack = (type, who, product, transaction, fields = {}) =>
+    message(type, who, {
+      product_id: product, entitlement_ids: null, transaction_id: transaction, original_transaction_id: transaction,
+      environment: 'PRODUCTION', expiration_at_ms: null, ...fields,
+    });
+  const bought = (who, product, transaction, fields) => pack('NON_RENEWING_PURCHASE', who, product, transaction, fields);
+  const refunded = (who, product, transaction, fields) =>
+    pack('CANCELLATION', who, product, transaction, { cancel_reason: 'CUSTOMER_SUPPORT', ...fields });
+
+  it('buying a pack adds its coins, and never Glimpse+', async () => {
+    const hook = webhook();
+    expect(await hook.send(bought(users[0], 'glimpse_coins_550', 'tx-1'))).toEqual({ status: 200, body: { ok: true } });
+    expect(await coins(users[0])).toBe(550);
+    expect(await row(users[0])).toBeNull();
+    expect(await ledger()).toEqual([{ amount: 550, kind: 'purchase', reason: 'glimpse_coins_550', ref: 'tx-1', sandbox: false }]);
+  });
+
+  it('the same purchase sent twice, or resent later with a new message id, gives coins once', async () => {
+    const hook = webhook();
+    const first = bought(users[0], 'glimpse_coins_100', 'tx-1');
+    await hook.send(first);
+    await hook.send(first);
+    const again = await hook.send(bought(users[0], 'glimpse_coins_100', 'tx-1'));
+    expect(again).toEqual({ status: 200, body: { ok: true, ignored: 'coins: already' } });
+    expect(await coins(users[0])).toBe(100);
+  });
+
+  it('two different purchases of the same pack both count', async () => {
+    const hook = webhook();
+    await Promise.all([hook.send(bought(users[0], 'glimpse_coins_100', 'tx-1')), hook.send(bought(users[0], 'glimpse_coins_100', 'tx-2'))]);
+    expect(await coins(users[0])).toBe(200);
+  });
+
+  it('a refund takes that pack\'s coins back once, even below zero', async () => {
+    const hook = webhook();
+    await hook.send(bought(users[0], 'glimpse_coins_100', 'tx-1'));
+    await db.query("select private.coin_spend($1, 70, 'test')", [users[0]]);
+    expect(await hook.send(refunded(users[0], 'glimpse_coins_100', 'tx-1'))).toEqual({ status: 200, body: { ok: true } });
+    expect(await coins(users[0])).toBe(-70);
+    expect(await hook.send(refunded(users[0], 'glimpse_coins_100', 'tx-1'))).toEqual({ status: 200, body: { ok: true, ignored: 'coins: already' } });
+    expect(await coins(users[0])).toBe(-70);
+  });
+
+  it('a refund that arrives before its purchase is asked for again, and works once the purchase is in', async () => {
+    const hook = webhook();
+    const refund = refunded(users[0], 'glimpse_coins_100', 'tx-1');
+    expect((await hook.send(refund)).status).toBe(500);
+    expect(await coins(users[0])).toBe(0);
+    await hook.send(bought(users[0], 'glimpse_coins_100', 'tx-1'));
+    expect((await hook.send(refund)).status).toBe(200);
+    expect(await coins(users[0])).toBe(0);
+    expect((await ledger()).map((r) => r.kind)).toEqual(['purchase', 'refund']);
+  });
+
+  it('a refund for a deleted account, or an unknown person, is let go (no endless retries)', async () => {
+    const hook = webhook();
+    expect(await hook.send(refunded(NO_PROFILE, 'glimpse_coins_100', 'tx-9'))).toEqual({ status: 200, body: { ok: true, ignored: 'coins: unknown person' } });
+    expect(await hook.send(bought(NO_PROFILE, 'glimpse_coins_100', 'tx-8'))).toEqual({ status: 200, body: { ok: true, ignored: 'coins: unknown_person' } });
+    expect(await hook.send(bought(ANONYMOUS, 'glimpse_coins_100', 'tx-7'))).toEqual({ status: 200, body: { ok: true, ignored: 'coins: unknown_person' } });
+    expect(await ledger()).toEqual([]);
+  });
+
+  it('turning off auto-renew style cancellations and other reasons never take coins', async () => {
+    const hook = webhook();
+    await hook.send(bought(users[0], 'glimpse_coins_100', 'tx-1'));
+    await hook.send(pack('CANCELLATION', users[0], 'glimpse_coins_100', 'tx-1', { cancel_reason: 'UNSUBSCRIBE' }));
+    await hook.send(pack('EXPIRATION', users[0], 'glimpse_coins_100', 'tx-1'));
+    expect(await coins(users[0])).toBe(100);
+  });
+
+  it('a made-up product gives nothing, and a Glimpse+ refund takes no coins', async () => {
+    const hook = webhook();
+    expect(await hook.send(bought(users[0], 'glimpse_coins_999999', 'tx-1'))).toEqual({ status: 200, body: { ok: true, ignored: 'other entitlement' } });
+    await hook.send(bought(users[0], 'glimpse_coins_100', 'tx-2'));
+    await give(users[0], at(20));
+    await hook.send(message('CANCELLATION', users[0], { cancel_reason: 'CUSTOMER_SUPPORT', transaction_id: 'tx-2' }));
+    expect(await coins(users[0])).toBe(100);
+    expect(await hasPlus(users[0])).toBe(false);
+  });
+
+  it('a pack message without a transaction id gives nothing', async () => {
+    const hook = webhook();
+    const response = await hook.send(bought(users[0], 'glimpse_coins_100', null));
+    expect(response).toEqual({ status: 200, body: { ok: true, ignored: 'coins: no transaction id' } });
+    expect(await ledger()).toEqual([]);
+  });
+
+  it('test purchases (TestFlight, Apple review) give coins only up to the cap', async () => {
+    const hook = webhook();
+    await hook.send(bought(users[0], 'glimpse_coins_3000', 'test-1', { environment: 'SANDBOX' }));
+    const second = await hook.send(bought(users[0], 'glimpse_coins_100', 'test-2', { environment: 'SANDBOX' }));
+    expect(second).toEqual({ status: 200, body: { ok: true, ignored: 'coins: sandbox_cap' } });
+    expect(await coins(users[0])).toBe(3000);
+    expect((await ledger())[0].sandbox).toBe(true);
+    // A message that doesn't say where it came from is treated as a test purchase, never as real money.
+    await hook.send(bought(users[1], 'glimpse_coins_100', 'test-3', { environment: undefined }));
+    expect((await ledger()).at(-1).sandbox).toBe(true);
+  });
+
+  it('the wrong password cannot add coins', async () => {
+    const hook = webhook();
+    expect((await hook.send(bought(users[0], 'glimpse_coins_3000', 'tx-1'), { auth: 'Bearer guess' })).status).toBe(401);
+    expect(await ledger()).toEqual([]);
+  });
+
+  it('a database problem says "failed" so RevenueCat sends the purchase again', async () => {
+    const hook = webhook({ fail: (call) => (call.rpc === 'coin_purchase' ? 'database is busy' : null) });
+    expect((await hook.send(bought(users[0], 'glimpse_coins_100', 'tx-1'))).status).toBe(500);
+    const retry = webhook();
+    expect((await retry.send(bought(users[0], 'glimpse_coins_100', 'tx-1'))).status).toBe(200);
+    expect(await coins(users[0])).toBe(100);
   });
 });
