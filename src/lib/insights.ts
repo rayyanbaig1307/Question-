@@ -90,6 +90,12 @@ export type ProfileViews = {
   viewers: ProfileViewer[];
   // Without Glimpse+: one clue for each of the newest viewers (newest first). Empty with Glimpse+.
   hints: ViewHint[];
+  // 🪙 You paid coins to see the names (so `viewers` is filled in, just like with Glimpse+), and until when.
+  // An older server sends neither: then nothing is unlocked.
+  unlocked: boolean;
+  unlockedUntil: string | null;
+  // What seeing the names costs in coins right now. null = this server doesn't sell it (no coin button).
+  unlockPrice: number | null;
 };
 
 // Your profile views for the last 30 days, or null if they can't be loaded right now.
@@ -104,6 +110,9 @@ export async function fetchMyProfileViews(): Promise<ProfileViews | null> {
       visits?: number;
       viewers?: { viewer_id: string; visits: number; last_viewed_at: string }[];
       hints?: unknown;
+      unlocked?: boolean;
+      unlocked_until?: string | null;
+      unlock_price?: number | null;
     };
     const rows = raw.viewers ?? [];
     const profiles = await profilesById(rows.map((row) => row.viewer_id));
@@ -119,6 +128,9 @@ export async function fetchMyProfileViews(): Promise<ProfileViews | null> {
       visits: raw.visits ?? 0,
       viewers,
       hints: readHints(raw.hints),
+      unlocked: raw.unlocked === true,
+      unlockedUntil: typeof raw.unlocked_until === 'string' ? raw.unlocked_until : null,
+      unlockPrice: typeof raw.unlock_price === 'number' && raw.unlock_price >= 0 ? raw.unlock_price : null,
     };
   } catch {
     return null;

@@ -597,3 +597,19 @@ export function coinDayText(iso: string, now: Date = new Date()): string {
 export function coinSignedText(amount: number): string {
   return amount > 0 ? `+${coinText(amount)}` : coinText(amount);
 }
+
+// ---------------------------------------------------------------------------
+// "Who viewed you": how many days the names stay unlocked after paying.
+// ---------------------------------------------------------------------------
+
+// From the settings table (so the owner can change it without a new app). 7 when it can't be read.
+export async function fetchWhoViewedDays(): Promise<number> {
+  try {
+    const { data, error } = await supabase.from('coin_settings').select('key, value').in('key', ['who_viewed_days']);
+    if (error) return 7;
+    const days = Number(((data ?? []) as { key: string; value: number }[]).find((row) => row.key === 'who_viewed_days')?.value);
+    return Number.isFinite(days) && days >= 1 ? Math.floor(days) : 7;
+  } catch {
+    return 7;
+  }
+}

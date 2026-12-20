@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -9,6 +9,18 @@ import { useOverlays } from '@/components/Overlays';
 import { PersonRow } from '@/components/PersonRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useMe } from '@/lib/auth';
+import {
+  COINS_SMALL_PRINT,
+  coinErrorText,
+  coinErrorWord,
+  coinsWord,
+  fetchWhoViewedDays,
+  gold,
+  needsMoreCoins,
+  unlockProfileViews,
+  useCoins,
+  useCoinsHere,
+} from '@/lib/coins';
 import { fetchMyProfileViews, viewHintText, type ProfileViews, type ViewHint } from '@/lib/insights';
 import { allowNotifications } from '@/lib/notificationAsk';
 import { notificationAccess } from '@/lib/notifications';
@@ -21,6 +33,10 @@ import { colors, font, radius, space } from '@/theme';
 // Without Glimpse+ each viewer gives one small clue ("L•••• viewed you") – never who it is.
 // The server decides who sees the names. Right after buying, the App Store knows a few seconds before the
 // server does: then this screen says "Unlocking your Glimpse+…" instead of asking you to buy it again.
+//
+// 🪙 Gold coins: without Glimpse+ you can also pay coins ("🔒 See who · 50 coins") to see the names for a few
+// days. The price comes from the server; there is always an "Are you sure?" step before any coins are taken.
+// The coin card is hidden when this server has no coins, and Glimpse+ members never see it.
 //
 // On top (the owner, 16 Dec 2026): "📸 N profile screenshots ›" (tap to see who took them, with Glimpse+) with
 // "N new" for the ones since you last looked, and – only while this phone isn't signed up for notifications – a
@@ -40,6 +56,23 @@ export default function ProfileViewsScreen() {
   const [turningOn, setTurningOn] = useState(false);
   const storePlus = useStorePlus();
   const serverPlus = useServerPlus();
+  // 🪙 The coin card: 'button' = the gold button, 'loading' = just tapped (reading the newest price),
+  // 'confirm' = "Are you sure?", 'paying' = the server is asked, 'more' = not enough coins.
+  const coinsHere = useCoinsHere();
+  const balance = useCoins();
+  const [coinStep, setCoinStep] = useState<CoinStep>('button');
+  const [coinDays, setCoinDays] = useState(7);
+  const [coinError, setCoinError] = useState<string | null>(null);
+  // True while a coin request runs, so a double tap can never start two.
+  const coinBusy = useRef(false);
+  // False once this screen is closed, so an answer that comes late changes nothing.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   // Loads the views when the screen opens, and again when your Plus changes (so the names show up as soon as
   // the server knows). While Plus is still unlocking, it also asks the server again.
@@ -47,6 +80,9 @@ export default function ProfileViewsScreen() {
     useCallback(() => {
       let current = true;
       if (storePlus && !serverPlus) refreshServerPlus();
+      // Back from the coin store: "You don't have enough coins" may not be true any more, so show the gold
+      // button again (with "You have N coins" under it).
+      setCoinStep((step) => (step === 'more' ? 'button' : step));
       fetchMyProfileViews().then((loaded) => {
         if (current) setViews(loaded);
       });
@@ -109,6 +145,57 @@ export default function ProfileViewsScreen() {
     }
   }
 
+  // 🪙 Tapped "See who · 50 coins": reads the newest price and how many days it lasts, then asks "Are you sure?".
+  // Nothing is paid here.
+  async function askToUnlock() {
+    if (coinBusy.current) return;
+    coinBusy.current = true;
+    setCoinError(null);
+    setCoinStep('loading');
+    const [days, fresh] = await Promise.all([fetchWhoViewedDays(), fetchMyProfileViews()]);
+    coinBusy.current = false;
+    if (!open.current) return;
+    setCoinDays(days);
+    if (fresh) setViews(fresh);
+    // Things changed meanwhile (names already showing, or it isn't sold any more): nothing to ask.
+    const nothingToBuy = !!fresh && (fresh.plus || fresh.unlocked || !fresh.sharing || fresh.unlockPrice == null);
+    setCoinStep(nothingToBuy ? 'button' : 'confirm');
+  }
+
+  // 🪙 Said yes: pays the coins and loads the names.
+  async function payToUnlock() {
+    if (coinBusy.current || !userId) return;
+    coinBusy.current = true;
+    setCoinError(null);
+    setCoinStep('paying');
+    try {
+      const paid = await unlockProfileViews(userId);
+      const loaded = await fetchMyProfileViews();
+      if (!open.current) return;
+      if (loaded) setViews(loaded);
+      // Paid, but the names couldn't be loaded just now: still show "Names unlocked until…" instead of the
+      // gold button, so nobody thinks they have to pay again. Pulling down loads the names.
+      else if (paid.until) setViews((old) => (old && !old.plus ? { ...old, unlocked: true, unlockedUntil: paid.until, viewers: [], hints: [] } : old));
+      setCoinStep('button');
+      showToast(loaded ? 'Names unlocked 👀' : 'Names unlocked 👀 Pull down to refresh');
+    } catch (error) {
+      if (!open.current) return;
+      if (needsMoreCoins(error)) {
+        setCoinStep('more');
+      } else {
+        setCoinError(coinErrorText(error));
+        setCoinStep('button');
+        // "Show me in Profile views" was turned off meanwhile: loading again shows the "turn it on in Settings" page.
+        if (coinErrorWord(error) === 'sharing_off') {
+          const loaded = await fetchMyProfileViews();
+          if (loaded && open.current) setViews(loaded);
+        }
+      }
+    } finally {
+      coinBusy.current = false;
+    }
+  }
+
   let body;
   if (views === undefined) {
     body = <ActivityIndicator style={styles.loading} color={colors.accent} />;
@@ -125,7 +212,7 @@ export default function ProfileViewsScreen() {
     );
   } else if (views.people === 0) {
     body = <EmptyState emoji="👀" title="No profile views yet" message="When someone opens your profile, it shows up here." />;
-  } else if (views.plus) {
+  } else if (views.plus || views.unlocked) {
     body = (
       <FlatList
         data={views.viewers}
@@ -133,7 +220,16 @@ export default function ProfileViewsScreen() {
         contentContainerStyle={styles.list}
         refreshing={refreshing}
         onRefresh={refresh}
-        ListHeaderComponent={<Summary views={views} />}
+        ListHeaderComponent={
+          <View>
+            <Summary views={views} />
+            {!views.plus && views.unlockedUntil ? (
+              <Text style={styles.unlockedUntil} maxFontSizeMultiplier={1.4}>
+                🪙 Names unlocked until {dayText(views.unlockedUntil)}
+              </Text>
+            ) : null}
+          </View>
+        }
         renderItem={({ item }) => (
           <PersonRow
             person={item.profile}
@@ -177,6 +273,18 @@ export default function ProfileViewsScreen() {
                 <Button title="Unlock with Plus to see who ⭐" onPress={() => router.push('/plus')} />
               </View>
             )}
+            {coinsHere && !storePlus && views.unlockPrice != null ? (
+              <CoinUnlock
+                price={views.unlockPrice}
+                days={coinDays}
+                step={coinStep}
+                error={coinError}
+                balance={balance}
+                onAsk={askToUnlock}
+                onYes={payToUnlock}
+                onCancel={() => setCoinStep('button')}
+              />
+            ) : null}
           </View>
         }
       />
@@ -236,6 +344,141 @@ function HintRow({ hint }: { hint: ViewHint }) {
         <Text style={styles.when}>{when}</Text>
       </View>
     </View>
+  );
+}
+
+type CoinStep = 'button' | 'loading' | 'confirm' | 'paying' | 'more';
+
+// "27 Dec" – the day the coin unlock ends. On the last day: "8:30 pm today", so it's clear it ends today.
+function dayText(iso: string): string {
+  const day = new Date(iso);
+  if (Number.isNaN(day.getTime())) return 'soon';
+  if (day.toDateString() === new Date().toDateString()) {
+    return `${day.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} today`;
+  }
+  return day.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+// 🪙 The gold card under the Glimpse+ offer: "🔒 See who · 50 coins", then "Are you sure?" before anything is paid.
+// Always in the gold look (dark card, gold button), whatever the app's theme.
+function CoinUnlock({
+  price,
+  days,
+  step,
+  error,
+  balance,
+  onAsk,
+  onYes,
+  onCancel,
+}: {
+  price: number;
+  days: number;
+  step: CoinStep;
+  error: string | null;
+  balance: number | null;
+  onAsk: () => void;
+  onYes: () => void;
+  onCancel: () => void;
+}) {
+  const cost = price > 0 ? coinsWord(price) : 'free';
+  const forDays = `${days} ${days === 1 ? 'day' : 'days'}`;
+  const busy = step === 'loading' || step === 'paying';
+  const small = (
+    <Text style={styles.coinSmall} maxFontSizeMultiplier={1.4}>
+      {balance != null ? `You have ${coinsWord(balance)}. ` : ''}
+      {COINS_SMALL_PRINT}
+    </Text>
+  );
+
+  if (step === 'more') {
+    return (
+      <View style={styles.coinCard}>
+        <Text style={styles.coinTitle} maxFontSizeMultiplier={1.4}>
+          {"You don't have enough coins"}
+        </Text>
+        <Text style={styles.coinText} maxFontSizeMultiplier={1.4}>
+          Seeing who viewed you costs {cost}.
+        </Text>
+        <GoldButton title="Get coins" onPress={() => router.push('/coins')} />
+        <GoldButton title="Not now" plain onPress={onCancel} />
+        {small}
+      </View>
+    );
+  }
+
+  if (step === 'confirm' || step === 'paying') {
+    return (
+      <View style={styles.coinCard}>
+        <Text style={styles.coinTitle} maxFontSizeMultiplier={1.4}>
+          Are you sure?
+        </Text>
+        <Text style={styles.coinText} maxFontSizeMultiplier={1.4}>
+          See who viewed you for {forDays}? {price > 0 ? `This costs ${cost}.` : 'This is free right now.'}
+        </Text>
+        <GoldButton title={price > 0 ? `Yes, spend ${cost}` : 'Yes, show me'} busy={step === 'paying'} disabled={busy} onPress={onYes} />
+        <GoldButton title="Cancel" plain disabled={busy} onPress={onCancel} />
+        {small}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.coinCard}>
+      <Text style={styles.coinTitle} maxFontSizeMultiplier={1.4}>
+        Or see who with coins
+      </Text>
+      <Text style={styles.coinText} maxFontSizeMultiplier={1.4}>
+        The names of everyone who viewed you, for {forDays}.
+      </Text>
+      <GoldButton
+        title={`🔒 See who · ${cost}`}
+        label={`See who viewed you for ${cost}`}
+        busy={step === 'loading'}
+        disabled={busy}
+        onPress={onAsk}
+      />
+      {error ? (
+        <Text style={styles.coinError} maxFontSizeMultiplier={1.4} accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+      {small}
+    </View>
+  );
+}
+
+// A gold pill button (or, with `plain`, just gold words) for the coin card.
+function GoldButton({
+  title,
+  label,
+  plain,
+  busy,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  label?: string;
+  plain?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      style={({ pressed }) => [plain ? styles.goldPlain : styles.goldPill, (pressed || disabled) && styles.goldDim]}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label ?? title}
+      accessibilityState={{ disabled: !!disabled, busy: !!busy }}>
+      {busy ? (
+        <ActivityIndicator color={gold.onGold} />
+      ) : (
+        <Text style={plain ? styles.goldPlainText : styles.goldPillText} maxFontSizeMultiplier={1.3}>
+          {title}
+        </Text>
+      )}
+    </Pressable>
   );
 }
 
@@ -374,5 +617,76 @@ const styles = StyleSheet.create({
   unlockingText: {
     ...font.small,
     textAlign: 'center',
+  },
+  // 🪙 "Names unlocked until 27 Dec": a small dark pill with gold words, above the list.
+  unlockedUntil: {
+    alignSelf: 'center',
+    marginBottom: space.md,
+    paddingVertical: space.xs,
+    paddingHorizontal: space.md,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: gold.bg,
+    color: gold.gold,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  // 🪙 The gold card (the same in every theme).
+  coinCard: {
+    marginTop: space.lg,
+    padding: space.lg,
+    gap: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: gold.border,
+    backgroundColor: gold.card,
+  },
+  coinTitle: {
+    color: gold.text,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  coinText: {
+    color: gold.textMuted,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  coinSmall: {
+    color: gold.textMuted,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  coinError: {
+    color: gold.goldLight,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  goldPill: {
+    minHeight: 48,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: gold.gold,
+  },
+  goldPillText: {
+    color: gold.onGold,
+    fontSize: 16,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  goldPlain: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  goldPlainText: {
+    color: gold.gold,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  goldDim: {
+    opacity: 0.6,
   },
 });
