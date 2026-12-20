@@ -18,8 +18,16 @@ const NOBODY = '99999999-9999-4999-8999-999999999999';
 const gift = (n) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`;
 const as = (i, sql, args = []) => asUser(db, users[i], (tx) => tx.query(sql, args));
 const balance = async (i) => Number((await as(i, 'select my_coins() as n')).rows[0].n);
-const buy = async (i, product, tx) =>
-  (await db.query('select coin_purchase($1, $2, $3) as r', [users[i], product, tx])).rows[0].r;
+// pretend = true: a test purchase (TestFlight, Apple's reviewers) – no real money.
+const buy = async (i, product, tx, pretend = false) =>
+  (await db.query('select coin_purchase($1, $2, $3, $4) as r', [users[i], product, tx, pretend])).rows[0].r;
+const refund = async (tx, product) => (await db.query('select coin_refund($1, $2) as r', [product, tx])).rows[0].r;
+const spend = (i, coins) => db.query("select private.coin_spend($1, $2, 'test')", [users[i], coins]);
+// Runs something with "freshly bought coins can't be sent for this many hours" switched on, then off again.
+const withHold = async (hours, run) => {
+  await db.query("update coin_settings set value = $1 where key = 'gift_hold_hours'", [hours]);
+  try { await run(); } finally { await db.query("update coin_settings set value = 0 where key = 'gift_hold_hours'"); }
+};
 const send = async (from, to, coins, giftNo, expected = users[from]) =>
   (await as(from, 'select send_coins($1, $2, $3, $4) as r', [typeof to === 'number' ? users[to] : to, coins, gift(giftNo), expected])).rows[0].r;
 const history = async (i, args = '') => (await as(i, `select coin_history(${args}) as r`)).rows[0].r;
@@ -137,6 +145,144 @@ test('Someone whose balance is below zero after a refund cannot send', async () 
   assert.equal(await balance(0), -80);
   await refuses(send(0, 1, 1, 2), /not_enough_coins/);
   assert.equal(await balance(1), 80);
+});
+
+test('Below zero: no sending and no spending of any kind, even after a small gift comes in', async () => {
+  for (const [a, b] of [[0, 1], [0, 2]]) await friend(db, users[a], users[b]);
+  await buy(0, 'glimpse_coins_3000', 'tx-1');
+  await buy(2, 'glimpse_coins_100', 'tx-2');
+  await send(0, 1, 3000, 1);
+  assert.equal(await refund('tx-1', 'glimpse_coins_3000'), 'refunded');
+  assert.equal(await balance(0), -3000);
+  // A friend sends 100: still far below zero, so still nothing goes out.
+  await send(2, 0, 100, 2);
+  assert.equal(await balance(0), -2900);
+  await refuses(send(0, 1, 1, 3), /not_enough_coins/);
+  await refuses(spend(0, 1), /not_enough_coins/);
+  await refuses(as(0, 'select unlock_profile_views($1)', [users[0]]), /not_enough_coins/);
+  await refuses(as(0, "select buy_badge('gold_eye', $1)", [users[0]]), /not_enough_coins/);
+  assert.equal(await balance(0), -2900);
+  assert.equal((await db.query("select count(*)::int as n from badges_owned where user_id = $1", [users[0]])).rows[0].n, 0);
+});
+
+test('Coins from test purchases can be spent but never sent', async () => {
+  for (const [a, b] of [[0, 1], [0, 2]]) await friend(db, users[a], users[b]);
+  assert.equal(await buy(0, 'glimpse_coins_3000', 'test-1', true), 'added');
+  await refuses(send(0, 1, 3000, 1), /test_coins_stay/);
+  await refuses(send(0, 1, 1, 2), /test_coins_stay/);
+  // More than the balance is still "not enough".
+  await refuses(send(0, 1, 3001, 3), /not_enough_coins/);
+  assert.deepEqual([await balance(0), await balance(1), await rowCount()], [3000, 0, 1]);
+  // Spending them inside the app is fine.
+  await spend(0, 500);
+  assert.equal(await balance(0), 2500);
+  await refuses(send(0, 1, 1, 4), /test_coins_stay/);
+});
+
+test('Someone with test coins can still send their other coins – exactly those and no more', async () => {
+  for (const [a, b] of [[0, 1], [0, 2]]) await friend(db, users[a], users[b]);
+  await buy(0, 'glimpse_coins_1200', 'test-1', true);
+  // 100 real coins bought, and 50 from a friend.
+  await buy(0, 'glimpse_coins_100', 'tx-1');
+  await buy(2, 'glimpse_coins_100', 'tx-2');
+  await send(2, 0, 50, 1);
+  assert.equal(await balance(0), 1350);
+  await refuses(send(0, 1, 151, 2), /test_coins_stay/);
+  assert.deepEqual(await send(0, 1, 150, 3), { balance: 1200, sent: true });
+  await refuses(send(0, 1, 1, 4), /test_coins_stay/);
+  assert.equal(await balance(1), 150);
+  // A test purchase that is taken back no longer holds anything.
+  await buy(0, 'glimpse_coins_100', 'tx-3');
+  assert.equal(await refund('test-1', 'glimpse_coins_1200'), 'refunded');
+  assert.equal(await balance(0), 100);
+  assert.deepEqual(await send(0, 1, 100, 5), { balance: 0, sent: true });
+});
+
+test('Test coins cannot be piled up on one account by sending them from many', async () => {
+  for (const i of [1, 2, 3]) await friend(db, users[0], users[i]);
+  for (const i of [1, 2, 3]) {
+    assert.equal(await buy(i, 'glimpse_coins_3000', `test-${i}`, true), 'added');
+    await refuses(send(i, 0, 3000, i), /test_coins_stay/);
+    await refuses(send(i, 0, 1, 10 + i), /test_coins_stay/);
+  }
+  assert.equal(await balance(0), 0);
+  assert.equal((await db.query("select count(*)::int as n from coin_ledger where kind like 'gift%'")).rows[0].n, 0);
+  // So test coins never reach the rich list either.
+  for (const i of [1, 2, 3]) {
+    assert.deepEqual((await as(i, "select rich_list('everyone') as r")).rows[0].r.me, { rank: null, given: 0 });
+  }
+});
+
+test('The hold on freshly bought coins is off to start with: bought coins can be sent at once', async () => {
+  const { rows } = await as(0, "select value, note from coin_settings where key = 'gift_hold_hours'");
+  assert.equal(rows[0].value, 0);
+  assert.match(rows[0].note, /0 = off/);
+  await friend(db, users[0], users[1]);
+  await buy(0, 'glimpse_coins_3000', 'tx-1');
+  assert.deepEqual(await send(0, 1, 3000, 1), { balance: 0, sent: true });
+});
+
+test('With the hold switched on, freshly bought coins cannot be sent – so "buy, send, refund" gives nobody free coins', async () => {
+  await friend(db, users[0], users[1]);
+  await withHold(48, async () => {
+    await buy(0, 'glimpse_coins_3000', 'tx-1');
+    await refuses(send(0, 1, 3000, 1), /coins_on_hold/);
+    await refuses(send(0, 1, 1, 2), /coins_on_hold/);
+    await refuses(send(0, 1, 3001, 3), /not_enough_coins/);
+    // The refund arrives: the buyer is back at zero and the friend never got anything.
+    assert.equal(await refund('tx-1', 'glimpse_coins_3000'), 'refunded');
+    assert.deepEqual([await balance(0), await balance(1)], [0, 0]);
+    await refuses(send(0, 1, 1, 4), /not_enough_coins/);
+  });
+});
+
+test('The hold only covers coins bought in the last hours; older coins, gifts and spending are not touched', async () => {
+  for (const [a, b] of [[0, 1], [0, 2]]) await friend(db, users[a], users[b]);
+  // The friend's 20 coins arrive before the hold is switched on.
+  await buy(2, 'glimpse_coins_100', 'tx-0');
+  await send(2, 0, 20, 1);
+  // 550 coins bought three days ago (written straight into the history with an old date).
+  await db.query(
+    "insert into coin_ledger(user_id, amount, kind, reason, ref, created_at) values ($1, 550, 'purchase', 'glimpse_coins_550', 'tx-old', now() - interval '3 days')",
+    [users[0]]);
+  await withHold(48, async () => {
+    await buy(0, 'glimpse_coins_100', 'tx-new');
+    assert.equal(await balance(0), 670);
+    // 550 old + 20 from a friend can go; the 100 from just now can't.
+    await refuses(send(0, 1, 571, 2), /coins_on_hold/);
+    assert.deepEqual(await send(0, 1, 570, 3), { balance: 100, sent: true });
+    await refuses(send(0, 1, 1, 4), /coins_on_hold/);
+    // Spending the fresh coins inside the app is allowed.
+    await spend(0, 60);
+    assert.equal(await balance(0), 40);
+    // A fresh purchase that was refunded holds nothing back any more.
+    await db.query(
+      "insert into coin_ledger(user_id, amount, kind, reason, ref, created_at) values ($1, 100, 'purchase', 'glimpse_coins_100', 'tx-old-2', now() - interval '3 days')",
+      [users[0]]);
+    await refuses(send(0, 1, 100, 5), /coins_on_hold/);
+    assert.equal(await refund('tx-new', 'glimpse_coins_100'), 'refunded');
+    assert.equal(await balance(0), 40);
+    assert.deepEqual(await send(0, 1, 40, 6), { balance: 0, sent: true });
+    // A shorter hold lets coins go sooner: bought 3 days ago is "fresh" for 100 hours, not for 48.
+    await db.query(
+      "insert into coin_ledger(user_id, amount, kind, reason, ref, created_at) values ($1, 100, 'purchase', 'glimpse_coins_100', 'tx-old-3', now() - interval '3 days')",
+      [users[0]]);
+    await db.query("update coin_settings set value = 100 where key = 'gift_hold_hours'");
+    await refuses(send(0, 1, 100, 7), /coins_on_hold/);
+    await db.query("update coin_settings set value = 48 where key = 'gift_hold_hours'");
+    assert.deepEqual(await send(0, 1, 100, 8), { balance: 0, sent: true });
+  });
+  // A repeat of a gift that already went through still answers kindly while the hold is on.
+  await withHold(48, async () => {
+    assert.deepEqual(await send(0, 1, 570, 3), { balance: 0, sent: false });
+  });
+});
+
+test('The app cannot change the hold or reach the two "coins that stay" helpers', async () => {
+  await refuses(as(0, "update coin_settings set value = 0 where key = 'gift_hold_hours'"), /permission denied/);
+  await refuses(as(0, "delete from coin_settings where key = 'gift_hold_hours'"), /permission denied/);
+  await refuses(as(0, 'select private.coin_test_coins($1)', [users[0]]), /permission denied/);
+  await refuses(as(0, 'select private.coin_held_coins($1)', [users[0]]), /permission denied/);
 });
 
 test('The same gift twice (a double tap) moves the coins once', async () => {

@@ -169,3 +169,126 @@ test('Deleting an account removes its coin history', async () => {
   assert.equal((await db.query('select count(*)::int as n from coin_ledger')).rows[0].n, 0);
   assert.equal(await refund('tx-1'), 'unknown');
 });
+
+// ---------------------------------------------------------------------------
+// All the coin tables together (every coin file is loaded here).
+// ---------------------------------------------------------------------------
+test('What the app can do with each coin table: read only what it should, write nothing', async () => {
+  // What each login holds on each table. (Row rules on top of this: coin_ledger and boosts show your own rows only.)
+  const rights = async (role) => (await db.query(
+    `select table_name, string_agg(privilege_type, ',' order by privilege_type) as can
+       from information_schema.role_table_grants
+      where table_schema = 'public' and grantee = $1
+        and table_name in ('coin_ledger', 'coin_packs', 'coin_settings', 'boosts', 'badge_drops', 'badges_owned')
+      group by table_name order by table_name`, [role])).rows;
+  assert.deepEqual(await rights('authenticated'), [
+    { table_name: 'badge_drops', can: 'SELECT' },
+    { table_name: 'boosts', can: 'SELECT' },
+    { table_name: 'coin_ledger', can: 'SELECT' },
+    { table_name: 'coin_packs', can: 'SELECT' },
+    { table_name: 'coin_settings', can: 'SELECT' },
+  ]);
+  assert.deepEqual(await rights('anon'), []);
+  // The server-only coin tables: nothing at all for the app.
+  const hidden = (await db.query(
+    `select table_name from information_schema.role_table_grants
+      where table_schema = 'private' and grantee in ('anon', 'authenticated', 'PUBLIC')
+        and table_name in ('profile_view_unlocks', 'boost_views', 'rich_list_weeks', 'rich_list_scores')`)).rows;
+  assert.deepEqual(hidden, []);
+  // Every coin table has row rules switched on, and the only rules are "read" rules.
+  const tables = (await db.query(
+    `select c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where (n.nspname = 'public' and c.relname in ('coin_ledger', 'coin_packs', 'coin_settings', 'boosts', 'badge_drops', 'badges_owned'))
+         or (n.nspname = 'private' and c.relname in ('profile_view_unlocks', 'boost_views', 'rich_list_weeks', 'rich_list_scores'))`)).rows;
+  assert.equal(tables.length, 10);
+  for (const t of tables) assert.equal(t.relrowsecurity, true, `${t.relname} has no row rules`);
+  const rules = (await db.query(
+    `select tablename, cmd, qual from pg_policies
+      where schemaname in ('public', 'private')
+        and tablename in ('coin_ledger', 'coin_packs', 'coin_settings', 'boosts', 'badge_drops', 'badges_owned',
+                          'profile_view_unlocks', 'boost_views', 'rich_list_weeks', 'rich_list_scores')
+      order by tablename`)).rows;
+  assert.deepEqual(rules.map((r) => [r.tablename, r.cmd]), [
+    ['badge_drops', 'SELECT'], ['boosts', 'SELECT'], ['coin_ledger', 'SELECT'], ['coin_packs', 'SELECT'], ['coin_settings', 'SELECT'],
+  ]);
+  // Own rows only on the two tables that are about one person.
+  for (const r of rules.filter((x) => ['boosts', 'coin_ledger'].includes(x.tablename))) assert.match(r.qual, /user_id = .*auth\.uid\(\)/);
+
+  // And in practice: your own history only, the shop lists, and nothing from a visitor.
+  await buy(0, 'glimpse_coins_100', 'tx-1');
+  await buy(1, 'glimpse_coins_550', 'tx-2');
+  assert.deepEqual((await as(0, 'select user_id, amount from coin_ledger')).rows, [{ user_id: users[0], amount: 100 }]);
+  assert.equal((await as(0, 'select count(*)::int as n from coin_packs')).rows[0].n, 4);
+  assert.ok((await as(0, 'select count(*)::int as n from coin_settings')).rows[0].n >= 2);
+  assert.equal((await as(0, 'select count(*)::int as n from badge_drops')).rows[0].n, 1);
+  assert.equal((await as(0, 'select count(*)::int as n from boosts')).rows[0].n, 0);
+  await refuses(as(0, 'select * from badges_owned'), /permission denied/);
+  const anon = (sql) => asUser(db, null, (tx) => tx.query(sql), 'anon');
+  for (const table of ['coin_ledger', 'coin_packs', 'coin_settings', 'boosts', 'badge_drops', 'badges_owned']) {
+    await refuses(anon(`select * from ${table}`), /permission denied/);
+  }
+});
+
+test('Every link from a coin table to a person, post, plan or week has an index', async () => {
+  // Deleting an account, a post or a plan makes the database look up the rows that point at it. Without an
+  // index on that column it would read the whole table every time.
+  const coinTables = ['coin_ledger', 'boosts', 'badges_owned', 'private.boost_views', 'private.rich_list_scores', 'private.profile_view_unlocks'];
+  const links = (await db.query(
+    `select c.conrelid::regclass::text as tbl, a.attname as col,
+            exists (
+              select 1 from pg_index i
+               where i.indrelid = c.conrelid and i.indisvalid and i.indkey[0] = c.conkey[1]
+                 -- A whole index, or one that only leaves out the rows where the column is empty.
+                 and (i.indpred is null or pg_get_expr(i.indpred, i.indrelid) = '(' || a.attname || ' IS NOT NULL)')
+            ) as has_index
+       from pg_constraint c
+       join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+      where c.contype = 'f' and c.conrelid::regclass::text = any($1)
+      order by 1, 2`, [coinTables])).rows;
+  assert.deepEqual(links.map((l) => `${l.tbl}.${l.col}`), [
+    'badges_owned.drop_id', 'badges_owned.user_id',
+    'boosts.plan_id', 'boosts.post_id', 'boosts.user_id',
+    'coin_ledger.other_user', 'coin_ledger.user_id',
+    'private.boost_views.boost_id', 'private.boost_views.viewer_id',
+    'private.profile_view_unlocks.user_id',
+    'private.rich_list_scores.user_id', 'private.rich_list_scores.week_start',
+  ]);
+  assert.deepEqual(links.filter((l) => !l.has_index).map((l) => `${l.tbl}.${l.col}`), []);
+
+  // The database really picks them for the look-ups a delete makes.
+  const plan = async (sql) => {
+    await db.exec('set enable_seqscan = off');
+    try { return (await db.query(`explain ${sql}`)).rows.map((r) => r['QUERY PLAN']).join('\n'); }
+    finally { await db.exec('reset enable_seqscan'); }
+  };
+  assert.match(await plan(`update coin_ledger set other_user = null where other_user = '${users[0]}'`), /coin_ledger_other_user/);
+  assert.match(await plan(`delete from boosts where post_id = '${users[0]}'`), /boosts_post/);
+  assert.match(await plan(`delete from boosts where plan_id = '${users[0]}'`), /boosts_plan/);
+});
+
+test('Running the coin files a second time changes nothing and breaks nothing', async () => {
+  const { readFile, readdir } = await import('node:fs/promises');
+  const folder = new URL('../../supabase/migrations/', import.meta.url);
+  const coinFiles = (await readdir(folder)).filter((name) => name >= '20270217000000_coins.sql' && name <= '20270222000000_badge_drop.sql').sort();
+  assert.equal(coinFiles.length, 6);
+  await buy(0, 'glimpse_coins_100', 'tx-1');
+  // The owner changed two settings: running the files again must not put the old numbers back.
+  await db.query("update coin_settings set value = 72 where key = 'gift_hold_hours'");
+  await db.query("update coin_settings set value = 99 where key = 'who_viewed_price'");
+  const snapshot = async () => ({
+    policies: (await db.query("select tablename, policyname from pg_policies where tablename in ('coin_ledger','coin_packs','coin_settings','boosts','badge_drops','badges_owned') order by 1, 2")).rows,
+    indexes: (await db.query("select indexname from pg_indexes where tablename in ('coin_ledger','boosts','badges_owned','boost_views','rich_list_scores') order by 1")).rows,
+    rights: (await db.query("select table_name, grantee, privilege_type from information_schema.role_table_grants where grantee in ('anon','authenticated') and table_name in ('coin_ledger','coin_packs','coin_settings','boosts','badge_drops','badges_owned') order by 1, 2, 3")).rows,
+  });
+  const before = await snapshot();
+  try {
+    for (const name of coinFiles) await db.exec(await readFile(new URL(name, folder), 'utf8'));
+    assert.deepEqual(await snapshot(), before);
+    assert.equal(await balance(0), 100);
+    assert.equal((await db.query("select value from coin_settings where key = 'gift_hold_hours'")).rows[0].value, 72);
+    assert.equal((await db.query("select value from coin_settings where key = 'who_viewed_price'")).rows[0].value, 99);
+  } finally {
+    await db.query("update coin_settings set value = 0 where key = 'gift_hold_hours'");
+    await db.query("update coin_settings set value = 50 where key = 'who_viewed_price'");
+  }
+});

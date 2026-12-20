@@ -91,6 +91,10 @@ $plans$;
 create unique index if not exists boosts_one_running_per_post on public.boosts (post_id) where ended_at is null and post_id is not null;
 create unique index if not exists boosts_one_running_per_plan on public.boosts (plan_id) where ended_at is null and plan_id is not null;
 create index if not exists boosts_user_newest on public.boosts (user_id, created_at desc);
+-- Finds every boost of a post (or plan), also the finished ones. Without these, deleting a post, a plan or an
+-- account would read the whole boosts table to find the boosts that go with it.
+create index if not exists boosts_post on public.boosts (post_id) where post_id is not null;
+create index if not exists boosts_plan on public.boosts (plan_id) where plan_id is not null;
 create index if not exists boosts_running on public.boosts (created_at) where ended_at is null;
 
 drop policy if exists "You can see your own boosts" on public.boosts;

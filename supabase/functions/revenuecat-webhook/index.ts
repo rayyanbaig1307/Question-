@@ -218,6 +218,12 @@ async function transfer(event: RevenueCatEvent): Promise<Outcome> {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// ORDER WHEN PUTTING COINS LIVE: first run the coin database files (supabase/migrations/20270217000000_coins.sql
+// and the coin files after it), THEN deploy this webhook. The other way round, this code asks the database
+// for public.coin_purchase before it exists, and every one-off purchase or refund that isn't Glimpse+ is
+// answered with 500 ("failed") – RevenueCat then keeps sending it again – where the old webhook simply
+// ignored it.
+//
 // Gold coins 🪙. A coin pack is a one-off purchase (RevenueCat sends NON_RENEWING_PURCHASE once the App Store
 // has confirmed the payment) and a refund arrives as CANCELLATION with the reason CUSTOMER_SUPPORT. The
 // database does the real work (public.coin_purchase / public.coin_refund in 20270217000000_coins.sql): it

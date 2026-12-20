@@ -3,9 +3,19 @@
 --
 -- How it works, in plain words:
 -- * A week runs from Monday 00:00 (UTC) to the next Monday 00:00 (UTC). Then the board starts over.
--- * Your score for a week: for each person you sent coins to that week, the coins you sent them MINUS the
---   coins they sent back to you that week (never below zero), all added up. So two friends passing the same
---   coins back and forth get nothing for it.
+-- * Your score for a week is what you really gave away: all the coins you SENT that week MINUS all the coins
+--   you were SENT by anyone that week or in the 7 days before it (never below zero).
+--   So passing the same coins around scores nothing – not between two friends, not round a ring of three or
+--   more (A to B to C and back to A), and not by sending on Sunday and getting them back on Monday.
+--   Only coins you got some other way (bought them) and then gave away make a score.
+--   For the owner to know – what this does NOT stop: coins that come back to you MORE than a week later are
+--   no longer taken off. So two accounts could score with the same coins again about every second week.
+--   (They still had to be bought once, and each time only one of the two scores.)
+-- * Coins from test purchases can't be sent at all (20270218000000_coin_gifts.sql), so they never count.
+-- * Who you see: banned accounts are never on a board, and neither are people you blocked or who blocked
+--   you. On the 'everyone' board you only see people in your own age group (under 18 / 18 and over), your
+--   friends, and yourself. The places are numbered 1, 2, 3 … among the people YOU see. A community board
+--   shows all of its members (a community is one space for all ages).
 -- * Everything is worked out from the coin history (public.coin_ledger). There is no separate "score" number
 --   that could drift away from the truth.
 -- * Last week's winners wear a crown (number 1) or a top-10 badge (numbers 2-10) for the whole of this week.
@@ -37,10 +47,10 @@ create table if not exists private.rich_list_weeks (
 create table if not exists private.rich_list_scores (
   week_start timestamptz not null references private.rich_list_weeks (week_start) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
-  -- Their score: coins given away that week, after taking off what came straight back.
+  -- Their score: coins sent that week, after taking off the coins they were sent.
   given bigint not null check (given > 0),
-  -- When (and which history row) their last gift that counted was. Only used to settle ties:
-  -- whoever got to the score first is higher.
+  -- When (and which history row) the last gift they sent that week was. Only used to settle ties:
+  -- whoever finished giving first is higher.
   last_at timestamptz not null,
   last_id bigint not null,
   primary key (week_start, user_id)
@@ -65,32 +75,34 @@ returns timestamptz language sql stable security definer set search_path = '' as
 $$;
 revoke all on function private.rich_week_start(integer) from public, anon, authenticated;
 
--- Everyone's score for the time between two moments, worked out fresh from the coin history.
--- People with a score of 0 are left out.
+-- Everyone's score for the time between two moments (one week), worked out fresh from the coin history.
+-- Score = coins sent in that time MINUS coins received as gifts from 7 days before its start until its end.
+-- People with a score of 0 or less are left out.
+-- It doesn't matter who the coins went to or came from, or whether that account still exists: a gift whose
+-- other person was deleted is taken off in just the same way.
 create or replace function private.rich_scores_live(from_time timestamptz, to_time timestamptz)
 returns table (user_id uuid, given bigint, last_at timestamptz, last_id bigint)
 language sql stable security definer set search_path = '' as $$
-  with pairs as (
-    -- One line per giver and per person they dealt with: what the giver sent them, and what came back.
-    select l.user_id, l.other_user,
-           coalesce(sum(-l.amount::bigint) filter (where l.kind = 'gift_sent'), 0) as sent,
-           coalesce(sum(l.amount::bigint) filter (where l.kind = 'gift_received'), 0) as came_back,
-           max(l.created_at) filter (where l.kind = 'gift_sent') as last_at,
-           max(l.id) filter (where l.kind = 'gift_sent') as last_id
+  with sent as (
+    select l.user_id,
+           sum(-l.amount::bigint) as coins,
+           max(l.created_at) as last_at,
+           max(l.id) as last_id
       from public.coin_ledger l
-     where l.kind in ('gift_sent', 'gift_received')
+     where l.kind = 'gift_sent'
        and l.created_at >= from_time and l.created_at < to_time
-     group by l.user_id, l.other_user
-  ), counted as (
-    -- Gifts to an account that was deleted since (no "other person" any more) count in full.
-    select p.user_id, p.last_at, p.last_id,
-           case when p.other_user is null then p.sent else greatest(p.sent - p.came_back, 0) end as net
-      from pairs p
+     group by l.user_id
+  ), got as (
+    select l.user_id, sum(l.amount::bigint) as coins
+      from public.coin_ledger l
+     where l.kind = 'gift_received'
+       and l.created_at >= from_time - interval '7 days' and l.created_at < to_time
+     group by l.user_id
   )
-  select c.user_id, sum(c.net)::bigint, max(c.last_at), max(c.last_id)
-    from counted c
-   where c.net > 0
-   group by c.user_id;
+  select s.user_id, (s.coins - coalesce(g.coins, 0))::bigint, s.last_at, s.last_id
+    from sent s
+    left join got g on g.user_id = s.user_id
+   where s.coins - coalesce(g.coins, 0) > 0;
 $$;
 revoke all on function private.rich_scores_live(timestamptz, timestamptz) from public, anon, authenticated;
 
@@ -146,11 +158,20 @@ revoke all on function private.rich_scores(timestamptz, boolean) from public, an
 -- scope: 'everyone', or 'community' (then `community` says which one, and only its members are ranked).
 -- week_offset: 0 = this week so far, -1 = last week's final board.
 -- Gives back: { week_start, week_end, top: [ { user_id, rank, given } ... up to 50 ], me: { rank, given } }.
--- People you blocked (or who blocked you) are left out of `top`; everyone else keeps their real rank.
+-- Never on a board: banned accounts, and people you blocked or who blocked you.
+-- 'everyone': you only see people in your own age group, your friends and yourself. (Someone with no birthday
+-- saved sees only their friends and themselves, and is shown only to their friends.)
+-- 'community': all of its members, whatever their age. A member's score is the same number as on the
+-- 'everyone' board (ALL the coins they sent and were sent, not only to and from other members). Counting
+-- only gifts between members would open the ring trick again: pass the coins round through one account
+-- outside the community and they would never be taken off.
+-- The places (rank) are numbered among the people you see, so there are no gaps. `me` is your own place on
+-- that same board.
 create or replace function public.rich_list(scope text, community uuid default null, week_offset integer default 0)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
+  my_age text;
   week timestamptz;
   saved boolean := false;
   result jsonb;
@@ -177,14 +198,28 @@ begin
   if week_offset < 0 then
     saved := private.rich_save_week(week);
   end if;
+  -- 'adult', 'teen', or empty when no birthday is saved (the same helper Quick Add and Boosts use).
+  my_age := private.age_group(me);
 
-  with ranked as (
+  with seen as (
+    -- The people this person may see on this board.
+    select s.user_id, s.given, s.last_at, s.last_id
+      from private.rich_scores(week, saved) s
+     where not private.is_banned(s.user_id)
+       and (s.user_id = me or not private.is_blocked(me, s.user_id))
+       and case
+             when community is not null then
+               exists (select 1 from public.community_members m
+                        where m.community_id = community and m.user_id = s.user_id)
+             else
+               s.user_id = me
+               or coalesce(private.age_group(s.user_id) = my_age, false)
+               or private.are_friends(me, s.user_id)
+           end
+  ), ranked as (
     select s.user_id, s.given,
            row_number() over (order by s.given desc, s.last_at, s.last_id, s.user_id) as rank
-      from private.rich_scores(week, saved) s
-     where community is null
-        or exists (select 1 from public.community_members m
-                    where m.community_id = community and m.user_id = s.user_id)
+      from seen s
   )
   select jsonb_build_object(
     'week_start', week,
@@ -192,8 +227,7 @@ begin
     'top', coalesce((
       select jsonb_agg(jsonb_build_object('user_id', r.user_id, 'rank', r.rank, 'given', r.given) order by r.rank)
         from ranked r
-       where r.rank <= 50
-         and (r.user_id = me or not private.is_blocked(me, r.user_id))), '[]'::jsonb),
+       where r.rank <= 50), '[]'::jsonb),
     'me', jsonb_build_object(
       'rank', (select r.rank from ranked r where r.user_id = me),
       'given', coalesce((select r.given from ranked r where r.user_id = me), 0))
@@ -208,44 +242,52 @@ grant execute on function public.rich_list(text, uuid, integer) to authenticated
 -- 5. The crown and the top-10 badges
 -- ---------------------------------------------------------------------
 -- For the people asked about (at most 200; any more are ignored): those who finished in the top 10 of LAST
--- week's 'everyone' board, as [ { user_id, rank, given } ... ]. Rank 1 wears the gold crown, 2-10 the
+-- week across all of Glimpse, as [ { user_id, rank, given } ... ]. Rank 1 wears the gold crown, 2-10 the
 -- top-10 badge. Everyone else is simply not in the answer.
+-- * A banned account never wears one: it is taken out first, and the people below it move up a place.
+-- * The crown is the same for everyone who looks (it is not worked out per age group like the board), so it
+--   shows on any profile you can open. People you blocked, or who blocked you, are left out of YOUR answer.
 create or replace function public.rich_badges(people uuid[])
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
+  me uuid := auth.uid();
   week timestamptz := private.rich_week_start(-1);
   asked uuid[] := people[1:200];
   result jsonb;
 begin
-  if auth.uid() is null then raise exception 'Please log in again' using errcode = '28000'; end if;
+  if me is null then raise exception 'Please log in again' using errcode = '28000'; end if;
   if asked is null or cardinality(asked) = 0 then return '[]'::jsonb; end if;
 
   if private.rich_save_week(week) then
-    -- The usual case: read the first 10 lines of the saved board.
+    -- The usual case: read the first 10 lines of the saved board (skipping banned accounts).
     with winners as (
       select s.user_id, s.given,
              row_number() over (order by s.given desc, s.last_at, s.last_id, s.user_id) as rank
         from (select t.user_id, t.given, t.last_at, t.last_id
                 from private.rich_list_scores t
                where t.week_start = week
+                 and not private.is_banned(t.user_id)
                order by t.given desc, t.last_at, t.last_id, t.user_id
                limit 10) s
     )
     select coalesce(jsonb_agg(jsonb_build_object('user_id', w.user_id, 'rank', w.rank, 'given', w.given) order by w.rank), '[]'::jsonb)
       into result
       from winners w
-     where w.user_id = any (asked);
+     where w.user_id = any (asked)
+       and (w.user_id = me or not private.is_blocked(me, w.user_id));
   else
     -- Only in the first minutes of a new week, before last week is saved.
     with winners as (
       select s.user_id, s.given,
              row_number() over (order by s.given desc, s.last_at, s.last_id, s.user_id) as rank
         from private.rich_scores(week, false) s
+       where not private.is_banned(s.user_id)
     )
     select coalesce(jsonb_agg(jsonb_build_object('user_id', w.user_id, 'rank', w.rank, 'given', w.given) order by w.rank), '[]'::jsonb)
       into result
       from winners w
-     where w.rank <= 10 and w.user_id = any (asked);
+     where w.rank <= 10 and w.user_id = any (asked)
+       and (w.user_id = me or not private.is_blocked(me, w.user_id));
   end if;
   return result;
 end;

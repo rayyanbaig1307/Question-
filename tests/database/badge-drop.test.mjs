@@ -188,9 +188,15 @@ test('The app cannot write either table or call the server-only helpers', async 
   await refuses(as(0, 'update badge_drops set price_coins = 1'), /permission denied/);
   await refuses(as(0, 'delete from badge_drops'), /permission denied/);
   await refuses(as(0, "select private.coin_spend($1, 1, 'badge', 'gold_eye')", [users[1]]), /permission denied/);
-  // Reading is fine: badges show on profiles.
-  const seen = (await as(1, 'select drop_id, number, user_id from badges_owned')).rows;
-  assert.deepEqual(seen, [{ drop_id: 'gold_eye', number: 1, user_id: users[0] }]);
+  // The app can't read who owns which badge straight from the table either – not even your own row. Badges
+  // on profiles come from badges_of, which leaves out people you blocked or who blocked you.
+  await refuses(as(1, 'select drop_id, number, user_id from badges_owned'), /permission denied/);
+  await refuses(as(0, 'select number from badges_owned where user_id = $1', [users[0]]), /permission denied/);
+  await refuses(as(1, 'select count(*) from badges_owned'), /permission denied/);
+  assert.deepEqual(await badgesOf(1, [users[0]]), [{ user_id: users[0], drop_id: 'gold_eye', name: 'Gold Eye', number: 1, total: 100 }]);
+  assert.equal((await status(0)).mine, 1);
+  // The list of badges for sale can still be read.
+  assert.equal((await as(1, 'select count(*)::int as n from badge_drops')).rows[0].n, 1);
   // Someone who isn't logged in can read nothing and ask nothing.
   const anon = (run) => asUser(db, null, run, 'anon');
   await refuses(anon((tx) => tx.query('select * from badges_owned')), /permission denied/);
@@ -292,4 +298,23 @@ test('Eight people buy a drop of 3 at the same moment: exactly #1, #2, #3 are so
   }
   assert.equal(paid, 3);
   assert.equal((await db.query("select count(*)::int as n from coin_ledger where kind = 'spend' and ref = 'tiny'")).rows[0].n, 3);
+});
+
+test('A block cannot be got round by reading the badges table directly', async () => {
+  await give(0, 600);
+  await buyBadge(0);
+  await db.query('insert into blocks(blocker_id, blocked_id) values ($1, $2)', [users[0], users[1]]);
+  // The function hides the badge from the blocked person …
+  assert.deepEqual(await badgesOf(1, [users[0]]), []);
+  // … and the table itself gives nothing away: no rows, no counts, no "is this number taken".
+  await refuses(as(1, 'select * from badges_owned'), /permission denied/);
+  await refuses(as(1, "select 1 from badges_owned where drop_id = 'gold_eye' and number = 1"), /permission denied/);
+  // No rule is left on the table that would let the app's login read it, and it holds no right to.
+  const rules = (await db.query("select count(*)::int as n from pg_policies where schemaname = 'public' and tablename = 'badges_owned'")).rows[0].n;
+  assert.equal(rules, 0);
+  for (const role of ['anon', 'authenticated']) {
+    const rights = (await db.query(
+      "select privilege_type from information_schema.role_table_grants where table_schema = 'public' and table_name = 'badges_owned' and grantee = $1", [role])).rows;
+    assert.deepEqual(rights, [], `${role} holds rights on badges_owned`);
+  }
 });

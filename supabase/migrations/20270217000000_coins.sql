@@ -78,11 +78,13 @@ end $$;
 revoke all on function private.coin_setting(text) from public, anon, authenticated;
 
 -- Pretend purchases. TestFlight testers and Apple's reviewers "buy" without paying real money (Apple calls
--- this the sandbox). They must still get coins so buying can be tried – but only a few, or anyone with the
--- TestFlight link could make free coins and send them to friends.
+-- this the sandbox). They must still get coins so buying can be tried – but only a few for each account.
+-- Test coins can be SPENT inside the app but never SENT to someone else (see send_coins in
+-- 20270218000000_coin_gifts.sql). Without that rule, many test accounts could each send their few test
+-- coins to one account and pile up as many free coins there as they like.
 insert into public.coin_settings (key, value, note) values
   ('sandbox_purchases', 1, '1 = pretend purchases (TestFlight, Apple review) give coins. 0 = they give nothing.'),
-  ('sandbox_coins_cap', 3000, 'The most coins one account can ever get from pretend purchases.')
+  ('sandbox_coins_cap', 3000, 'The most coins one account can ever get from pretend purchases. (These coins can be spent but never sent to someone else.)')
 on conflict (key) do nothing;
 
 -- ---------------------------------------------------------------------
@@ -118,6 +120,9 @@ create table if not exists public.coin_ledger (
 alter table public.coin_ledger enable row level security;
 
 create index if not exists coin_ledger_user_newest on public.coin_ledger (user_id, id desc);
+-- Finds the gift rows that name a person as "the other person". Without it, deleting an account would read
+-- the whole coin history to empty that column.
+create index if not exists coin_ledger_other_user on public.coin_ledger (other_user) where other_user is not null;
 -- The same App Store purchase can only ever give coins once, and can only ever be refunded once – even if
 -- the message about it arrives twice.
 create unique index if not exists coin_ledger_one_purchase on public.coin_ledger (ref) where kind = 'purchase';
@@ -264,6 +269,15 @@ grant execute on function public.coin_purchase(uuid, text, text, boolean) to ser
 --   'unknown'          a coin pack, but we never gave coins for this transaction. Either the account is gone,
 --                      or the refund message overtook the purchase message (the webhook then asks RevenueCat
 --                      to send it again later).
+--
+-- Two things for the owner to know:
+-- * Someone could buy coins, send them all to a friend and then ask Apple for the money back. The buyer's
+--   balance goes below zero, but the friend keeps the coins. The setting 'gift_hold_hours'
+--   (20270218000000_coin_gifts.sql) is the switch against that: while it is above 0, freshly bought coins
+--   can't be sent on for that many hours. It starts at 0 (off).
+-- * If the buyer DELETES THEIR ACCOUNT before the refund arrives, their coin history is deleted with the
+--   account. There is then nothing left to take back, and the answer is 'unknown'. Coins they sent to someone
+--   else before deleting stay with that person.
 create or replace function public.coin_refund(product text, transaction_id text)
 returns text language plpgsql security definer set search_path = '' as $$
 declare

@@ -56,6 +56,8 @@ const PLAIN: Record<string, string> = {
   not_friends: 'You can only send coins to people you follow who follow you back.',
   blocked: "You can't send coins to this person.",
   not_allowed: "Coins aren't available on your account right now.",
+  test_coins_stay: "Coins from test purchases can't be sent.",
+  coins_on_hold: "Coins you just bought can't be sent yet. Please try again later.",
   gift_id_used: "That didn't go through. Please try again.",
   bad_gift: "That didn't go through. Please try again.",
   sharing_off: 'Turn on "Show me in Profile views" in Settings first.',
@@ -385,7 +387,10 @@ export async function fetchBadgesOf(people: readonly string[]): Promise<OwnedBad
 
 // ---------------------------------------------------------------------------
 // The rich list 👑: who gave away the most coins this week. It starts over every Monday (00:00 UTC).
-// Coins a friend sends straight back to you don't count, so nobody can climb by passing coins back and forth.
+// Your score = the coins you sent this week minus the coins you were sent (this week and the 7 days before),
+// so nobody can climb by passing the same coins back and forth or round a ring of friends.
+// The server decides who you see: on 'everyone' only your own age group, your friends and yourself – never
+// banned or blocked people – and the places are numbered among the people you see.
 // ---------------------------------------------------------------------------
 
 export type RichScope = 'everyone' | 'community';

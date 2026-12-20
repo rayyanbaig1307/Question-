@@ -8,7 +8,9 @@
 -- * A number that was sold is gone forever. If its owner deletes their account the number stays taken and is
 --   never sold again – so "of 100" always stays true.
 -- * One badge of a drop per person. Paid with coins, through the coin history like everything else.
--- * The app can only read these two tables. Buying goes through public.buy_badge.
+-- * The app can read the list of badges for sale (public.badge_drops) and nothing else. Who owns which number
+--   (public.badges_owned) is only given out by the functions at the end of this file, because they leave out
+--   people you blocked or who blocked you. Buying goes through public.buy_badge.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -58,16 +60,15 @@ create unique index if not exists badges_owned_one_each
   on public.badges_owned (drop_id, user_id) where user_id is not null;
 create index if not exists badges_owned_by_person on public.badges_owned (user_id) where user_id is not null;
 
--- Badges show on profiles, so anyone logged in can read them.
+-- The app can't read this table itself. Badges on profiles come from public.badges_of (further down), which
+-- leaves out people you blocked or who blocked you – reading the table directly would get round that.
+-- (An earlier draft of this file let anyone logged in read it; that rule is taken away again here.)
 drop policy if exists "Anyone logged in can see who owns which badge" on public.badges_owned;
-create policy "Anyone logged in can see who owns which badge"
-  on public.badges_owned for select to authenticated
-  using (true);
--- (No insert/update/delete policies: only the server adds rows.)
+-- (No policies at all: only the server's own functions read and add rows.)
 
--- The app's login can only read these two tables, and visitors who aren't logged in can do nothing.
+-- The app's login can only read the list of badges for sale. Visitors who aren't logged in can do nothing.
 revoke all on table public.badge_drops, public.badges_owned from public, anon, authenticated;
-grant select on table public.badge_drops, public.badges_owned to authenticated;
+grant select on table public.badge_drops to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 3. Rules the database itself keeps, whoever is asking.

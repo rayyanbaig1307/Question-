@@ -10,10 +10,20 @@ let db;
 let users;
 before(async () => { db = await createLocalDatabase(); });
 after(async () => { await db?.close(); });
-beforeEach(async () => {
+// A saved birthday: 30 years old unless told otherwise. `clear` first takes the saved one away.
+const birthdayById = (id, years = 30) =>
+  db.query('insert into age_checks(user_id, birthday, blocked) values ($1, (current_date - make_interval(years => $2))::date, false)', [id, years]);
+const birthday = async (i, years) => {
+  await db.query('delete from age_checks where user_id = $1', [users[i]]);
+  if (years !== null) await birthdayById(users[i], years);
+};
+// Everyone is an adult to start with, so they all see each other on the 'everyone' board.
+const seed = async (count) => {
   await db.exec('truncate auth.users cascade; truncate private.rich_list_weeks cascade;');
-  users = await seedUsers(db, 8);
-});
+  users = await seedUsers(db, count);
+  for (const id of users) await birthdayById(id);
+};
+beforeEach(() => seed(8));
 
 const as = (i, sql, args = []) => asUser(db, users[i], (tx) => tx.query(sql, args));
 const refuses = (promise, pattern) => assert.rejects(promise, pattern);
@@ -42,6 +52,10 @@ const block = async (a, b) => {
   await db.query('insert into blocks(blocker_id, blocked_id) values ($1, $2)', [users[a], users[b]]);
   await db.query('alter table public.blocks enable trigger user');
 };
+const ban = (i) => db.query("update auth.users set banned_until = now() + interval '1 year' where id = $1", [users[i]]);
+const unban = (i) => db.query('update auth.users set banned_until = null where id = $1', [users[i]]);
+const friends = (a, b) =>
+  db.query("insert into friendships(requester_id, addressee_id, status, accepted_at) values ($1, $2, 'accepted', now())", [users[a], users[b]]);
 const makeCommunity = async (owner, handle) =>
   (await as(owner, "select create_community($1, $2, '', 'other', $3) as id", [`Club ${handle}`, handle, users[owner]])).rows[0].id;
 const join = (i, community) => as(i, 'select join_community($1, $2)', [community, users[i]]);
@@ -84,12 +98,40 @@ test('Give-back rule: only what did not come back counts, and only for the one w
   assert.deepEqual((await board(1)).me, { rank: null, given: 0 });
 });
 
-test('Give-back rule is per pair: coins from someone else do not lower your score', async () => {
+test('Coins you were sent by ANYONE come off your score, and a score is never below zero', async () => {
   await gift(0, 1, 1000);
   await gift(2, 0, 5000);
   await gift(0, 3, 200);
-  await gift(3, 0, 900); // more than came from 0 – never below zero for that pair
-  assert.deepEqual(await top(0), [[2, 1, 5000], [0, 2, 1000], [3, 3, 700]]);
+  await gift(3, 0, 900);
+  // 0 sent 1,200 but was sent 5,900: nothing. 3 sent 900 and was sent 200: 700. 2 only gave.
+  assert.deepEqual(await top(0), [[2, 1, 5000], [3, 2, 700]]);
+  assert.deepEqual((await board(0)).me, { rank: null, given: 0 });
+  assert.deepEqual((await board(1)).me, { rank: null, given: 0 });
+});
+
+test('A ring of three passing the same 100 coins round and round scores nothing', async () => {
+  // 0 -> 1 -> 2 -> 0, ten times, with the same 100 coins.
+  for (let round = 0; round < 10; round++) {
+    await gift(0, 1, 100, thisWeek(60 + round * 10));
+    await gift(1, 2, 100, thisWeek(61 + round * 10));
+    await gift(2, 0, 100, thisWeek(62 + round * 10));
+  }
+  assert.deepEqual(await top(0), []);
+  for (const i of [0, 1, 2]) assert.deepEqual((await board(i)).me, { rank: null, given: 0 });
+  // A longer ring is the same.
+  for (const [a, b] of [[3, 4], [4, 5], [5, 6], [6, 3], [3, 4], [4, 5], [5, 6], [6, 3]]) await gift(a, b, 100);
+  assert.deepEqual(await top(0), []);
+  // Stopping half-way round: only the one whose coins are really gone has a score, and only the 100.
+  await gift(0, 1, 100, thisWeek(900));
+  await gift(1, 2, 100, thisWeek(901));
+  assert.deepEqual(await top(0), [[0, 1, 100]]);
+});
+
+test('Passing coins on is not giving: only the person the coins started with scores', async () => {
+  await gift(0, 1, 500);
+  await gift(1, 2, 500);
+  await gift(2, 3, 300);
+  assert.deepEqual(await top(0), [[0, 1, 500]]);
 });
 
 test('Week boundaries: one second before Monday 00:00 UTC belongs to the old week', async () => {
@@ -101,11 +143,28 @@ test('Week boundaries: one second before Monday 00:00 UTC belongs to the old wee
   assert.deepEqual(await top(0, 'everyone', null, -1), [[0, 1, 100], [3, 2, 40]]);
 });
 
-test('The give-back rule only looks at the same week', async () => {
-  await gift(0, 1, 1000, lastWeek(60));
+test('Sunday and Monday: coins sent in one week and sent back in the next score only once', async () => {
+  // The last minute of last week, and the first minute of this week.
+  await gift(0, 1, 1000, lastWeek(WEEK / 1000 - 60));
   await gift(1, 0, 1000, thisWeek(60));
   assert.deepEqual(await top(0, 'everyone', null, -1), [[0, 1, 1000]]);
-  assert.deepEqual(await top(0), [[1, 1, 1000]]);
+  // 1 only sent back what came in during the 7 days before this week: nothing.
+  assert.deepEqual(await top(0), []);
+  // And 0 sending the same coins out again this week is nothing either.
+  await gift(0, 1, 1000, thisWeek(120));
+  assert.deepEqual(await top(0), []);
+  // Back and forth all week long: still nothing.
+  for (let n = 0; n < 6; n++) await gift(n % 2 ? 0 : 1, n % 2 ? 1 : 0, 1000, thisWeek(200 + n));
+  assert.deepEqual(await top(0), []);
+});
+
+test('Coins you were sent more than 7 days before the week started no longer come off your score', async () => {
+  await gift(1, 0, 1000, lastWeek(-1));  // one second before last week started
+  await gift(2, 3, 400, lastWeek(0));    // the first moment of last week
+  await gift(0, 4, 1000, thisWeek(60));
+  await gift(3, 4, 400, thisWeek(60));
+  assert.deepEqual(await top(0), [[0, 1, 1000]]);
+  assert.deepEqual((await board(3)).me, { rank: null, given: 0 });
 });
 
 test('week_offset: 0 is this week so far, -1 is last week; anything else is refused', async () => {
@@ -142,13 +201,14 @@ test('Ties: whoever reached the score first is higher, and the order is always t
   assert.deepEqual(await top(6), order);
 });
 
-test('Ties: a gift that came straight back does not count as "your last gift"', async () => {
+test('Ties: the time of your last gift this week decides, also when those coins came back', async () => {
   await gift(0, 5, 300, thisWeek(100));
   await gift(1, 5, 300, thisWeek(200));
-  // 0 gives 50 to 6 much later and gets it all back: 0's score is still from the gift at 100.
+  assert.deepEqual(await top(2), [[0, 1, 300], [1, 2, 300]]);
+  // 0 gives 50 to 6 much later and gets it all back: the score is 300 again, but 0 finished giving later.
   await gift(0, 6, 50, thisWeek(5000));
   await gift(6, 0, 50, thisWeek(5001));
-  assert.deepEqual(await top(2), [[0, 1, 300], [1, 2, 300]]);
+  assert.deepEqual(await top(2), [[1, 1, 300], [0, 2, 300]]);
 });
 
 test('Community board: only its members are ranked', async () => {
@@ -157,8 +217,8 @@ test('Community board: only its members are ranked', async () => {
   await join(2, club);
   await gift(3, 7, 9000); // not a member
   await gift(1, 7, 400);  // gifts to non-members count too
-  await gift(0, 1, 100);
-  assert.deepEqual(await top(0, 'community', club), [[1, 1, 400], [0, 2, 100]]);
+  await gift(0, 1, 100);  // …and so do the coins a member was sent: 1 gave 400 and got 100
+  assert.deepEqual(await top(0, 'community', club), [[1, 1, 300], [0, 2, 100]]);
   assert.deepEqual((await board(0, 'community', club)).me, { rank: 2, given: 100 });
   assert.deepEqual((await board(2, 'community', club)).me, { rank: null, given: 0 });
   // Someone who isn't a member can look (communities are open to see) but has no place on it.
@@ -166,7 +226,7 @@ test('Community board: only its members are ranked', async () => {
   assert.deepEqual(outside.top.map((r) => r.rank), [1, 2]);
   assert.deepEqual(outside.me, { rank: null, given: 0 });
   // On the everyone board the same people have other ranks.
-  assert.deepEqual(await top(0), [[3, 1, 9000], [1, 2, 400], [0, 3, 100]]);
+  assert.deepEqual(await top(0), [[3, 1, 9000], [1, 2, 300], [0, 3, 100]]);
   // Last week's community board works the same way.
   await gift(2, 7, 30, lastWeek(60));
   await gift(4, 7, 800, lastWeek(60));
@@ -186,23 +246,118 @@ test('Community board: refused without a community, for one that does not exist,
   assert.equal((await board(1, 'everyone', club)).top.length, 1);
 });
 
-test('Blocked people are hidden from your board (both ways); everyone else keeps their rank', async () => {
+test('Blocked people are not on your board (both ways), and the places are numbered without them', async () => {
   await gift(0, 7, 500);
   await gift(1, 7, 400);
   await gift(2, 7, 300);
   await gift(3, 7, 200);
   await block(3, 1); // 3 blocked 1
   await block(0, 3); // 0 blocked 3
-  assert.deepEqual(await top(3), [[2, 3, 300], [3, 4, 200]]);
-  assert.deepEqual((await board(3)).me, { rank: 4, given: 200 });
+  assert.deepEqual(await top(3), [[2, 1, 300], [3, 2, 200]]);
+  assert.deepEqual((await board(3)).me, { rank: 2, given: 200 });
   assert.deepEqual(await top(1), [[0, 1, 500], [1, 2, 400], [2, 3, 300]]);
   assert.deepEqual(await top(0), [[0, 1, 500], [1, 2, 400], [2, 3, 300]]);
   assert.deepEqual(await top(2), [[0, 1, 500], [1, 2, 400], [2, 3, 300], [3, 4, 200]]);
+  // The same on a community board and on the crown.
+  const club = await makeCommunity(2, 'blocks');
+  for (const i of [0, 1, 3]) await join(i, club);
+  assert.deepEqual(await top(3, 'community', club), [[2, 1, 300], [3, 2, 200]]);
+  assert.deepEqual(await top(2, 'community', club), [[0, 1, 500], [1, 2, 400], [2, 3, 300], [3, 4, 200]]);
+});
+
+test('Banned accounts are never on a board, and never wear the crown or a badge', async () => {
+  for (const [i, coins] of [[0, 900], [1, 800], [2, 700]]) {
+    await gift(i, 7, coins, lastWeek(60 + i));
+    await gift(i, 7, coins / 10, thisWeek(60 + i));
+  }
+  const club = await makeCommunity(3, 'banned');
+  for (const i of [0, 1, 2]) await join(i, club);
+  await ban(0);
+  // This week, last week, a community board: the others move up a place.
+  assert.deepEqual(await top(3), [[1, 1, 80], [2, 2, 70]]);
+  assert.deepEqual(await top(3, 'everyone', null, -1), [[1, 1, 800], [2, 2, 700]]);
+  assert.deepEqual(await top(3, 'community', club), [[1, 1, 80], [2, 2, 70]]);
+  // The crown goes to the next person; asking about the banned account gives nothing.
+  assert.deepEqual(await badges(3, users), [
+    { user_id: users[1], rank: 1, given: 800 }, { user_id: users[2], rank: 2, given: 700 },
+  ]);
+  assert.deepEqual(await badges(3, [users[0]]), []);
+  // Also for a friend of the banned account.
+  await friends(0, 4);
+  assert.deepEqual(await top(4), [[1, 1, 80], [2, 2, 70]]);
+  assert.deepEqual(await badges(4, [users[0]]), []);
+  // When the ban is over they are back where they were.
+  await unban(0);
+  assert.deepEqual(await top(3, 'everyone', null, -1), [[0, 1, 900], [1, 2, 800], [2, 3, 700]]);
+  assert.deepEqual((await badges(3, users))[0], { user_id: users[0], rank: 1, given: 900 });
+});
+
+test('Everyone board: you only see your own age group, your friends and yourself, numbered 1, 2, 3 …', async () => {
+  // 0, 1 adults · 2, 3 under 18 · 4 no birthday saved. All of them gave.
+  await birthday(2, 15);
+  await birthday(3, 16);
+  await birthday(4, null);
+  for (const [i, coins] of [[0, 500], [2, 400], [1, 300], [4, 250], [3, 200]]) await gift(i, 7, coins);
+  // An adult stranger (5) sees only the adults.
+  assert.deepEqual(await top(5), [[0, 1, 500], [1, 2, 300]]);
+  // An under-18 sees only under-18s – and no adult strangers.
+  await birthday(6, 14);
+  assert.deepEqual(await top(6), [[2, 1, 400], [3, 2, 200]]);
+  // You are always on your own board, at your place among the people you see.
+  assert.deepEqual(await top(2), [[2, 1, 400], [3, 2, 200]]);
+  assert.deepEqual((await board(3)).me, { rank: 2, given: 200 });
+  assert.deepEqual((await board(1)).me, { rank: 2, given: 300 });
+  // Friends are shown whatever their age: adult 1 is friends with under-18 2.
+  await friends(1, 2);
+  assert.deepEqual(await top(1), [[0, 1, 500], [2, 2, 400], [1, 3, 300]]);
+  assert.deepEqual(await top(2), [[2, 1, 400], [1, 2, 300], [3, 3, 200]]);
+  assert.deepEqual(await top(5), [[0, 1, 500], [1, 2, 300]], 'a stranger still sees no under-18');
+  // No birthday saved: shown to nobody but friends, and sees nobody but friends and themselves.
+  assert.deepEqual(await top(4), [[4, 1, 250]]);
+  assert.deepEqual((await board(4)).me, { rank: 1, given: 250 });
+  await friends(4, 3);
+  assert.deepEqual(await top(4), [[4, 1, 250], [3, 2, 200]]);
+  assert.deepEqual(await top(3), [[2, 1, 400], [4, 2, 250], [3, 3, 200]]);
+  // Two accounts without a birthday are not "the same age group".
+  await birthday(5, null);
+  assert.deepEqual(await top(5), []);
+  // Last week's board follows the same rule.
+  await gift(0, 7, 90, lastWeek(60));
+  await gift(2, 7, 80, lastWeek(61));
+  assert.deepEqual(await top(6, 'everyone', null, -1), [[2, 1, 80]]);
+  assert.deepEqual(await top(1, 'everyone', null, -1), [[0, 1, 90], [2, 2, 80]]);
+});
+
+test('Community board: all members are shown, whatever their age', async () => {
+  const club = await makeCommunity(0, 'allages');
+  for (const i of [1, 2, 3]) await join(i, club);
+  await birthday(1, 15);
+  await birthday(2, null);
+  for (const [i, coins] of [[0, 500], [1, 400], [2, 300]]) await gift(i, 7, coins);
+  const all = [[0, 1, 500], [1, 2, 400], [2, 3, 300]];
+  for (const i of [0, 1, 2, 3]) assert.deepEqual(await top(i, 'community', club), all);
+  // The everyone board still keeps the age groups apart.
+  assert.deepEqual(await top(3), [[0, 1, 500]]);
+});
+
+test('The crown shows on any profile you can open, whatever the age – but not across a block', async () => {
+  await birthday(0, 15);
+  await gift(0, 7, 900, lastWeek(60));
+  await gift(1, 7, 800, lastWeek(61));
+  const both = [{ user_id: users[0], rank: 1, given: 900 }, { user_id: users[1], rank: 2, given: 800 }];
+  assert.deepEqual(await badges(2, users), both, 'an adult sees the under-18 winner\'s crown');
+  assert.deepEqual(await badges(0, users), both);
+  await block(2, 0);
+  await block(1, 3);
+  // The blocked person is left out; the other keeps the place they really had.
+  assert.deepEqual(await badges(2, users), [both[1]]);
+  assert.deepEqual(await badges(0, users), both);
+  assert.deepEqual(await badges(3, users), [both[0]]);
+  assert.deepEqual(await badges(1, users), both);
 });
 
 test('The board stops at 50, but "me" is shown even further down', async () => {
-  await db.exec('truncate auth.users cascade;');
-  users = await seedUsers(db, 56);
+  await seed(56);
   for (let i = 0; i < 55; i++) await gift(i, 55, 1000 - i, thisWeek(60 + i));
   const b = await board(53);
   assert.equal(b.top.length, 50);
@@ -213,8 +368,7 @@ test('The board stops at 50, but "me" is shown even further down', async () => {
 });
 
 test('Badges: last week\'s number 1 and numbers 2-10, nothing for 11+ and nothing for this week\'s leaders', async () => {
-  await db.exec('truncate auth.users cascade;');
-  users = await seedUsers(db, 14);
+  await seed(14);
   for (let i = 0; i < 12; i++) await gift(i, 13, 1200 - i * 100, lastWeek(60 + i));
   await gift(12, 13, 99999, thisWeek(60)); // leads THIS week: no badge yet
   await gift(11, 13, 99999, thisWeek(61));
@@ -240,18 +394,25 @@ test('Badges: at most 200 people per call are looked at', async () => {
   assert.deepEqual(await badges(1, [...filler.slice(1), users[0]]), [{ user_id: users[0], rank: 1, given: 100 }]);
 });
 
-test('A gift to an account that was deleted since still counts in full', async () => {
+test('Deleting the other account changes nothing: what came back from it still comes off', async () => {
   await gift(0, 1, 1000, thisWeek(60));
   await gift(1, 0, 400, thisWeek(120));
   await gift(2, 3, 700, thisWeek(60));
   assert.deepEqual(await top(0), [[2, 1, 700], [0, 2, 600]]);
   await db.query('delete from auth.users where id = $1', [users[1]]);
-  assert.deepEqual(await top(0), [[0, 1, 1000], [2, 2, 700]]);
-  // Two deleted receivers: both gifts still count.
+  assert.deepEqual(await top(0), [[2, 1, 700], [0, 2, 600]]);
+  // A gift to an account that is gone still counts as given (the coins really left).
   await db.query('delete from auth.users where id = $1', [users[3]]);
   await gift(0, 4, 50);
   await db.query('delete from auth.users where id = $1', [users[4]]);
-  assert.deepEqual(await top(0), [[0, 1, 1050], [2, 2, 700]]);
+  assert.deepEqual(await top(0), [[2, 1, 700], [0, 2, 650]]);
+  // Passing coins back and forth with a throwaway account and then deleting it scores nothing.
+  for (let round = 0; round < 5; round++) {
+    await gift(5, 6, 100, thisWeek(300 + round * 2));
+    await gift(6, 5, 100, thisWeek(301 + round * 2));
+  }
+  await db.query('delete from auth.users where id = $1', [users[6]]);
+  assert.deepEqual((await board(5)).me, { rank: null, given: 0 });
 });
 
 test('A deleted giver drops off the board, this week and last week, and loses the crown', async () => {

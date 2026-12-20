@@ -4,6 +4,10 @@
 -- * You can send coins to anyone you FOLLOW EACH OTHER with (in Glimpse that means "friends"), as long as
 --   neither of you has blocked the other. Any amount from 1 coin up to everything you have.
 --   There is no daily limit and no age rule.
+-- * Two kinds of coins stay with you and can't be sent (they can still be SPENT inside the app):
+--   1. Coins from test purchases (TestFlight, Apple's reviewers – no real money was paid). Always.
+--   2. Coins you bought in the last few hours – ONLY while the setting 'gift_hold_hours' is above 0.
+--      It starts at 0, which means this rule is off and nothing is held back.
 -- * One gift is TWO rows in the coin history (public.coin_ledger), written together: "sent" (minus) for the
 --   sender and "received" (plus) for the receiver. So coins are never made and never lost – they only move.
 -- * The app makes up a random id for every gift (gift_id). The same id can only ever be used once, so a
@@ -20,7 +24,51 @@ create unique index if not exists coin_ledger_one_gift_sent on public.coin_ledge
 create unique index if not exists coin_ledger_one_gift_received on public.coin_ledger (ref) where kind = 'gift_received';
 
 -- ---------------------------------------------------------------------
--- 2. Send coins to a friend.
+-- 2. Coins that can't be sent.
+-- ---------------------------------------------------------------------
+-- The switch against "buy coins, send them to a friend, then get the money back from Apple".
+-- It is OFF (0) to start with, because the owner wants no limit on sending. To switch it on, put a number
+-- of hours in the row, e.g.  update public.coin_settings set value = 72 where key = 'gift_hold_hours';
+-- A bigger number protects better (people can ask Apple for a refund for a long time after buying), but
+-- everyone then waits that long before they can send coins they just bought.
+insert into public.coin_settings (key, value, note) values
+  ('gift_hold_hours', 0, 'Sending coins: for how many hours freshly bought coins can''t be sent to someone else (they can still be spent). 0 = off: bought coins can be sent at once.')
+on conflict (key) do nothing;
+
+-- How many of this person's coins came from test purchases (no real money). A test purchase that was taken
+-- back again no longer counts. These coins can be spent but never sent.
+-- Kept simple on purpose: spending does not make this number smaller. So someone who made test purchases can
+-- only send what they have ABOVE this number.
+create or replace function private.coin_test_coins(person uuid)
+returns bigint language sql stable security definer set search_path = '' as $$
+  select greatest(coalesce(sum(l.amount), 0), 0)::bigint
+    from public.coin_ledger l
+   where l.user_id = person and l.sandbox and l.kind in ('purchase', 'refund');
+$$;
+revoke all on function private.coin_test_coins(uuid) from public, anon, authenticated;
+
+-- How many of this person's coins are "on hold": bought with real money in the last 'gift_hold_hours' hours
+-- and not refunded. Always 0 while the setting is 0.
+create or replace function private.coin_held_coins(person uuid)
+returns bigint language plpgsql stable security definer set search_path = '' as $$
+declare
+  hours integer := private.coin_setting('gift_hold_hours');
+  held bigint;
+begin
+  if hours <= 0 then
+    return 0;
+  end if;
+  select coalesce(sum(l.amount), 0)::bigint into held
+    from public.coin_ledger l
+   where l.user_id = person and l.kind = 'purchase' and not l.sandbox
+     and l.created_at > now() - make_interval(hours => hours)
+     and not exists (select 1 from public.coin_ledger r where r.kind = 'refund' and r.ref = l.ref);
+  return held;
+end $$;
+revoke all on function private.coin_held_coins(uuid) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- 3. Send coins to a friend.
 -- ---------------------------------------------------------------------
 -- receiver: who gets them. coins: how many. gift_id: a random id the app makes for this one gift.
 -- expected_user_id: the account the screen belongs to, so a phone that just switched accounts can't send from
@@ -39,12 +87,17 @@ create unique index if not exists coin_ledger_one_gift_received on public.coin_l
 --   'blocked'           one of you has blocked the other
 --   'not_friends'       you don't follow each other
 --   'not_enough_coins'  you have fewer coins than that (also when a refund left you below zero)
+--   'test_coins_stay'   you have enough coins, but only by counting coins from test purchases – and those
+--                       can't be sent
+--   'coins_on_hold'     you have enough coins, but only by counting coins you bought in the last
+--                       'gift_hold_hours' hours (never happens while that setting is 0)
 create or replace function public.send_coins(receiver uuid, coins integer, gift_id uuid, expected_user_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
   earlier_sender uuid;
   added bigint;
+  can_send bigint;
 begin
   if me is null then
     raise exception 'Please log in again';
@@ -91,8 +144,19 @@ begin
   if not private.are_friends(me, receiver) then
     raise exception 'not_friends' using errcode = 'P0001';
   end if;
-  if private.coin_balance(me) < coins then
+  can_send := private.coin_balance(me);
+  if can_send < coins then
     raise exception 'not_enough_coins' using errcode = 'P0001';
+  end if;
+  -- Coins from test purchases stay with you.
+  can_send := can_send - private.coin_test_coins(me);
+  if can_send < coins then
+    raise exception 'test_coins_stay' using errcode = 'P0001';
+  end if;
+  -- So do freshly bought coins, while the owner has switched that rule on.
+  can_send := can_send - private.coin_held_coins(me);
+  if can_send < coins then
+    raise exception 'coins_on_hold' using errcode = 'P0001';
   end if;
 
   -- The two rows, together. If anything goes wrong with either one, neither is kept.
@@ -125,7 +189,7 @@ revoke all on function public.send_coins(uuid, integer, uuid, uuid) from public,
 grant execute on function public.send_coins(uuid, integer, uuid, uuid) to authenticated;
 
 -- ---------------------------------------------------------------------
--- 3. Your own coin history, newest first, a page at a time.
+-- 4. Your own coin history, newest first, a page at a time.
 -- ---------------------------------------------------------------------
 -- before_id: empty for the first page; for the next page, the id of the last row you already have.
 -- page: how many rows (30 unless told otherwise, never more than 100).
