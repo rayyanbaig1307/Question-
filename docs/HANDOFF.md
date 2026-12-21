@@ -39,14 +39,15 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
-## 21 Dec – Gold coins + film cameras: on `testing` only; coin database files NOT live yet
+## 21 Dec – Gold coins + film cameras: on `testing` only; coin database files LIVE (21 Dec)
 - Branch `claude/gold-coins` (has `claude/festive-dirac-6bcgh2` merged). `testing` update group
   `a0bdf448-fb3d-40b6-a519-b571d16f0dfd` (commit `df9402e`). Nothing on `production`.
 - Film cameras: 22 looks above the shutter (11 free, 11 Glimpse+, own names – none from the other app), free
   shape / exposure / lens / colour / flash / timer / grain / date. `src/lib/filmCameras.ts`, `components/camera/*`.
-- Gold coins: the app hides coins while the server has none (`noCoinsHere` in `lib/coins.ts`). To switch them on:
-  apply `20270217000000_coins.sql` … `20270223000000_coin_refund_follows.sql` in order (owner taps Allow), then
-  deploy `revenuecat-webhook` (migrations first), then make the 4 coin packs in App Store Connect + RevenueCat.
+- Gold coins: `20270217000000_coins.sql` … `20270223000000_coin_refund_follows.sql` were applied to the live
+  project on 21 Dec (the owner said yes; checked: 4 packs, 9 settings, Gold Eye drop, private tables unreadable by
+  the app, coin_purchase not callable by the app). Still to do: deploy `revenuecat-webhook` (it doesn't give
+  coins yet), then make the 4 coin packs in App Store Connect + RevenueCat. Until then nobody can buy coins.
 - Owner decision (21 Dec): a refunded buyer stays below zero when the coins went to a deleted account.
 
 ## 20 Dec – Old Peekaboo logo at app open: cleared by the app itself (the owner: "it's showing the old Peekaboo purple logo for a split second, then switching over to the Glimpse logo")
