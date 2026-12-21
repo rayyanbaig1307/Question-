@@ -761,6 +761,15 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     },
     // The list of face filters (no imports, so the real file is used).
     '@/lib/lensLooks': loadPure('src/lib/lensLooks.ts'),
+    // 🎞️ Film cameras (the camera's looks and controls): the real list and sums (no imports), the phone's memory of
+    // your last camera never answers (so nothing changes by itself), and stand-ins for the camera's controls, its
+    // preview, the timer's countdown and the look on the editor's photo. Their own test is film-cameras.test.cjs.
+    '@/lib/filmCameras': loadPure('src/lib/filmCameras.ts'),
+    '@/lib/filmSettings': { loadCameraSettings: () => new Promise(() => {}), saveCameraSettings() {} },
+    '@/components/camera/FilmBar': { FilmBar: host('FilmBar') },
+    '@/components/camera/FilmPreview': { FilmPreview: host('FilmPreview') },
+    '@/components/camera/Countdown': { Countdown: host('Countdown') },
+    '@/components/camera/FilmLayers': { FilmLayers: host('FilmLayers') },
     // 🌆 Main Character Mode's switches (no imports, so the real file is used), and the update channel: the real
     // file, which finds no channel here (like Expo Go), so the 🌆 bubble is off unless a test says otherwise.
     '@/lib/mainCharacter/config': loadPure('src/lib/mainCharacter/config.ts'),

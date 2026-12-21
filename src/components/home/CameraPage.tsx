@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -16,6 +16,9 @@ import { GestureDetector, usePinchGesture, useSimultaneousGestures, useTapGestur
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { Avatar } from '@/components/Avatar';
+import { Countdown } from '@/components/camera/Countdown';
+import { FilmBar, type FlashSetting } from '@/components/camera/FilmBar';
+import { FilmPreview } from '@/components/camera/FilmPreview';
 import { Bouncy } from '@/components/Bouncy';
 import { Button } from '@/components/Button';
 import { DropPill, DropTimer } from '@/components/DropPill';
@@ -25,6 +28,22 @@ import { SafeEdge } from '@/components/SafeEdge';
 import { GoLiveSheet } from '@/components/live/GoLiveSheet';
 import { useMe } from '@/lib/auth';
 import { useDropDone, useDropStatus } from '@/lib/drop';
+import {
+  DEFAULT_FILM,
+  filmIsPlain,
+  filmLook,
+  lensesHere as filmLenses,
+  lensLabel,
+  lensSetting,
+  NATURAL,
+  pickLook,
+  shapeBoxIn,
+  ULTRA_WIDE_LENS,
+  type FilmSettings,
+  type LensId,
+  type TimerSeconds,
+} from '@/lib/filmCameras';
+import { loadCameraSettings, saveCameraSettings } from '@/lib/filmSettings';
 import { FACE_LENS_AVAILABLE, type FaceLook, type LensItem } from '@/lib/faceLens';
 import { useIncomingRequestCount } from '@/lib/friends';
 import { friendlyError } from '@/lib/errors';
@@ -132,7 +151,10 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   const [camZoom, setCamZoom] = useState(0);
   const camZoomShared = useSharedValue(0);
   const zoomStart = useSharedValue(0);
-  const [flash, setFlash] = useState<'off' | 'on'>('off');
+  // Flash: off, on, or (back camera only) auto. The selfie camera's flash is the screen: on or off.
+  const [flash, setFlash] = useState<FlashSetting>('off');
+  // The face cameras only know on and off.
+  const lensFlash = flash === 'on' ? 'on' : 'off';
   const [busy, setBusy] = useState(false);
   const isHome = !sendTo && !sendToGroup && !drop && !guess && !checkIn;
   // The googly lens works on the home camera and on the camera inside a chat.
@@ -260,7 +282,10 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     }
     setHomeMode(next);
     // Lenses are for faces, and you go live facing yourself first (you can flip during the live).
-    if ((next === 'googly' || next === 'live' || isLensLook(next)) && facing === 'back') setFacing('front');
+    if ((next === 'googly' || next === 'live' || isLensLook(next)) && facing === 'back') {
+      setFacing('front');
+      freshCamera();
+    }
     return true;
   }
 
@@ -296,9 +321,150 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     return () => clearTimeout(timer);
   }, [plusLookOn, plusAnswer, active]);
 
+  // 🎞️ Film cameras (lib/filmCameras.ts): the row of camera looks and the round controls above the shutter (Shape,
+  // Exposure, Lens, Colour, Flash, Timer, ⋯). Only on the plain photo camera – the home camera and a chat's camera
+  // with nothing else picked; never for a drop, a Guess Who or a check-in, and hidden while recording (videos are
+  // plain). The look goes to the editor with the photo (route param `film`), and the editor puts it on for real.
+  const [film, setFilm] = useState<FilmSettings>(DEFAULT_FILM);
+  const [timer, setTimer] = useState<TimerSeconds>(0);
+  // Your last camera and controls, remembered on this phone (lib/filmSettings.ts). Only until you change something.
+  const filmTouched = useRef(false);
+  useEffect(() => {
+    let on = true;
+    loadCameraSettings().then((saved) => {
+      if (!on || filmTouched.current) return;
+      setFilm(saved.film);
+      setTimer(saved.timer);
+    });
+    return () => {
+      on = false;
+    };
+  }, []);
+  function changeFilm(next: FilmSettings) {
+    filmTouched.current = true;
+    setFilm(next);
+    saveCameraSettings({ film: next, timer });
+  }
+  function changeTimer(next: TimerSeconds) {
+    filmTouched.current = true;
+    setTimer(next);
+    saveCameraSettings({ film, timer: next });
+  }
+  const filmHere =
+    lensesHere && homeMode === 'photo' && !dropOn && !guessOn && !groupGuessOn && !checkIn && !cameraHeld && !!permission?.granted;
+  const filmOn = filmHere && !recording;
+
+  // A Glimpse+ camera look: the same rules as the Glimpse+ face filters above. Sure you don't have Plus (or the wait
+  // is used up): the Glimpse+ screen opens and the look isn't picked. Not sure yet: it goes on, and goes back to
+  // Natural after PLUS_CHECK_MS if Plus still isn't confirmed. (The editor checks again before anything is sent.)
+  // `plusLookPicked`: you picked one just now – only then does the Glimpse+ screen open by itself. A Glimpse+ look
+  // remembered from before just quietly goes back to Natural.
+  const plusLookPicked = useRef(false);
+  function pickFilmLook(id: string) {
+    const next = filmLook(id);
+    if (next.plus) {
+      const waitUsedUp =
+        plusWaitOver.current || (plusWaitStart.current !== null && Date.now() - plusWaitStart.current >= PLUS_CHECK_MS);
+      if (plusAnswer === 'no' || (plusAnswer === 'checking' && waitUsedUp)) {
+        router.push('/plus');
+        return;
+      }
+      plusLookPicked.current = true;
+    }
+    changeFilm(pickLook(film, id));
+  }
+  const filmPlusOn = filmHere && filmLook(film.look).plus;
+  useEffect(() => {
+    if (!filmPlusOn || plusAnswer === 'yes') return;
+    let wait = 0;
+    if (plusAnswer === 'checking') {
+      if (plusWaitStart.current === null) plusWaitStart.current = Date.now();
+      wait = Math.max(0, PLUS_CHECK_MS - (Date.now() - plusWaitStart.current));
+    }
+    const backToNatural = setTimeout(() => {
+      if (plusAnswer === 'checking') plusWaitOver.current = true;
+      setFilm((now) => (filmLook(now.look).plus ? { ...now, look: NATURAL } : now));
+      if (active && plusLookPicked.current) router.push('/plus');
+      plusLookPicked.current = false;
+    }, wait);
+    return () => clearTimeout(backToNatural);
+  }, [filmPlusOn, plusAnswer, active]);
+
+  // 🔭 Lens buttons (13 / 24 / 28 / 35 / 50mm): each sets the camera's zoom (and 13mm picks the ultra-wide lens, on
+  // iPhones that have one). The zoom numbers are approximate – see lib/filmCameras.ts. A pinch moves you off the
+  // button (the label then says about how many mm it is).
+  const [lensId, setLensId] = useState<LensId | null>('24');
+  const [selectedLens, setSelectedLens] = useState<string | undefined>(undefined);
+  // Does this iPhone have an ultra-wide back lens? (The camera tells us; Android: never offered.)
+  const [ultraWide, setUltraWide] = useState(false);
+  // Which camera is on matters: on the selfie camera the zoom can't be worked out (lib/filmCameras.ts).
+  const phone = { os: Platform.OS, ultraWide, facing: facing === 'front' ? ('front' as const) : ('back' as const) };
+  const lensText = lensLabel(lensId, camZoom, phone, selectedLens === ULTRA_WIDE_LENS);
+  function pickLens(id: LensId) {
+    const setting = lensSetting(id, phone);
+    setLensId(id);
+    setSelectedLens(setting.selectedLens);
+    camZoomShared.set(setting.zoom);
+    setCamZoom(setting.zoom);
+  }
+
+  // 🖼️ Where the shape's frame guide goes: in the free space between the buttons at the top and the controls at the
+  // bottom (both measured once they're drawn), so nothing you frame is behind the controls. The editor gets the
+  // same box with the photo (route param `filmBox`), so what was in the guide is exactly what is posted.
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const [topBarBottom, setTopBarBottom] = useState<number | null>(null);
+  const [controlsTop, setControlsTop] = useState<number | null>(null);
+  const guideArea =
+    topBarBottom !== null && controlsTop !== null
+      ? // Room above the guide for the small "35mm" label, and a little gap above the controls.
+        { top: topBarBottom + 30, bottom: controlsTop - 8 }
+      : null;
+  const guideBox = shapeBoxIn(screenWidth, screenHeight, film.shape, guideArea);
+
+  // ⏱️ The self-timer: the shutter starts a countdown (big numbers on screen); a tap stops it. At 0 the photo is taken.
+  const [countdown, setCountdown] = useState<number | null>(null);
+  // The camera went away, or the film controls did (another mode): no photo any more.
+  if (countdown !== null && (!active || !filmOn)) setCountdown(null);
+  const shootNow = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (countdown === null) return;
+    Haptics.selectionAsync();
+    const tick = setTimeout(() => {
+      if (countdown > 1) {
+        setCountdown(countdown - 1);
+        return;
+      }
+      setCountdown(null);
+      shootNow.current();
+    }, 1000);
+    return () => clearTimeout(tick);
+  }, [countdown]);
+  function stopCountdown() {
+    Haptics.selectionAsync();
+    setCountdown(null);
+  }
+
+  function resetFilm() {
+    filmTouched.current = true;
+    setFilm(DEFAULT_FILM);
+    setTimer(0);
+    saveCameraSettings({ film: DEFAULT_FILM, timer: 0 });
+    pickLens('24');
+    setFlash('off');
+  }
+
   // `fromRoll`: picked from the phone's Photos (camera roll), not taken with the camera just now. In a chat, a
   // picture taken with the camera goes as a peek (view once); one picked from Photos goes as a normal photo.
-  const openEditor = (uri: string, fit: 'cover' | 'contain', video = false, lens: LensItem[] = [], fromRoll = false) =>
+  // `look`: the film camera's look and extras (only for a photo taken just now on the plain camera).
+  const openEditor = (
+    uri: string,
+    fit: 'cover' | 'contain',
+    video = false,
+    lens: LensItem[] = [],
+    fromRoll = false,
+    look: FilmSettings | null = null,
+    box: { left: number; top: number; width: number; height: number } | null = null,
+  ) =>
     router.push({
       pathname: '/editor',
       params: {
@@ -308,6 +474,10 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         ...(fromRoll ? { roll: '1' } : {}),
         // Face lens: where the drawings were, so they're on the photo as stickers you can still move.
         ...(lens.length > 0 ? { lens: JSON.stringify(lens) } : {}),
+        // 🎞️ The film camera look: the editor lays it on the photo (and checks Glimpse+ again). With a shape, also
+        // where its frame guide was on the screen (the editor cuts the photo to exactly that).
+        ...(look && !filmIsPlain(look) ? { film: JSON.stringify(look) } : {}),
+        ...(look && look.shape !== 'full' && box ? { filmBox: JSON.stringify(box) } : {}),
         ...(sendTo ? { to: sendTo } : {}),
         ...(sendToGroup ? { group: sendToGroup } : {}),
         ...(groupGuessOn ? { groupGuess: '1' } : {}),
@@ -330,12 +500,30 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       router.push('/main-character');
       return;
     }
+    // ⏱️ A tap during the countdown stops it. With the timer on, the shutter starts the countdown instead.
+    if (countdown !== null) {
+      stopCountdown();
+      return;
+    }
+    if (filmOn && timer > 0 && !busy) {
+      Haptics.selectionAsync();
+      setCountdown(timer);
+      return;
+    }
+    await shoot();
+  }
+
+  // Takes the photo now (the shutter, or the end of the timer's countdown).
+  async function shoot() {
     if (busy || (glowOn ? !glowRef.current : lensOn ? !lensRef.current : !cameraRef.current)) return;
     setBusy(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     // Selfie cameras have no flash, so the screen becomes the flash (like the iPhone's own): warm white at full
     // brightness, held a moment so the camera can adjust to the light, then the photo (lib/screenFlash.ts).
     const screenFlash = flash === 'on' && facing === 'front';
+    // The film look goes with a photo from the plain camera (worked out now, before anything changes).
+    const look = filmOn ? film : null;
+    const box = filmOn ? guideBox : null;
     let restoreBrightness: (() => Promise<void>) | null = null;
     if (screenFlash) {
       setFlashing(true);
@@ -358,7 +546,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       }
       if (!cameraRef.current) return;
       const photo = await cameraRef.current.takePictureAsync({ quality: 0.95 });
-      openEditor(photo.uri, 'cover');
+      openEditor(photo.uri, 'cover', false, [], false, look, box);
     } catch (error) {
       Alert.alert('Could not take photo', friendlyError(error));
     } finally {
@@ -371,6 +559,13 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     }
   }
 
+  // The countdown's last second calls the newest shoot (with what's on screen then).
+  useEffect(() => {
+    shootNow.current = () => {
+      shoot();
+    };
+  });
+
   // Wait until the camera has switched to video (or give up waiting after a moment).
   const waitForCamera = () =>
     new Promise<void>((resolve) => {
@@ -382,6 +577,11 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     // 🔴 and 🌆: holding the shutter does what a tap does (no video starts).
     if (liveOn || mainCharacterOn) {
       takePhoto();
+      return;
+    }
+    // Holding the shutter during the timer's countdown just stops it.
+    if (countdown !== null) {
+      stopCountdown();
       return;
     }
     if (busy || recording) return;
@@ -446,9 +646,18 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
 
   function flipCamera() {
     setFacing((current) => (current === 'back' ? 'front' : 'back'));
-    // A new camera starts un-zoomed.
+    freshCamera();
+  }
+
+  // The other camera is on now (a flip, or a face mode turning to the selfie camera): it starts un-zoomed, on its
+  // normal lens, and without auto flash (auto is for the back camera only – the selfie flash is the screen: on or
+  // off).
+  function freshCamera() {
     camZoomShared.set(0);
     setCamZoom(0);
+    setLensId('24');
+    setSelectedLens(undefined);
+    setFlash((now) => (now === 'auto' ? 'off' : now));
   }
 
   // Pinch anywhere on the camera to zoom; double-tap to flip between the front and back camera.
@@ -471,7 +680,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       pinchedAt.set(nowMs());
       const next = Math.min(1, Math.max(0, zoomStart.get() + (event.scale - 1) * 0.45));
       camZoomShared.set(next);
-      scheduleOnRN(setCamZoom, next);
+      scheduleOnRN(pinchedTo, next);
     },
     onFinalize: () => {
       'worklet';
@@ -489,6 +698,11 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     },
   });
   const cameraGestures = useSimultaneousGestures(pinchZoom, doubleTapFlip);
+  // A pinch zooms the camera and moves you off the lens button you picked.
+  function pinchedTo(next: number) {
+    setCamZoom(next);
+    setLensId(null);
+  }
   function tapFlip() {
     Haptics.selectionAsync();
     flipCamera();
@@ -628,9 +842,9 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         // A live is using the camera: no camera here at all. Otherwise: switching between face filters keeps
         // this same camera (only `look` changes), so it never restarts.
         cameraHeld ? null : meshLook !== null && !lensRecording && SoftGlow ? (
-          <SoftGlow ref={glowRef} look={meshLook} active={active} facing={facing} flash={flash} zoom={camZoom} />
+          <SoftGlow ref={glowRef} look={meshLook} active={active} facing={facing} flash={lensFlash} zoom={camZoom} />
         ) : lensOn && !lensRecording && FaceLens ? (
-          <FaceLens ref={lensRef} active={active} facing={facing} flash={flash} zoom={camZoom} />
+          <FaceLens ref={lensRef} active={active} facing={facing} flash={lensFlash} zoom={camZoom} />
         ) : active || warm ? (
           <CameraView
             ref={cameraRef}
@@ -642,6 +856,15 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
             // The selfie camera uses the screen as its flash instead (see takePhoto).
             flash={facing === 'back' ? flash : 'off'}
             mirror={facing === 'front'}
+            // 13mm: the ultra-wide lens (iPhone only). Otherwise the normal lens.
+            selectedLens={Platform.OS === 'ios' ? selectedLens : undefined}
+            onAvailableLensesChanged={
+              Platform.OS === 'ios'
+                ? (event) => {
+                    if (facing === 'back') setUltraWide(event.lenses.some((info) => info.deviceType === ULTRA_WIDE_LENS));
+                  }
+                : undefined
+            }
             mode={mode}
             mute={!(mic?.granted ?? false)}
             // Small, quick-to-upload videos: 720p at a modest quality (about 9–10 MB for 30 seconds, about
@@ -664,6 +887,8 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         </View>
       )}
 
+      {/* 🎞️ The film look over the live picture, the shape's frame and the lens label (a hint – the photo is exact). */}
+      {filmOn && meshLook === null && !lensOn ? <FilmPreview settings={film} lens={lensText} box={guideBox} /> : null}
       {permission?.granted ? (
         <GestureDetector gesture={cameraGestures}>
           <View style={StyleSheet.absoluteFill} accessible={false} />
@@ -679,7 +904,11 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       ) : null}
 
       {/* Top: your picture on the left (with a count of new friend requests), flip and flash on the right */}
-      <SafeEdge edge="top" style={styles.top} pointerEvents="box-none">
+      <SafeEdge
+        edge="top"
+        style={styles.top}
+        pointerEvents="box-none"
+        onLayout={(event) => setTopBarBottom(Math.round(event.nativeEvent.layout.y + event.nativeEvent.layout.height))}>
         <View style={styles.topLeftColumn} pointerEvents="box-none">
           {isHome ? (
             <Pressable onPress={() => router.push(`/profile/${userId}`)} accessibilityLabel="My profile">
@@ -703,7 +932,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         <View style={styles.tools}>
           <IconButton icon="camera-reverse" label="Flip camera" size={40} onPress={flipCamera} />
           <IconButton
-            icon={flash === 'on' ? 'flash' : 'flash-off'}
+            icon={flash === 'on' ? 'flash' : flash === 'auto' ? 'flash-outline' : 'flash-off'}
             label="Flash"
             size={40}
             color={flash === 'on' ? colors.yellow : colors.white}
@@ -713,10 +942,33 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       </SafeEdge>
 
       {/* Bottom: gallery · the big shutter button · friend map (on the home screen, just above the tab bar) */}
-      <SafeEdge edge="bottom" style={[styles.bottom, isHome && styles.bottomAboveTabs]} pointerEvents="box-none">
+      <SafeEdge
+        edge="bottom"
+        style={[styles.bottom, isHome && styles.bottomAboveTabs]}
+        pointerEvents="box-none"
+        onLayout={(event) => setControlsTop(Math.round(event.nativeEvent.layout.y))}>
         {/* Home camera: what you're posting (Googly · Guess Who · filters). Swipe the bubbles or tap one – no words on screen. */}
         {/* …except 🌆 Main Character: a card says what it is, and a tap on it opens the screen. */}
         {mainCharacterOn ? <MainCharacterCaption /> : null}
+        {/* 🎞️ Plain photo camera: the round controls and the row of film cameras. */}
+        {filmOn ? (
+          <FilmBar
+            settings={film}
+            onSettings={changeFilm}
+            onPickLook={pickFilmLook}
+            plusLocked={plusAnswer !== 'yes'}
+            lenses={filmLenses(phone, facing === 'front' ? 'front' : 'back')}
+            lens={lensId}
+            lensText={lensText}
+            onLens={pickLens}
+            flash={flash}
+            flashModes={facing === 'back' ? ['off', 'on', 'auto'] : ['off', 'on']}
+            onFlash={setFlash}
+            timer={timer}
+            onTimer={changeTimer}
+            onReset={resetFilm}
+          />
+        ) : null}
         {isHome ? (
           <ModeDial
             mode={homeMode}
@@ -779,6 +1031,8 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         {/* 📍 Under the shutter: your spot, picked from where you are, with "Change spot". */}
         {checkIn ? <CheckInSpotBar dark /> : null}
       </SafeEdge>
+      {/* ⏱️ The timer's countdown (a tap stops it). */}
+      {countdown !== null && countdown > 0 ? <Countdown left={countdown} onCancel={stopCountdown} /> : null}
       {isHome && liveBubble ? (
         <GoLiveSheet visible={goLiveOpen && liveOn} facing={facing === 'back' ? 'back' : 'front'} onClose={() => setGoLiveOpen(false)} />
       ) : null}

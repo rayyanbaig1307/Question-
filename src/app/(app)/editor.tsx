@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { randomUUID } from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
@@ -10,6 +10,7 @@ import { captureRef } from 'react-native-view-shot';
 import { scheduleOnRN } from 'react-native-worklets';
 import { StatusBar } from 'expo-status-bar';
 
+import { FilmLayers } from '@/components/camera/FilmLayers';
 import { CropTool } from '@/components/editor/CropTool';
 import { DraggableItem, type TrashZone } from '@/components/editor/DraggableItem';
 import { FilterLayers, FILTERS } from '@/components/editor/filters';
@@ -22,6 +23,7 @@ import { SafeEdge } from '@/components/SafeEdge';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { useNoRestartWhileOpen } from '@/lib/appUpdates';
 import { useMe } from '@/lib/auth';
+import { cleanBox, filmLook, filmPlacement, NATURAL, parseFilm } from '@/lib/filmCameras';
 import { GROUP_GUESS_PHOTOS_ONLY } from '@/lib/groupGuess';
 import { friendlyError } from '@/lib/errors';
 import { takeHandBack } from '@/lib/handBack';
@@ -31,6 +33,7 @@ import { giveEditedPostItem } from '@/lib/newPost';
 import { PHOTO_WIDTH, resizePhoto, videoTooBig, type Capture } from '@/lib/media';
 import { sendLater } from '@/lib/outbox';
 import { TOO_BIG_VIDEO } from '@/lib/videoLimits';
+import { usePlusAnswer } from '@/lib/plus';
 import { saveOut } from '@/lib/shareOut';
 import { SONGS_ON, type Song } from '@/lib/songs';
 import type { EyePair } from '@/lib/faceLens';
@@ -51,7 +54,7 @@ const FULL_QUALITY = { format: 'jpg', quality: 1, result: 'tmpfile' } as const;
 // Decorate your photo or video: swipe left/right for a color filter (photos), add text and stickers, move them
 // around, then send it.
 export default function Editor() {
-  const { uri, fit, video, roll, to, group, groupGuess, drop, guess, checkIn, postItem, eyes, lens, filter: startFilter } = useLocalSearchParams<{
+  const { uri, fit, video, roll, to, group, groupGuess, drop, guess, checkIn, postItem, eyes, lens, filter: startFilter, film: filmParam, filmBox } = useLocalSearchParams<{
     // '1' from "Add stickers & text" on one photo of a new post with several: Done hands the photo back to it.
     postItem?: string;
     // From a group chat's camera: send it to that group.
@@ -76,6 +79,10 @@ export default function Editor() {
     lens?: string;
     // Start with this filter on (its name, e.g. 'Glow ✨' from the Glow lens).
     filter?: string;
+    // 🎞️ A film camera look from the camera (JSON of lib/filmCameras.ts FilmSettings): laid on the photo here.
+    film?: string;
+    // 🎞️ With a film shape: where its frame guide was on the camera screen (JSON of a box) – the photo is cut to it.
+    filmBox?: string;
   }>();
   const { width, height } = useWindowDimensions();
   const canvasRef = useRef<ComponentRef<typeof View>>(null);
@@ -166,7 +173,59 @@ export default function Editor() {
   // The picture that gets sent is everything inside this box. Normally it's the whole screen. A group Guess Who is
   // always posted as a 3:4 photo, so then the box is 3:4 (as wide as the screen, in the middle, black above and
   // below): the photo, text and stickers you see in it are exactly what's posted – nothing is cut off later.
+  //
+  // 🎞️ A photo from a film camera (lib/filmCameras.ts): its look (colour layers, grain, border, date…) is laid over
+  // the photo, so the usual "screenshot" of this box bakes it into the picture that is sent – also when it goes
+  // straight to a chat. With a shape (3:4, 1:1, …) the picture that is sent stays the shape of the screen, so the
+  // full-screen viewers (stories, peeks) show all of it: the shaped photo sits in its middle, as wide as the screen,
+  // black around it. Exactly what was in the camera's frame guide fills that shaped box (filmPlacement).
+  // A Glimpse+ look is checked again here (route params can say anything): when we're sure you don't have Glimpse+,
+  // the photo is plain; while we can't tell yet, sending and saving wait until we can (or you remove the look).
+  const takenFilm = useMemo(() => parseFilm(isVideo ? null : filmParam), [filmParam, isVideo]);
+  const filmShown = !isVideo && !!filmParam;
+  const plusAnswer = usePlusAnswer();
+  const [lookOff, setLookOff] = useState(false);
+  const takenLook = filmLook(takenFilm.look);
+  const lookRefused = takenLook.plus && plusAnswer === 'no';
+  const film = lookOff || lookRefused ? { ...takenFilm, look: NATURAL } : takenFilm;
+  const filmFrame = useMemo(() => {
+    if (!filmShown || film.shape === 'full' || straightToGroupGuess) return null;
+    let cut: unknown = null;
+    try {
+      cut = filmBox ? JSON.parse(filmBox) : null;
+    } catch {
+      cut = null;
+    }
+    return filmPlacement(width, height, film.shape, cleanBox(cut, width, height, film.shape));
+  }, [filmShown, film.shape, straightToGroupGuess, filmBox, width, height]);
+  useEffect(() => {
+    if (!lookRefused) return;
+    Alert.alert('Glimpse+ camera ⭐', `${takenLook.name} comes with Glimpse+, so this photo is without its look.`, [
+      { text: 'OK', style: 'cancel' },
+      { text: 'See Glimpse+ ⭐', onPress: () => router.push('/plus') },
+    ]);
+  }, [lookRefused, takenLook.name]);
+  // Before anything is sent or saved: a Glimpse+ look needs Glimpse+ confirmed.
+  function filmLookAllowed(): boolean {
+    const shown = filmLook(film.look);
+    if (!filmShown || !shown.plus || plusAnswer === 'yes') return true;
+    Alert.alert(
+      'Glimpse+ camera ⭐',
+      `${shown.name} comes with Glimpse+, and we couldn't check yours just now. Try again in a moment, or send it without this look.`,
+      [
+        { text: 'Wait', style: 'cancel' },
+        { text: 'Remove the look', onPress: () => setLookOff(true) },
+      ],
+    );
+    return false;
+  }
   const frame = straightToGroupGuess ? guessFrame(width, height) : { left: 0, top: 0, width, height };
+  // The box the photo itself fills (pinch-zoom and drag work inside it): the shaped box for a film shape.
+  const photoBox = filmFrame ? filmFrame.box : frame;
+  // The middle of that box, measured inside the picture (where pinch-zoom measures your fingers from).
+  const zoomOrigin = filmFrame
+    ? { x: filmFrame.box.left + filmFrame.box.width / 2, y: filmFrame.box.top + filmFrame.box.height / 2 }
+    : { x: frame.width / 2, y: frame.height / 2 };
   // Which color filter is on (0 = none), and a counter that makes its name flash up each time it changes.
   const [filterIndex, setFilterIndex] = useState(() => Math.max(0, FILTERS.findIndex((f) => f.name === startFilter)));
   const [filterFlash, setFilterFlash] = useState(0);
@@ -195,11 +254,11 @@ export default function Editor() {
       const after = Math.min(5, Math.max(1, before * event.scaleChange));
       const factor = after / before;
       // Zoom towards your fingers (measured from the middle of the picture's box).
-      const fx = event.focalX - frame.width / 2;
-      const fy = event.focalY - frame.height / 2;
+      const fx = event.focalX - zoomOrigin.x;
+      const fy = event.focalY - zoomOrigin.y;
       zoom.set(after);
-      panX.set(clampPan(fx - (fx - panX.get()) * factor, frame.width, after));
-      panY.set(clampPan(fy - (fy - panY.get()) * factor, frame.height, after));
+      panX.set(clampPan(fx - (fx - panX.get()) * factor, photoBox.width, after));
+      panY.set(clampPan(fy - (fy - panY.get()) * factor, photoBox.height, after));
     },
   });
   // One finger: while zoomed in it moves the photo; otherwise swipe left/right for filters, like Snapchat.
@@ -208,8 +267,8 @@ export default function Editor() {
     onUpdate: (event) => {
       'worklet';
       if (zoom.get() <= 1.02) return;
-      panX.set(clampPan(panX.get() + event.changeX, frame.width, zoom.get()));
-      panY.set(clampPan(panY.get() + event.changeY, frame.height, zoom.get()));
+      panX.set(clampPan(panX.get() + event.changeX, photoBox.width, zoom.get()));
+      panY.set(clampPan(panY.get() + event.changeY, photoBox.height, zoom.get()));
     },
     onDeactivate: (event) => {
       'worklet';
@@ -332,6 +391,7 @@ export default function Editor() {
   async function keep() {
     if (working.current || saved) return;
     if (pictureNotPossible()) return;
+    if (!filmLookAllowed()) return;
     working.current = true;
     setBusy(true);
     try {
@@ -352,6 +412,7 @@ export default function Editor() {
   async function next() {
     if (working.current || finishedDirect.current) return;
     if (pictureNotPossible()) return;
+    if (!filmLookAllowed()) return;
     working.current = true;
     setBusy(true);
     try {
@@ -438,6 +499,30 @@ export default function Editor() {
     }
   }
 
+  // The photo itself (it moves and grows with pinch-zoom).
+  const picture = (
+    <Animated.View style={[StyleSheet.absoluteFill, zoomStyle]}>
+      {photoFit === 'contain' ? (
+        <>
+          {/* Photos from the camera roll keep their shape. Instead of black bars around them,
+              a blurry, zoomed-in copy of the same photo fills the empty space. */}
+          <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={40} />
+          <View style={styles.dim} />
+          <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
+        </>
+      ) : (
+        <Image
+          source={{ uri: photoUri }}
+          // A film shape: the photo made bigger so the part that was in the camera's frame guide fills the box.
+          style={filmFrame ? { position: 'absolute', ...filmFrame.photo } : StyleSheet.absoluteFill}
+          resizeMode="cover"
+          // The low-resolution film cameras (Webcam 03, Arcade): a softer, low-detail photo.
+          blurRadius={filmShown && filmLook(film.look).pixel ? 2 : undefined}
+        />
+      )}
+    </Animated.View>
+  );
+
   return (
     <View style={styles.fill}>
       <StatusBar style="light" />
@@ -451,20 +536,20 @@ export default function Editor() {
         {isVideo ? null : (
           <GestureDetector gesture={photoGestures}>
             <View style={styles.photo}>
-              <Animated.View style={[StyleSheet.absoluteFill, zoomStyle]}>
-              {photoFit === 'contain' ? (
-                <>
-                  {/* Photos from the camera roll keep their shape. Instead of black bars around them,
-                      a blurry, zoomed-in copy of the same photo fills the empty space. */}
-                  <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={40} />
-                  <View style={styles.dim} />
-                  <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
-                </>
+              {filmFrame ? (
+                // A film shape: the shaped box in the middle of the picture, black around it.
+                <View style={[styles.filmBox, filmFrame.box]}>
+                  {picture}
+                  <FilterLayers filter={filter} />
+                  <FilmLayers settings={film} width={photoBox.width} height={photoBox.height} />
+                </View>
               ) : (
-                <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                <>
+                  {picture}
+                  <FilterLayers filter={filter} />
+                  {filmShown ? <FilmLayers settings={film} width={photoBox.width} height={photoBox.height} /> : null}
+                </>
               )}
-              </Animated.View>
-              <FilterLayers filter={filter} />
             </View>
           </GestureDetector>
         )}
@@ -712,6 +797,12 @@ const styles = StyleSheet.create({
   canvas: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.black,
+    overflow: 'hidden',
+  },
+  // A film shape's box in the middle of the picture (its place and size come from filmPlacement).
+  filmBox: {
+    position: 'absolute',
+    isolation: 'isolate',
     overflow: 'hidden',
   },
   // The 3:4 box of a group Guess Who (its place and size come from guessFrame).
