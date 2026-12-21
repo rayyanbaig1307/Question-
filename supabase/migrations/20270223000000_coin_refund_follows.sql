@@ -251,6 +251,8 @@ revoke all on function private.public_chat_tidy() from public, anon, authenticat
 --   still send when it was deleted count as "still there" first (they were destroyed with the account, so
 --   nothing comes back for them); only for what is still missing are the gifts it sent on followed, and only
 --   what comes back from those counts. When that is nothing, the next older gift is tried instead.
+--   The owner decided (21 Dec 2026): coins lost with a deleted account are NOT written off. The buyer stays
+--   below zero by that amount, because nobody should keep coins for money they got back.
 -- * `depth` 1 = the buyer's own gifts. At depth 5 the coins are not followed any further.
 -- Everyone involved must already be locked (coin_refund does that).
 create or replace function private.coin_take_back(
