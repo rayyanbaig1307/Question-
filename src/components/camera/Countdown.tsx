@@ -12,7 +12,9 @@ export function Countdown({ left, onCancel }: { left: number; onCancel: () => vo
       <Text style={styles.number} allowFontScaling={false}>
         {left}
       </Text>
-      <Text style={styles.hint}>Tap to stop</Text>
+      <Text style={styles.hint} maxFontSizeMultiplier={1.3}>
+        Tap to stop
+      </Text>
     </Pressable>
   );
 }

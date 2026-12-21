@@ -9,7 +9,8 @@
 // - FILM_LOOKS: the camera "looks" in the row above the shutter. Each look is a few see-through colour layers laid
 //   over the photo (like the editor's own colour filters, components/editor/filters.tsx), plus picture layers:
 //   grain, a dark edge (vignette), a light leak, a border, an orange date stamp, black bars, a chunky-pixel grid.
-//   All names are our own – no real camera or film brands.
+//   All names are our own – no real camera or film brands, and none of the names the other camera app in the
+//   owner's screenshots uses (tests/unit/film-cameras.test.mjs keeps a list of those).
 // - The free controls: shape, exposure (lighter / darker), white balance (warmer / cooler), lens (zoom), timer.
 // - Helpers: the layers for a look + exposure + white balance, the shape box, lens -> camera zoom, the date stamp.
 //
@@ -101,7 +102,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Clean everyday film.
   look({
     id: 'daily35',
-    name: 'Daily 35',
+    name: 'Everyday',
     layers: [
       { color: '#FFF1DC', blend: 'soft-light', opacity: 0.3 },
       { color: '#808080', blend: 'saturation', opacity: 0.1 },
@@ -124,7 +125,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Warm and golden.
   look({
     id: 'golden200',
-    name: 'Golden 200',
+    name: 'Honey',
     layers: [
       { color: '#FFB347', blend: 'soft-light', opacity: 0.55 },
       { color: '#FFD86B', blend: 'multiply', opacity: 0.12 },
@@ -135,7 +136,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Faded, with soft grey blacks.
   look({
     id: 'haze',
-    name: 'Haze',
+    name: 'Faded',
     layers: [
       { color: '#808080', blend: 'saturation', opacity: 0.35 },
       { color: '#4F5D6B', blend: 'lighten', opacity: 0.3 },
@@ -181,7 +182,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Black and white.
   look({
     id: 'noir',
-    name: 'Noir',
+    name: 'Mono',
     layers: [
       { color: '#808080', blend: 'saturation', opacity: 1 },
       { color: '#000000', blend: 'soft-light', opacity: 0.3 },
@@ -192,7 +193,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Old brown photo.
   look({
     id: 'sepia80',
-    name: 'Sepia 80',
+    name: 'Toffee',
     layers: [
       { color: '#808080', blend: 'saturation', opacity: 1 },
       { color: '#C08552', blend: 'multiply', opacity: 0.45 },
@@ -217,7 +218,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Teal and orange, with thin black bars.
   look({
     id: 'cinematic',
-    name: 'Cinematic',
+    name: 'Big Screen',
     plus: true,
     layers: [
       { color: '#00897B', blend: 'soft-light', opacity: 0.38 },
@@ -231,7 +232,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Rich, square medium format.
   look({
     id: 'studio67',
-    name: 'Studio 67',
+    name: 'Twin Lens',
     plus: true,
     layers: [
       { color: '#FFD9B0', blend: 'soft-light', opacity: 0.3 },
@@ -245,7 +246,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Purple and orange evening.
   look({
     id: 'dusk125',
-    name: 'Dusk 125',
+    name: 'Sundown',
     plus: true,
     layers: [
       { color: '#7B3FE4', blend: 'soft-light', opacity: 0.4 },
@@ -257,7 +258,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Washed-out summer.
   look({
     id: 'sunfade',
-    name: 'Sunfade',
+    name: 'Summer',
     plus: true,
     layers: [
       { color: '#808080', blend: 'saturation', opacity: 0.3 },
@@ -270,7 +271,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Pretend infrared: pinks and reds.
   look({
     id: 'infra',
-    name: 'Infra',
+    name: 'Flamingo',
     plus: true,
     layers: [
       { color: '#FF3F8E', blend: 'color', opacity: 0.45 },
@@ -297,7 +298,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Strong grain, scratches, warm.
   look({
     id: 'oldfilm',
-    name: 'Old Film',
+    name: 'Attic',
     plus: true,
     layers: [
       { color: '#808080', blend: 'saturation', opacity: 0.5 },
@@ -311,7 +312,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Punchy colour.
   look({
     id: 'vivid',
-    name: 'Vivid',
+    name: 'Punchy',
     plus: true,
     layers: [
       { color: '#FF0000', blend: 'saturation', opacity: 0.25 },
@@ -336,7 +337,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Retro digital.
   look({
     id: 'pixelo',
-    name: 'Pixelo',
+    name: 'Arcade',
     plus: true,
     layers: [
       { color: '#00E5FF', blend: 'soft-light', opacity: 0.22 },
@@ -348,7 +349,7 @@ export const FILM_LOOKS: FilmLook[] = [
   // Bright toy colours.
   look({
     id: 'playtime',
-    name: 'Playtime',
+    name: 'Crayon',
     plus: true,
     layers: [
       { color: '#FF0000', blend: 'saturation', opacity: 0.3 },
@@ -389,6 +390,26 @@ export const WB_PRESETS: { id: Exclude<WbPreset, 'custom'>; label: string; x: nu
   // Indoor bulbs are orange, so this setting makes the photo bluer.
   { id: 'tungsten', label: 'Indoor light', x: -0.55, y: 0 },
 ];
+
+// The colour pad for screen readers: one step warmer / cooler / pinker / greener.
+export const WB_STEP = 0.1;
+export function nudgeWhiteBalance(wb: WhiteBalance, dx: number, dy: number): WhiteBalance {
+  const round = (n: number) => Math.round(n * 20) / 20;
+  const x = round(clamp((isNumber(wb.x) ? wb.x : 0) + dx, -1, 1));
+  const y = round(clamp((isNumber(wb.y) ? wb.y : 0) + dy, -1, 1));
+  return x === 0 && y === 0 ? { preset: 'auto', x: 0, y: 0 } : { preset: 'custom', x, y };
+}
+
+// The colour shift in words (what a screen reader says): "No change", "A little warmer and much pinker".
+export function whiteBalanceWords(wb: WhiteBalance): string {
+  const amount = (n: number) => (Math.abs(n) <= 0.35 ? 'a little ' : Math.abs(n) <= 0.7 ? '' : 'much ');
+  const parts: string[] = [];
+  if (isNumber(wb.x) && wb.x !== 0) parts.push(`${amount(wb.x)}${wb.x > 0 ? 'warmer' : 'cooler'}`);
+  if (isNumber(wb.y) && wb.y !== 0) parts.push(`${amount(wb.y)}${wb.y > 0 ? 'pinker' : 'greener'}`);
+  if (parts.length === 0) return 'No change';
+  const text = parts.join(' and ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 export type FilmSettings = {
   look: string;
@@ -573,6 +594,53 @@ export function shapeBox(screenWidth: number, screenHeight: number, shape: FilmS
   return { left: (screenWidth - width) / 2, top: (screenHeight - height) / 2, width, height };
 }
 
+// The free space on the camera screen: from just under the buttons at the top to just above the controls at the
+// bottom (screen points from the top). Measured by the camera page.
+export type Area = { top: number; bottom: number };
+// Less free space than this and the guide would be too small to use: then it goes in the middle of the screen.
+export const SMALLEST_AREA = 64;
+
+// The shape's frame guide on the camera: as big as fits in the free space between the buttons at the top and the
+// controls at the bottom, in the middle of that space – so nothing you frame is hidden behind the controls. With no
+// (usable) free space measured yet, the middle of the whole screen (shapeBox).
+export function shapeBoxIn(screenWidth: number, screenHeight: number, shape: FilmShape, area: Area | null | undefined): Box {
+  const ratio = shapeRatio(shape);
+  if (ratio === null || !area || !isNumber(area.top) || !isNumber(area.bottom)) return shapeBox(screenWidth, screenHeight, shape);
+  const top = clamp(area.top, 0, screenHeight);
+  const bottom = clamp(area.bottom, 0, screenHeight);
+  if (bottom - top < SMALLEST_AREA) return shapeBox(screenWidth, screenHeight, shape);
+  const width = Math.min(screenWidth, (bottom - top) * ratio);
+  const height = width / ratio;
+  return { left: (screenWidth - width) / 2, top: top + (bottom - top - height) / 2, width, height };
+}
+
+// The guide's box handed to the editor (route param) made safe: it must be the shape's shape and on the screen.
+// Anything else is the middle of the screen (shapeBox).
+export function cleanBox(value: unknown, screenWidth: number, screenHeight: number, shape: FilmShape): Box {
+  const fallback = shapeBox(screenWidth, screenHeight, shape);
+  const ratio = shapeRatio(shape);
+  const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+  if (ratio === null || !raw) return fallback;
+  const { left, top, width, height } = raw;
+  if (!isNumber(left) || !isNumber(top) || !isNumber(width) || !isNumber(height)) return fallback;
+  const onScreen = width >= 10 && height >= 10 && left >= -1 && top >= -1 && left + width <= screenWidth + 1 && top + height <= screenHeight + 1;
+  if (!onScreen || Math.abs(width / height - ratio) > ratio * 0.02) return fallback;
+  return { left, top, width, height };
+}
+
+// The editor: the picture that is sent stays the shape of the screen (every full-screen viewer – stories, peeks –
+// shows it whole), with the shaped photo in its middle, as wide as the screen, black around it. `cut` is the guide's
+// box on the camera screen; the photo is made bigger so exactly that part fills the shaped box.
+// `box`: the shaped box in the picture. `photo`: where the whole camera photo goes, measured from that box's corner.
+export function filmPlacement(screenWidth: number, screenHeight: number, shape: FilmShape, cut: Box): { box: Box; photo: Box } {
+  const box = shapeBox(screenWidth, screenHeight, shape);
+  const scale = cut.width > 0 ? box.width / cut.width : 1;
+  return {
+    box,
+    photo: { left: -cut.left * scale, top: -cut.top * scale, width: screenWidth * scale, height: screenHeight * scale },
+  };
+}
+
 // How a shape reads on its button.
 export function shapeLabel(shape: FilmShape): string {
   return shape === 'full' ? 'Full' : shape;
@@ -584,13 +652,17 @@ export function shapeLabel(shape: FilmShape): string {
 //
 // The buttons are named like lenses on a film camera (24mm is the phone's normal "1x" lens). expo-camera takes a
 // zoom number from 0 to 1 and turns it into a real zoom differently on each phone system (read in
-// node_modules/expo-camera):
-// - iPhone (ios/Current/CameraSessionManager.swift updateZoom): real zoom = 1x × (most ÷ 1x) ^ zoom – it grows
-//   exponentially, and "most" (the camera format's videoMaxZoomFactor) is different on every iPhone and is not
-//   told to the app. We assume about 62× room on iPhones with an ultra-wide lens (their usual 123.75 ÷ 2) and 16×
-//   on the others. So 28 / 35 / 50mm are APPROXIMATE: close on most iPhones, a little off on some.
-// - Android (android/.../ExpoCameraView.kt setCameraZoom): real zoom = zoom × the camera's largest zoom ratio
-//   (never below 1x). That ratio isn't told to the app either; we assume 8× (common). Again approximate.
+// node_modules/expo-camera), and neither system tells the app how far its camera can zoom:
+// - iPhone (ios/Current/CameraSessionManager.swift updateZoom): real zoom = 1x × (most ÷ 1x) ^ zoom. "most" (the
+//   camera format's videoMaxZoomFactor) is different on every iPhone. We assume about 62× room on iPhones with an
+//   ultra-wide lens (the 123.75 ÷ 2 of the newer ones, whose camera is the three-lens one that starts at 2) and 16×
+//   on the others. That is right on the newer iPhones, but can be WELL OFF on others: on an iPhone with an ultra-wide
+//   lens but no close-up (macro) mode, expo-camera uses the plain 1x camera, and 28 / 35 / 50mm come out at about
+//   1.1x / 1.3x / 1.6x instead of 1.2x / 1.5x / 2x. Still a step in the right direction, never a wild jump.
+// - The selfie camera (either system) and Android: we can't work out the real zoom at all (Android: real zoom =
+//   zoom × the camera's largest zoom, never below 1x, and that largest zoom is anything from about 2× to 100×), so
+//   a "35mm" button could do nothing or zoom far too much. There we only offer 24mm (back to normal); pinch still
+//   zooms, and the label then just disappears instead of guessing.
 // - 13mm (.5x) is the ultra-wide lens itself, picked with the camera's `selectedLens` (iPhone only – Android's
 //   zoom here can't go below 1x). It only shows when the phone says it has an ultra-wide back lens.
 
@@ -608,53 +680,61 @@ export const LENSES: LensInfo[] = [
 export const ULTRA_WIDE_LENS = 'AVCaptureDeviceTypeBuiltInUltraWideCamera';
 export const IOS_ZOOM_ROOM_WITH_ULTRA_WIDE = 123.75 / 2;
 export const IOS_ZOOM_ROOM = 16;
-export const ANDROID_MOST_ZOOM = 8;
 
-export type Phone = { os: string; ultraWide: boolean };
+// `facing`: which camera is on (the back one when left out).
+export type Phone = { os: string; ultraWide: boolean; facing?: 'front' | 'back' };
+
+// Can we work out the real zoom from the zoom number here? Only on an iPhone's back camera (see above).
+export function zoomKnown(phone: Phone): boolean {
+  return phone.os === 'ios' && (phone.facing ?? 'back') === 'back';
+}
 
 export function lensInfo(id: LensId | null | undefined): LensInfo {
   return LENSES.find((lens) => lens.id === id) ?? LENSES[1];
 }
 
-// The lenses to offer: 13mm only on an iPhone that has an ultra-wide back lens, and never on the selfie camera.
-export function lensesHere(phone: Phone, facing: 'front' | 'back'): LensInfo[] {
-  const ultra = phone.os === 'ios' && phone.ultraWide && facing === 'back';
-  return LENSES.filter((lens) => !lens.ultraWide || ultra);
+// The lenses to offer: 28 / 35 / 50mm only where the zoom can be worked out (an iPhone's back camera), and 13mm only
+// on an iPhone that has an ultra-wide back lens. Everywhere else just 24mm (back to normal).
+export function lensesHere(phone: Phone, facing: 'front' | 'back' = phone.facing ?? 'back'): LensInfo[] {
+  const here = { ...phone, facing };
+  if (!zoomKnown(here)) return LENSES.filter((lens) => lens.id === '24');
+  return LENSES.filter((lens) => !lens.ultraWide || phone.ultraWide);
 }
 
-// The camera's zoom number (0–1) for a real zoom of `factor` (1 = normal) on this phone.
+// The camera's zoom number (0–1) for a real zoom of `factor` (1 = normal) on this phone. 0 (normal) where the zoom
+// can't be worked out.
 export function zoomForFactor(factor: number, phone: Phone): number {
-  if (!isNumber(factor) || factor <= 1) return 0;
-  if (phone.os === 'ios') {
-    const room = phone.ultraWide ? IOS_ZOOM_ROOM_WITH_ULTRA_WIDE : IOS_ZOOM_ROOM;
-    return clamp(Math.log(factor) / Math.log(room), 0, 1);
-  }
-  return clamp(factor / ANDROID_MOST_ZOOM, 0, 1);
+  if (!isNumber(factor) || factor <= 1 || !zoomKnown(phone)) return 0;
+  const room = phone.ultraWide ? IOS_ZOOM_ROOM_WITH_ULTRA_WIDE : IOS_ZOOM_ROOM;
+  return clamp(Math.log(factor) / Math.log(room), 0, 1);
 }
 
-// The other way: the real zoom (about) for a zoom number. `onUltraWide`: the ultra-wide lens is picked (its 1 is .5x).
-export function factorForZoom(zoom: number, phone: Phone, onUltraWide = false): number {
+// The other way: the real zoom (about) for a zoom number, or null where it can't be worked out (0 is always 1x).
+// `onUltraWide`: the ultra-wide lens is picked (its 1 is .5x).
+export function factorForZoom(zoom: number, phone: Phone, onUltraWide = false): number | null {
   const z = clamp(isNumber(zoom) ? zoom : 0, 0, 1);
   let factor: number;
-  if (phone.os === 'ios') {
-    factor = Math.pow(phone.ultraWide ? IOS_ZOOM_ROOM_WITH_ULTRA_WIDE : IOS_ZOOM_ROOM, z);
-  } else {
-    factor = Math.max(1, z * ANDROID_MOST_ZOOM);
-  }
+  if (z === 0) factor = 1;
+  else if (zoomKnown(phone)) factor = Math.pow(phone.ultraWide ? IOS_ZOOM_ROOM_WITH_ULTRA_WIDE : IOS_ZOOM_ROOM, z);
+  else return null;
   return onUltraWide ? factor * 0.5 : factor;
 }
 
 // What the camera is told for a lens button: the zoom number and which lens to use (undefined = the normal one).
 export function lensSetting(id: LensId, phone: Phone): { zoom: number; selectedLens: string | undefined } {
   const lens = lensInfo(id);
-  if (lens.ultraWide) return { zoom: 0, selectedLens: phone.os === 'ios' && phone.ultraWide ? ULTRA_WIDE_LENS : undefined };
+  if (lens.ultraWide) {
+    return { zoom: 0, selectedLens: zoomKnown(phone) && phone.ultraWide ? ULTRA_WIDE_LENS : undefined };
+  }
   return { zoom: zoomForFactor(lens.factor, phone), selectedLens: undefined };
 }
 
-// The small "35mm" label: the button's own number, or after a pinch, about how many mm it is now.
-export function lensLabel(id: LensId | null, zoom: number, phone: Phone, onUltraWide = false): string {
+// The small "35mm" label: the button's own number, or after a pinch, about how many mm it is now (null where that
+// can't be worked out – then no label).
+export function lensLabel(id: LensId | null, zoom: number, phone: Phone, onUltraWide = false): string | null {
   if (id) return `${lensInfo(id).mm}mm`;
-  return `${Math.round(factorForZoom(zoom, phone, onUltraWide) * 24)}mm`;
+  const factor = factorForZoom(zoom, phone, onUltraWide);
+  return factor === null ? null : `${Math.round(factor * 24)}mm`;
 }
 
 // ---------------------------------------------------------------------------

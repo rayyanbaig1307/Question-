@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { PlusPill } from '@/components/PlusBadge';
 import {
@@ -16,7 +16,10 @@ import {
   SHAPES,
   shapeLabel,
   snapExposure,
+  nudgeWhiteBalance,
   WB_PRESETS,
+  WB_STEP,
+  whiteBalanceWords,
   type FilmSettings,
   type LensId,
   type LensInfo,
@@ -27,6 +30,10 @@ import {
 import { CAMERA_ICONS } from './filmPictures';
 
 export type FlashSetting = 'off' | 'on' | 'auto';
+// With the phone's text made bigger, the words here grow only this much: the buttons have fixed sizes.
+const BIG_TEXT_LIMIT = 1.2;
+// The round buttons: smaller on a narrow phone, so all seven fit across (no hidden "⋯" at the edge).
+const NARROW_PHONE = 340;
 type Panel = 'shape' | 'exposure' | 'lens' | 'colour' | 'flash' | 'timer' | 'more';
 
 // 🎞️ The film camera controls above the shutter (plain photo mode only):
@@ -60,8 +67,8 @@ export function FilmBar({
   lenses: LensInfo[];
   // The lens button that's on (null after a pinch moved the zoom).
   lens: LensId | null;
-  // What the lens button says ("35mm").
-  lensText: string;
+  // What the lens button says ("35mm"); null after a pinch where the zoom can't be worked out.
+  lensText: string | null;
   onLens: (id: LensId) => void;
   flash: FlashSetting;
   // Auto is only for the back camera (the selfie camera's flash is the screen: on or off).
@@ -77,12 +84,13 @@ export function FilmBar({
     setPanel((now) => (now === next ? null : next));
   };
   const change = (patch: Partial<FilmSettings>) => onSettings({ ...settings, ...patch });
+  const narrow = useWindowDimensions().width < NARROW_PHONE;
 
   const bubble = (key: Panel, label: string, content: ReactNode) => (
     <Pressable
       key={key}
       onPress={() => toggle(key)}
-      style={[styles.bubble, panel === key && styles.bubbleOpen]}
+      style={[styles.bubble, narrow && styles.bubbleNarrow, panel === key && styles.bubbleOpen]}
       accessibilityRole="button"
       accessibilityLabel={panel === key ? `Close ${label}` : label}
       accessibilityState={{ expanded: panel === key }}>
@@ -93,38 +101,71 @@ export function FilmBar({
 
   return (
     <View style={styles.wrap}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bubbles}>
-        {bubble('shape', 'Shape', <Text style={styles.bubbleText}>{shapeLabel(settings.shape)}</Text>)}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.bubbles, narrow && styles.bubblesNarrow]}>
+        {bubble(
+          'shape',
+          'Shape',
+          <Text style={styles.bubbleText} maxFontSizeMultiplier={BIG_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit>
+            {shapeLabel(settings.shape)}
+          </Text>,
+        )}
         {bubble(
           'exposure',
           'Exposure',
           settings.exposure === 0 ? (
-            <Text style={styles.bubbleSign}>±</Text>
+            <Text style={styles.bubbleSign} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+              ±
+            </Text>
           ) : (
-            <Text style={styles.bubbleSmall}>{exposureLabel(settings.exposure)}</Text>
+            <Text style={styles.bubbleSmall} maxFontSizeMultiplier={BIG_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit>
+              {exposureLabel(settings.exposure)}
+            </Text>
           ),
         )}
         {bubble(
           'lens',
           'Lens',
-          <Text style={styles.bubbleText}>
-            {lensText.replace('mm', '')}
-            <Text style={styles.mm}>mm</Text>
-          </Text>,
+          lensText ? (
+            <Text style={styles.bubbleText} maxFontSizeMultiplier={BIG_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit>
+              {lensText.replace('mm', '')}
+              <Text style={styles.mm}>mm</Text>
+            </Text>
+          ) : (
+            // Zoomed with a pinch where we can't tell how far: a magnifier instead of a number.
+            <Ionicons name="search-outline" size={18} color="#FFFFFF" />
+          ),
         )}
-        {bubble('colour', 'Colour', <Ionicons name="thermometer-outline" size={20} color={wbOn ? '#FFC14D' : '#FFFFFF'} />)}
+        {bubble(
+          'colour',
+          'Colour',
+          // A colour shift is on: a small white dot under the thermometer (white, like everything picked here).
+          <View style={styles.center}>
+            <Ionicons name="thermometer-outline" size={20} color="#FFFFFF" />
+            {wbOn ? <View style={styles.onDot} testID="colour-on" /> : null}
+          </View>,
+        )}
         {bubble(
           'flash',
           'Flash',
           <View style={styles.row}>
             <Ionicons name={flash === 'off' ? 'flash-off-outline' : 'flash-outline'} size={18} color={flash === 'on' ? '#FFE14D' : '#FFFFFF'} />
-            {flash === 'auto' ? <Text style={styles.tiny}>A</Text> : null}
+            {flash === 'auto' ? (
+              <Text style={styles.tiny} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+                A
+              </Text>
+            ) : null}
           </View>,
         )}
         {bubble(
           'timer',
           'Timer',
-          timer === 0 ? <Ionicons name="timer-outline" size={20} color="#FFFFFF" /> : <Text style={styles.bubbleText}>{timer}s</Text>,
+          timer === 0 ? (
+            <Ionicons name="timer-outline" size={20} color="#FFFFFF" />
+          ) : (
+            <Text style={styles.bubbleText} maxFontSizeMultiplier={BIG_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit>
+              {timer}s
+            </Text>
+          ),
         )}
         {bubble('more', 'More camera settings', <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />)}
       </ScrollView>
@@ -215,7 +256,7 @@ function LooksRow({ picked, plusLocked, onPick }: { picked: string; plusLocked: 
                 <PlusPill size="tiny" />
               </View>
             ) : null}
-            <Text style={[styles.lookName, on && styles.lookNameOn]} numberOfLines={1}>
+            <Text style={[styles.lookName, on && styles.lookNameOn]} numberOfLines={1} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
               {entry.name}
             </Text>
           </Pressable>
@@ -247,8 +288,14 @@ function Choices({ label, items, picked, onPick }: {
             accessibilityRole="button"
             accessibilityLabel={`${label}: ${item.text}${item.small ? ` ${item.small}` : ''}`}
             accessibilityState={{ selected: on }}>
-            <Text style={[styles.choiceText, on && styles.choiceTextOn]}>{item.text}</Text>
-            {item.small ? <Text style={[styles.choiceSmall, on && styles.choiceTextOn]}>{item.small}</Text> : null}
+            <Text style={[styles.choiceText, on && styles.choiceTextOn]} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+              {item.text}
+            </Text>
+            {item.small ? (
+              <Text style={[styles.choiceSmall, on && styles.choiceTextOn]} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+                {item.small}
+              </Text>
+            ) : null}
           </Pressable>
         );
       })}
@@ -284,7 +331,9 @@ function ExposureRuler({ value, onChange }: { value: number; onChange: (next: nu
         style={styles.valueBubble}
         accessibilityRole="button"
         accessibilityLabel={`Exposure ${exposureLabel(value)}. Tap to set it back to 0`}>
-        <Text style={styles.valueText}>{exposureLabel(value)}</Text>
+        <Text style={styles.valueText} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+          {exposureLabel(value)}
+        </Text>
       </Pressable>
       <View
         style={styles.track}
@@ -305,13 +354,27 @@ function ExposureRuler({ value, onChange }: { value: number; onChange: (next: nu
         <View style={[styles.marker, { left: `${at * 100}%` }]} pointerEvents="none" />
       </View>
       <View style={styles.rulerEnds} pointerEvents="none">
-        <Text style={styles.rulerEnd}>-2</Text>
-        <Text style={styles.rulerEnd}>0</Text>
-        <Text style={styles.rulerEnd}>+2</Text>
+        <Text style={styles.rulerEnd} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+          -2
+        </Text>
+        <Text style={styles.rulerEnd} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+          0
+        </Text>
+        <Text style={styles.rulerEnd} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+          +2
+        </Text>
       </View>
     </View>
   );
 }
+
+// The colour pad's screen reader actions: how far each one moves the dot (warmer / cooler, pinker / greener).
+const PAD_STEPS: Record<string, [number, number]> = {
+  increment: [WB_STEP, 0],
+  decrement: [-WB_STEP, 0],
+  pinker: [0, WB_STEP],
+  greener: [0, -WB_STEP],
+};
 
 const WB_ICONS: Record<Exclude<WbPreset, 'custom'>, keyof typeof Ionicons.glyphMap> = {
   auto: 'sync-outline',
@@ -344,11 +407,28 @@ function ColourPad({ settings, onChange }: { settings: FilmSettings; onChange: (
   return (
     <View style={styles.colour}>
       <View style={styles.padColumn}>
-        <Text style={styles.padLabel}>{presetName}</Text>
+        <Text style={styles.padLabel} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+          {presetName}
+        </Text>
         <View
           style={styles.pad}
           onLayout={(event) => drag.setSize(event.nativeEvent.layout.width, event.nativeEvent.layout.height)}
-          accessibilityLabel="Colour pad: left cooler, right warmer, up pinker, down greener"
+          // Screen readers: swipe up / down for warmer / cooler, and the actions menu for pinker / greener.
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel="Colour pad"
+          accessibilityHint="Swipe up for warmer, down for cooler. More actions: pinker, greener."
+          accessibilityValue={{ text: whiteBalanceWords(wb) }}
+          accessibilityActions={[
+            { name: 'increment', label: 'Warmer' },
+            { name: 'decrement', label: 'Cooler' },
+            { name: 'pinker', label: 'Pinker' },
+            { name: 'greener', label: 'Greener' },
+          ]}
+          onAccessibilityAction={(event) => {
+            const step = PAD_STEPS[event.nativeEvent.actionName];
+            if (step) onChange(nudgeWhiteBalance(wb, step[0], step[1]));
+          }}
           {...drag.responder.panHandlers}>
           <LinearGradient colors={['#6FA8FF', '#F2F2F2', '#FFAE5C']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
           <LinearGradient
@@ -445,6 +525,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  // 7 × 36 + 6 × 4 = 276: fits the 288 points a 320-wide phone has between the screen's side margins.
+  bubblesNarrow: {
+    gap: 4,
+  },
   bubble: {
     width: 40,
     height: 40,
@@ -452,6 +536,23 @@ const styles = StyleSheet.create({
     backgroundColor: DARK,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  bubbleNarrow: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+  },
+  center: {
+    alignItems: 'center',
+  },
+  onDot: {
+    position: 'absolute',
+    bottom: -6,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#FFFFFF',
   },
   bubbleOpen: {
     backgroundColor: 'transparent',
@@ -531,7 +632,8 @@ const styles = StyleSheet.create({
   },
   choice: {
     minWidth: 52,
-    height: 44,
+    minHeight: 44,
+    paddingVertical: 4,
     paddingHorizontal: 12,
     borderRadius: 22,
     backgroundColor: DARK,
@@ -598,7 +700,7 @@ const styles = StyleSheet.create({
     height: 26,
     marginLeft: -1.5,
     borderRadius: 2,
-    backgroundColor: '#FFC14D',
+    backgroundColor: '#FFFFFF',
   },
   rulerEnds: {
     alignSelf: 'stretch',

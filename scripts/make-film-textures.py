@@ -2,8 +2,8 @@
 #
 #   assets/film/grain.png       128 × 128, repeats: film grain (light and dark specks)
 #   assets/film/vignette.png    512 × 512, stretched: dark edges and corners, clear in the middle
-#   assets/film/scratches.png   256 × 512, repeats: thin light scratches and a few dust specks (Old Film)
-#   assets/film/pixel-grid.png  6 × 6, repeats: a faint grid that makes the photo look chunky (Webcam 03, Pixelo)
+#   assets/film/scratches.png   256 × 512, repeats: thin light scratches and a few dust specks (Attic)
+#   assets/film/pixel-grid.png  6 × 6, repeats: a faint grid that makes the photo look chunky (Webcam 03, Arcade)
 #
 # Run from the project folder:  python3 -I scripts/make-film-textures.py   (needs Pillow)
 # Always draws the same pictures (fixed random seed), so running it again changes nothing.

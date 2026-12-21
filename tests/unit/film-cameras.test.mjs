@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
-  ANDROID_MOST_ZOOM,
+  cleanBox,
   cleanFilm,
   countdownNumbers,
   dateStampOn,
@@ -16,11 +16,13 @@ import {
   filmIsPlain,
   filmLayers,
   filmLook,
+  filmPlacement,
   IOS_ZOOM_ROOM,
   IOS_ZOOM_ROOM_WITH_ULTRA_WIDE,
   lensesHere,
   lensLabel,
   lensSetting,
+  nudgeWhiteBalance,
   parseFilm,
   pickLook,
   PLUS_LOOK_IDS,
@@ -28,9 +30,12 @@ import {
   PREVIEW_TOTAL_MOST,
   previewLayers,
   shapeBox,
+  shapeBoxIn,
+  SMALLEST_AREA,
   snapExposure,
   ULTRA_WIDE_LENS,
   whiteBalanceLayers,
+  whiteBalanceWords,
   zoomForFactor,
 } from '@/lib/filmCameras';
 
@@ -77,7 +82,10 @@ describe('the cameras', () => {
       'cinematic', 'studio67', 'dusk125', 'sunfade', 'infra', 'webcam03', 'oldfilm', 'vivid', 'throwaway', 'pixelo', 'playtime',
     ]);
     expect(FILM_LOOKS.filter((look) => !look.plus).map((look) => look.name)).toEqual([
-      'Natural', 'Daily 35', 'Classic 400', 'Golden 200', 'Haze', 'Film Strip', 'Snap Square', 'Plastic Toy', 'Noir', 'Sepia 80', 'Digi 05',
+      'Natural', 'Everyday', 'Classic 400', 'Honey', 'Faded', 'Film Strip', 'Snap Square', 'Plastic Toy', 'Mono', 'Toffee', 'Digi 05',
+    ]);
+    expect(FILM_LOOKS.filter((look) => look.plus).map((look) => look.name)).toEqual([
+      'Big Screen', 'Twin Lens', 'Sundown', 'Summer', 'Flamingo', 'Webcam 03', 'Attic', 'Punchy', 'Throwaway', 'Arcade', 'Crayon',
     ]);
     const firstPlus = FILM_LOOKS.findIndex((look) => look.plus);
     expect(FILM_LOOKS.slice(firstPlus).every((look) => look.plus)).toBe(true);
@@ -87,6 +95,23 @@ describe('the cameras', () => {
     const text = FILM_LOOKS.map((look) => `${look.id} ${look.name}`).join(' ').toLowerCase();
     for (const brand of ['polaroid', 'holga', 'kodak', 'fuji', 'leica', 'portra', 'iphone', 'pixel 3', 'cybershot', 'quicksnap', 'quickcam', 'lomo', 'instax']) {
       expect(text, brand).not.toContain(brand);
+    }
+  });
+
+  it("none of the other camera app's own names (the owner's 9 screenshots in camera-refs) – we make our own", () => {
+    // Every camera name that app shows in the screenshots (some cut short there: "Portra 4…", "QuickSn…", "…vid").
+    const theirs = [
+      'iPhone', 'Portra 400', 'Gold 200', 'Haze', 'Frame 135', 'Pixel R', 'Daily 35', 'Playcam', 'Cinematic', 'Polaroid',
+      'Holga', 'QuickCam', 'Vivid', 'Studio 67', 'Dusk 125', 'Sunfade', 'Noir', 'Cybershot', 'Sepia 80', 'Infra',
+      'QuickSnap', 'Old Film', 'Film',
+    ];
+    const squash = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (const look of FILM_LOOKS) {
+      for (const name of theirs) {
+        expect(squash(look.name), `${look.name} is their "${name}"`).not.toBe(squash(name));
+        // Not their name with a little added either ("Golden 200", "Pixelo"…), except the plain word "Film".
+        if (squash(name).length > 4) expect(squash(look.name).includes(squash(name)), `${look.name} ~ ${name}`).toBe(false);
+      }
     }
   });
 
@@ -207,16 +232,89 @@ describe('shape box', () => {
   });
 });
 
+describe('the shape guide in the free space, and the photo in the editor', () => {
+  it('fits between the buttons at the top and the controls at the bottom, in the middle of that space', () => {
+    // A 390 × 844 phone, free from 130 to 418.
+    const box = shapeBoxIn(390, 844, '3:4', { top: 130, bottom: 418 });
+    expect(box).toEqual({ left: 87, top: 130, width: 216, height: 288 });
+    const square = shapeBoxIn(390, 844, '1:1', { top: 130, bottom: 418 });
+    expect(square).toEqual({ left: 51, top: 130, width: 288, height: 288 });
+    // Wide shapes are as wide as the screen, in the middle of the space.
+    const wide = shapeBoxIn(390, 844, '4:3', { top: 130, bottom: 518 });
+    expect(wide.width).toBe(390);
+    expect(wide.top + wide.height / 2).toBeCloseTo(324);
+    // Never under the controls.
+    for (const shape of ['3:4', '9:16', '1:1', '4:3']) {
+      const b = shapeBoxIn(320, 568, shape, { top: 96, bottom: 200 });
+      expect(b.top).toBeGreaterThanOrEqual(96);
+      expect(b.top + b.height).toBeLessThanOrEqual(200 + 1e-9);
+      expect(b.left).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('nothing measured, or too little room: the middle of the screen (as before)', () => {
+    expect(shapeBoxIn(390, 844, '3:4', null)).toEqual(shapeBox(390, 844, '3:4'));
+    expect(shapeBoxIn(390, 844, '3:4', { top: 300, bottom: 300 + SMALLEST_AREA - 1 })).toEqual(shapeBox(390, 844, '3:4'));
+    expect(shapeBoxIn(390, 844, 'full', { top: 100, bottom: 400 })).toEqual(shapeBox(390, 844, 'full'));
+  });
+
+  it("the editor only takes a box that is the shape's shape and on the screen", () => {
+    const good = { left: 87, top: 130, width: 216, height: 288 };
+    expect(cleanBox(good, 390, 844, '3:4')).toEqual(good);
+    for (const bad of [null, 'x', { ...good, width: 300 }, { ...good, left: 300 }, { ...good, top: NaN }, { ...good, width: 'a' }]) {
+      expect(cleanBox(bad, 390, 844, '3:4')).toEqual(shapeBox(390, 844, '3:4'));
+    }
+  });
+
+  it('the picture that is sent stays screen-shaped; exactly the guide fills the shaped box in its middle', () => {
+    const cut = { left: 87, top: 130, width: 216, height: 288 };
+    const { box, photo } = filmPlacement(390, 844, '3:4', cut);
+    expect(box).toEqual(shapeBox(390, 844, '3:4'));
+    const scale = 390 / 216;
+    // The guide's corners land on the box's corners.
+    expect(photo.left + cut.left * scale).toBeCloseTo(0);
+    expect(photo.top + cut.top * scale).toBeCloseTo(0);
+    expect(photo.left + (cut.left + cut.width) * scale).toBeCloseTo(box.width);
+    expect(photo.top + (cut.top + cut.height) * scale).toBeCloseTo(box.height);
+    expect(photo.width / 390).toBeCloseTo(scale);
+  });
+});
+
+describe('colour pad for screen readers', () => {
+  it('steps warmer, cooler, pinker, greener, and says it in words', () => {
+    const auto = { preset: 'auto', x: 0, y: 0 };
+    expect(whiteBalanceWords(auto)).toBe('No change');
+    const warmer = nudgeWhiteBalance(auto, 0.1, 0);
+    expect(warmer).toEqual({ preset: 'custom', x: 0.1, y: 0 });
+    expect(whiteBalanceWords(warmer)).toBe('A little warmer');
+    expect(whiteBalanceWords({ preset: 'custom', x: -0.5, y: 0.9 })).toBe('Cooler and much pinker');
+    expect(nudgeWhiteBalance(warmer, -0.1, 0)).toEqual(auto);
+    expect(nudgeWhiteBalance({ preset: 'custom', x: 1, y: -1 }, 0.1, -0.1)).toEqual({ preset: 'custom', x: 1, y: -1 });
+  });
+});
+
 describe('lenses', () => {
   const iphone = { os: 'ios', ultraWide: true };
   const oldIphone = { os: 'ios', ultraWide: false };
   const android = { os: 'android', ultraWide: true };
+  const selfie = { os: 'ios', ultraWide: true, facing: 'front' };
 
-  it('13mm only on an iPhone with an ultra-wide back lens, never on the selfie camera', () => {
+  it('28 / 35 / 50mm only on an iPhone back camera; 13mm only with an ultra-wide lens; elsewhere just 24mm', () => {
     expect(lensesHere(iphone, 'back').map((lens) => lens.id)).toEqual(['13', '24', '28', '35', '50']);
-    expect(lensesHere(iphone, 'front').map((lens) => lens.id)).toEqual(['24', '28', '35', '50']);
+    expect(lensesHere(iphone, 'front').map((lens) => lens.id)).toEqual(['24']);
+    expect(lensesHere(selfie).map((lens) => lens.id)).toEqual(['24']);
     expect(lensesHere(oldIphone, 'back').map((lens) => lens.id)).toEqual(['24', '28', '35', '50']);
-    expect(lensesHere(android, 'back').map((lens) => lens.id)).toEqual(['24', '28', '35', '50']);
+    // Android: the real zoom can't be worked out (it depends on a largest zoom from about 2× to 100×).
+    expect(lensesHere(android, 'back').map((lens) => lens.id)).toEqual(['24']);
+  });
+
+  it('the selfie camera: no zoom sums at all (normal lens, no guessed label after a pinch)', () => {
+    expect(zoomForFactor(2, selfie)).toBe(0);
+    expect(lensSetting('50', selfie)).toEqual({ zoom: 0, selectedLens: undefined });
+    expect(lensSetting('13', selfie)).toEqual({ zoom: 0, selectedLens: undefined });
+    expect(factorForZoom(0.3, selfie)).toBeNull();
+    expect(lensLabel(null, 0.3, selfie)).toBeNull();
+    expect(lensLabel(null, 0, selfie)).toBe('24mm');
   });
 
   it('iPhone: zoom is exponential (expo-camera: 1x × room ^ zoom), so the number undoes that', () => {
@@ -232,11 +330,11 @@ describe('lenses', () => {
     expect(lensSetting('50', iphone).zoom).toBeGreaterThan(lensSetting('35', iphone).zoom);
   });
 
-  it('Android: zoom × the largest zoom (expo-camera), never below 1x', () => {
+  it('Android: no zoom sums (a guessed largest zoom could do nothing or zoom far too much)', () => {
     expect(zoomForFactor(1, android)).toBe(0);
-    expect(zoomForFactor(2, android)).toBeCloseTo(2 / ANDROID_MOST_ZOOM);
+    expect(zoomForFactor(2, android)).toBe(0);
     expect(factorForZoom(0, android)).toBe(1);
-    expect(factorForZoom(0.5, android)).toBe(4);
+    expect(factorForZoom(0.5, android)).toBeNull();
     expect(lensSetting('13', android)).toEqual({ zoom: 0, selectedLens: undefined });
   });
 
@@ -245,7 +343,8 @@ describe('lenses', () => {
     expect(lensLabel(null, 0, iphone)).toBe('24mm');
     expect(lensLabel(null, zoomForFactor(2, iphone), iphone)).toBe('48mm');
     expect(lensLabel(null, 0, iphone, true)).toBe('12mm');
-    expect(lensLabel(null, 0.25, android)).toBe('48mm');
+    expect(lensLabel(null, 0.25, android)).toBeNull();
+    expect(lensLabel(null, 0, android)).toBe('24mm');
   });
 });
 

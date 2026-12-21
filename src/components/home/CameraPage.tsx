@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -37,6 +37,7 @@ import {
   lensSetting,
   NATURAL,
   pickLook,
+  shapeBoxIn,
   ULTRA_WIDE_LENS,
   type FilmSettings,
   type LensId,
@@ -281,7 +282,10 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     }
     setHomeMode(next);
     // Lenses are for faces, and you go live facing yourself first (you can flip during the live).
-    if ((next === 'googly' || next === 'live' || isLensLook(next)) && facing === 'back') setFacing('front');
+    if ((next === 'googly' || next === 'live' || isLensLook(next)) && facing === 'back') {
+      setFacing('front');
+      freshCamera();
+    }
     return true;
   }
 
@@ -393,7 +397,8 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   const [selectedLens, setSelectedLens] = useState<string | undefined>(undefined);
   // Does this iPhone have an ultra-wide back lens? (The camera tells us; Android: never offered.)
   const [ultraWide, setUltraWide] = useState(false);
-  const phone = { os: Platform.OS, ultraWide };
+  // Which camera is on matters: on the selfie camera the zoom can't be worked out (lib/filmCameras.ts).
+  const phone = { os: Platform.OS, ultraWide, facing: facing === 'front' ? ('front' as const) : ('back' as const) };
   const lensText = lensLabel(lensId, camZoom, phone, selectedLens === ULTRA_WIDE_LENS);
   function pickLens(id: LensId) {
     const setting = lensSetting(id, phone);
@@ -402,6 +407,19 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     camZoomShared.set(setting.zoom);
     setCamZoom(setting.zoom);
   }
+
+  // 🖼️ Where the shape's frame guide goes: in the free space between the buttons at the top and the controls at the
+  // bottom (both measured once they're drawn), so nothing you frame is behind the controls. The editor gets the
+  // same box with the photo (route param `filmBox`), so what was in the guide is exactly what is posted.
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const [topBarBottom, setTopBarBottom] = useState<number | null>(null);
+  const [controlsTop, setControlsTop] = useState<number | null>(null);
+  const guideArea =
+    topBarBottom !== null && controlsTop !== null
+      ? // Room above the guide for the small "35mm" label, and a little gap above the controls.
+        { top: topBarBottom + 30, bottom: controlsTop - 8 }
+      : null;
+  const guideBox = shapeBoxIn(screenWidth, screenHeight, film.shape, guideArea);
 
   // ⏱️ The self-timer: the shutter starts a countdown (big numbers on screen); a tap stops it. At 0 the photo is taken.
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -438,7 +456,15 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   // `fromRoll`: picked from the phone's Photos (camera roll), not taken with the camera just now. In a chat, a
   // picture taken with the camera goes as a peek (view once); one picked from Photos goes as a normal photo.
   // `look`: the film camera's look and extras (only for a photo taken just now on the plain camera).
-  const openEditor = (uri: string, fit: 'cover' | 'contain', video = false, lens: LensItem[] = [], fromRoll = false, look: FilmSettings | null = null) =>
+  const openEditor = (
+    uri: string,
+    fit: 'cover' | 'contain',
+    video = false,
+    lens: LensItem[] = [],
+    fromRoll = false,
+    look: FilmSettings | null = null,
+    box: { left: number; top: number; width: number; height: number } | null = null,
+  ) =>
     router.push({
       pathname: '/editor',
       params: {
@@ -448,8 +474,10 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         ...(fromRoll ? { roll: '1' } : {}),
         // Face lens: where the drawings were, so they're on the photo as stickers you can still move.
         ...(lens.length > 0 ? { lens: JSON.stringify(lens) } : {}),
-        // 🎞️ The film camera look: the editor lays it on the photo (and checks Glimpse+ again).
+        // 🎞️ The film camera look: the editor lays it on the photo (and checks Glimpse+ again). With a shape, also
+        // where its frame guide was on the screen (the editor cuts the photo to exactly that).
         ...(look && !filmIsPlain(look) ? { film: JSON.stringify(look) } : {}),
+        ...(look && look.shape !== 'full' && box ? { filmBox: JSON.stringify(box) } : {}),
         ...(sendTo ? { to: sendTo } : {}),
         ...(sendToGroup ? { group: sendToGroup } : {}),
         ...(groupGuessOn ? { groupGuess: '1' } : {}),
@@ -495,6 +523,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     const screenFlash = flash === 'on' && facing === 'front';
     // The film look goes with a photo from the plain camera (worked out now, before anything changes).
     const look = filmOn ? film : null;
+    const box = filmOn ? guideBox : null;
     let restoreBrightness: (() => Promise<void>) | null = null;
     if (screenFlash) {
       setFlashing(true);
@@ -517,7 +546,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       }
       if (!cameraRef.current) return;
       const photo = await cameraRef.current.takePictureAsync({ quality: 0.95 });
-      openEditor(photo.uri, 'cover', false, [], false, look);
+      openEditor(photo.uri, 'cover', false, [], false, look, box);
     } catch (error) {
       Alert.alert('Could not take photo', friendlyError(error));
     } finally {
@@ -617,12 +646,17 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
 
   function flipCamera() {
     setFacing((current) => (current === 'back' ? 'front' : 'back'));
-    // A new camera starts un-zoomed, on its normal lens.
+    freshCamera();
+  }
+
+  // The other camera is on now (a flip, or a face mode turning to the selfie camera): it starts un-zoomed, on its
+  // normal lens, and without auto flash (auto is for the back camera only – the selfie flash is the screen: on or
+  // off).
+  function freshCamera() {
     camZoomShared.set(0);
     setCamZoom(0);
     setLensId('24');
     setSelectedLens(undefined);
-    // Auto flash is for the back camera only (the selfie flash is the screen: on or off).
     setFlash((now) => (now === 'auto' ? 'off' : now));
   }
 
@@ -854,7 +888,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       )}
 
       {/* 🎞️ The film look over the live picture, the shape's frame and the lens label (a hint – the photo is exact). */}
-      {filmOn && meshLook === null && !lensOn ? <FilmPreview settings={film} lens={lensText} /> : null}
+      {filmOn && meshLook === null && !lensOn ? <FilmPreview settings={film} lens={lensText} box={guideBox} /> : null}
       {permission?.granted ? (
         <GestureDetector gesture={cameraGestures}>
           <View style={StyleSheet.absoluteFill} accessible={false} />
@@ -870,7 +904,11 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       ) : null}
 
       {/* Top: your picture on the left (with a count of new friend requests), flip and flash on the right */}
-      <SafeEdge edge="top" style={styles.top} pointerEvents="box-none">
+      <SafeEdge
+        edge="top"
+        style={styles.top}
+        pointerEvents="box-none"
+        onLayout={(event) => setTopBarBottom(Math.round(event.nativeEvent.layout.y + event.nativeEvent.layout.height))}>
         <View style={styles.topLeftColumn} pointerEvents="box-none">
           {isHome ? (
             <Pressable onPress={() => router.push(`/profile/${userId}`)} accessibilityLabel="My profile">
@@ -904,7 +942,11 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       </SafeEdge>
 
       {/* Bottom: gallery · the big shutter button · friend map (on the home screen, just above the tab bar) */}
-      <SafeEdge edge="bottom" style={[styles.bottom, isHome && styles.bottomAboveTabs]} pointerEvents="box-none">
+      <SafeEdge
+        edge="bottom"
+        style={[styles.bottom, isHome && styles.bottomAboveTabs]}
+        pointerEvents="box-none"
+        onLayout={(event) => setControlsTop(Math.round(event.nativeEvent.layout.y))}>
         {/* Home camera: what you're posting (Googly · Guess Who · filters). Swipe the bubbles or tap one – no words on screen. */}
         {/* …except 🌆 Main Character: a card says what it is, and a tap on it opens the screen. */}
         {mainCharacterOn ? <MainCharacterCaption /> : null}
