@@ -102,3 +102,29 @@ describe('fetchCoinNames: the names for "Sent to maya"', () => {
     expect((await load(broken.supabase).fetchCoinNames(['a'])).size).toBe(0);
   });
 });
+
+describe('refreshCoins on a server without coins', () => {
+  it('asks once; after the server said it has no coins it is not asked again on every tab switch', async () => {
+    let asks = 0;
+    const { refreshCoins } = load({
+      rpc: async (name) => {
+        expect(name).toBe('my_coins');
+        asks += 1;
+        return { data: null, error: { code: 'PGRST202', message: 'Could not find the function' }, status: 404 };
+      },
+    });
+    await refreshCoins('alice');
+    expect(asks).toBe(1);
+    await refreshCoins('alice');
+    await refreshCoins('alice');
+    expect(asks).toBe(1);
+  });
+
+  it('a server WITH coins is still asked every time (the balance can change)', async () => {
+    let asks = 0;
+    const { refreshCoins } = load({ rpc: async () => { asks += 1; return { data: 10, error: null, status: 200 }; } });
+    await refreshCoins('alice');
+    await refreshCoins('alice');
+    expect(asks).toBe(2);
+  });
+});

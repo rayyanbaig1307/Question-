@@ -21,6 +21,7 @@ import {
   gold,
   needsMoreCoins,
   newCoinId,
+  refreshCoins,
   useCoins,
   useCoinsHere,
   type BoostPrices,
@@ -97,7 +98,8 @@ export default function BoostPostScreen() {
   const [asking, setAsking] = useState<{ people: number; price: number; boostId: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const [problem, setProblem] = useState<{ text: string; needsCoins: boolean } | null>(null);
+  // newPrice: the price changed while you were deciding – the question now shows the new price.
+  const [problem, setProblem] = useState<{ text: string; needsCoins: boolean; newPrice?: boolean } | null>(null);
   const [done, setDone] = useState<{ people: number } | null>(null);
 
   const thumb = useMediaUrl(post ? (post.media_type === 'video' ? (post.poster_path ?? null) : post.media_path) : null);
@@ -198,11 +200,27 @@ export default function BoostPostScreen() {
     setBusy(true);
     setProblem(null);
     try {
-      await boostPost(userId, post!.id, asking.people, asking.boostId);
+      await boostPost(userId, post!.id, asking.people, asking.boostId, asking.price);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setAsking(null);
       setDone({ people: asking.people });
     } catch (error) {
+      // Ask the server for the real balance: it was out of date ("not enough coins"), or there was no clear answer
+      // (no internet…) and the coins may have left after all. A clear no from the server changed nothing.
+      if (needsMoreCoins(error) || !coinErrorWord(error)) void refreshCoins(userId);
+      if (coinErrorWord(error) === 'price_changed') {
+        // The owner changed the price while you were deciding. Nothing was taken: show the new price and ask again.
+        try {
+          const fresh = await fetchBoostPrices();
+          const newPrice = boostPrice(asking.people, fresh);
+          setPrices(fresh);
+          setAsking({ ...asking, price: newPrice });
+          setProblem({ text: `The price just changed. It is now ${coinsWord(newPrice)}.`, needsCoins: false, newPrice: true });
+        } catch {
+          setProblem({ text: 'The price just changed. Check your internet and try again.', needsCoins: false });
+        }
+        return;
+      }
       // The "Are you sure?" step stays open with the problem, so "Try again" uses the same boost id.
       setProblem({ text: problemText(error), needsCoins: needsMoreCoins(error) });
     } finally {
@@ -348,7 +366,7 @@ export default function BoostPostScreen() {
                   <GoldButton title="Get coins" onPress={getCoins} />
                 ) : (
                   <GoldButton
-                    title={problem ? 'Try again' : `Yes, boost for ${coinsWord(asking.price)}`}
+                    title={problem && !problem.newPrice ? 'Try again' : `Yes, boost for ${coinsWord(asking.price)}`}
                     busy={busy}
                     onPress={confirm}
                   />

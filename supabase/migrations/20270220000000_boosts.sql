@@ -60,8 +60,8 @@ create table if not exists public.boosts (
   -- How many different people were paid for, and how many have been shown it so far.
   people_paid integer not null check (people_paid > 0),
   people_shown integer not null default 0 check (people_shown >= 0),
-  -- The coins that were paid.
-  coins integer not null check (coins > 0),
+  -- The coins that were paid. 0 when boosts were free at the time (boost_price_per_100 set to 0).
+  coins integer not null check (coins >= 0),
   created_at timestamptz not null default now(),
   -- Empty while the boost is running; the moment it reached the number paid for.
   ended_at timestamptz,
@@ -147,7 +147,14 @@ revoke all on function private.boost_json(public.boosts) from public, anon, auth
 --   post_not_public    the post is not for "Everyone", or your account is private
 --   already_boosted    this post already has a boost that is still running
 --   not_enough_coins   your balance is too small (nothing is saved)
-create or replace function public.boost_post(post uuid, people integer, boost_id uuid, expected_user_id uuid)
+--   price_changed      the price is not the one the app showed you (the owner changed it in the meantime):
+--                      nothing is taken, and the app shows the new price and asks again
+-- expected_coins: the price the "Are you sure?" step showed. Left out (null) = no check.
+-- A price of 0 (boost_price_per_100 set to 0, for example a free boost promotion) is allowed: then nothing is
+-- taken, and the boost is saved with 0 coins.
+-- (Before 21 Dec this function had no expected_coins. That older version is removed first, so there is only one.)
+drop function if exists public.boost_post(uuid, integer, uuid, uuid);
+create or replace function public.boost_post(post uuid, people integer, boost_id uuid, expected_user_id uuid, expected_coins integer default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
@@ -200,16 +207,22 @@ begin
   end if;
 
   price := (people / 100) * private.coin_setting('boost_price_per_100');
-  -- Stops with "not_enough_coins" – then nothing at all is saved.
-  perform private.coin_spend(me, price, 'boost', boost_id::text);
+  -- The app showed a different price: say so, take nothing.
+  if expected_coins is not null and expected_coins <> price then
+    raise exception 'price_changed' using errcode = 'P0001';
+  end if;
+  -- Stops with "not_enough_coins" – then nothing at all is saved. A price of 0 means free: nothing to take.
+  if price > 0 then
+    perform private.coin_spend(me, price, 'boost', boost_id::text);
+  end if;
 
   insert into public.boosts (id, user_id, post_id, people_paid, coins)
   values (boost_id, me, post, people, price)
   returning * into b;
   return private.boost_json(b) || jsonb_build_object('balance', private.coin_balance(me));
 end $$;
-revoke all on function public.boost_post(uuid, integer, uuid, uuid) from public, anon, authenticated;
-grant execute on function public.boost_post(uuid, integer, uuid, uuid) to authenticated;
+revoke all on function public.boost_post(uuid, integer, uuid, uuid, integer) from public, anon, authenticated;
+grant execute on function public.boost_post(uuid, integer, uuid, uuid, integer) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 5. The next sponsored post for the person asking.

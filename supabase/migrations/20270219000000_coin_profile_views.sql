@@ -52,6 +52,7 @@ revoke all on function private.profile_views_unlocked_until(uuid) from public, a
 --    * "Show me in Profile views" off: stops with "sharing_off" and takes no coins (there would be nobody
 --      to see).
 --    * Too few coins: stops with "not_enough_coins" and nothing is unlocked.
+--    * No profile, or a banned account: stops with "not_allowed".
 --    expected_user_id: the account the screen belongs to, so a phone that just switched accounts can't spend
 --    the new account's coins by mistake.
 -- ---------------------------------------------------------------------
@@ -69,9 +70,9 @@ begin
   if expected_user_id is null or me is distinct from expected_user_id then
     raise exception 'Your login has changed - please try again';
   end if;
-  -- No profile, or a banned account.
+  -- No profile, or a banned account. The short word 'not_allowed' is turned into plain words by the app.
   if not private.invite_user_ok(me) then
-    raise exception 'This isn''t available on your account right now.';
+    raise exception 'not_allowed' using errcode = 'P0001';
   end if;
   if not private.shows_in_profile_views(me) then
     raise exception 'sharing_off' using errcode = 'P0001';

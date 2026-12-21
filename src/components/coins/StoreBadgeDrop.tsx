@@ -12,6 +12,7 @@ import {
   badgeText,
   buyBadge,
   coinErrorText,
+  coinErrorWord,
   coinText,
   coinsWord,
   fetchBadgeDrop,
@@ -158,8 +159,9 @@ function BadgeDropCard({ me, onGetCoins }: { me: string; onGetCoins?: () => void
       // (For "you already have it" and "sold out" the card is loaded again below and then says so itself.)
       const tooFew = needsMoreCoins(error);
       if (onScreen.current) setProblem({ text: coinErrorText(error), coinsThen: tooFew ? balance : undefined });
-      // The server knows best how many coins you have: ask again, so the card shows the true number.
-      if (tooFew) void refreshCoins(me).catch(() => {});
+      // The server knows best how many coins you have: ask again, so the card shows the true number. Also when
+      // there was no clear answer (no internet…): the badge may have been bought after all.
+      if (tooFew || !coinErrorWord(error)) void refreshCoins(me).catch(() => {});
     } finally {
       // Your own profile should show the new badge at once. (Also after a problem: the answer can get lost
       // on the way back although the badge was bought.)

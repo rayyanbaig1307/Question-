@@ -860,6 +860,21 @@ test('Me tab with gold coins: the balance chip sits before the settings gear, an
   } finally { await unmount(other); }
 });
 
+test('the coin pills sit in the @username row: no empty row (and no extra gap) under it for people without them', async () => {
+  const setup = world();
+  const other = await setup.profile('bob');
+  try {
+    // The nearest View around something.
+    const rowOf = (node) => { let up = node.parent; while (up && up.type !== 'View') up = up.parent; return up; };
+    const username = other.root.findAll((node) => node.type === 'Text' && textOf(node) === '@bob').at(-1);
+    const row = rowOf(username);
+    for (const pill of ['ProfileBadgePills', 'ProfileRichPill']) {
+      // (assert.ok, not assert.equal: a failed equal would try to print the whole screen.)
+      assert.ok(rowOf(other.root.findByType(pill)) === row, `${pill} is in the @username row`);
+    }
+  } finally { await unmount(other); }
+});
+
 test('Me tab without gold coins on the server: the top bar is the gear alone, as before', async () => {
   const setup = world();
   const tree = await setup.me();

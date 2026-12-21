@@ -139,6 +139,9 @@ let reading: { userId: string; done: Promise<void> } | null = null;
 export function refreshCoins(userId: string | null | undefined = mine.userId): Promise<void> {
   if (!userId) return Promise.resolve();
   if (mine.userId !== userId) setMine({ ...NOBODY, userId });
+  // The server already said it has no coins: don't ask again (that would only fail again, on every tab switch).
+  // It is asked again after logging out and in, or when the app starts again.
+  if (!mine.here) return Promise.resolve();
   if (reading?.userId === userId) return reading.done;
   const done = (async () => {
     try {
@@ -254,11 +257,36 @@ export async function buyCoins(me: string, productId: string): Promise<BuyCoinsR
 // Sending coins to a friend.
 // ---------------------------------------------------------------------------
 
-// Sends coins to someone you follow who follows you back. `giftId` comes from newCoinId() – keep it for every
-// try of the same send. Gives back true when coins moved, false when this same send had already gone through.
+// Sends whose answer never came (no internet, say): they may have gone through after all. Kept here, outside
+// the screen, so that leaving the Send coins screen and opening it again still uses the SAME id for the same
+// person and amount – then the server sends it at most once. Forgotten as soon as the send is known to be done,
+// or the server has clearly said no (then nothing was sent). Only in memory, and per account.
+const unsureSends = new Map<string, string>();
+const sendKey = (me: string, to: string, coins: number) => `${me}|${to}|${coins}`;
+runAfterSignOut(() => unsureSends.clear());
+
+// The id of an earlier send of `coins` to `to` whose answer never came, or null.
+export function unsureSendId(me: string, to: string, coins: number): string | null {
+  return unsureSends.get(sendKey(me, to, coins)) ?? null;
+}
+
+// Sends coins to someone you follow who follows you back. `giftId` comes from newCoinId() (or unsureSendId) –
+// keep it for every try of the same send. Gives back true when coins moved, false when this same send had
+// already gone through.
 export async function sendCoins(me: string, to: string, coins: number, giftId: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('send_coins', { receiver: to, coins, gift_id: giftId, expected_user_id: me });
-  if (error) throw error;
+  const key = sendKey(me, to, coins);
+  unsureSends.set(key, giftId);
+  let data: unknown;
+  try {
+    const answer = await supabase.rpc('send_coins', { receiver: to, coins, gift_id: giftId, expected_user_id: me });
+    if (answer.error) throw answer.error;
+    data = answer.data;
+  } catch (error) {
+    // The server said a clear no (one of its short words): nothing was sent, so this id is done with.
+    if (coinErrorWord(error) && unsureSends.get(key) === giftId) unsureSends.delete(key);
+    throw error;
+  }
+  if (unsureSends.get(key) === giftId) unsureSends.delete(key);
   const answer = (data ?? {}) as { balance?: number; sent?: boolean };
   showBalance(me, answer.balance);
   return answer.sent !== false;
@@ -478,6 +506,7 @@ Object.assign(PLAIN, {
   already_boosted: 'This post is already being boosted.',
   boost_id_taken: "That didn't go through. Please try again.",
   boost_id_needed: "That didn't go through. Please try again.",
+  price_changed: 'The price just changed. Please check the new price.',
 });
 
 export type BoostPrices = { per100: number; min: number; max: number };
@@ -524,9 +553,10 @@ const readBoost = (row: BoostRow): Boost => ({
 });
 
 // Boosts one of your own posts to `people` people (a multiple of 100). `boostId` comes from newCoinId() – keep
-// it for every try of the same tap, so it can never be paid for twice.
-export async function boostPost(me: string, postId: string, people: number, boostId: string): Promise<Boost> {
-  const { data, error } = await supabase.rpc('boost_post', { post: postId, people, boost_id: boostId, expected_user_id: me });
+// it for every try of the same tap, so it can never be paid for twice. `coins` = the price the "Are you sure?"
+// step showed: if the price has changed since, the server takes nothing and says 'price_changed'.
+export async function boostPost(me: string, postId: string, people: number, boostId: string, coins: number): Promise<Boost> {
+  const { data, error } = await supabase.rpc('boost_post', { post: postId, people, boost_id: boostId, expected_user_id: me, expected_coins: coins });
   if (error) throw error;
   const answer = data as BoostRow & { balance?: number };
   showBalance(me, answer.balance);

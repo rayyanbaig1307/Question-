@@ -130,6 +130,7 @@ create trigger badges_owned_never_change
 --   'already_owned'     you already have this badge (so a double tap never pays twice)
 --   'sold_out'          every number is gone
 --   'not_enough_coins'  the balance is too small
+--   'not_allowed'       no profile, or a banned account
 -- Answers with { drop_id, name, number, total, balance } – balance is the coins left afterwards.
 --
 -- Only one person at a time can buy from the same drop: the drop's row is locked first, and everyone else
@@ -150,9 +151,9 @@ begin
   if expected_user_id is null or me is distinct from expected_user_id then
     raise exception 'Your login has changed - please try again';
   end if;
-  -- No profile, or a banned account.
+  -- No profile, or a banned account. The short word 'not_allowed' is turned into plain words by the app.
   if not private.invite_user_ok(me) then
-    raise exception 'Badges aren''t available on your account right now.';
+    raise exception 'not_allowed' using errcode = 'P0001';
   end if;
 
   -- Lock 1: the drop. Held until this sale has finished.

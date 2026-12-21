@@ -27,7 +27,7 @@ function coinsLib({ balance, here, send, ids, asked, refresh }) {
 }
 
 // `send(me, to, coins, giftId)` is the stand-in for the server; every call is kept in state.sent.
-function sendScreen({ balance = 1250, here = true, person = MAYA, send = async () => true, id = 'maya-id', canGoBack = true, refresh } = {}) {
+function sendScreen({ balance = 1250, here = true, person = MAYA, send = async () => true, id = 'maya-id', canGoBack = true, refresh, lib } = {}) {
   const state = { balance, sent: [], ids: [], lookedUp: [], asked: [] };
   const screen = loadScreen('src/app/(app)/send-coins/[id].tsx', {
     'expo-router': {
@@ -46,7 +46,7 @@ function sendScreen({ balance = 1250, here = true, person = MAYA, send = async (
       'expo-status-bar': { StatusBar: host('StatusBar') },
     }).exports,
     '@/lib/coinAmount': loadPure('src/lib/coinAmount.ts'),
-    '@/lib/coins': coinsLib({
+    '@/lib/coins': lib ?? coinsLib({
       balance: () => state.balance,
       here,
       ids: state.ids,
@@ -406,6 +406,67 @@ test('an amount that was tried keeps its id, even after looking at another amoun
     assert.equal(state.sent[0][3], state.sent[1][3]);
     assert.deepEqual(state.sent.map((args) => args[2]), [100, 100]);
   } finally { await unmount(tree); }
+});
+
+test('the answer got lost, you left and opened Send coins again: the same send keeps its id, so the coins go only once', async () => {
+  // The real lib/coins.ts (it keeps the id of a send whose answer never came), with a stand-in server that sends
+  // each id once – and loses the answer of the very first try.
+  const server = { balance: 1250, done: new Set(), calls: [], loseNext: true };
+  const refreshes = [];
+  const real = loadPure('src/lib/coins.ts', {
+    react: React,
+    './auth': { runAfterSignOut() {}, useMe: () => ({ userId: 'alice' }) },
+    './plus': { CAN_BUY_COINS: true, buyCoinPack: async () => 'cancelled', getCoinPackPrices: async () => new Map() },
+    './supabase': {
+      supabase: {
+        rpc: async (name, args) => {
+          assert.equal(name, 'send_coins');
+          server.calls.push(args.gift_id);
+          let sent = false;
+          if (!server.done.has(args.gift_id)) { server.done.add(args.gift_id); server.balance -= args.coins; sent = true; }
+          if (server.loseNext) { server.loseNext = false; throw new TypeError('Network request failed'); }
+          return { data: { balance: server.balance, sent }, error: null };
+        },
+      },
+    },
+  });
+  const lib = { ...real, useCoins: () => 1250, useCoinsHere: () => true, refreshCoins: async (who) => { refreshes.push(who); } };
+
+  const first = sendScreen({ lib });
+  const tree = await renderScreen(first.screen);
+  try {
+    await press(tree, byLabel(tree, '100 coins'));
+    await press(tree, byTitle(tree, 'Send'));
+    await press(tree, byLabel(tree, 'Send 100 coins to maya'));
+    assert.ok(texts(tree).includes('No internet. Try again.'));
+    // The balance is asked for again, so the screen can show that the coins already left.
+    assert.deepEqual(refreshes, ['alice']);
+  } finally { await unmount(tree); }
+
+  // Opened again (from Maya's profile), the same 100 coins.
+  const second = sendScreen({ lib });
+  const tree2 = await renderScreen(second.screen);
+  try {
+    await press(tree2, byLabel(tree2, '100 coins'));
+    await press(tree2, byTitle(tree2, 'Send'));
+    await press(tree2, byLabel(tree2, 'Send 100 coins to maya'));
+    assert.ok(texts(tree2).includes('Sent! 🪙'));
+    assert.equal(server.calls.length, 2);
+    assert.equal(server.calls[0], server.calls[1], 'the same id both times');
+    assert.equal(server.balance, 1150, 'sent once, not twice');
+  } finally { await unmount(tree2); }
+
+  // Once it is known to be done, a new send of the same amount is a new send (a new id).
+  const third = sendScreen({ lib });
+  const tree3 = await renderScreen(third.screen);
+  try {
+    await press(tree3, byLabel(tree3, '100 coins'));
+    await press(tree3, byTitle(tree3, 'Send'));
+    await press(tree3, byLabel(tree3, 'Send 100 coins to maya'));
+    assert.equal(server.calls.length, 3);
+    assert.notEqual(server.calls[2], server.calls[0]);
+    assert.equal(server.balance, 1050);
+  } finally { await unmount(tree3); }
 });
 
 test('the balance on screen was too high: once the real one is known, buying up to the old number brings "Try again" back', async () => {

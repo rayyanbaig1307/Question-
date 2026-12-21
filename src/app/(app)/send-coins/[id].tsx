@@ -11,7 +11,21 @@ import { CoinIcon } from '@/components/coins/CoinArt';
 import { GoldHeader } from '@/components/coins/GoldHeader';
 import { useMe } from '@/lib/auth';
 import { allAmount, amountProblemText, checkAmount, pressAmountKey } from '@/lib/coinAmount';
-import { coinErrorText, coinErrorWord, coinsWord, coinText, COINS_SMALL_PRINT, gold, needsMoreCoins, newCoinId, refreshCoins, sendCoins, useCoins, useCoinsHere } from '@/lib/coins';
+import {
+  coinErrorText,
+  coinErrorWord,
+  coinsWord,
+  coinText,
+  COINS_SMALL_PRINT,
+  gold,
+  needsMoreCoins,
+  newCoinId,
+  refreshCoins,
+  sendCoins,
+  unsureSendId,
+  useCoins,
+  useCoinsHere,
+} from '@/lib/coins';
 import { fetchProfile } from '@/lib/profiles';
 import { thinIcon } from '@/lib/thinIcon';
 import type { Profile } from '@/lib/types';
@@ -113,10 +127,12 @@ export default function SendCoinsScreen() {
   };
 
   // Step 1 → step 2. A send gets its id here. Coming back to an amount that was already tried keeps that
-  // try's id (it may have gone through after all); anything else is a new send with a new id.
+  // try's id (it may have gone through after all) – also when the screen was closed and opened again after a
+  // send whose answer never came; anything else is a new send with a new id.
   const openConfirm = () => {
     if (check.problem || check.coins === null || !person) return;
-    gift.current = { id: triedIds.current.get(check.coins) ?? newCoinId(), coins: check.coins };
+    const earlier = triedIds.current.get(check.coins) ?? (userId && receiverId ? unsureSendId(userId, receiverId, check.coins) : null);
+    gift.current = { id: earlier ?? newCoinId(), coins: check.coins };
     setProblem(null);
     setAsking(check.coins);
     setStep('confirm');
@@ -150,8 +166,9 @@ export default function SendCoinsScreen() {
       }, SENT_SHOWN_MS);
     } catch (error) {
       const needsCoins = needsMoreCoins(error);
-      // The balance on screen was out of date: ask the server for the real one.
-      if (needsCoins) void refreshCoins(userId);
+      // Ask the server for the real balance: it was out of date ("not enough coins"), or there was no clear answer
+      // (no internet…) and the coins may have left after all. A clear no from the server changed nothing.
+      if (needsCoins || !coinErrorWord(error)) void refreshCoins(userId);
       if (alive.current) {
         setProblem({ text: coinErrorText(error), needsCoins, final: FINAL_NO.includes(coinErrorWord(error) ?? ''), balanceThen: balance, sawShort: false });
       }

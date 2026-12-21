@@ -28,7 +28,7 @@ const SEE_WHO = 'See who viewed you for 50 coins';
 // `server`: what the pretend server knows – { plus, unlocked, price, sharing }; `unlock`: what paying does.
 function open({ server = {}, coinsHere = true, balance = 120, storePlus = false, days = 7, unlock, load } = {}) {
   const state = { plus: false, unlocked: false, price: 50, sharing: true, ...server };
-  const calls = { unlock: [], loads: 0, routes: [], toasts: [], days: 0, focus: [] };
+  const calls = { unlock: [], loads: 0, routes: [], toasts: [], days: 0, focus: [], refreshes: [] };
   const fetchMyProfileViews = async () => {
     calls.loads++;
     if (load && load(calls.loads) === null) return null;
@@ -55,6 +55,7 @@ function open({ server = {}, coinsHere = true, balance = 120, storePlus = false,
       useCoinsHere: () => coinsHere,
       useCoins: () => balance,
       fetchWhoViewedDays: async () => { calls.days++; return days; },
+      refreshCoins: async (who) => { calls.refreshes.push(who); },
       unlockProfileViews: async (me) => {
         calls.unlock.push(me);
         if (unlock) return unlock(state);
@@ -187,12 +188,26 @@ test('An error shows plain words, and you can try again', async () => {
     await act(() => gold(tree, 'Yes, spend 50 coins').props.onPress());
     assert.ok(texts(tree).includes('No internet. Try again.'));
     assert.ok(!texts(tree).some((text) => text.includes('TypeError')), 'never the raw error');
+    // The coins may have left after all (the answer got lost): your balance is asked for again.
+    assert.deepEqual(calls.refreshes, ['me']);
     fail = false;
     await act(() => gold(tree, SEE_WHO).props.onPress());
     assert.ok(!texts(tree).includes('No internet. Try again.'), 'the old error is gone');
     await act(() => gold(tree, 'Yes, spend 50 coins').props.onPress());
     assert.equal(calls.unlock.length, 2);
     assert.equal(tree.root.findAllByType('PersonRow').length, 1);
+  } finally { await unmount(tree); }
+});
+
+test('A banned account: the server\'s short word not_allowed is shown in plain words, never "try again"', async () => {
+  const { screen, calls } = open({ unlock: async () => { throw { code: 'P0001', message: 'not_allowed' }; } });
+  const tree = await renderScreen(screen);
+  try {
+    await act(() => gold(tree, SEE_WHO).props.onPress());
+    await act(() => gold(tree, 'Yes, spend 50 coins').props.onPress());
+    assert.ok(texts(tree).includes("Coins aren't available on your account right now."));
+    assert.ok(!texts(tree).some((text) => text.includes('not_allowed') || text.includes('Please try again')));
+    assert.deepEqual(calls.refreshes, [], 'a clear no from the server changed nothing');
   } finally { await unmount(tree); }
 });
 

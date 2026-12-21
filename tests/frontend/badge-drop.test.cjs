@@ -294,7 +294,7 @@ test('a lost reload after buying never takes the celebration away', async () => 
 });
 
 test('the answer got lost but the badge was bought: the card says "You own…" and your open profile shows it', async () => {
-  const { card, pill, asked, state } = world();
+  const { card, pill, asked, calls, state } = world();
   const mine = await pill('alice');
   const tree = await card();
   try {
@@ -305,9 +305,12 @@ test('the answer got lost but the badge was bought: the card says "You own…" a
       return { data: null, error: { message: 'TypeError: Network request failed' } };
     };
     await act(() => press(tree, 'Get it · 500 coins').props.onPress());
+    const balanceAsks = calls.filter(([name]) => name === 'my_coins').length;
     await act(() => press(tree, 'Buy · 500 coins').props.onPress());
     await act(async () => {});
     assert.ok(texts(tree).includes('You own Gold Eye #64 of 100'), `it says: ${texts(tree).join(' | ')}`);
+    // Your coins are asked for again too, so every balance on screen shows the coins left (100, not 600).
+    assert.equal(calls.filter(([name]) => name === 'my_coins').length, balanceAsks + 1);
     assert.deepEqual(buttons(tree), [], 'no way to pay a second time');
     assert.equal(asked('buy_badge').length, 1);
     assert.deepEqual(texts(mine), ['Gold Eye #64 of 100'], 'the open profile was asked again');

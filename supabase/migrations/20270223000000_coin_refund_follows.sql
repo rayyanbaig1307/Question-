@@ -27,6 +27,11 @@
 -- private.coin_gift_records, private.coin_gift_undos): which purchases and gifts happened, between which
 -- account ids, how many coins, and when. Nobody using the app can read it. It is not linked to the profiles
 -- table, so deleting an account stays as quick as before. Rows older than 180 days are deleted every night.
+-- When someone who was ever sent coins deletes their account, the coins they could still send at that moment
+-- are kept in the record too (private.coin_deleted_balances). A refund that follows coins to that deleted
+-- account first counts those coins as "still there" (they were never passed on), and only follows the gifts the
+-- account sent on for what is still missing. So deleting an account in the middle can't move a refund onto a
+-- friend who only got that person's own coins.
 --
 -- The switch 'gift_hold_hours' (20270218000000_coin_gifts.sql) stays as it is: off, no limits on sending.
 --
@@ -156,6 +161,43 @@ create trigger coin_ledger_keep_record
   for each row when (new.kind in ('purchase', 'gift_received'))
   execute function private.coin_keep_record();
 
+-- The coins a deleted account could still send when it was deleted (only for accounts that were ever sent
+-- coins). A refund that follows coins to that account uses these first (see coin_take_back), and lowers the
+-- number by what it used, so the same coins can't shield twice.
+create table if not exists private.coin_deleted_balances (
+  user_id uuid primary key,
+  coins bigint not null check (coins >= 0),
+  deleted_at timestamptz not null default now()
+);
+create index if not exists coin_deleted_balances_time on private.coin_deleted_balances (deleted_at);
+alter table private.coin_deleted_balances enable row level security;
+revoke all on table private.coin_deleted_balances from public, anon, authenticated;
+
+-- Runs just before a profile is deleted (its coin history is deleted right after, with it).
+create or replace function private.coin_keep_deleted_balance()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  left_over bigint;
+begin
+  -- Nearly everyone was never sent coins: then there is nothing to keep.
+  if not exists (select 1 from private.coin_gift_records g where g.receiver = old.id) then
+    return old;
+  end if;
+  -- Only coins they could have sent on (coins from test purchases never can).
+  left_over := greatest(private.coin_balance(old.id) - private.coin_test_coins(old.id), 0);
+  if left_over > 0 then
+    insert into private.coin_deleted_balances (user_id, coins, deleted_at) values (old.id, left_over, now())
+    on conflict (user_id) do update set coins = excluded.coins, deleted_at = excluded.deleted_at;
+  end if;
+  return old;
+end $$;
+revoke all on function private.coin_keep_deleted_balance() from public, anon, authenticated;
+
+drop trigger if exists profiles_keep_coin_balance on public.profiles;
+create trigger profiles_keep_coin_balance
+  before delete on public.profiles
+  for each row execute function private.coin_keep_deleted_balance();
+
 -- If coins were already bought or sent before this file ran, write their record now (last 180 days only).
 insert into private.coin_purchase_records (transaction_id, buyer, product, coins, sandbox, ledger_id, bought_at)
 select l.ref, l.user_id, coalesce(l.reason, ''), l.amount, l.sandbox, l.id, l.created_at
@@ -179,6 +221,7 @@ returns void language sql security definer set search_path = '' as $$
   delete from private.coin_purchase_records p where p.bought_at < now() - interval '180 days';
   delete from private.coin_gift_records g where g.sent_at < now() - interval '180 days';
   delete from private.coin_gift_undos u where u.undone_at < now() - interval '180 days';
+  delete from private.coin_deleted_balances d where d.deleted_at < now() - interval '180 days';
 $$;
 revoke all on function private.coin_records_tidy() from public, anon, authenticated;
 
@@ -201,9 +244,13 @@ revoke all on function private.public_chat_tidy() from public, anon, authenticat
 -- undone part of it). Gives back how many coins came back to `giver`.
 -- * The person who got a gift always gives back the full amount asked of that gift. If they don't have that
 --   many coins any more, the coins they sent on after getting the gift are followed first (the next step).
+--   Coins from test purchases don't count as "having" them (they can never be sent, so they can't be the
+--   refunded coins).
 --   Whatever is still missing after that was spent: they go below zero.
--- * A deleted account has no coins and gets no rows. If the gift went to a deleted account, only what that
---   account had sent on can come back; when that is nothing, the next older gift is tried instead.
+-- * A deleted account has no coins and gets no rows. If the gift went to a deleted account, the coins it could
+--   still send when it was deleted count as "still there" first (they were destroyed with the account, so
+--   nothing comes back for them); only for what is still missing are the gifts it sent on followed, and only
+--   what comes back from those counts. When that is nothing, the next older gift is tried instead.
 -- * `depth` 1 = the buyer's own gifts. At depth 5 the coins are not followed any further.
 -- Everyone involved must already be locked (coin_refund does that).
 create or replace function private.coin_take_back(
@@ -216,6 +263,7 @@ declare
   got bigint;
   has bigint;
   receiver_here boolean;
+  kept bigint;
   undo_number integer;
   back bigint := 0;
 begin
@@ -235,13 +283,21 @@ begin
     continue when take <= 0;
     receiver_here := exists (select 1 from public.profiles p where p.id = gift.receiver);
     if receiver_here then
-      has := greatest(private.coin_balance(gift.receiver), 0);
+      -- Only coins they could send count as "still has them": coins from test purchases (free, and never
+      -- sendable) must not pay for a real refund while the real coins move on.
+      has := greatest(private.coin_balance(gift.receiver) - private.coin_test_coins(gift.receiver), 0);
       if has < take and depth < 5 then
         perform private.coin_take_back(gift.receiver, true, take - has, gift.received_id, depth + 1, refund_ref);
       end if;
       got := take;
     elsif depth < 5 then
-      got := private.coin_take_back(gift.receiver, false, take, gift.received_id, depth + 1, refund_ref);
+      -- What the deleted account still had when it was deleted (and an earlier refund hasn't used yet).
+      select least(d.coins, take) into kept from private.coin_deleted_balances d where d.user_id = gift.receiver;
+      kept := coalesce(kept, 0);
+      if kept > 0 then
+        update private.coin_deleted_balances d set coins = d.coins - kept where d.user_id = gift.receiver;
+      end if;
+      got := private.coin_take_back(gift.receiver, false, take - kept, gift.received_id, depth + 1, refund_ref);
     else
       got := 0;
     end if;
@@ -364,9 +420,12 @@ begin
     locked := locked || more;
   end loop;
 
-  -- What the buyer can't cover themselves (they may still have some of the coins, or other coins).
+  -- What the buyer can't cover themselves (they may still have some of the coins, or other coins). Coins from
+  -- test purchases don't count for a real purchase: they are free and can never be sent, so letting them cover
+  -- the refund would leave the real coins that were sent away with the friend.
   if buyer_here then
-    missing := pack_coins - greatest(private.coin_balance(buyer), 0);
+    missing := pack_coins - greatest(private.coin_balance(buyer)
+                                     - case when is_test then 0 else private.coin_test_coins(buyer) end, 0);
     insert into public.coin_ledger (user_id, amount, kind, reason, ref, sandbox)
     values (buyer, -pack_coins, 'refund', pack_name, coin_refund.transaction_id, is_test)
     on conflict (ref) where kind = 'refund' do nothing

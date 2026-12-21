@@ -146,6 +146,32 @@ test('A close-friends post, a picked-people post and a private account\'s post c
   assert.equal(await balance(POSTER), 1000);
 });
 
+test('A price of 0 (a free boost promotion): the boost is made and no coins are taken', async () => {
+  await db.query("update coin_settings set value = 0 where key = 'boost_price_per_100'");
+  const b = await boost(POSTER, await post(POSTER), 500);
+  assert.equal(b.coins, 0);
+  assert.equal(b.people_paid, 500);
+  assert.equal(await balance(POSTER), 0);
+  assert.equal((await db.query("select count(*)::int as n from coin_ledger where user_id = $1", [users[POSTER]])).rows[0].n, 0);
+  // It is shown like any other boost.
+  assert.ok(await next(VIEWER));
+});
+
+test('The price the app showed must be the price now: otherwise price_changed and nothing is taken', async () => {
+  await give(POSTER, 1000);
+  const postId = await post(POSTER);
+  const withPrice = (expected, id = randomUUID()) =>
+    as(POSTER, 'select boost_post($1, $2, $3, $4, $5) as r', [postId, 500, id, users[POSTER], expected]).then((r) => r.rows[0].r);
+  // The screen showed 50; the owner has since made it 20 for every 100 people (100 for 500).
+  await db.query("update coin_settings set value = 20 where key = 'boost_price_per_100'");
+  await assert.rejects(withPrice(50), (error) => error.message === 'price_changed' && error.code === 'P0001');
+  assert.equal(await boostCount(), 0);
+  assert.equal(await balance(POSTER), 1000);
+  // With the new price it goes through.
+  assert.equal((await withPrice(100)).coins, 100);
+  assert.equal(await balance(POSTER), 900);
+});
+
 test('Not enough coins: refused, and no boost is saved', async () => {
   await give(POSTER, 49);
   const postId = await post(POSTER);

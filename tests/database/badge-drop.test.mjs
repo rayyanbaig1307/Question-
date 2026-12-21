@@ -107,7 +107,8 @@ test('Only the logged-in account can buy, and only for itself', async () => {
 test('A banned account cannot buy', async () => {
   await give(0, 2000);
   await db.query("update auth.users set banned_until = now() + interval '30 days' where id = $1", [users[0]]);
-  await refuses(buyBadge(0), /aren't available/);
+  // The short word 'not_allowed', so the app shows its plain words instead of "That didn't work. Please try again."
+  await assert.rejects(buyBadge(0), (error) => error.message === 'not_allowed' && error.code === 'P0001');
   assert.equal(await balance(0), 2000);
 });
 

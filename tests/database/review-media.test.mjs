@@ -598,7 +598,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.block_mystery_poster(post uuid)',
   'public.block_user(target uuid)',
   'public.block_user(target uuid, expected_user_id uuid)',
-  'public.boost_post(post uuid, people integer, boost_id uuid, expected_user_id uuid)',
+  'public.boost_post(post uuid, people integer, boost_id uuid, expected_user_id uuid, expected_coins integer)',
   'public.buy_badge(drop_id text, expected_user_id uuid)',
   'public.can_cleanup_snap(object_name text)',
   'public.cancel_cohost_invite(live uuid)',

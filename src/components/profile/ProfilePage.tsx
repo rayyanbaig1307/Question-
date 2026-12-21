@@ -447,9 +447,8 @@ export function ProfilePage({ id, active, tab }: {
               Follows you
             </Text>
           ) : null}
-        </View>
-        {/* 🪙 Coin show-offs: a limited badge ("Gold Eye #7 of 100") and last week's rich list place. */}
-        <View style={styles.badges}>
+          {/* 🪙 Coin show-offs: a limited badge ("Gold Eye #7 of 100") and last week's rich list place. In this same
+              row, so a profile without them (most people, and every server without coins) has no empty gap. */}
           <ProfileBadgePills userId={profile.id} />
           <ProfileRichPill userId={profile.id} />
         </View>

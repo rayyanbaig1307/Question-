@@ -39,7 +39,7 @@ const myPost = (extra = {}) => ({ id: 'post-1', user_id: ME, media_type: 'photo'
 // `boost`: what the server does with a boost. `balance`: your coins. `here`: this server has coins.
 function boostScreen({ post = myPost(), balance = 5000, here = true, prices = { per100: 10, min: 100, max: 100000 }, boost = async () => ({}) } = {}) {
   const real = realCoins();
-  const state = { balance, here, boosts: [], priceAsks: 0, postAsks: [] };
+  const state = { balance, here, boosts: [], priceAsks: 0, postAsks: [], refreshes: [], prices };
   let nextId = 0;
   const screen = loadScreen('src/app/(app)/boost/[postId].tsx', {
     'expo-image': { Image: host('ExpoImage') },
@@ -50,7 +50,8 @@ function boostScreen({ post = myPost(), balance = 5000, here = true, prices = { 
       useCoins: () => state.balance,
       useCoinsHere: () => state.here,
       newCoinId: () => `boost-id-${++nextId}`,
-      fetchBoostPrices: async () => { state.priceAsks += 1; return prices; },
+      fetchBoostPrices: async () => { state.priceAsks += 1; return state.prices; },
+      refreshCoins: async (who) => { state.refreshes.push(who); },
       boostPost: (...args) => { state.boosts.push(args); return boost(...args); },
     },
     '@/lib/media': { useMediaUrl: (path) => (path ? `https://files.test/${path}` : null) },
@@ -186,6 +187,45 @@ test('"Try again" after a problem uses the SAME id; a new boost gets a new one',
     assert.equal(second.state.boosts.length, 2);
     assert.notEqual(second.state.boosts[0][3], second.state.boosts[1][3]);
   } finally { await unmount(tree2); }
+});
+
+test('the price changed while you were deciding: nothing is taken, the new price is shown, and Yes sends the new price', async () => {
+  let tries = 0;
+  const setup = boostScreen({
+    boost: async (_me, _post, _people, _id, coins) => {
+      tries += 1;
+      if (coins !== 100) throw Object.assign(new Error('price_changed'), { code: 'P0001' });
+      return {};
+    },
+  });
+  const tree = await openBoost(setup);
+  try {
+    await press(tree, 'Boost to 500 people for 50 coins');
+    // The owner makes boosts 20 coins for every 100 people.
+    setup.state.prices = { per100: 20, min: 100, max: 100000 };
+    await press(tree, 'Yes, boost for 50 coins');
+    assert.equal(setup.state.boosts[0][4], 50, 'the price that was shown is sent');
+    assert.ok(words(tree).includes('The price just changed. It is now 100 coins.'));
+    assert.ok(words(tree).includes('Boost to 500 people for 100 coins?'));
+    assert.doesNotMatch(all(tree), /price_changed/);
+    await press(tree, 'Yes, boost for 100 coins');
+    assert.equal(tries, 2);
+    assert.equal(setup.state.boosts[1][4], 100);
+    assert.equal(setup.state.boosts[0][3], setup.state.boosts[1][3], 'the same boost id (nothing was taken the first time)');
+    assert.match(all(tree), /Your post is boosted!/);
+  } finally { await unmount(tree); }
+});
+
+test('after any problem (also a lost answer) the balance is asked for again, so it shows whether the coins left', async () => {
+  const setup = boostScreen({ boost: async () => { throw new Error('Network request failed'); } });
+  const tree = await openBoost(setup);
+  try {
+    await press(tree, 'Boost to 500 people for 50 coins');
+    assert.deepEqual(setup.state.refreshes, []);
+    await press(tree, 'Yes, boost for 50 coins');
+    assert.ok(words(tree).includes('No internet. Try again.'));
+    assert.deepEqual(setup.state.refreshes, [ME]);
+  } finally { await unmount(tree); }
 });
 
 test('Custom: your own number in steps of 100, never below the least or above the most', async () => {
@@ -479,16 +519,41 @@ test('Home: only one question at a time, even when you scroll fast past several 
     await act(async () => { first.settle('s1'); });
     await flush();
     await flush();
-    // You were already past spots 10 and 15, so those are asked for now – one after the other, never two at once:
-    // each question already knows the sponsored post that came before it.
-    assert.equal(setup.asked.sponsored.length, 3);
-    assert.ok(setup.asked.sponsored[1].includes('s1') && !setup.asked.sponsored[1].includes('s2'));
-    assert.ok(setup.asked.sponsored[2].includes('s2'));
-    assert.deepEqual(sponsoredCards(tree), ['s1', 's2', 's3']);
-    assert.deepEqual(['s1', 's2', 's3'].map((id) => cards(tree).indexOf(id) + 1), [5, 10, 15]);
-    // Spot 20 is further down than you have been: not asked.
-    await scrollTo(tree, 14, 15);
-    assert.equal(setup.asked.sponsored.length, 3);
+    // You were already past spots 5, 10 and 15: nothing is put in above you (that would push what you are looking
+    // at down). Those spots are left out, and s1 goes in the next spot below you – without asking the server again.
+    assert.equal(setup.asked.sponsored.length, 1);
+    assert.deepEqual(sponsoredCards(tree), ['s1']);
+    assert.equal(cards(tree).indexOf('p15'), 14, 'what you are looking at did not move');
+    assert.equal(cards(tree).indexOf('p16'), 15);
+    assert.equal(cards(tree).indexOf('s1'), 16);
+    // The next spot is after p20: asked only when you get there, and put in below you.
+    await scrollTo(tree, 18, 19);
+    assert.equal(setup.asked.sponsored.length, 1);
+    await scrollTo(tree, 19, 20);
+    assert.equal(setup.asked.sponsored.length, 2);
+    assert.ok(setup.asked.sponsored[1].includes('s1'), 's1 is on screen, so it is never given twice');
+    assert.deepEqual(sponsoredCards(tree), ['s1', 's2']);
+    assert.equal(cards(tree).indexOf('s2'), 21);
+  } finally { await unmount(tree); }
+});
+
+test('Home: an answer that comes after you scrolled past its spot is not put in above you, so the feed does not jump', async () => {
+  const first = later();
+  const setup = loadHome({ sponsored: (ask) => (ask === 1 ? first.promise : `s${ask}`) });
+  const tree = await renderHome(setup);
+  try {
+    // At p4 the 5th spot is asked for; while the answer is on its way you scroll on to p7 and p8.
+    await scrollTo(tree, 2, 3);
+    await scrollTo(tree, 6, 7);
+    assert.equal(cards(tree).indexOf('p7'), 6);
+    await act(async () => { first.settle('s1'); });
+    await flush();
+    await flush();
+    assert.equal(cards(tree).indexOf('p7'), 6, 'p7 stays where it was');
+    assert.equal(cards(tree).indexOf('p8'), 7);
+    // s1 shows in the next spot, after p8 (just below you), and the server was asked only once.
+    assert.deepEqual(cards(tree), ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 's1', 'p9', 'p10']);
+    assert.equal(setup.asked.sponsored.length, 1);
   } finally { await unmount(tree); }
 });
 

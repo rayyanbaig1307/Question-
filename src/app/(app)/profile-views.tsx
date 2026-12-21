@@ -17,6 +17,7 @@ import {
   fetchWhoViewedDays,
   gold,
   needsMoreCoins,
+  refreshCoins,
   unlockProfileViews,
   useCoins,
   useCoinsHere,
@@ -179,6 +180,9 @@ export default function ProfileViewsScreen() {
       setCoinStep('button');
       showToast(loaded ? 'Names unlocked 👀' : 'Names unlocked 👀 Pull down to refresh');
     } catch (error) {
+      // Ask the server for the real balance: it was out of date ("not enough coins"), or there was no clear answer
+      // (no internet…) and the coins may have left after all.
+      if (needsMoreCoins(error) || !coinErrorWord(error)) void refreshCoins(userId);
       if (!open.current) return;
       if (needsMoreCoins(error)) {
         setCoinStep('more');

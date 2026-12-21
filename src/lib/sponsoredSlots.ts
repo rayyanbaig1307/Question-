@@ -33,14 +33,19 @@ export function mixSponsored<T extends { id: string }>(
   return { list, sponsored, normal };
 }
 
+// Where the next sponsored post would go in the list (0 = the first post): after the normal posts before it and
+// the sponsored posts already above it. null while the normal posts before its spot aren't all there yet.
+export function nextSponsoredPlace<T extends { id: string }>(posts: readonly T[], answers: readonly (T | null)[]): number | null {
+  const mixed = mixSponsored(posts, answers);
+  const needed = (answers.length + 1) * POSTS_BETWEEN_SPONSORED;
+  if (mixed.normal.length < needed) return null;
+  return needed + mixed.sponsored.size;
+}
+
 // Is it time to ask for the next sponsored post? Yes when the normal posts before its spot are all there AND
 // the post just before the spot has been on screen. `deepest` is how far down the list the person has got: the
 // place in the list (0 = the first post) of the lowest post that has been on screen, or -1 for none yet.
 export function sponsoredSlotDue<T extends { id: string }>(posts: readonly T[], answers: readonly (T | null)[], deepest: number): boolean {
-  const mixed = mixSponsored(posts, answers);
-  const needed = (answers.length + 1) * POSTS_BETWEEN_SPONSORED;
-  if (mixed.normal.length < needed) return false;
-  // Where the new one would go: after the normal posts before it and the sponsored posts already above it.
-  const spot = needed + mixed.sponsored.size;
-  return deepest >= spot - 1;
+  const spot = nextSponsoredPlace(posts, answers);
+  return spot !== null && deepest >= spot - 1;
 }

@@ -13,7 +13,7 @@ after(async () => { await db?.close(); });
 beforeEach(async () => {
   // The private record has no link to accounts (on purpose), so it is emptied here by hand.
   await db.exec(`truncate auth.users cascade; truncate net.sent restart identity;
-    truncate private.coin_purchase_records, private.coin_gift_records, private.coin_gift_undos;`);
+    truncate private.coin_purchase_records, private.coin_gift_records, private.coin_gift_undos, private.coin_deleted_balances;`);
   users = await seedUsers(db, 8);
 });
 
@@ -199,6 +199,52 @@ test('A friend who deleted their account: nothing to take there, no error – wh
   assert.deepEqual(await undone(), [[4, -200, null], [2, 200, null]]);
 });
 
+test('A friend in the middle who deleted their account while still holding the coins: nobody they later paid with their OWN coins loses anything', async () => {
+  // A buys 100 and sends them to B. B buys 1200 of their own and sends 500 to E. B still has 800 – A's 100 among them.
+  const tx = newTx();
+  await buy(0, 'glimpse_coins_100', tx);
+  await send(0, 1, 100);
+  await buy(1, 'glimpse_coins_1200', newTx());
+  await send(1, 4, 500);
+  assert.equal(await balance(1), 800);
+  await remove(1);
+  // What B could still send is kept in the private record (app users can't read it).
+  assert.deepEqual((await db.query('select coins from private.coin_deleted_balances where user_id = $1', [users[1]])).rows, [{ coins: 800 }]);
+  assert.equal(await refund(tx, 'glimpse_coins_100'), 'refunded');
+  // E only ever got B's own coins: E keeps all 500. A's coins went with B's account, so nothing comes back for them.
+  assert.equal(await balance(4), 500);
+  assert.equal(await balance(0), -100);
+  assert.deepEqual(await undone(), []);
+  // The kept coins are used up by what they covered, so they can't cover the same coins twice.
+  assert.deepEqual((await db.query('select coins from private.coin_deleted_balances where user_id = $1', [users[1]])).rows, [{ coins: 700 }]);
+});
+
+test('Kept coins of a deleted account cover each refund only once; what is still missing is followed as before', async () => {
+  // A buys 550 twice and sends 300 + 300 to B. B passes 500 on to E and deletes the account with 100 left.
+  const tx1 = newTx();
+  const tx2 = newTx();
+  await buy(0, 'glimpse_coins_550', tx1);
+  await buy(0, 'glimpse_coins_550', tx2);
+  await send(0, 1, 300);
+  await send(0, 1, 300);
+  await send(1, 4, 500);
+  await remove(1);
+  assert.equal(await balance(0), 500);
+  // First refund: A covers 500 of 550 themselves; 50 is missing. B's 100 left over cover it: E untouched.
+  assert.equal(await refund(tx2, 'glimpse_coins_550'), 'refunded');
+  assert.deepEqual(await balances(0, 4), [-50, 500]);
+  // Second refund: all 550 missing. B's last 50 cover 50 of the newest gift (300); the other 250 of it and 250
+  // of the older gift were passed on to E, so E gives back 500.
+  assert.equal(await refund(tx1, 'glimpse_coins_550'), 'refunded');
+  assert.deepEqual(await balances(0, 4), [-100, 0]);
+});
+
+test('Accounts that were never sent coins leave nothing in the private record when deleted', async () => {
+  await buy(0, 'glimpse_coins_550', newTx());
+  await remove(0);
+  assert.equal((await db.query('select count(*)::int as n from private.coin_deleted_balances')).rows[0].n, 0);
+});
+
 test('A refund of a test purchase takes coins from the buyer only (test coins are never sent)', async () => {
   const tx = newTx();
   assert.equal(await buy(0, 'glimpse_coins_3000', tx, true), 'added');
@@ -208,6 +254,35 @@ test('A refund of a test purchase takes coins from the buyer only (test coins ar
   assert.equal(await refund(tx, 'glimpse_coins_3000'), 'refunded');
   assert.deepEqual(await balances(0, 1), [-3000, 550]);
   assert.deepEqual(await undone(), []);
+});
+
+test('Free test coins never pay for a real refund: the buyer\'s test coins don\'t stop the gift being taken back', async () => {
+  // The buyer has 3000 free test coins (TestFlight), then buys 550 real coins and sends all 550 to a friend.
+  assert.equal(await buy(0, 'glimpse_coins_3000', newTx(), true), 'added');
+  const tx = newTx();
+  await buy(0, 'glimpse_coins_550', tx);
+  await send(0, 1, 550);
+  assert.deepEqual(await balances(0, 1), [3000, 550]);
+  assert.equal(await refund(tx, 'glimpse_coins_550'), 'refunded');
+  // The real coins come back from the friend; the buyer keeps only the test coins.
+  assert.deepEqual(await balances(0, 1), [3000, 0]);
+  assert.deepEqual(await undone(), [[1, -550, 0], [0, 550, 1]]);
+  // And the friend has nothing left to send on.
+  await friend(db, users[1], users[2]);
+  await assert.rejects(as(1, 'select send_coins($1, $2, $3, $4)', [users[2], 550, gift(), users[1]]), /not_enough_coins/);
+});
+
+test('Free test coins never pay for a real refund: a friend in the middle with test coins, who passed the real ones on', async () => {
+  // The friend in the middle has 3000 free test coins.
+  assert.equal(await buy(1, 'glimpse_coins_3000', newTx(), true), 'added');
+  const tx = newTx();
+  await buy(0, 'glimpse_coins_550', tx);
+  await send(0, 1, 550);
+  await send(1, 2, 550);
+  assert.deepEqual(await balances(0, 1, 2), [0, 3000, 550]);
+  assert.equal(await refund(tx, 'glimpse_coins_550'), 'refunded');
+  // The middle friend's test coins don't count: the coins are followed to whoever has the real ones.
+  assert.deepEqual(await balances(0, 1, 2), [0, 3000, 0]);
 });
 
 // ---------------------------------------------------------------------------
@@ -269,7 +344,7 @@ test('Rich list: a refund after last week was saved still takes the undone gift 
 // The private record
 // ---------------------------------------------------------------------------
 test('The private record: app users can\'t read it, and rows older than 180 days are tidied away every night', async () => {
-  for (const table of ['coin_purchase_records', 'coin_gift_records', 'coin_gift_undos']) {
+  for (const table of ['coin_purchase_records', 'coin_gift_records', 'coin_gift_undos', 'coin_deleted_balances']) {
     await assert.rejects(as(0, `select * from private.${table}`), /permission denied/);
   }
   await assert.rejects(as(0, 'select private.coin_records_tidy()'), /permission denied/);
@@ -294,6 +369,10 @@ test('The private record: app users can\'t read it, and rows older than 180 days
   await db.query('select private.public_chat_tidy()');
   assert.deepEqual([await count('coin_purchase_records', mine('buyer')), await count('coin_gift_records', mine('sender')), await count('coin_gift_undos', mine('given_to'))], [0, 0, 0]);
   assert.equal(await count('coin_purchase_records', "where transaction_id = 'tx-follow-recent'"), 1);
+  // The coins kept for a deleted account go after 180 days too.
+  await db.query("insert into private.coin_deleted_balances(user_id, coins, deleted_at) values ($1, 5, now() - interval '181 days'), ($2, 5, now() - interval '179 days')", [users[3], users[4]]);
+  await db.query('select private.public_chat_tidy()');
+  assert.deepEqual((await db.query('select user_id from private.coin_deleted_balances')).rows.map((r) => users.indexOf(r.user_id)), [4]);
 });
 
 test('Undone gifts keep the history\'s rules: an app user can\'t write or change them', async () => {

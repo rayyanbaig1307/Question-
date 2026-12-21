@@ -165,6 +165,15 @@ test('A Glimpse+ member is never charged', async () => {
   assert.equal((await unlock(1)).charged, false);
 });
 
+test('A banned account is refused with the short word not_allowed and is not charged', async () => {
+  await giveCoins(OWNER, 100);
+  await db.query("update auth.users set banned_until = now() + interval '30 days' where id = $1", [users[OWNER]]);
+  // The short word, so the app shows its plain words ("Coins aren't available on your account right now.").
+  await assert.rejects(unlock(), (error) => error.message === 'not_allowed' && error.code === 'P0001');
+  assert.equal(await balance(), 100);
+  assert.deepEqual(await unlockRows(), []);
+});
+
 test('"Show me in Profile views" off: refused and not charged; an unlock paid for earlier shows nothing while it is off', async () => {
   await giveCoins(OWNER, 100);
   await as(OWNER, 'select set_show_in_profile_views(false)');

@@ -43,7 +43,7 @@ import { noteDropSeen } from '@/lib/peeks';
 import { useMediaUrls } from '@/lib/media';
 import { postHasVideo } from '@/lib/postItems';
 import { songOf } from '@/lib/songs';
-import { mixSponsored, sponsoredSlotDue } from '@/lib/sponsoredSlots';
+import { mixSponsored, nextSponsoredPlace, sponsoredSlotDue } from '@/lib/sponsoredSlots';
 import { usePlusFor } from '@/lib/plus';
 import { BESTIE_MAX, bestiePostsSince, bestiesFirst, useBesties } from '@/lib/besties';
 import { deletePost, onPostEdited } from '@/lib/posts';
@@ -151,6 +151,10 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   // A sponsored post whose answer came after you pulled down to refresh: the server has already counted you for
   // it, so it is kept and shown in the next sponsored spot you reach (without asking again).
   const carriedSponsored = useRef<DiscoverPost | null>(null);
+  // The place in the Friends list of the highest post on screen right now (-1 = none yet). A sponsored post whose
+  // answer comes after you have already scrolled past its spot is not put in above you (that would push what you
+  // are looking at down): it is kept and shown in the next spot further down instead.
+  const topShown = useRef(-1);
 
   // 💬 A comment you wrote that finished sending after you closed the comments (a slow signal): the number on its post
   // catches up. Only while Home is on screen (coming back to Home loads everything again anyway) and only for posts
@@ -373,6 +377,7 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
     sponsoredRound.current += 1;
     setSponsored([]);
     setDeepest(-1);
+    topShown.current = -1;
     await Promise.all([loadAll(() => true), onBesties ? loadBestiePosts(besties.ids, () => true) : null]);
     setRefreshing(false);
   }
@@ -516,6 +521,7 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
     if (!onBestiesNow.current) {
       const lowest = Math.max(-1, ...viewableItems.map((entry) => entry.index ?? -1));
       setDeepest((current) => Math.max(current, lowest));
+      if (viewableItems.length > 0) topShown.current = Math.min(...viewableItems.map((entry) => entry.index ?? lowest));
     }
     // (A post with several photos and videos counts when any of them is a video.)
     const firstVideo = viewableItems.find((entry) => postHasVideo(entry.item as DiscoverPost | undefined));
@@ -557,6 +563,8 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
     if (!coinsHere || !feedShown || onBesties || askingSponsored.current) return;
     if (!sponsoredSlotDue(normalPosts, sponsored, deepest)) return;
     const spot = sponsored.length;
+    // Where it goes in the list.
+    const place = nextSponsoredPlace(normalPosts, sponsored) ?? Infinity;
     const round = sponsoredRound.current;
     askingSponsored.current = true;
     const onList = [...normalPosts, ...sponsored.filter((post) => post !== null)].map((post) => post.id);
@@ -576,6 +584,14 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
       // (Pulled down to refresh meanwhile: this answer was for the old list. It is kept for the next spot.)
       if (round !== sponsoredRound.current) {
         if (post) carriedSponsored.current = post;
+        return;
+      }
+      // You have scrolled past this spot meanwhile (it is at or above the highest post on screen): putting it in
+      // would push everything you are looking at down. The spot is left out, and the post is kept for the next
+      // spot below you (without asking the server again).
+      if (post && place <= topShown.current) {
+        carriedSponsored.current = post;
+        setSponsored((current) => (current.length === spot ? [...current, null] : current));
         return;
       }
       setSponsored((current) => (current.length === spot ? [...current, post] : current));

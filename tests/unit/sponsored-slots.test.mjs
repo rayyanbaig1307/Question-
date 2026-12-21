@@ -4,7 +4,7 @@ import { loadLibrary } from './libHarness.mjs';
 // 🚀 Sponsored posts in Home (src/lib/sponsoredSlots.ts): every 5th spot of the feed is a boosted post – one after
 // every 4 normal posts. Asking the server for one counts as a person having seen it, so the app may only ask when
 // the person has scrolled right up to that spot, and only once for each spot.
-const { mixSponsored, sponsoredSlotDue, POSTS_BETWEEN_SPONSORED } = loadLibrary('sponsoredSlots');
+const { mixSponsored, nextSponsoredPlace, sponsoredSlotDue, POSTS_BETWEEN_SPONSORED } = loadLibrary('sponsoredSlots');
 
 const posts = (count, from = 1) => Array.from({ length: count }, (_, index) => ({ id: `p${from + index}` }));
 const ids = (list) => list.map((post) => post.id);
@@ -80,4 +80,13 @@ it('does not ask while the normal posts before the spot are not loaded yet', () 
 
 it('an empty feed never asks', () => {
   expect(sponsoredSlotDue([], [], 10)).toBe(false);
+});
+
+it('nextSponsoredPlace: where the next one goes in the list, or null while its posts are not loaded', () => {
+  expect(nextSponsoredPlace(posts(20), [])).toBe(4);
+  expect(nextSponsoredPlace(posts(20), [{ id: 's1' }])).toBe(9);
+  // An empty spot takes no room.
+  expect(nextSponsoredPlace(posts(20), [null])).toBe(8);
+  expect(nextSponsoredPlace(posts(20), [null, null, null])).toBe(16);
+  expect(nextSponsoredPlace(posts(3), [])).toBe(null);
 });
