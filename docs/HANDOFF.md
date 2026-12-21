@@ -46,8 +46,13 @@ and the owner's standing preferences.
   shape / exposure / lens / colour / flash / timer / grain / date. `src/lib/filmCameras.ts`, `components/camera/*`.
 - Gold coins: `20270217000000_coins.sql` … `20270223000000_coin_refund_follows.sql` were applied to the live
   project on 21 Dec (the owner said yes; checked: 4 packs, 9 settings, Gold Eye drop, private tables unreadable by
-  the app, coin_purchase not callable by the app). Still to do: deploy `revenuecat-webhook` (it doesn't give
-  coins yet), then make the 4 coin packs in App Store Connect + RevenueCat. Until then nobody can buy coins.
+  the app, coin_purchase not callable by the app). `revenuecat-webhook` v6 deployed
+  21 Dec (gives coins on NON_RENEWING_PURCHASE, takes them back on refunds; test buys are `pretend`). The 4 coin packs
+  exist in App Store Connect as consumables, READY_TO_SUBMIT: glimpse_coins_100 (6850322718, $0.99), glimpse_coins_550
+  (6850322860, $4.99), glimpse_coins_1200 (6850322719, $9.99), glimpse_coins_3000 (6850322946, $24.99); all
+  territories, review screenshot 1290x2796 (Apple refuses other sizes). RevenueCat needs nothing: the app loads the
+  packs straight from Apple. Still to do: send the packs to Apple review together with the next app version (the
+  owner decides when); until approved, only TestFlight test buys work.
 - Owner decision (21 Dec): a refunded buyer stays below zero when the coins went to a deleted account.
 
 ## 20 Dec – Old Peekaboo logo at app open: cleared by the app itself (the owner: "it's showing the old Peekaboo purple logo for a split second, then switching over to the Glimpse logo")
