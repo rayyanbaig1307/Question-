@@ -24,7 +24,7 @@ export function ProfileSendCoins({ person }: { person: Profile }) {
       accessibilityLabel={`Send coins to ${name}`}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        router.push(`/send-coins/${person.id}` as never);
+        router.push(`/send-coins/${person.id}`);
       }}
       style={styles.button}>
       <CoinIcon size={20} />

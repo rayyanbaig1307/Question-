@@ -39,6 +39,12 @@ function sendScreen({ balance = 1250, here = true, person = MAYA, send = async (
     },
     '@/components/Bouncy': { Bouncy: host('Bouncy') },
     '@/components/coins/CoinArt': { CoinIcon: host('CoinIcon') },
+    // The real top bar of the coin screens (its Go back button is checked here too).
+    '@/components/coins/GoldHeader': loadScreen('src/components/coins/GoldHeader.tsx', {
+      '@/lib/coins': { gold: {} },
+      '@/components/Bouncy': { Bouncy: host('Bouncy') },
+      'expo-status-bar': { StatusBar: host('StatusBar') },
+    }).exports,
     '@/lib/coinAmount': loadPure('src/lib/coinAmount.ts'),
     '@/lib/coins': coinsLib({
       balance: () => state.balance,
@@ -319,6 +325,35 @@ test('after getting more coins the same send can be tried again, with the same i
     assert.equal(state.sent[0][3], state.sent[1][3]);
     assert.ok(texts(tree).includes('Sent! 🪙'));
   } finally { await unmount(tree); }
+});
+
+test('coins that can\'t be sent (from test purchases, or just bought and on hold): plain words, OK, and no "Try again" or "Get coins"', async () => {
+  for (const [word, plain] of [
+    ['test_coins_stay', "Coins from test purchases can't be sent."],
+    ['coins_on_hold', "Coins you just bought can't be sent yet. Please try again later."],
+  ]) {
+    const { screen, state } = sendScreen({ send: async () => { throw { code: 'P0001', message: word }; } });
+    const tree = await renderScreen(screen);
+    try {
+      await press(tree, byLabel(tree, '100 coins'));
+      await press(tree, byTitle(tree, 'Send'));
+      await press(tree, byLabel(tree, 'Send 100 coins to maya'));
+      assert.ok(texts(tree).includes(plain), plain);
+      assert.ok(!allText(tree).includes(word), 'never the server\'s short word');
+      assert.ok(!allText(tree).includes("That didn't work"), 'not the "something went wrong" words');
+      // You HAVE the coins, so the store is not the answer, and tapping again right away changes nothing.
+      assert.equal(byTitle(tree, 'Try again'), undefined);
+      assert.equal(byTitle(tree, 'Get coins'), undefined);
+      assert.equal(byTitle(tree, 'Send'), undefined);
+      assert.equal(byLabel(tree, 'Cancel'), undefined);
+      assert.deepEqual(state.asked, [], 'the balance was right, so it is not asked for again');
+      // OK goes back to the amount, where a smaller amount can be picked. Nothing was sent twice.
+      await press(tree, byLabel(tree, 'OK'));
+      assert.ok(texts(tree).includes('To maya'), 'back on the amount step');
+      assert.equal(state.sent.length, 1);
+      assert.deepEqual(screen.calls.routes, []);
+    } finally { await unmount(tree); }
+  }
 });
 
 test('someone who isn\'t a friend: the server\'s no is shown in plain words, never its short word', async () => {

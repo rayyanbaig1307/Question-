@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -7,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { CrownIcon } from '@/components/coins/CoinArt';
+import { GoldHeader } from '@/components/coins/GoldHeader';
 import { useMe } from '@/lib/auth';
 import {
   coinErrorText,
@@ -159,17 +159,11 @@ export default function RichListScreen() {
     change();
   }
 
-  const back = (
-    <Pressable onPress={() => router.back()} style={styles.back} hitSlop={10} accessibilityRole="button" accessibilityLabel="Go back">
-      <Ionicons name="chevron-back" size={22} color={gold.text} />
-    </Pressable>
-  );
-
   // This server has no coins: nothing to show (the ways in are hidden too).
   if (!coinsHere) {
     return (
-      <View style={[styles.fill, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.top}>{back}</View>
+      <View style={styles.fill}>
+        <GoldHeader />
         <Text style={styles.note} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
           The rich list isn’t here yet.
         </Text>
@@ -229,21 +223,23 @@ export default function RichListScreen() {
   }
 
   return (
-    <View style={[styles.fill, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.top}>
-        {back}
-        <Pressable
-          onPress={() => show(() => setLastWeek((on) => !on))}
-          style={[styles.small, lastWeek && styles.smallOn]}
-          hitSlop={8}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: lastWeek }}
-          accessibilityLabel="Show last week's board">
-          <Text style={[styles.smallWords, lastWeek && styles.smallWordsOn]} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
-            Last week
-          </Text>
-        </Pressable>
-      </View>
+    <View style={styles.fill}>
+      {/* The same top bar as every coin screen, with the "Last week" switch at its right end. */}
+      <GoldHeader
+        right={
+          <Pressable
+            onPress={() => show(() => setLastWeek((on) => !on))}
+            style={[styles.small, lastWeek && styles.smallOn]}
+            hitSlop={8}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: lastWeek }}
+            accessibilityLabel="Show last week's board">
+            <Text style={[styles.smallWords, lastWeek && styles.smallWordsOn]} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
+              Last week
+            </Text>
+          </Pressable>
+        }
+      />
 
       <ScrollView
         contentContainerStyle={styles.page}
@@ -436,21 +432,6 @@ const styles = StyleSheet.create({
   fill: {
     flex: 1,
     backgroundColor: gold.bg,
-  },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 4,
-  },
-  back: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: gold.card,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   small: {
     paddingHorizontal: 14,

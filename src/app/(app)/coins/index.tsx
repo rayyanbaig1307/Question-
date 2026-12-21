@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bouncy } from '@/components/Bouncy';
@@ -44,10 +44,10 @@ const POPULAR = 1;
 const COMING_SOON = 'Coins are coming soon to this phone.';
 
 // The rows under the packs. (The rich list and the boosts are their own screens.)
-const MORE: { title: string; to: string }[] = [
-  { title: '👑 Rich list', to: '/rich-list' },
-  { title: '🚀 My boosts', to: '/boosts' },
-  { title: 'Coin history', to: '/coins/history' },
+const MORE: { title: string; open: () => void }[] = [
+  { title: '👑 Rich list', open: () => router.push('/rich-list') },
+  { title: '🚀 My boosts', open: () => router.push('/boosts') },
+  { title: 'Coin history', open: () => router.push('/coins/history') },
 ];
 
 export default function CoinStoreScreen() {
@@ -64,6 +64,15 @@ export default function CoinStoreScreen() {
   const busy = useRef(false);
   // A line that stays above the packs (waiting for a parent).
   const [note, setNote] = useState<string | null>(null);
+  // "Get coins" on the badge card: the packs are on this same page, further up, so the page rolls back to them.
+  const page = useRef<ScrollViewInstance>(null);
+  // How far down the page the packs start.
+  const packsAt = useRef(0);
+  const showPacks = () => {
+    Haptics.selectionAsync();
+    // (A little room is left above the "Coin packs" heading.)
+    page.current?.scrollTo({ y: Math.max(0, packsAt.current - 12), animated: true });
+  };
 
   // Ask for the packs (with the App Store's prices) and your balance when the screen opens.
   useEffect(() => {
@@ -126,7 +135,7 @@ export default function CoinStoreScreen() {
   return (
     <View style={styles.fill}>
       <GoldHeader />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]}>
+      <ScrollView ref={page} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]}>
         {/* The big coin with a few sparkles, the title and what coins are. */}
         <View style={styles.hero}>
           <View style={styles.bigCoin}>
@@ -159,7 +168,11 @@ export default function CoinStoreScreen() {
         </View>
 
         {/* The coin packs. */}
-        <View style={styles.packsTop}>
+        <View
+          style={styles.packsTop}
+          onLayout={(event) => {
+            packsAt.current = event.nativeEvent.layout.y;
+          }}>
           <Text style={styles.heading} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
             Coin packs
           </Text>
@@ -192,20 +205,20 @@ export default function CoinStoreScreen() {
           </>
         )}
 
-        {/* The limited badge. */}
-        <StoreBadgeDrop />
+        {/* The limited badge. Its "Get coins" (not enough coins for the badge) shows the packs above. */}
+        <StoreBadgeDrop onGetCoins={showPacks} />
 
         {/* More coin screens. */}
         <View style={styles.rows}>
           {MORE.map((row) => (
             <Bouncy
-              key={row.to}
+              key={row.title}
               accessibilityRole="button"
               accessibilityLabel={row.title}
               pressScale={0.97}
               onPress={() => {
                 Haptics.selectionAsync();
-                router.push(row.to as never);
+                row.open();
               }}
               style={styles.row}>
               <Text style={styles.rowText} numberOfLines={1} maxFontSizeMultiplier={1.4}>

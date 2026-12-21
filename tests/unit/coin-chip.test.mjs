@@ -90,7 +90,7 @@ describe('fetchCoinNames: the names for "Sent to maya"', () => {
     const { asked, supabase } = server([{ id: 'maya-id', username: 'maya' }]);
     const { fetchCoinNames } = load(supabase);
     const names = await fetchCoinNames(['maya-id', 'gone-id', 'maya-id']);
-    expect(asked).toEqual([{ table: 'profiles', columns: 'id, username', column: 'id', ids: ['maya-id', 'gone-id'] }]);
+    expect(asked).toEqual([{ table: 'profiles', columns: 'id, username, display_name, avatar_path', column: 'id', ids: ['maya-id', 'gone-id'] }]);
     expect([...names]).toEqual([['maya-id', 'maya']]);
   });
 

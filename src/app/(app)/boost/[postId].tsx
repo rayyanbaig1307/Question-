@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BOOST_MAX_GROW, BoostHeader, GoldButton } from '@/components/boost/BoostBits';
+import { BOOST_MAX_GROW, GoldButton } from '@/components/boost/BoostBits';
 import { CoinIcon } from '@/components/coins/CoinArt';
+import { GoldHeader } from '@/components/coins/GoldHeader';
 import { useMe } from '@/lib/auth';
 import {
   boostPost,
@@ -106,7 +107,7 @@ export default function BoostPostScreen() {
   if (!coinsHere) {
     return (
       <View style={styles.page}>
-        <BoostHeader title="Boost this post" />
+        <GoldHeader title="Boost this post" />
         <Text style={styles.centerNote} maxFontSizeMultiplier={BOOST_MAX_GROW}>
           Boosts aren’t available yet.
         </Text>
@@ -117,7 +118,7 @@ export default function BoostPostScreen() {
   if (done) {
     return (
       <View style={styles.page}>
-        <BoostHeader title="Boost this post" />
+        <GoldHeader title="Boost this post" />
         <View style={[styles.doneBox, { paddingBottom: insets.bottom + space.lg }]}>
           <Text style={styles.doneEmoji}>🚀</Text>
           <Text style={styles.doneTitle} maxFontSizeMultiplier={BOOST_MAX_GROW}>
@@ -136,7 +137,7 @@ export default function BoostPostScreen() {
   if (failed || post === null) {
     return (
       <View style={styles.page}>
-        <BoostHeader title="Boost this post" />
+        <GoldHeader title="Boost this post" />
         <View style={styles.doneBox}>
           <Text style={styles.centerNote} maxFontSizeMultiplier={BOOST_MAX_GROW}>
             {post === null ? 'This post isn’t there any more.' : 'Couldn’t load this. Check your internet and try again.'}
@@ -150,7 +151,7 @@ export default function BoostPostScreen() {
   if (post === undefined || !prices) {
     return (
       <View style={styles.page}>
-        <BoostHeader title="Boost this post" />
+        <GoldHeader title="Boost this post" />
         <ActivityIndicator color={gold.gold} style={styles.loading} />
       </View>
     );
@@ -218,7 +219,7 @@ export default function BoostPostScreen() {
 
   return (
     <View style={styles.page}>
-      <BoostHeader title="Boost this post" />
+      <GoldHeader title="Boost this post" />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
         {/* The post, small, and your coins. */}
         <View style={styles.topRow}>

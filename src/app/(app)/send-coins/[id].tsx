@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { Bouncy } from '@/components/Bouncy';
 import { CoinIcon } from '@/components/coins/CoinArt';
+import { GoldHeader } from '@/components/coins/GoldHeader';
 import { useMe } from '@/lib/auth';
 import { allAmount, amountProblemText, checkAmount, pressAmountKey } from '@/lib/coinAmount';
 import { coinErrorText, coinErrorWord, coinsWord, coinText, COINS_SMALL_PRINT, gold, needsMoreCoins, newCoinId, refreshCoins, sendCoins, useCoins, useCoinsHere } from '@/lib/coins';
@@ -30,7 +31,10 @@ import { radius, space } from '@/theme';
 // ---------------------------------------------------------------------------
 
 // The server's "no" answers that trying again can't change (so no "Try again" button for these).
-const FINAL_NO = ['not_friends', 'blocked', 'not_yourself', 'no_such_person', 'not_allowed', 'bad_amount'];
+// The last two: you have the coins, but they can't be SENT – coins from test purchases stay with you, and coins
+// you just bought can be on hold for a while. Tapping again right away changes nothing, so there is only OK
+// (back to the amount, where a smaller amount can be picked).
+const FINAL_NO = ['not_friends', 'blocked', 'not_yourself', 'no_such_person', 'not_allowed', 'bad_amount', 'test_coins_stay', 'coins_on_hold'];
 
 const QUICK_PICKS = [10, 50, 100, 500] as const;
 const PAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'] as const;
@@ -157,7 +161,7 @@ export default function SendCoinsScreen() {
     }
   };
 
-  const getCoins = () => router.push('/coins' as never);
+  const getCoins = () => router.push('/coins');
 
   // "Not enough coins" stays until you have enough for this send (say, after buying some): then Send is back.
   // "Enough" only counts once the balance is a newer one than the server said no to: it has changed, or the
@@ -341,23 +345,8 @@ export default function SendCoinsScreen() {
 
   return (
     <View style={styles.page}>
-      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-        <Bouncy
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={10}
-          pressScale={0.85}
-          accessibilityState={{ disabled: busy }}
-          disabled={busy}
-          onPress={() => (step === 'confirm' ? cancelConfirm() : close())}
-          style={styles.back}>
-          <Ionicons name={thinIcon('chevron-back')} size={22} color={gold.text} />
-        </Bouncy>
-        <Text style={styles.title} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={MAX_GROW}>
-          Send coins
-        </Text>
-        <View style={styles.back} />
-      </View>
+      {/* The same top bar as every coin screen. Back steps out of "Are you sure?" first, and is off while sending. */}
+      <GoldHeader title="Send coins" backOff={busy} onBack={() => (step === 'confirm' ? cancelConfirm() : close())} />
       {body}
     </View>
   );
@@ -418,15 +407,6 @@ function Note({ title, text, action, onAction }: { title: string; text: string; 
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: gold.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.lg,
-    paddingBottom: space.sm,
-    gap: space.sm,
-  },
-  back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '700', color: gold.text },
   scroll: { flexGrow: 1, paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.md },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.md },
 

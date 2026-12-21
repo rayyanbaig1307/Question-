@@ -41,7 +41,6 @@ function world({ here = true, balance = 1250, canBuy = true, packs = async () =>
     '@/lib/coins': coins,
     '@/lib/plus': { COINS_WAITING_FOR_PARENT: WAITING },
     '@/components/Bouncy': { Bouncy: host('Bouncy') },
-    '@/components/coins/GoldHeader': { GoldHeader: host('GoldHeader') },
   };
   return { state, shared };
 }
@@ -51,6 +50,64 @@ const toasts = (screen) => screen.calls.toasts.map((args) => args[0]);
 const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 // Lets the promises a screen started on its own (loading, looking up names) finish.
 const settle = () => act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
+
+// ---------------------------------------------------------------------------
+// The top bar of every coin screen (src/components/coins/GoldHeader.tsx)
+// ---------------------------------------------------------------------------
+
+function goldHeader() {
+  const screen = loadScreen('src/components/coins/GoldHeader.tsx', {
+    '@/lib/coins': { gold: {} },
+    '@/components/Bouncy': { Bouncy: host('Bouncy') },
+    'expo-status-bar': { StatusBar: host('StatusBar') },
+  });
+  const render = async (props = {}) => {
+    let tree;
+    await act(() => { tree = require('./harness.cjs').renderer.create(React.createElement(screen.exports.GoldHeader, props)); });
+    return tree;
+  };
+  return { screen, render };
+}
+
+test('the gold top bar: Go back, the title as a heading, and white clock and battery on the dark page', async () => {
+  const { screen, render } = goldHeader();
+  const tree = await render({ title: 'Coin history' });
+  try {
+    assert.equal(tree.root.findByType('StatusBar').props.style, 'light');
+    const title = tree.root.findByType('Text');
+    assert.equal(textOf(title), 'Coin history');
+    assert.equal(title.props.accessibilityRole, 'header');
+    const back = tree.root.findByType('Bouncy');
+    assert.equal(back.props.accessibilityLabel, 'Go back');
+    assert.equal(back.props.accessibilityRole, 'button');
+    assert.ok(!back.props.disabled);
+    await act(() => back.props.onPress());
+    assert.deepEqual(screen.calls.routes, [['back']]);
+  } finally { await unmount(tree); }
+
+  // No title: nothing for a screen reader to stop on.
+  const bare = await render();
+  try { assert.equal(bare.root.findAllByType('Text').length, 0); } finally { await unmount(bare); }
+});
+
+test('the gold top bar: a screen can put something at the right end, say what Back does, and switch Back off', async () => {
+  const { screen, render } = goldHeader();
+  const steps = [];
+  const tree = await render({ title: 'Send coins', right: React.createElement('LastWeek'), onBack: () => steps.push('step back'), backOff: false });
+  try {
+    assert.equal(tree.root.findAllByType('LastWeek').length, 1);
+    await act(() => tree.root.findByType('Bouncy').props.onPress());
+    assert.deepEqual(steps, ['step back']);
+    assert.deepEqual(screen.calls.routes, [], 'the screen decides; the bar does not also go back');
+  } finally { await unmount(tree); }
+
+  const off = await render({ title: 'Send coins', backOff: true });
+  try {
+    const back = off.root.findByType('Bouncy');
+    assert.equal(back.props.disabled, true);
+    assert.equal(back.props.accessibilityState.disabled, true);
+  } finally { await unmount(off); }
+});
 
 // ---------------------------------------------------------------------------
 // The balance chip
@@ -377,6 +434,30 @@ test('the rows open the rich list, your boosts and the coin history; the links o
       ['push', { pathname: '/legal/[doc]', params: { doc: 'terms' } }],
       ['push', { pathname: '/legal/[doc]', params: { doc: 'privacy' } }],
     ]);
+  } finally { await unmount(tree); }
+});
+
+test('"Get coins" on the badge card rolls the store back up to the coin packs (it never opens a second store)', async () => {
+  const { screen } = store();
+  const rolled = [];
+  let tree;
+  await act(() => {
+    tree = require('./harness.cjs').renderer.create(React.createElement(screen.Component), {
+      createNodeMock: (element) => (element.type === 'ScrollView' ? { scrollTo: (where) => rolled.push(where) } : null),
+    });
+  });
+  try {
+    // The phone says where the "Coin packs" heading sits on the page.
+    const packsTop = tree.root.findAll((node) => node.type === 'View' && typeof node.props.onLayout === 'function'
+      && node.findAllByType('Text').some((text) => textOf(text) === 'Coin packs'))[0];
+    await act(() => packsTop.props.onLayout({ nativeEvent: { layout: { x: 0, y: 420, width: 320, height: 28 } } }));
+    const getCoins = tree.root.findByType('StoreBadgeDrop').props.onGetCoins;
+    assert.equal(typeof getCoins, 'function', 'the store tells the badge card what "Get coins" does');
+    await act(() => getCoins());
+    assert.equal(rolled.length, 1);
+    assert.equal(rolled[0].animated, true);
+    assert.equal(rolled[0].y, 408, 'the packs heading ends up at the top of the page, with a little room above it');
+    assert.deepEqual(screen.calls.routes, [], 'no other screen is opened');
   } finally { await unmount(tree); }
 });
 

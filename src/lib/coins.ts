@@ -387,10 +387,14 @@ export async function fetchBadgesOf(people: readonly string[]): Promise<OwnedBad
 
 // ---------------------------------------------------------------------------
 // The rich list 👑: who gave away the most coins this week. It starts over every Monday (00:00 UTC).
-// Your score = the coins you sent this week minus the coins you were sent (this week and the 7 days before),
-// so nobody can climb by passing the same coins back and forth or round a ring of friends.
+// Your score = all the coins you sent this week, minus the coins other people sent YOU before your last gift
+// of this week (counting from 7 days before the week started). Never below zero. So coins that were handed to
+// you and that you passed on don't count: nobody can climb by passing the same coins back and forth or round a
+// ring of friends. Coins sent to you after your last gift change nothing, so a rival can't knock the leader off
+// by sending them coins. (The full rule, and what it doesn't stop: supabase/migrations/20270221000000_rich_list.sql.)
 // The server decides who you see: on 'everyone' only your own age group, your friends and yourself – never
-// banned or blocked people – and the places are numbered among the people you see.
+// banned or blocked people, or anyone whose coins are below zero – and the places are numbered among the
+// people you see.
 // ---------------------------------------------------------------------------
 
 export type RichScope = 'everyone' | 'community';
@@ -565,16 +569,13 @@ export function coinChipText(coins: number, tight = false): string {
 
 // The @usernames of these people, by id (for "Sent to maya" in the coin history). Accounts that are gone are
 // simply missing. Never throws: without a name the screen says "someone".
+// (The asking is done by fetchCoinPeople, further down – the one place that looks people up for coin screens.)
 export async function fetchCoinNames(people: readonly string[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
-  const ids = [...new Set(people)];
-  if (ids.length === 0) return names;
   try {
-    const { data, error } = await supabase.from('profiles').select('id, username').in('id', ids);
-    if (error) return names;
-    for (const row of (data ?? []) as { id: string; username: string | null }[]) if (row.username) names.set(row.id, row.username);
+    for (const [id, person] of await fetchCoinPeople(people)) if (person.username) names.set(id, person.username);
   } catch {
-    // No internet: no names this time.
+    // No internet, or the server said no: no names this time.
   }
   return names;
 }
@@ -615,8 +616,9 @@ export async function fetchWhoViewedDays(): Promise<number> {
 }
 
 // ---------------------------------------------------------------------------
-// The people behind a list of ids (names and photos for the rich list, the coin history…).
+// The people behind a list of ids (names and photos for the rich list, names for the coin history).
 // Ids that can't be read (a deleted account, someone you can't see) are simply not in the answer.
+// Throws when the server can't be asked (fetchCoinNames, above, turns that into "no names").
 // ---------------------------------------------------------------------------
 export type CoinPerson = { id: string; username: string; display_name: string; avatar_path: string | null };
 

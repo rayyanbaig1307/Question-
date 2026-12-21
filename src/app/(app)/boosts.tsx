@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BOOST_MAX_GROW, BoostHeader, GoldButton } from '@/components/boost/BoostBits';
+import { BOOST_MAX_GROW, GoldButton } from '@/components/boost/BoostBits';
 import { CoinIcon } from '@/components/coins/CoinArt';
+import { GoldHeader } from '@/components/coins/GoldHeader';
 import { coinsWord, coinText, fetchMyBoosts, gold, useCoinsHere, type Boost } from '@/lib/coins';
 import { timeAgo } from '@/lib/time';
 import { radius, space } from '@/theme';
@@ -54,7 +55,7 @@ export default function MyBoostsScreen() {
   if (!coinsHere) {
     return (
       <View style={styles.page}>
-        <BoostHeader title="My boosts" />
+        <GoldHeader title="My boosts" />
         <Text style={styles.note} maxFontSizeMultiplier={BOOST_MAX_GROW}>
           Boosts aren’t available yet.
         </Text>
@@ -64,7 +65,7 @@ export default function MyBoostsScreen() {
 
   return (
     <View style={styles.page}>
-      <BoostHeader title="My boosts" />
+      <GoldHeader title="My boosts" />
       <FlatList
         data={boosts ?? []}
         keyExtractor={(boost) => boost.id}

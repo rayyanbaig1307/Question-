@@ -31,8 +31,8 @@ import {
 //
 // Shows nothing at all while it loads, when the badge isn't for sale, or on a server without coins.
 //
-// `onGetCoins`: what "Get coins" does. The store screen can pass "scroll to the coin packs"; left out, it
-// opens the store (/coins).
+// `onGetCoins`: what "Get coins" does. The store screen (the only place this card is shown) passes "roll the
+// page back to the coin packs"; left out, it opens the store (/coins).
 
 const BIG_TEXT_LIMIT = 1.3;
 

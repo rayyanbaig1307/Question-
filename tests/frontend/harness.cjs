@@ -884,6 +884,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/coins': { gold: {}, COINS_SMALL_PRINT: 'Coins are only for use inside Glimpse.', useCoinsHere: () => false, useCoins: () => null, refreshCoins: async () => {}, fetchNextSponsored: async () => null },
     '@/lib/sponsoredSlots': loadPure('src/lib/sponsoredSlots.ts'),
     '@/components/coins/CoinChip': { CoinChip: host('CoinChip') },
+    // The top bar of every coin screen: keeps what it was given and shows what a screen put at its right end.
+    // (Its own test is in coin-store.test.cjs; send-coins.test.cjs loads the real one.)
+    '@/components/coins/GoldHeader': { GoldHeader: (props) => React.createElement('GoldHeader', props, props.right) },
     '@/components/coins/CoinArt': { CoinIcon: host('CoinIcon'), CoinStack: host('CoinStack'), CrownIcon: host('CrownIcon'), Sparkle: host('Sparkle') },
     '@/components/coins/ProfileGoldBadge': { ProfileBadgePills: host('ProfileBadgePills') },
     '@/components/coins/ProfileRichBadge': { ProfileCrown: host('ProfileCrown'), ProfileRichPill: host('ProfileRichPill') },
