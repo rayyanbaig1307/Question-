@@ -496,6 +496,7 @@ test('the history says each row in plain words, with the day and a signed amount
       row(4, 'spend', -50, { reason: 'who_viewed' }),
       row(3, 'spend', -1200, { reason: 'boost' }),
       row(2, 'refund', -550),
+      row(1, 'gift_undone', -100, { reason: 'refunded' }),
     ],
   });
   const tree = await renderScreen(screen);
@@ -510,9 +511,10 @@ test('the history says each row in plain words, with the day and a signed amount
       'Saw who viewed you, 3 Dec 2025, minus 50 coins',
       'Boosted a post, 3 Dec 2025, minus 1,200 coins',
       'Refund from the App Store, 3 Dec 2025, minus 550 coins',
+      'A gift was undone because the purchase was refunded, 3 Dec 2025, minus 100 coins',
     ]);
     const amounts = historyRows(tree).map((node) => node.findAllByType('Text').at(-1));
-    assert.deepEqual(amounts.map(textOf), ['+550', '-100', '+25', '-5', '+5', '-50', '-1,200', '-550']);
+    assert.deepEqual(amounts.map(textOf), ['+550', '-100', '+25', '-5', '+5', '-50', '-1,200', '-550', '-100']);
     // Coins in and coins out don't look the same.
     const colour = (node) => flat(node.props.style).color;
     assert.equal(colour(amounts[0]), colour(amounts[2]));

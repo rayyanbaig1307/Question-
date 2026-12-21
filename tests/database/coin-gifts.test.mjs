@@ -141,17 +141,20 @@ test('Someone whose balance is below zero after a refund cannot send', async () 
   await friend(db, users[0], users[1]);
   await buy(0, 'glimpse_coins_100', 'tx-1');
   await send(0, 1, 80, 1);
+  // The friend spends the 80 coins, then the buyer gets the money back from Apple. The refund takes the
+  // missing 80 back from the friend (20270223000000_coin_refund_follows.sql), who already spent them.
+  await spend(1, 80);
   await db.query("select coin_refund('glimpse_coins_100', 'tx-1')");
-  assert.equal(await balance(0), -80);
-  await refuses(send(0, 1, 1, 2), /not_enough_coins/);
-  assert.equal(await balance(1), 80);
+  assert.equal(await balance(0), 0);
+  assert.equal(await balance(1), -80);
+  await refuses(send(1, 0, 1, 2), /not_enough_coins/);
 });
 
 test('Below zero: no sending and no spending of any kind, even after a small gift comes in', async () => {
   for (const [a, b] of [[0, 1], [0, 2]]) await friend(db, users[a], users[b]);
   await buy(0, 'glimpse_coins_3000', 'tx-1');
   await buy(2, 'glimpse_coins_100', 'tx-2');
-  await send(0, 1, 3000, 1);
+  await spend(0, 3000);
   assert.equal(await refund('tx-1', 'glimpse_coins_3000'), 'refunded');
   assert.equal(await balance(0), -3000);
   // A friend sends 100: still far below zero, so still nothing goes out.

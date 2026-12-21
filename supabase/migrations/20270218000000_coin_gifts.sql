@@ -28,7 +28,8 @@ create unique index if not exists coin_ledger_one_gift_received on public.coin_l
 -- 2. Coins that can't be sent.
 -- ---------------------------------------------------------------------
 -- The switch against "buy coins, send them to a friend, then get the money back from Apple".
--- It is OFF (0) to start with, because the owner wants no limit on sending. To switch it on, put a number
+-- It is OFF (0) to start with, because the owner wants no limit on sending. (Since
+-- 20270223000000_coin_refund_follows.sql a refund takes such coins back from the friend anyway.) To switch it on, put a number
 -- of hours in the row, e.g.  update public.coin_settings set value = 72 where key = 'gift_hold_hours';
 -- A bigger number protects better (people can ask Apple for a refund for a long time after buying), but
 -- everyone then waits that long before they can send coins they just bought.

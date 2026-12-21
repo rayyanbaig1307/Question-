@@ -270,14 +270,8 @@ grant execute on function public.coin_purchase(uuid, text, text, boolean) to ser
 --                      or the refund message overtook the purchase message (the webhook then asks RevenueCat
 --                      to send it again later).
 --
--- Two things for the owner to know:
--- * Someone could buy coins, send them all to a friend and then ask Apple for the money back. The buyer's
---   balance goes below zero, but the friend keeps the coins. The setting 'gift_hold_hours'
---   (20270218000000_coin_gifts.sql) is the switch against that: while it is above 0, freshly bought coins
---   can't be sent on for that many hours. It starts at 0 (off).
--- * If the buyer DELETES THEIR ACCOUNT before the refund arrives, their coin history is deleted with the
---   account. There is then nothing left to take back, and the answer is 'unknown'. Coins they sent to someone
---   else before deleting stay with that person.
+-- NOTE: this is the first version. 20270223000000_coin_refund_follows.sql replaces it: a refund there also takes
+-- the coins back from the people the buyer sent them to (also when the buyer has deleted their account).
 create or replace function public.coin_refund(product text, transaction_id text)
 returns text language plpgsql security definer set search_path = '' as $$
 declare

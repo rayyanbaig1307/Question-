@@ -268,7 +268,9 @@ export type CoinHistoryRow = {
   id: number;
   // Plus = coins in, minus = coins out.
   amount: number;
-  kind: 'purchase' | 'refund' | 'gift_sent' | 'gift_received' | 'spend' | 'reward' | 'adjust';
+  // 'gift_undone': someone bought coins, they were given away, and then Apple gave the buyer their money back –
+  // so the gift was taken back (minus for whoever got it, plus for whoever sent it).
+  kind: 'purchase' | 'refund' | 'gift_sent' | 'gift_received' | 'gift_undone' | 'spend' | 'reward' | 'adjust';
   reason: string | null;
   createdAt: string;
   // For a gift: the other person (null if that account is gone).
@@ -296,6 +298,8 @@ export function coinHistoryText(row: Pick<CoinHistoryRow, 'kind' | 'reason' | 'a
       return 'Sent coins';
     case 'gift_received':
       return 'Got coins';
+    case 'gift_undone':
+      return 'A gift was undone because the purchase was refunded';
     case 'reward':
       return 'Free coins';
     case 'spend':

@@ -167,7 +167,12 @@ test('Deleting an account removes its coin history', async () => {
   await buy(0, 'glimpse_coins_100', 'tx-1');
   await db.query('delete from auth.users where id = $1', [users[0]]);
   assert.equal((await db.query('select count(*)::int as n from coin_ledger')).rows[0].n, 0);
-  assert.equal(await refund('tx-1'), 'unknown');
+  // The server's small private record still knows the purchase (20270223000000_coin_refund_follows.sql), so a
+  // refund that arrives later is still done once – there is just nobody left to take coins from.
+  assert.equal(await refund('tx-1'), 'refunded');
+  assert.equal(await refund('tx-1'), 'already');
+  assert.equal((await db.query('select count(*)::int as n from coin_ledger')).rows[0].n, 0);
+  assert.equal(await refund('tx-never'), 'unknown');
 });
 
 // ---------------------------------------------------------------------------
