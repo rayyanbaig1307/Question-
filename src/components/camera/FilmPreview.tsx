@@ -1,19 +1,17 @@
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { shapeBox, type FilmSettings } from '@/lib/filmCameras';
+import { type Box, type FilmSettings } from '@/lib/filmCameras';
 
 import { FilmLayers } from './FilmLayers';
 
 // 🎞️ On the live camera (plain photo mode): the film camera's look over the picture, the shape you picked as a frame
-// (outside it a little darker – the photo is cut to exactly this box in the editor, lib/filmCameras.ts shapeBox),
-// and the small lens label ("35mm") above it. Nothing here can be touched: pinch, double-tap and the buttons work
+// (`box`: the camera page puts it in the free space above the controls – lib/filmCameras.ts shapeBoxIn; outside it a
+// little darker; the editor cuts the photo to exactly this box), and the small lens label ("35mm") above it. Nothing here can be touched: pinch, double-tap and the buttons work
 // as before.
 // The look here is an approximation (see FilmLayers' `preview`); the photo you take gets the exact look.
-export function FilmPreview({ settings, lens }: { settings: FilmSettings; lens: string | null }) {
-  const { width, height } = useWindowDimensions();
+export function FilmPreview({ settings, lens, box }: { settings: FilmSettings; lens: string | null; box: Box }) {
   const insets = useSafeAreaInsets();
-  const box = shapeBox(width, height, settings.shape);
   const framed = settings.shape !== 'full';
   // Above the frame, or (whole screen) under the buttons at the top.
   const labelTop = framed ? Math.max(insets.top + 56, box.top - 26) : insets.top + 64;
@@ -32,7 +30,7 @@ export function FilmPreview({ settings, lens }: { settings: FilmSettings; lens: 
         </>
       ) : null}
       {lens ? (
-        <Text style={[styles.lens, { top: labelTop }]} accessibilityLabel={`Lens ${lens}`}>
+        <Text style={[styles.lens, { top: labelTop }]} accessibilityLabel={`Lens ${lens}`} maxFontSizeMultiplier={1.2}>
           {lens}
         </Text>
       ) : null}
