@@ -39,6 +39,42 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 23 Dec – Peekaboo again (the owner: "we're gonna be switching everything back to Peekaboo … Everything's just Peekaboo from now on") – on `testing` only
+
+- Branch `claude/vibrant-cerf-kwc5oe` (= `claude/gold-coins` + two commits: `1c587c6` the name and icon, `3f3ade7`
+  the colours). `testing` update group `942e3ffc-a707-4854-a138-3c9f3131cafb` (commit `3f3ade7`). **Nothing on
+  `production`, nothing applied to the live database, no new build yet.**
+- **What changed**: the 14 Dec rename (`db32cce`) and the 12 Dec black-and-white look (`258beba`, plus the Settings
+  part of `2cbda21`) are undone. The app, legal pages, website folder and Edge Function messages say Peekaboo; the
+  pink icon, start screen, wordmark and logo files are back; pink accent, pink → purple camera button and story
+  rings, coloured squares in Settings, pink switches, pink "page you're on" (bottom bar and Home's top switch).
+  Every screen and feature added since stays (Pull up | Friends | Communities, coins, film cameras, …).
+- **Kept on purpose**: the bundle id, `peekaboo://`, saved keys, the EAS slug, the website address, and the coin
+  pack ids `glimpse_coins_*` (Apple and the live database know them by those ids – don't rename them).
+- **The Glimpse downloads (builds 16–18) are still on phones.** An update can't change their home-screen name, icon
+  or start screen. On them the App icon screen shows Classic = the eye and the free extra icon "Peekaboo" (pink);
+  every other build has pink as Classic (`lib/appIcons.ts`, `isGlimpseBuild` in `lib/appBuild.ts`). The Home
+  "Update the app" card now says "Peekaboo is back" for Glimpse downloads but is **switched off**
+  (`PEEKABOO_DOWNLOAD_IN_STORE = false` in `lib/updateNudge.ts`) – switch it on the day Apple approves the new build.
+- **Version**: `app.json` is 1.2.2 for the next build (1.2.1 is the Glimpse one in the App Store).
+- **Still to do, each needs the owner's yes**:
+  1. Live database: apply `20270224000000_peekaboo_name.sql` (server messages back to Peekaboo; tested locally with
+     the whole suite) and deploy the three Edge Functions whose words changed (`revenuecat-webhook`, `live-token`,
+     `username-auth`).
+  2. A new iPhone build (1.2.2) for TestFlight, then App Store review; in App Store Connect the app's name, subtitle,
+     screenshots and the Peekaboo+ names go back too (`legal/APPLE_APP_STORE_CHECKLIST.md`).
+  3. `production` update for the App Store app – from the live commit plus these two commits, NOT from this branch's
+     tip (coins and film cameras are `testing`-only), and never while Apple is reviewing.
+  4. The public website: `website/` is rebuilt here, but it only uploads from `claude/festive-dirac-6bcgh2`
+     (`.github/workflows/website.yml`) – merge this branch there when the owner says so.
+  5. Instagram `glimpse.socials` and TikTok `glimpse.app` → `peekaboo.socials` with the pink icon: the owner does this
+     in the two apps. The Zernio connector can't change a real username or profile picture (it only has its own
+     label for an account); the picture to use is `assets/images/icon.png`.
+- **Checks**: typecheck, lint, all tests. The only failures are 4 "Safe on its own" database tests that already
+  fail on `claude/gold-coins` (`20270223000000_coin_refund_follows.sql` needs `private.public_chat_sends`); screens
+  looked at in a browser with a pretend server (welcome, Home, Friends, Chat, Me, camera, Settings, Peekaboo+, App
+  icon, coins, Inbox, Edit profile, invite).
+
 ## 21 Dec – Gold coins + film cameras: on `testing` only; coin database files LIVE (21 Dec)
 - Branch `claude/gold-coins` (has `claude/festive-dirac-6bcgh2` merged). `testing` update group
   `a0bdf448-fb3d-40b6-a519-b571d16f0dfd` (commit `df9402e`). Nothing on `production`.
