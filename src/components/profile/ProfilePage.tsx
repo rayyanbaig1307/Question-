@@ -7,7 +7,6 @@ import { EmptyState } from '@/components/EmptyState';
 import { FriendActions } from '@/components/FriendActions';
 import { CoinChip } from '@/components/coins/CoinChip';
 import { useCoinsHere } from '@/lib/coins';
-import { ProfileBadgePills } from '@/components/coins/ProfileGoldBadge';
 import { ProfileCrown, ProfileRichPill } from '@/components/coins/ProfileRichBadge';
 import { ProfileSendCoins } from '@/components/coins/ProfileSendCoins';
 import { FollowButton } from '@/components/FollowButton';
@@ -447,9 +446,8 @@ export function ProfilePage({ id, active, tab }: {
               Follows you
             </Text>
           ) : null}
-          {/* 🪙 Coin show-offs: a limited badge ("Gold Eye #7 of 100") and last week's rich list place. In this same
+          {/* 🪙 Coin show-off: last week's rich list place. In this same
               row, so a profile without them (most people, and every server without coins) has no empty gap. */}
-          <ProfileBadgePills userId={profile.id} />
           <ProfileRichPill userId={profile.id} />
         </View>
         {bio ? (

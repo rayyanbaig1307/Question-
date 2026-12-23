@@ -258,8 +258,9 @@ test('the store shows what coins are, your balance and the four packs with their
     assert.ok(cards(tree).every((card) => card.props.disabled === false && card.props.accessibilityRole === 'button'));
     assert.ok(!all.includes('Coins are coming soon to this phone.'));
 
-    // Under the packs: the badge place, the three rows, the small print and the rules.
-    assert.equal(tree.root.findAllByType('StoreBadgeDrop').length, 1);
+    // Under the packs: the three rows, the small print and the rules. No limited badge any more (the owner, 23 Dec).
+    assert.equal(tree.root.findAllByType('StoreBadgeDrop').length, 0);
+    assert.ok(!textOf(tree.toJSON()).includes('Gold Eye'));
     assert.ok(all.includes("Coins are only for use inside Peekaboo. They have no cash value and can’t be cashed out."));
     assert.equal(state.packQuestions, 1);
     assert.deepEqual(state.refreshes, ['alice'], 'the balance is asked for when the store opens');
@@ -434,30 +435,6 @@ test('the rows open the rich list, your boosts and the coin history; the links o
       ['push', { pathname: '/legal/[doc]', params: { doc: 'terms' } }],
       ['push', { pathname: '/legal/[doc]', params: { doc: 'privacy' } }],
     ]);
-  } finally { await unmount(tree); }
-});
-
-test('"Get coins" on the badge card rolls the store back up to the coin packs (it never opens a second store)', async () => {
-  const { screen } = store();
-  const rolled = [];
-  let tree;
-  await act(() => {
-    tree = require('./harness.cjs').renderer.create(React.createElement(screen.Component), {
-      createNodeMock: (element) => (element.type === 'ScrollView' ? { scrollTo: (where) => rolled.push(where) } : null),
-    });
-  });
-  try {
-    // The phone says where the "Coin packs" heading sits on the page.
-    const packsTop = tree.root.findAll((node) => node.type === 'View' && typeof node.props.onLayout === 'function'
-      && node.findAllByType('Text').some((text) => textOf(text) === 'Coin packs'))[0];
-    await act(() => packsTop.props.onLayout({ nativeEvent: { layout: { x: 0, y: 420, width: 320, height: 28 } } }));
-    const getCoins = tree.root.findByType('StoreBadgeDrop').props.onGetCoins;
-    assert.equal(typeof getCoins, 'function', 'the store tells the badge card what "Get coins" does');
-    await act(() => getCoins());
-    assert.equal(rolled.length, 1);
-    assert.equal(rolled[0].animated, true);
-    assert.equal(rolled[0].y, 408, 'the packs heading ends up at the top of the page, with a little room above it');
-    assert.deepEqual(screen.calls.routes, [], 'no other screen is opened');
   } finally { await unmount(tree); }
 });
 

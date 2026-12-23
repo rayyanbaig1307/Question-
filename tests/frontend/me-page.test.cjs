@@ -868,7 +868,8 @@ test('the coin pills sit in the @username row: no empty row (and no extra gap) u
     const rowOf = (node) => { let up = node.parent; while (up && up.type !== 'View') up = up.parent; return up; };
     const username = other.root.findAll((node) => node.type === 'Text' && textOf(node) === '@bob').at(-1);
     const row = rowOf(username);
-    for (const pill of ['ProfileBadgePills', 'ProfileRichPill']) {
+    assert.equal(other.root.findAllByType('ProfileBadgePills').length, 0, 'no Gold Eye badge on profiles any more');
+    for (const pill of ['ProfileRichPill']) {
       // (assert.ok, not assert.equal: a failed equal would try to print the whole screen.)
       assert.ok(rowOf(other.root.findByType(pill)) === row, `${pill} is in the @username row`);
     }

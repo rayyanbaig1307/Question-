@@ -895,10 +895,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // (Its own test is in coin-store.test.cjs; send-coins.test.cjs loads the real one.)
     '@/components/coins/GoldHeader': { GoldHeader: (props) => React.createElement('GoldHeader', props, props.right) },
     '@/components/coins/CoinArt': { CoinIcon: host('CoinIcon'), CoinStack: host('CoinStack'), CrownIcon: host('CrownIcon'), Sparkle: host('Sparkle') },
-    '@/components/coins/ProfileGoldBadge': { ProfileBadgePills: host('ProfileBadgePills') },
     '@/components/coins/ProfileRichBadge': { ProfileCrown: host('ProfileCrown'), ProfileRichPill: host('ProfileRichPill') },
     '@/components/coins/ProfileSendCoins': { ProfileSendCoins: host('ProfileSendCoins') },
-    '@/components/coins/StoreBadgeDrop': { StoreBadgeDrop: host('StoreBadgeDrop') },
     // 🖼️ The camera roll button next to the message box in a 1-on-1 chat (its own test is roll-button.test.cjs).
     '@/components/chat/RollButton': { RollButton: host('RollButton') },
     '@/components/map/LocationIntro': { LocationIntro: host('LocationIntro') },
