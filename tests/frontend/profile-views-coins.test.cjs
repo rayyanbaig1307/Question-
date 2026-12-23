@@ -1,8 +1,8 @@
-// 🪙 Profile views + gold coins: without Glimpse+ you can pay coins to see who viewed you for a few days.
+// 🪙 Profile views + gold coins: without Peekaboo+ you can pay coins to see who viewed you for a few days.
 // The gold button "🔒 See who · 50 coins" (price from the server), an "Are you sure?" step before any coins are
 // taken, one request even on a double tap, "Get coins" when you don't have enough, plain words for errors, and
-// nothing about coins when the server has none or you have Glimpse+.
-// (The Glimpse+ side of this screen is tested in plus-unlocking.test.cjs.)
+// nothing about coins when the server has none or you have Peekaboo+.
+// (The Peekaboo+ side of this screen is tested in plus-unlocking.test.cjs.)
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, loadScreen, renderScreen, act, textOf, button, unmount, host } = require('./harness.cjs');
@@ -76,11 +76,11 @@ function open({ server = {}, coinsHere = true, balance = 120, storePlus = false,
   return { screen, calls, state };
 }
 
-test('Without Glimpse+: the gold "See who · 50 coins" button next to the Glimpse+ offer, with the small print', async () => {
+test('Without Peekaboo+: the gold "See who · 50 coins" button next to the Peekaboo+ offer, with the small print', async () => {
   const { screen, calls } = open();
   const tree = await renderScreen(screen);
   try {
-    assert.ok(button(tree, 'Unlock with Plus to see who ⭐'), 'the Glimpse+ offer is still there');
+    assert.ok(button(tree, 'Unlock with Plus to see who ⭐'), 'the Peekaboo+ offer is still there');
     const see = gold(tree, SEE_WHO);
     assert.ok(see, 'the gold button');
     assert.equal(textOf(see), '🔒 See who · 50 coins');
@@ -235,7 +235,7 @@ test('Profile views off: the Settings page, and no coin button', async () => {
   } finally { await unmount(tree); }
 });
 
-test('No coin button when the server has no coins, sends no price, or Glimpse+ is still unlocking', async () => {
+test('No coin button when the server has no coins, sends no price, or Peekaboo+ is still unlocking', async () => {
   for (const setup of [{ coinsHere: false }, { server: { price: null } }, { storePlus: true }]) {
     const { screen, calls } = open(setup);
     const tree = await renderScreen(screen);
@@ -248,7 +248,7 @@ test('No coin button when the server has no coins, sends no price, or Glimpse+ i
   }
 });
 
-test('Glimpse+ members see the names and nothing about coins', async () => {
+test('Peekaboo+ members see the names and nothing about coins', async () => {
   const { screen } = open({ server: { plus: true } });
   const tree = await renderScreen(screen);
   try {
@@ -257,7 +257,7 @@ test('Glimpse+ members see the names and nothing about coins', async () => {
   } finally { await unmount(tree); }
 });
 
-test('Glimpse+ member with an old coin unlock still running: no "unlocked until" line', async () => {
+test('Peekaboo+ member with an old coin unlock still running: no "unlocked until" line', async () => {
   const { screen } = open({ server: { plus: true, unlocked: true } });
   const tree = await renderScreen(screen);
   try {
@@ -355,7 +355,7 @@ test('fetchMyProfileViews reads the coin unlock; an older server means not unloc
   assert.equal(fresh.unlocked, true);
   assert.equal(fresh.unlockedUntil, UNTIL);
   assert.equal(fresh.unlockPrice, 50);
-  assert.equal(fresh.plus, false, '"plus" still means Glimpse+ only');
+  assert.equal(fresh.plus, false, '"plus" still means Peekaboo+ only');
   assert.equal(fresh.viewers.length, 1);
 
   const old = await insights({ sharing: true, plus: false, people: 1, visits: 2, viewers: [], hints: [] }).fetchMyProfileViews();

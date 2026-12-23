@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, space } from '@/theme';
 
-// A person in a list with their face and name hidden (Glimpse+ shows who it is).
+// A person in a list with their face and name hidden (Peekaboo+ shows who it is).
 export function HiddenPersonRow() {
   return (
     <View style={styles.row} accessibilityLabel="Hidden person">

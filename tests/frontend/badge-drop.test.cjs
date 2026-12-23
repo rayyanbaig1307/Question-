@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host } = require('./harness.cjs');
 
-const SMALL_PRINT = 'Coins are only for use inside Glimpse. They have no cash value and can’t be cashed out.';
+const SMALL_PRINT = 'Coins are only for use inside Peekaboo. They have no cash value and can’t be cashed out.';
 const NOT_THERE = { data: null, error: { code: 'PGRST202', message: 'not there yet' }, status: 404 };
 
 // A pretend server and phone. `state` can be changed by a test while the card is open; `calls` keeps every

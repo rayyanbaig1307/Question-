@@ -209,7 +209,7 @@ export function useFriendsSection(visible: boolean, query: string) {
     )
     .slice(0, QUICK_ADD_SHOWN);
 
-  // The search: your own friends that match (by name or username) come first, then other people on Glimpse
+  // The search: your own friends that match (by name or username) come first, then other people on Peekaboo
   // whose username starts with what you typed.
   const friends = friendsIn(follow, userId);
   const friendMatches = trimmed ? filterPeople(friends, trimmed) : [];
@@ -217,7 +217,7 @@ export function useFriendsSection(visible: boolean, query: string) {
   const newPeople = (found ?? []).filter((person) => !friendMatches.some((friend) => friend.id === person.id));
   const searchRows = [...friendMatches, ...newPeople];
 
-  // ⭐ Who has Glimpse+ among everyone on this page: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Peekaboo+ among everyone on this page: one question for all of them (lib/plus.ts).
   usePlusFor([
     ...requestIds,
     ...quickAdd.map((suggestion) => suggestion.person.id),
@@ -244,7 +244,7 @@ export function useFriendsSection(visible: boolean, query: string) {
 
 export type FriendsSectionState = ReturnType<typeof useFriendsSection>;
 
-// What the search found: your own friends that match first, then other people on Glimpse.
+// What the search found: your own friends that match first, then other people on Peekaboo.
 export function FriendsSearchResults({ friends }: { friends: FriendsSectionState }) {
   const { trimmed, searchRows, found, relationWith, changedWith, invite } = friends;
   return (
@@ -267,7 +267,7 @@ export function FriendsSearchResults({ friends }: { friends: FriendsSectionState
         <EmptyState
           emoji="🕵️"
           title={`Nobody called @${trimmed}…`}
-          message="Check the spelling – or maybe they're not on Glimpse yet. Send them an invite!">
+          message="Check the spelling – or maybe they're not on Peekaboo yet. Send them an invite!">
           <PillButton title="Invite friends" icon="paper-plane" onPress={invite} />
         </EmptyState>
       ) : null}
@@ -332,7 +332,7 @@ export function FriendsSection({ friends }: { friends: FriendsSectionState }) {
         <View style={styles.rows}>
           <SectionLabel title="Quick Add" />
           {/* The people the server picked: friends of your friends, then everyone your age you don't follow
-              yet ("On Glimpse"). */}
+              yet ("On Peekaboo"). */}
           {quickAdd.map((suggestion) => (
             <PersonLine
               key={suggestion.person.id}

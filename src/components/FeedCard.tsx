@@ -225,7 +225,7 @@ export function FeedCard({
                 <Text style={styles.lockedEmoji}>🙈</Text>
                 <Text style={styles.lockedTitle}>Give a peek to get a peek 👀</Text>
                 <DropLockAction
-                  text={`Post your Glimpse drop to see ${name}'s.`}
+                  text={`Post your Peekaboo drop to see ${name}'s.`}
                   waitingText={`Post today's drop when it goes off to see ${name}'s.`}
                   small
                 />

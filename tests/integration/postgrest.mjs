@@ -705,7 +705,7 @@ try {
     assert.equal(swearing.status, 200, JSON.stringify(swearing.data)); assert.equal(swearing.data[0].display_name, 'ｆｕｃｋ');
     const result = await request(`profiles?id=eq.${users[38]}`, { user: 38, method: 'PATCH', body: { display_name: 'ｒｅｔａｒｄ' } });
     assert.equal(result.status, 400); assert.equal(result.data.code, '23514');
-    assert.equal(result.data.message, "That word isn't allowed on Glimpse.");
+    assert.equal(result.data.message, "That word isn't allowed on Peekaboo.");
     assert.equal((await db.query('select display_name from profiles where id=$1', [users[38]])).rows[0].display_name, 'ｆｕｃｋ');
   });
   await check('HTTP rename to a legitimate username and real-name display name still works', async () => {
@@ -719,7 +719,7 @@ try {
   // the display name and bio.
   await check('HTTP PATCH with an invisible character or a Cyrillic look-alike letter inside a word is rejected', async () => {
     const NAME = "Let's keep it clean – that word can't be in a username or name.";
-    const WORD = "That word isn't allowed on Glimpse.";
+    const WORD = "That word isn't allowed on Peekaboo.";
     for (const [body, message] of [
       [{ username: 'cu\u200bnt' }, NAME], [{ username: '\u0441unt' }, NAME],
       [{ display_name: 'ki\u200bke' }, WORD], [{ display_name: '\u0441hink' }, WORD],
@@ -743,7 +743,7 @@ try {
   // accents ("José", "Moby Dïck") must still save.
   await check('HTTP PATCH with an accented letter inside a word is rejected; accented real names still save', async () => {
     const NAME = "Let's keep it clean – that word can't be in a username or name.";
-    const WORD = "That word isn't allowed on Glimpse.";
+    const WORD = "That word isn't allowed on Peekaboo.";
     for (const [body, message] of [
       [{ username: 'fück' }, NAME], [{ username: 'cünt' }, NAME], [{ username: 'shït' }, NAME], [{ username: 'fu\u0308ck' }, NAME],
       [{ display_name: 'nïgger' }, WORD], [{ display_name: 'Fággót' }, WORD], [{ display_name: 're\u0301ta\u0301rd' }, WORD],
@@ -1215,7 +1215,7 @@ try {
       assert.equal(Array.isArray(made.data), false, 'one message, not a list');
       assert.equal(made.data.id, id);
       assert.equal(made.data.kind, 'text');
-      assert.equal(made.data.body, '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Glimpse to vote');
+      assert.equal(made.data.body, '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Peekaboo to vote');
       assert.deepEqual([made.data.poll_question, made.data.poll_options, made.data.poll_counts, made.data.poll_closed_at],
         ['Where should we eat?', ['Pizza', 'Tacos'], [0, 0], null]);
       // The same id again (a lost answer): the same message, nothing new.

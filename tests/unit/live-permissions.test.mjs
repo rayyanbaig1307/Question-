@@ -72,5 +72,5 @@ it('the phone can\'t tell: counts as "not allowed" (nothing starts)', async () =
 
 it('the words for the Open Settings line', () => {
   const { lib } = load({ camera: { now: allowed }, mic: { now: allowed } });
-  expect(lib.LIVE_PERMISSION_WORDS).toBe('Glimpse needs your camera and microphone so friends can see and hear you');
+  expect(lib.LIVE_PERMISSION_WORDS).toBe('Peekaboo needs your camera and microphone so friends can see and hear you');
 });

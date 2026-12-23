@@ -881,12 +881,12 @@ test('posting: a slur or a "no" says "Plan not posted" with the reason, and the 
   const lib = plansLib({}, {
     makePlan: async (me, plan) => { lib.calls.make.push(plan.id); throw new Error("You've posted a lot of plans today – try again tomorrow."); },
   });
-  const { screen, routes } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Glimpse." : null) });
+  const { screen, routes } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Peekaboo." : null) });
   const tree = await renderScreen(screen);
   try {
     await act(() => field(tree).props.onChangeText('a slur here'));
     await act(() => post(tree).props.onPress());
-    assert.deepEqual(screen.calls.alerts, [['Plan not posted', "That word isn't allowed on Glimpse."]]);
+    assert.deepEqual(screen.calls.alerts, [['Plan not posted', "That word isn't allowed on Peekaboo."]]);
     assert.deepEqual(lib.calls.make, []);
     await act(() => field(tree).props.onChangeText('Food?'));
     await act(() => post(tree).props.onPress());
@@ -1109,13 +1109,13 @@ test('posting: "Where?" is up to you – a place goes with the plan; an address 
     assert.deepEqual(lib.calls.make, [[ALICE, { id: 'qa-plan', note: '🍔 Food', place: 'The park', startsAt: null }]]);
   } finally { await unmount(tree); }
   // A place with a word that isn't allowed is stopped on the phone, like the plan itself.
-  const clean = newScreen({ clean: (text) => (text.includes('slur') ? "That word isn't allowed on Glimpse." : null) });
+  const clean = newScreen({ clean: (text) => (text.includes('slur') ? "That word isn't allowed on Peekaboo." : null) });
   const again = await renderScreen(clean.screen);
   try {
     await act(() => field(again).props.onChangeText('Food'));
     await act(() => placeField(again).props.onChangeText('slur street'));
     await act(() => post(again).props.onPress());
-    assert.deepEqual(clean.screen.calls.alerts, [['Plan not posted', "That word isn't allowed on Glimpse."]]);
+    assert.deepEqual(clean.screen.calls.alerts, [['Plan not posted', "That word isn't allowed on Peekaboo."]]);
     assert.deepEqual(clean.lib.calls.make, []);
   } finally { await unmount(again); }
 });

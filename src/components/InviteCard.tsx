@@ -5,9 +5,9 @@ import { profileCodeText } from '@/lib/profileCode';
 import { colors, radius, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// Your invite card: a white card, a little tilted, with your name, your @username and your Glimpse code.
-// A friend points Glimpse's scanner (Scan a code) at the code and lands on your profile. Any other
-// camera opens Glimpse's App Store page.
+// Your invite card: a white card, a little tilted, with your name, your @username and your Peekaboo code.
+// A friend points Peekaboo's scanner (Scan a code) at the code and lands on your profile. Any other
+// camera opens Peekaboo's App Store page.
 //
 // The card is white with dark words in EVERY theme, on purpose: the code on it must be dark on white for
 // cameras to read it, and the card is made to be shown to a friend's phone.

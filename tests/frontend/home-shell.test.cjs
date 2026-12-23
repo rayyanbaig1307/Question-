@@ -181,7 +181,7 @@ test('the camera only runs on its own tab, and never while another screen covers
     assert.equal(home.pageProps(CAMERA).active, true);
     // No "warm" any more: that kept the camera running while you swiped towards it, and there is no swiping now.
     assert.equal('warm' in home.pageProps(CAMERA), false);
-    // The moving Glimpse+ picture stops while the camera covers it, and the status bar is light over the camera.
+    // The moving Peekaboo+ picture stops while the camera covers it, and the status bar is light over the camera.
     assert.equal(home.tree.root.findByType('ThemeScene').props.paused, true);
     assert.equal(home.tree.root.findByType('StatusBar').props.style, 'light');
 
@@ -472,7 +472,7 @@ test('the Inbox bell 🔔 is never lost: Chat keeps it until Home has it, and Ho
   }
 });
 
-test('the pages sit on the app background (see-through on a Glimpse+ moving picture); the camera page is black', async () => {
+test('the pages sit on the app background (see-through on a Peekaboo+ moving picture); the camera page is black', async () => {
   let setup = loadHome();
   let home = await open(setup);
   try {

@@ -52,7 +52,7 @@ export function asksBeforePublic(birthday: string | null | undefined, today: Dat
 export const TEEN_GO_PUBLIC = {
   title: 'Make your account public?',
   message:
-    'Anyone on Glimpse will be able to see the posts you share with everyone, your bio, your link and your profile sound. People still need your OK to follow you. You can switch back to private any time.',
+    'Anyone on Peekaboo will be able to see the posts you share with everyone, your bio, your link and your profile sound. People still need your OK to follow you. You can switch back to private any time.',
   keep: 'Keep private',
   confirm: 'Make public',
 } as const;

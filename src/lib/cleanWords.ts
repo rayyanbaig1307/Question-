@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Keeps hateful slurs out of Glimpse (the app stores require a filter like this).
+// Keeps hateful slurs out of Peekaboo (the app stores require a filter like this).
 // * Slurs are blocked in everything strangers can see: usernames, display names, bios, captions, comments, hit ups,
 //   group names. Private chats between friends aren't filtered at all (the owner's choice).
 // * Swearing is blocked in @usernames only (the owner's choice). Display names, bios, captions, comments and
@@ -151,7 +151,7 @@ export function wordFilterMatch(input: string, where: 'name' | 'content'): strin
 
 // The friendly sentences people see. The database uses exactly the same words when it says no.
 export const NAME_NOT_ALLOWED = "Let's keep it clean – that word can't be in a username or name.";
-export const WORD_NOT_ALLOWED = "That word isn't allowed on Glimpse.";
+export const WORD_NOT_ALLOWED = "That word isn't allowed on Peekaboo.";
 
 // A friendly error for the screen, or null if the text is fine.
 export function checkClean(text: string, where: 'name' | 'content'): string | null {

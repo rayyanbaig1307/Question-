@@ -4,14 +4,14 @@ import { StyleSheet, Text } from 'react-native';
 import { usePersonPlus } from '@/lib/plus';
 import { radius, space } from '@/theme';
 
-// The little "⭐ Plus" badge next to the name of someone who has Glimpse+. Shows nothing for everyone else.
+// The little "⭐ Plus" badge next to the name of someone who has Peekaboo+. Shows nothing for everyone else.
 export function PlusBadge({ userId, small = false }: { userId: string | null | undefined; small?: boolean }) {
   const plus = usePersonPlus(userId);
   if (!plus) return null;
-  return <PlusPill size={small ? 'small' : 'normal'} label="Has Glimpse+" />;
+  return <PlusPill size={small ? 'small' : 'normal'} label="Has Peekaboo+" />;
 }
 
-// Just the gold "⭐ Plus" pill, for whoever already knows the person has Glimpse+ (PlusBadge above on the profile,
+// Just the gold "⭐ Plus" pill, for whoever already knows the person has Peekaboo+ (PlusBadge above on the profile,
 // and PlusStar next to names everywhere else). `size`: 'normal' on the profile, 'small' next to a name, 'tiny' next
 // to a small name (a map pin, a sender in a group chat). `label`: what a screen reader says; leave it out when
 // the thing around it says it.

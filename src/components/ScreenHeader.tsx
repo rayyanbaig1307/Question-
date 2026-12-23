@@ -13,7 +13,7 @@ import { thinIcon } from '@/lib/thinIcon';
 // The bar at the top of a screen: a round back button, a title, and an optional button on the right.
 // It is drawn by the app itself (not the phone), so it always matches the app's colors.
 // `background`: the bar's colour, when it isn't the usual one (the Me tab passes theme.ts pageBackground, so a
-// Glimpse+ theme's moving picture shows through like on the other tabs).
+// Peekaboo+ theme's moving picture shows through like on the other tabs).
 // `rightWide`: the right side holds more than one round button (the coin chip + the gear on your own profile), so
 // it takes the room it needs and the title gets what is left (with no back button, the empty left side gives its
 // room to the title too).

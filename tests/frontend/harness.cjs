@@ -229,7 +229,7 @@ function liveAccessMock(available = false, { stage = null } = {}) {
     LIVE_ENABLED: true, LIVE_FOR_EVERYONE: false, LIVE_ON_ANDROID: false, HEARTS_ENABLED: true, LIVE_MIN_APP_VERSION: '1.2.0',
     LIVE_NATIVE_MODULES: ['WebRTCModule', 'LivekitReactNativeModule'], CAMERA_RELEASE_MIN_MS: 500, CAMERA_RELEASE_MAX_MS: 1200, LEAVE_WAIT_MS: 8000,
     LIVE_UNAVAILABLE_WORDS: {
-      update: 'Update Glimpse to watch lives 🔴',
+      update: 'Update Peekaboo to watch lives 🔴',
       android: "Lives aren't on Android yet – soon! 🔴",
       off: 'Lives are switched off for now.',
       broken: "Lives aren't working on this phone right now.",
@@ -593,7 +593,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       setBirthdaySharing: async (_me, on) => on,
     },
     '@/components/home/BirthdayCards': { BirthdayAskCard: host('BirthdayAskCard'), BirthdaysToday: host('BirthdaysToday') },
-    // The one-time "friends can now see when you're on Glimpse" card: a stand-in on the Chat page, and nothing to tell
+    // The one-time "friends can now see when you're on Peekaboo" card: a stand-in on the Chat page, and nothing to tell
     // (the server doesn't have it), unless a test says so.
     '@/lib/onlineNotice': { needsOnlineNotice: async () => false, markOnlineNoticeSeen() {} },
     '@/components/home/OnlineNoticeCard': { OnlineNoticeCard: host('OnlineNoticeCard') },
@@ -706,7 +706,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     },
     '@/components/groups/GroupPhotoButton': { GroupPhotoButton: host('GroupPhotoButton') },
     '@/components/SocialSignIn': { SOCIAL_SIGN_IN_AVAILABLE: false, SocialSignInButtons: host('SocialSignInButtons') },
-    // Glimpse+ (payments, chat backgrounds, pinned chats): off by default, so screens look like they do without it.
+    // Peekaboo+ (payments, chat backgrounds, pinned chats): off by default, so screens look like they do without it.
     '@/lib/plus': {
       CAN_BUY_PLUS: false, usePlus: () => false, usePlusAnswer: () => 'no', hasPlus: () => false, usePersonPlus: () => false,
       // ⭐ The gold star next to names: nobody has Plus unless a test says so, and nothing is looked up.
@@ -716,29 +716,29 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       getPlusPrice: async () => null, buyPlus: async () => 'cancelled', restorePurchases: async () => 'not-found',
       openManageSubscription: async () => {},
       MANAGE_SUBSCRIPTION_URL: 'https://apps.apple.com/account/subscriptions',
-      WAITING_FOR_PARENT: "Waiting for a parent to approve. You'll get Glimpse+ as soon as it's approved.",
+      WAITING_FOR_PARENT: "Waiting for a parent to approve. You'll get Peekaboo+ as soon as it's approved.",
     },
     // Terms agreed on this phone: nothing remembered (tests that need it pass their own).
-    // When Glimpse+ ends (puts the free theme and icon back): does nothing in these tests.
+    // When Peekaboo+ ends (puts the free theme and icon back): does nothing in these tests.
     // Chat screens tell the notifications which chat is open (so its own messages don't pop up): nothing here.
     '@/lib/notifications': { useOpenChat() {} },
     '@/lib/plusLapse': { usePlusLapse() {}, endPlusExtras: async () => {} },
     // The harmful-words check (lib/dareSafety.ts, used by lives): fine unless a test says otherwise (the rules
     // themselves: tests/unit/dare-safety.test.mjs).
     '@/lib/dareSafety': { checkDare: () => null, dareProblem: () => null },
-    // "How did you hear about Glimpse?": not asked unless a test says so.
+    // "How did you hear about Peekaboo?": not asked unless a test says so.
     '@/lib/heardAbout': { useNeedsHeardAbout: () => [false, () => {}], saveHeardAbout: async () => {}, HEARD_ABOUT_OPTIONS: [] },
     '@/components/HeardAbout': { HeardAbout: host('HeardAbout') },
     '@/lib/termsCache': { knownAgreed: () => false, knownAgreedAny: () => false, rememberAgreed() {}, forgetAgreed() {} },
     // The chat screens' keyboard lift: no keyboard in these tests.
     '@/lib/chatPins': { MAX_PINS: 3, pinKeyForFriend: id => `friend:${id}`, pinKeyForGroup: id => `group:${id}`, sortByPins: items => items, useChatPins: () => ({ pins: [], plus: false, toggle: async () => 'needs-plus' }) },
-    // Glimpse+ insights (profile views, rewatches, screenshots): nothing to show, and the setting is unknown.
+    // Peekaboo+ insights (profile views, rewatches, screenshots): nothing to show, and the setting is unknown.
     '@/lib/insights': {
       recordProfileView: async () => {}, fetchProfileScreenshots: async () => null, fetchMyProfileViews: async () => null, fetchShowInProfileViews: async () => null,
       setShowInProfileViews: async () => {}, recordStoryView: async () => {}, fetchStoryInsights: async () => null,
       recordScreenshot: async () => {}, useContentScreenshots: () => {}, fetchPostScreenshots: async () => null,
     },
-    // Glimpse+ extras (drop rewind, Guess Who hint): the server doesn't have them, so they stay hidden.
+    // Peekaboo+ extras (drop rewind, Guess Who hint): the server doesn't have them, so they stay hidden.
     '@/lib/plusExtras': {
       fetchPlusAllowances: async () => { throw new Error('plus_allowances is not on this server'); },
       fetchMysteryHints: async () => null,
@@ -749,7 +749,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/chatBackgrounds': { friendChatKey: id => `friend:${id}`, groupChatKey: id => `group:${id}`, useChatBackground: () => ({ plus: false, picked: null, shown: null, choose: async () => {} }) },
     '@/components/chat/ChatBackground': { ChatBackground: host('ChatBackground'), ChatInkProvider: host('ChatInkProvider'), chatInk: () => null, useChatInk: () => null },
     '@/components/chat/ChatBackgroundPicker': { ChatBackgroundPicker: host('ChatBackgroundPicker') },
-    // Stickers in chat: the picker and the drawn sticker are stand-ins; Glimpse+ stickers are the 'plus-…' ones.
+    // Stickers in chat: the picker and the drawn sticker are stand-ins; Peekaboo+ stickers are the 'plus-…' ones.
     '@/components/chat/ChatSticker': { ChatSticker: host('ChatSticker') },
     '@/components/editor/StickerPicker': { StickerPicker: host('StickerPicker') },
     '@/lib/chatStickers': {
@@ -890,7 +890,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // 🪙 Gold coins: the server doesn't have them (no chip, no coin buttons), unless a test says so. The coin parts
     // of other screens are stand-ins that keep what they were given (their own tests load the real ones).
     // No sponsored post is ever given; where sponsored posts would go is the real helper (plain code).
-    '@/lib/coins': { gold: {}, COINS_SMALL_PRINT: 'Coins are only for use inside Glimpse.', useCoinsHere: () => false, useCoins: () => null, refreshCoins: async () => {}, fetchNextSponsored: async () => null },
+    '@/lib/coins': { gold: {}, COINS_SMALL_PRINT: 'Coins are only for use inside Peekaboo.', useCoinsHere: () => false, useCoins: () => null, refreshCoins: async () => {}, fetchNextSponsored: async () => null },
     '@/lib/sponsoredSlots': loadPure('src/lib/sponsoredSlots.ts'),
     '@/components/coins/CoinChip': { CoinChip: host('CoinChip') },
     // The top bar of every coin screen: keeps what it was given and shows what a screen put at its right end.
@@ -944,7 +944,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/liveAccess': liveAccessMock(false),
     '@/lib/lives': livesMock(),
     '@/lib/liveExit': { setLiveExit: () => () => {}, leaveLiveNow: async () => {}, openUnlessLive: (open) => open() },
-    '@/lib/livePermissions': { ensureLivePermissions: async () => 'ok', openPhoneSettings() {}, LIVE_PERMISSION_WORDS: 'Glimpse needs your camera and microphone so friends can see and hear you' },
+    '@/lib/livePermissions': { ensureLivePermissions: async () => 'ok', openPhoneSettings() {}, LIVE_PERMISSION_WORDS: 'Peekaboo needs your camera and microphone so friends can see and hear you' },
     '@/components/live/GoLiveSheet': { GoLiveSheet: host('GoLiveSheet') },
     // App icons (a native part only new iPhone downloads have): off by default, like Expo Go.
     '@/lib/appIcons': {

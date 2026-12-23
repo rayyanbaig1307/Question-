@@ -6,16 +6,16 @@ import { runAfterSignOut, useMe } from './auth';
 import { supabase } from './supabase';
 
 // ---------------------------------------------------------------------------
-// Glimpse+ ⭐ – who has it, and buying it.
+// Peekaboo+ ⭐ – who has it, and buying it.
 //
-// Someone has Glimpse+ when any of these is true:
+// Someone has Peekaboo+ when any of these is true:
 //  1. they are one of the testers below (the owner, so every Plus feature can be tried for free),
 //  2. the App Store says they're paying (RevenueCat tells the app on the phone), or
 //  3. the server says so: public.plus_members has their row and it hasn't run out yet. The RevenueCat
 //     webhook (supabase/functions/revenuecat-webhook) keeps that table up to date.
 //
-// Paying works on iPhone only for now (Glimpse isn't on Google Play yet). Without the RevenueCat key, in
-// Expo Go, on Android or on an older download, the Plus screen just says "Glimpse+ is coming soon".
+// Paying works on iPhone only for now (Peekaboo isn't on Google Play yet). Without the RevenueCat key, in
+// Expo Go, on Android or on an older download, the Plus screen just says "Peekaboo+ is coming soon".
 // ---------------------------------------------------------------------------
 
 // Accounts that always have Plus in the app, for testing. Empty on purpose: the owner (@coolname) asked to be
@@ -28,7 +28,7 @@ const ENTITLEMENT = 'plus';
 const OFFERING = 'default';
 
 // RevenueCat's "public" iPhone key (it starts with "appl_"). It's not a secret – it's built into every copy
-// of the app. Until it's set, Glimpse+ shows "coming soon".
+// of the app. Until it's set, Peekaboo+ shows "coming soon".
 const REVENUECAT_IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
 
 const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
@@ -47,7 +47,7 @@ const Purchases: typeof import('react-native-purchases').default | null =
 type CustomerInfo = import('react-native-purchases').CustomerInfo;
 type PurchasesPackage = import('react-native-purchases').PurchasesPackage;
 
-// True when buying Glimpse+ is possible on this phone.
+// True when buying Peekaboo+ is possible on this phone.
 export const CAN_BUY_PLUS = Purchases !== null;
 
 // ---------------------------------------------------------------------------
@@ -137,11 +137,11 @@ function checkServerSoon(userId: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Which RevenueCat account the phone is using. It must always be the Glimpse account that is logged in
+// Which RevenueCat account the phone is using. It must always be the Peekaboo account that is logged in
 // (the Supabase user id), so a purchase is credited to the right person and the webhook knows who paid.
 // ---------------------------------------------------------------------------
 
-// The Glimpse account RevenueCat is known to be using right now (null = not sure, or nobody).
+// The Peekaboo account RevenueCat is known to be using right now (null = not sure, or nobody).
 // Only set once configure/logIn has really worked, so a failed switch is tried again next time.
 let configuredFor: string | null = null;
 // True once this copy of the app's code has set RevenueCat up. It starts as false again after an app update
@@ -169,7 +169,7 @@ function showStoreInfo(info: CustomerInfo) {
   if (switchedOn && !serverHasPlus(mine)) checkServerSoon(userId);
 }
 
-// Makes RevenueCat use this Glimpse account (sets it up the first time, logs in again after a switch).
+// Makes RevenueCat use this Peekaboo account (sets it up the first time, logs in again after a switch).
 // Throws if that didn't work. Call it only inside inLine().
 async function switchStoreAccount(userId: string): Promise<void> {
   if (!Purchases) return;
@@ -212,7 +212,7 @@ export async function configurePurchases(userId: string): Promise<void> {
       showStoreInfo(await store.getCustomerInfo());
     });
   } catch (error) {
-    console.warn('Could not set up Glimpse+ payments', error);
+    console.warn('Could not set up Peekaboo+ payments', error);
   }
 }
 
@@ -231,7 +231,7 @@ export function logOutPurchases(userId: string): Promise<void> {
       if (!configured || (await store.isAnonymous())) return;
       await store.logOut();
     } catch (error) {
-      console.warn('Could not log out of Glimpse+ payments', error);
+      console.warn('Could not log out of Peekaboo+ payments', error);
     }
   });
 }
@@ -253,7 +253,7 @@ export function hasPlus(userId: string | null | undefined): boolean {
   return rememberedPlus(userId);
 }
 
-// True only when we're SURE the person using the app doesn't have Glimpse+: the server answered "no" and (on an
+// True only when we're SURE the person using the app doesn't have Peekaboo+: the server answered "no" and (on an
 // iPhone that can buy) the App Store answered "no" too. "Not sure yet" or "no internet" is never "surely off", so
 // nobody loses their theme or icon because of a slow connection. (lib/plusLapse.ts uses this.)
 export function plusSurelyOff(): boolean {
@@ -267,7 +267,7 @@ export function plusSurelyOff(): boolean {
 // Call `listener` whenever your own Plus changes. Returns the way to stop.
 export const watchMyPlus = watchMine;
 
-// True when the person using the app has Glimpse+.
+// True when the person using the app has Peekaboo+.
 export function usePlus(): boolean {
   // 'use no memo': the React Compiler would otherwise remember the answer per account and never ask again, because
   // it can't see that the answer depends on a shared value that changes (screens already open kept the old answer
@@ -279,7 +279,7 @@ export function usePlus(): boolean {
   return hasPlus(userId);
 }
 
-// 'yes' = you have Glimpse+, 'no' = we're sure you don't, 'checking' = not sure yet.
+// 'yes' = you have Peekaboo+, 'no' = we're sure you don't, 'checking' = not sure yet.
 export type PlusAnswer = 'yes' | 'no' | 'checking';
 
 // Like usePlus(), but also says "not sure yet" (just after the app starts, or no internet), so a Plus
@@ -293,7 +293,7 @@ export function usePlusAnswer(): PlusAnswer {
   return plusSurelyOff() ? 'no' : 'checking';
 }
 
-// True when the App Store says you're paying for Glimpse+ right now (so Apple keeps billing you until you
+// True when the App Store says you're paying for Peekaboo+ right now (so Apple keeps billing you until you
 // cancel – Delete account warns about that).
 export function useStorePlus(): boolean {
   const { userId } = useMe();
@@ -301,7 +301,7 @@ export function useStorePlus(): boolean {
   return now.userId === userId && now.store;
 }
 
-// True when the server already knows you have Glimpse+ (the server features check this). Right after
+// True when the server already knows you have Peekaboo+ (the server features check this). Right after
 // buying it can still be false for a few seconds.
 export function useServerPlus(): boolean {
   const { userId } = useMe();
@@ -309,7 +309,7 @@ export function useServerPlus(): boolean {
   return now.userId === userId && serverHasPlus(now);
 }
 
-// Asks the server again whether you have Glimpse+. The screens whose Plus parts the server decides (who
+// Asks the server again whether you have Peekaboo+. The screens whose Plus parts the server decides (who
 // viewed your profile, Peek-a-Save, …) call this when you pull down to refresh, or when they open while the
 // App Store already says Plus but the server doesn't yet. Several screens asking at once share one question.
 // Never throws.
@@ -346,7 +346,7 @@ export async function getPlusPrice(): Promise<string | null> {
     await line;
     return (await monthlyPackage())?.product.priceString ?? null;
   } catch (error) {
-    console.warn('Could not load the Glimpse+ price', error);
+    console.warn('Could not load the Peekaboo+ price', error);
     return null;
   }
 }
@@ -358,10 +358,10 @@ function plainError(message: string): Error {
 }
 const isPlainError = (error: unknown): error is Error => (error as { plain?: unknown } | null)?.plain === true;
 
-const NOT_FOR_SALE = "Glimpse+ isn't for sale right now. Please try again later.";
+const NOT_FOR_SALE = "Peekaboo+ isn't for sale right now. Please try again later.";
 const STORE_TROUBLE = "The App Store couldn't complete this. Try again in a minute.";
 // Shown when a parent has to say yes first (Ask to Buy).
-export const WAITING_FOR_PARENT = "Waiting for a parent to approve. You'll get Glimpse+ as soon as it's approved.";
+export const WAITING_FOR_PARENT = "Waiting for a parent to approve. You'll get Peekaboo+ as soon as it's approved.";
 
 // RevenueCat's error number ("1", "20", …), or null when it isn't a RevenueCat error.
 function storeErrorCode(error: unknown): string | null {
@@ -377,11 +377,11 @@ function storeErrorText(error: unknown): string {
   const CODE = Purchases.PURCHASES_ERROR_CODE;
   switch (code) {
     case CODE.PRODUCT_ALREADY_PURCHASED_ERROR:
-      return 'You already have Glimpse+ – tap Restore purchases.';
+      return 'You already have Peekaboo+ – tap Restore purchases.';
     case CODE.RECEIPT_ALREADY_IN_USE_ERROR:
     case CODE.RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR:
     case CODE.PURCHASE_BELONGS_TO_OTHER_USER:
-      return "This Apple Account's Glimpse+ is on another Glimpse account.";
+      return "This Apple Account's Peekaboo+ is on another Peekaboo account.";
     case CODE.PURCHASE_NOT_ALLOWED_ERROR:
       return 'Purchases are turned off on this iPhone (Screen Time).';
     case CODE.NETWORK_ERROR:
@@ -398,19 +398,19 @@ function storeErrorText(error: unknown): string {
 }
 
 // What happened when you tapped Subscribe:
-// - 'bought': paid, and Glimpse+ is switched on;
+// - 'bought': paid, and Peekaboo+ is switched on;
 // - 'cancelled': you closed Apple's sheet (nothing to say);
 // - 'pending': waiting for a parent to say yes (Ask to Buy) – Plus switches on by itself once they do;
-// - 'not-active': Apple took it, but Glimpse+ didn't switch on (yet).
+// - 'not-active': Apple took it, but Peekaboo+ didn't switch on (yet).
 // Any other problem throws an error with a plain message.
 export type BuyResult = 'bought' | 'cancelled' | 'pending' | 'not-active';
 
 // Opens Apple's "Subscribe" sheet.
 export async function buyPlus(): Promise<BuyResult> {
   const store = Purchases;
-  if (!store) throw plainError('Glimpse+ is coming soon.');
+  if (!store) throw plainError('Peekaboo+ is coming soon.');
   const userId = mine.userId;
-  if (!userId) throw plainError('Log in first to get Glimpse+.');
+  if (!userId) throw plainError('Log in first to get Peekaboo+.');
   const CODE = store.PURCHASES_ERROR_CODE;
   let result: BuyResult;
   try {
@@ -427,7 +427,7 @@ export async function buyPlus(): Promise<BuyResult> {
     const code = storeErrorCode(error);
     if (code === CODE.PURCHASE_CANCELLED_ERROR) return 'cancelled';
     if (code === CODE.PAYMENT_PENDING_ERROR) return 'pending';
-    if (!isPlainError(error)) console.warn('Glimpse+ purchase failed', error);
+    if (!isPlainError(error)) console.warn('Peekaboo+ purchase failed', error);
     throw plainError(storeErrorText(error));
   }
   if (mine.userId === userId) {
@@ -439,12 +439,12 @@ export async function buyPlus(): Promise<BuyResult> {
 
 // ---------------------------------------------------------------------------
 // Gold coin packs 🪙 (lib/coins.ts uses these). A pack is a one-off App Store purchase, bought through the same
-// RevenueCat set-up as Glimpse+ so it always goes to the Glimpse account that is logged in. The coins themselves
+// RevenueCat set-up as Peekaboo+ so it always goes to the Peekaboo account that is logged in. The coins themselves
 // are added by the server once the App Store has confirmed the payment (the RevenueCat webhook) – buying here
 // never changes a balance on the phone.
 // ---------------------------------------------------------------------------
 
-// True when coin packs can be bought on this phone (iPhone with the payments part, like Glimpse+).
+// True when coin packs can be bought on this phone (iPhone with the payments part, like Peekaboo+).
 export const CAN_BUY_COINS = Purchases !== null;
 
 type StoreProduct = import('react-native-purchases').PurchasesStoreProduct;
@@ -499,7 +499,7 @@ export async function buyCoinPack(productId: string): Promise<BuyCoinsResult> {
     if (!isPlainError(error)) console.warn('Coin pack purchase failed', error);
     if (code === CODE.PRODUCT_ALREADY_PURCHASED_ERROR) throw plainError(STORE_TROUBLE);
     const text = storeErrorText(error);
-    throw plainError(text === WAITING_FOR_PARENT ? COINS_WAITING_FOR_PARENT : text.replace(/Glimpse\+/g, 'coins'));
+    throw plainError(text === WAITING_FOR_PARENT ? COINS_WAITING_FOR_PARENT : text.replace(/Peekaboo\+/g, 'coins'));
   }
 }
 
@@ -523,7 +523,7 @@ export async function restorePurchases(): Promise<RestoreResult> {
     } catch (error) {
       await server;
       if (storeErrorCode(error) === store.PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return 'cancelled';
-      console.warn('Could not restore Glimpse+', error);
+      console.warn('Could not restore Peekaboo+', error);
       throw plainError(storeErrorText(error));
     }
   }
@@ -535,7 +535,7 @@ export async function restorePurchases(): Promise<RestoreResult> {
 // Where people cancel or change their subscription (Apple's own page).
 export const MANAGE_SUBSCRIPTION_URL = 'https://apps.apple.com/account/subscriptions';
 
-// "Manage subscription": on an iPhone that can buy Glimpse+, this opens Apple's own subscriptions sheet right
+// "Manage subscription": on an iPhone that can buy Peekaboo+, this opens Apple's own subscriptions sheet right
 // inside the app (it also works for test purchases, which Apple's web page doesn't show). Everywhere else, or if
 // the sheet can't open, it opens Apple's subscriptions page instead. Never throws.
 export async function openManageSubscription(): Promise<void> {
@@ -668,7 +668,7 @@ export function usePlusFor(userIds: readonly (string | null | undefined)[]): voi
   }, [key]);
 }
 
-// True when this person has Glimpse+ (for the ⭐ badge next to their name).
+// True when this person has Peekaboo+ (for the ⭐ badge next to their name).
 export function usePersonPlus(userId: string | null | undefined): boolean {
   // 'use no memo': the React Compiler would otherwise remember the answer per person and never ask again, because
   // it can't see that the answer depends on a shared value that changes (screens already open kept the old answer

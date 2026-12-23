@@ -9,7 +9,7 @@ import { CameraPage } from '@/components/home/CameraPage';
 //   (&groupGuessOk=1: the group can have a Guess Who (at least 3 people, and the server has it), so the dial has a
 //   Guess Who bubble – the photo then goes to the group with no name on it;
 //   &groupGuess=1: it starts in that Guess Who mode);
-// - opened for the Glimpse drop (?drop=1): your photo becomes today's drop;
+// - opened for the Peekaboo drop (?drop=1): your photo becomes today's drop;
 // - opened from Guess Who (?guess=1): your photo is posted anonymously for friends to guess;
 // - opened from the friend map's "Check in" (?checkIn=1): your photo becomes a check-in 📍 with your spot.
 export default function SoloCamera() {

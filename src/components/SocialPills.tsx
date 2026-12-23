@@ -12,7 +12,7 @@ const BIG_TEXT_LIMIT = 1.4;
 // ("@ray.snap"). A tap opens that app on their profile, or its website if the app isn't on the phone. Only the apps
 // they filled in show; with none there is nothing here at all.
 // 🔗 After them: their one link (lib/profileLink.ts), as "example.com/shop". A tap first asks "Open this link?",
-// saying which website it goes to, because it leaves Glimpse.
+// saying which website it goes to, because it leaves Peekaboo.
 // The server only sends these to people who may see them (lib/socials.ts), so there is nothing to hide here.
 export function SocialPills({ socials }: { socials: (Socials & { link?: string | null }) | null | undefined }) {
   const pills = socialPills(socials);
@@ -52,9 +52,9 @@ export function SocialPills({ socials }: { socials: (Socials & { link?: string |
   );
 }
 
-// A link goes outside Glimpse, so first say where to.
+// A link goes outside Peekaboo, so first say where to.
 function confirmOpen(link: string) {
-  Alert.alert('Open this link?', `You're leaving Glimpse to open ${linkHost(link)}`, [
+  Alert.alert('Open this link?', `You're leaving Peekaboo to open ${linkHost(link)}`, [
     { text: 'Cancel', style: 'cancel' },
     {
       text: 'Open',

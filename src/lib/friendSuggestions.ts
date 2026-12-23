@@ -28,7 +28,7 @@ export const NEW_ACCOUNT_MS = 7 * 24 * 60 * 60 * 1000;
 // "Not now" on the Home card hides it for 3 days.
 export const CARD_HIDDEN_MS = 3 * 24 * 60 * 60 * 1000;
 
-// Why someone is suggested: friends in common, an old invite link, or 'new' – someone your age on Glimpse you
+// Why someone is suggested: friends in common, an old invite link, or 'new' – someone your age on Peekaboo you
 // haven't added yet (Quick Add).
 export type SuggestionReason = 'mutual' | 'invite' | 'new';
 export type Suggestion = { person: Profile; mutual: number; reason: SuggestionReason };
@@ -37,7 +37,7 @@ export type Suggestion = { person: Profile; mutual: number; reason: SuggestionRe
 export function suggestionWhy(suggestion: Pick<Suggestion, 'mutual' | 'reason'>): string {
   if (suggestion.mutual > 0) return `${suggestion.mutual} ${suggestion.mutual === 1 ? 'friend' : 'friends'} in common`;
   if (suggestion.reason === 'invite') return 'From an invite link';
-  if (suggestion.reason === 'new') return 'On Glimpse';
+  if (suggestion.reason === 'new') return 'On Peekaboo';
   return 'You may know them';
 }
 

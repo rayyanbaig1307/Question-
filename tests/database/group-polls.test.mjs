@@ -14,8 +14,9 @@ import {
 } from './local-db.mjs';
 
 const MIGRATION = '20270107000000_group_polls.sql';
-// Running the poll migration again brings back the old app name in its text; the rename to Glimpse fixes that.
-const RENAME = '20270210000000_glimpse_name.sql';
+// Running the poll migration again is followed by the newest name file, as on the live project (a no-op here: the
+// poll file already says Peekaboo).
+const RENAME = '20270224000000_peekaboo_name.sql';
 // Not live yet when this update goes out, so this file must work without them.
 const NOT_LIVE = ['20261231000000_main_character.sql', '20270102000000_public_chat_text.sql', '20270104000000_down_now.sql',
   '20270105000000_pull_up.sql', '20270106000000_plans.sql'];
@@ -26,7 +27,7 @@ const QUESTION = 'Write a short question (up to 120 characters).';
 const OPTION_COUNT = 'A poll needs 2 to 4 options.';
 const OPTION_TEXT = 'Fill in every option (up to 40 characters each).';
 const REPEAT = 'Two options are the same – change one.';
-const WORD_NOT_ALLOWED = 'That word isn\'t allowed on Glimpse.';
+const WORD_NOT_ALLOWED = 'That word isn\'t allowed on Peekaboo.';
 const POLL_SPAM = 'Slow down! You\'ve made lots of polls – try again in a few minutes. 🙏';
 const VOTE_SPAM = 'Slow down – try again in a few minutes.';
 const GONE = 'This poll is gone';
@@ -37,7 +38,7 @@ const LOGIN_CHANGED = 'Your login has changed - please try again';
 const LOG_IN = 'Please log in again';
 const FORGED = 'Polls can only be made with the poll button';
 const WHERE = 'Where should we eat?';
-const OLD_APP_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Glimpse to vote';
+const OLD_APP_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Peekaboo to vote';
 
 let db;
 let users;
@@ -317,7 +318,7 @@ test('A poll is a text message: the server writes the readable text for old apps
   assert.deepEqual(made, await stored(id));
   // Four options, in the order they were typed. The text is well inside a text message's 2000 characters.
   const four = await poll(1, grp, { question: 'q'.repeat(120), options: ['a'.repeat(40), 'B', 'c', 'D'] });
-  assert.equal(four.body, `📊 Poll: ${'q'.repeat(120)}\n• ${'a'.repeat(40)}\n• B\n• c\n• D\nReopen or update Glimpse to vote`);
+  assert.equal(four.body, `📊 Poll: ${'q'.repeat(120)}\n• ${'a'.repeat(40)}\n• B\n• c\n• D\nReopen or update Peekaboo to vote`);
   assert.deepEqual(four.poll_counts, [0, 0, 0, 0]);
   assert.ok(four.body.length < 400);
   // It still follows the normal text message rules.

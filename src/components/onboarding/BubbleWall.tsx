@@ -8,7 +8,7 @@ import { avatarTint } from '@/theme';
 // The wall of round bubbles at the top of "Find your friends".
 //
 // Real people come first: the pictures (or first letters) of people you may know, when the server has
-// some for you. The other bubbles are soft Glimpse ones with an emoji – never a made-up letter that
+// some for you. The other bubbles are soft Peekaboo ones with an emoji – never a made-up letter that
 // could look like a real person.
 //
 // It is only decoration: a screen reader skips it, and it can't be tapped. The same people are in the

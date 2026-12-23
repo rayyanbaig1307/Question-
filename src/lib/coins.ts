@@ -10,7 +10,7 @@ import { supabase } from './supabase';
 // The server owns the coins. Every buy, spend, gift and refund is one row in the coin history
 // (public.coin_ledger) and your balance is those rows added up. This file only ASKS the server to do things
 // (send coins, unlock, boost, buy a badge) and shows what the server answers – the app can never change a
-// balance itself. Coins are only for use inside Glimpse and can never be turned back into money.
+// balance itself. Coins are only for use inside Peekaboo and can never be turned back into money.
 //
 // If the database isn't updated yet, COINS simply stay hidden (`coinsHere` is false) instead of crashing.
 // ---------------------------------------------------------------------------
@@ -30,7 +30,7 @@ export const gold = {
 } as const;
 
 // Shown wherever coins are sold or spent (Apple asks for it, and so do the Terms).
-export const COINS_SMALL_PRINT = 'Coins are only for use inside Glimpse. They have no cash value and can’t be cashed out.';
+export const COINS_SMALL_PRINT = 'Coins are only for use inside Peekaboo. They have no cash value and can’t be cashed out.';
 
 // 1250 → "1,250"; 12400 → "12,400". (Balances can be below zero after a refund.)
 export function coinText(coins: number): string {
@@ -52,7 +52,7 @@ const PLAIN: Record<string, string> = {
   not_enough_coins: "You don't have enough coins for that.",
   bad_amount: 'Pick how many coins to send (at least 1).',
   not_yourself: "You can't send coins to yourself.",
-  no_such_person: "That person isn't on Glimpse any more.",
+  no_such_person: "That person isn't on Peekaboo any more.",
   not_friends: 'You can only send coins to people you follow who follow you back.',
   blocked: "You can't send coins to this person.",
   not_allowed: "Coins aren't available on your account right now.",
@@ -345,7 +345,7 @@ export function coinHistoryText(row: Pick<CoinHistoryRow, 'kind' | 'reason' | 'a
 // ---------------------------------------------------------------------------
 
 // Unlocks the names on Profile views. Gives back until when, and whether coins were taken (false when the names
-// were already unlocked, or you have Glimpse+).
+// were already unlocked, or you have Peekaboo+).
 export async function unlockProfileViews(me: string): Promise<{ until: string | null; charged: boolean }> {
   const { data, error } = await supabase.rpc('unlock_profile_views', { expected_user_id: me });
   if (error) throw error;

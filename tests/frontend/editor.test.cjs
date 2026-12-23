@@ -341,8 +341,8 @@ test('a photo picked from Photos in a one-on-one chat goes as a photo (never as 
 });
 
 // ---------------------------------------------------------------------------
-// 📦 Save (Keep): your Keeps in Glimpse get the clean picture; the copy in the phone's Photos leaves the app, so it
-// goes through lib/shareOut.ts saveOut (which adds the small Glimpse wordmark to photos). The toasts are the same
+// 📦 Save (Keep): your Keeps in Peekaboo get the clean picture; the copy in the phone's Photos leaves the app, so it
+// goes through lib/shareOut.ts saveOut (which adds the small Peekaboo wordmark to photos). The toasts are the same
 // as before.
 // ---------------------------------------------------------------------------
 function keepFixture({ saveOut, params = {} } = {}) {
@@ -420,7 +420,7 @@ test('Save: if Keeps fails, nothing goes to Photos and it says why', async () =>
 
 // ---------------------------------------------------------------------------
 // 📦 The other Save to Photos: a keep opened from your Keeps (src/app/(app)/keeps/[id].tsx). The file comes back
-// from Glimpse and goes to Photos through saveOut too (photos get the wordmark there; videos go as they are).
+// from Peekaboo and goes to Photos through saveOut too (photos get the wordmark there; videos go as they are).
 // ---------------------------------------------------------------------------
 const { button } = require('./harness.cjs');
 
@@ -449,7 +449,7 @@ function keepViewer({ mediaType = 'photo', answer = 'saved' } = {}) {
 }
 
 test('Keeps viewer: Save to Photos sends the photo through saveOut, with the same words as before', async () => {
-  for (const [answer, toast] of [['saved', 'Saved to Photos ✅'], ['no-permission', 'Glimpse needs permission to save to Photos']]) {
+  for (const [answer, toast] of [['saved', 'Saved to Photos ✅'], ['no-permission', 'Peekaboo needs permission to save to Photos']]) {
     const { screen, log } = keepViewer({ answer });
     const tree = await renderScreen(screen);
     try {

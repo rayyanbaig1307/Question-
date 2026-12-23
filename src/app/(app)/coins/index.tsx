@@ -148,7 +148,7 @@ export default function CoinStoreScreen() {
             Gold coins
           </Text>
           <Text style={styles.about}>
-            Classic gold dollar coins. Buy them with real money and spend them inside Glimpse to get seen and show off. Coins
+            Classic gold dollar coins. Buy them with real money and spend them inside Peekaboo to get seen and show off. Coins
             never turn back into cash.
           </Text>
         </View>

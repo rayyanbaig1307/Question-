@@ -152,7 +152,7 @@ describe('delete-account real handler', () => {
 });
 
 // Sign-ups are switched off (26 Nov 2026): new accounts are made only with Apple or Google.
-const SIGNUP_CLOSED = { error: 'New accounts are made with the Apple or Google button now – get the newest Glimpse to make one.' };
+const SIGNUP_CLOSED = { error: 'New accounts are made with the Apple or Google button now – get the newest Peekaboo to make one.' };
 
 function usernameService() {
   const attempts = new Map();

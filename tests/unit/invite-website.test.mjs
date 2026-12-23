@@ -48,7 +48,7 @@ describe('the website invite page', () => {
   });
 
   it('shows no name, asks no server anything, and holds no key', () => {
-    expect(page).toContain("<h1>You're invited to Glimpse 👀</h1>");
+    expect(page).toContain("<h1>You're invited to Peekaboo 👀</h1>");
     for (const banned of [/supabase/i, /sb_publishable/i, /\beyJ[\w-]{10,}/, /apikey/i, /fetch\(/, /XMLHttpRequest/, /invite_preview/, /config\.js/, /innerHTML/]) {
       expect(page).not.toMatch(banned);
     }
@@ -63,16 +63,16 @@ describe('the website invite page', () => {
   it('is kept out of search engines and does not pass the code on to other websites', () => {
     expect(page).toContain('<meta name="robots" content="noindex">');
     expect(page).toContain('<meta name="referrer" content="no-referrer">');
-    expect(page).toContain(`<meta property="og:title" content="You're invited to Glimpse 👀">`);
+    expect(page).toContain(`<meta property="og:title" content="You're invited to Peekaboo 👀">`);
   });
 
   it('uses the same download links as the app (src/lib/invite.ts)', () => {
-    expect(page).toContain(`<a class="btn" href="${constant('APP_STORE_LINK')}">Get Glimpse on the App Store</a>`);
-    expect(page).toContain(`<a class="btn" href="${constant('ANDROID_LINK')}">Get Glimpse for Android</a>`);
-    expect(page).toContain("If Glimpse says it can't find the page, close the app completely and open it again so it updates");
+    expect(page).toContain(`<a class="btn" href="${constant('APP_STORE_LINK')}">Get Peekaboo on the App Store</a>`);
+    expect(page).toContain(`<a class="btn" href="${constant('ANDROID_LINK')}">Get Peekaboo for Android</a>`);
+    expect(page).toContain("If Peekaboo says it can't find the page, close the app completely and open it again so it updates");
   });
 
-  it('shows the code from ?c= or #, and the Open in Glimpse button opens peekaboo://invite/<code>', () => {
+  it('shows the code from ?c= or #, and the Open in Peekaboo button opens peekaboo://invite/<code>', () => {
     for (const href of [
       'https://peekaboo-4gz.pages.dev/invite?c=BCDFGHJKLM',
       'https://peekaboo-4gz.pages.dev/invite?utm=x&c=bcdfg-hjklm',
@@ -120,7 +120,7 @@ describe('the Privacy Policy and invite links', () => {
   const privacy = file('legal/PRIVACY_POLICY.md');
 
   it('says what the invite page and the app show, and that a link is never easier than adding by username', () => {
-    expect(privacy).toContain('- **Invites:** when you invite someone to Glimpse, the app shares only your username and the App Store link');
+    expect(privacy).toContain('- **Invites:** when you invite someone to Peekaboo, the app shares only your username and the App Store link');
     expect(privacy).toContain('The invite web page only shows the invite code – never your name or photo.');
     expect(privacy).toContain('can follow you, but never more easily than by your username: straight away only if your account is public and you are 18 or over, otherwise with a request.');
     // There is no invite page in the app any more (28 Nov), so an old link is turned off by asking us.
@@ -137,7 +137,7 @@ describe('the Privacy Policy and invite links', () => {
     // logged with the person's age group in private.invite_accepts (supabase/migrations/20261223000000_invite_links.sql).
     const friends = privacy.split('\n').find((line) => line.startsWith('| **Friends and safety**'));
     expect(friends).toContain('When a friendship or friend request is removed (unfriend, decline, cancel or block), we keep a note that the two accounts were linked and when, so that person can\'t use an invite link to add you straight away.');
-    expect(friends).toContain('Each time someone uses an invite link we log whether they were 18 or over, and the Glimpse team is alerted when several under-18s use one adult\'s link in a day.');
+    expect(friends).toContain('Each time someone uses an invite link we log whether they were 18 or over, and the Peekaboo team is alerted when several under-18s use one adult\'s link in a day.');
     expect(privacy).toContain('| Notes of removed friendships and friend requests, and invite logs | Kept until either account is deleted (so the invite and child-safety rules keep working). |');
   });
 

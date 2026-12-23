@@ -7,7 +7,7 @@ import type { MediaFields, Post } from './types';
 
 // ---------------------------------------------------------------------------
 // Keeps 📦: photos and videos you save from the editor. They go to your phone's Photos and to your own
-// private library in Glimpse (only you can see it). Our own take on "memories".
+// private library in Peekaboo (only you can see it). Our own take on "memories".
 // ---------------------------------------------------------------------------
 
 export type Keep = MediaFields & { id: string; user_id: string; created_at: string };

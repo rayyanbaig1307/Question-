@@ -1,4 +1,4 @@
-// Glimpse+ buying (src/lib/plus.ts) with a pretend RevenueCat library: setting it up (also after an app
+// Peekaboo+ buying (src/lib/plus.ts) with a pretend RevenueCat library: setting it up (also after an app
 // update reloads the app), cancelling, Ask to Buy, store errors, Plus that didn't switch on, account switches,
 // a missing monthly package, logging out, the server re-checks after a purchase, asking the server again, and
 // "Manage subscription". The real error numbers come from RevenueCat's own package.
@@ -116,7 +116,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
-it('sets up RevenueCat once, with the Glimpse account id, even if asked twice at the same time', async () => {
+it('sets up RevenueCat once, with the Peekaboo account id, even if asked twice at the same time', async () => {
   const { lib, revenueCat } = loadPlus();
   expect(lib.CAN_BUY_PLUS).toBe(true);
   await Promise.all([lib.configurePurchases('alice'), lib.configurePurchases('alice')]);
@@ -178,7 +178,7 @@ it('Ask to Buy gives "pending", and Plus switches on by itself once a parent say
   revenueCat.Purchases.purchasePackage.mockRejectedValueOnce(storeError(PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR, 'The payment is pending.'));
   await expect(lib.buyPlus()).resolves.toBe('pending');
   expect(lib.hasPlus('alice')).toBe(false);
-  expect(lib.WAITING_FOR_PARENT).toBe("Waiting for a parent to approve. You'll get Glimpse+ as soon as it's approved.");
+  expect(lib.WAITING_FOR_PARENT).toBe("Waiting for a parent to approve. You'll get Peekaboo+ as soon as it's approved.");
   // Later: the parent says yes, and RevenueCat tells the app.
   revenueCat.tell(true);
   expect(lib.hasPlus('alice')).toBe(true);
@@ -188,10 +188,10 @@ it('Ask to Buy gives "pending", and Plus switches on by itself once a parent say
 
 it('store problems become plain messages (by RevenueCat\'s error numbers, not its English)', async () => {
   const cases = [
-    [PURCHASES_ERROR_CODE.PRODUCT_ALREADY_PURCHASED_ERROR, 'You already have Glimpse+ – tap Restore purchases.'],
-    [PURCHASES_ERROR_CODE.RECEIPT_ALREADY_IN_USE_ERROR, "This Apple Account's Glimpse+ is on another Glimpse account."],
-    [PURCHASES_ERROR_CODE.RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR, "This Apple Account's Glimpse+ is on another Glimpse account."],
-    [PURCHASES_ERROR_CODE.PURCHASE_BELONGS_TO_OTHER_USER, "This Apple Account's Glimpse+ is on another Glimpse account."],
+    [PURCHASES_ERROR_CODE.PRODUCT_ALREADY_PURCHASED_ERROR, 'You already have Peekaboo+ – tap Restore purchases.'],
+    [PURCHASES_ERROR_CODE.RECEIPT_ALREADY_IN_USE_ERROR, "This Apple Account's Peekaboo+ is on another Peekaboo account."],
+    [PURCHASES_ERROR_CODE.RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR, "This Apple Account's Peekaboo+ is on another Peekaboo account."],
+    [PURCHASES_ERROR_CODE.PURCHASE_BELONGS_TO_OTHER_USER, "This Apple Account's Peekaboo+ is on another Peekaboo account."],
     [PURCHASES_ERROR_CODE.PURCHASE_NOT_ALLOWED_ERROR, 'Purchases are turned off on this iPhone (Screen Time).'],
     [PURCHASES_ERROR_CODE.NETWORK_ERROR, 'No internet – try again.'],
     [PURCHASES_ERROR_CODE.OFFLINE_CONNECTION_ERROR, 'No internet – try again.'],
@@ -291,7 +291,7 @@ it('Restore purchases: nothing found, cancelled, or a plain message', async () =
   revenueCat.Purchases.restorePurchases.mockRejectedValueOnce(storeError(PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR));
   await expect(lib.restorePurchases()).resolves.toBe('cancelled');
   revenueCat.Purchases.restorePurchases.mockRejectedValueOnce(storeError(PURCHASES_ERROR_CODE.RECEIPT_ALREADY_IN_USE_ERROR));
-  await expect(lib.restorePurchases()).rejects.toThrow("This Apple Account's Glimpse+ is on another Glimpse account.");
+  await expect(lib.restorePurchases()).rejects.toThrow("This Apple Account's Peekaboo+ is on another Peekaboo account.");
 });
 
 it('without a monthly package there is no price and nothing to buy (never another package)', async () => {
@@ -299,7 +299,7 @@ it('without a monthly package there is no price and nothing to buy (never anothe
   const { lib } = loadPlus({ revenueCat });
   await lib.configurePurchases('alice');
   await expect(lib.getPlusPrice()).resolves.toBeNull();
-  await expect(lib.buyPlus()).rejects.toThrow("Glimpse+ isn't for sale right now. Please try again later.");
+  await expect(lib.buyPlus()).rejects.toThrow("Peekaboo+ isn't for sale right now. Please try again later.");
   expect(revenueCat.Purchases.purchasePackage).not.toHaveBeenCalled();
 
   const missing = loadPlus({ revenueCat: fakeRevenueCat({ offerings: { all: {}, current: null } }) });
@@ -313,7 +313,7 @@ it('the price is the monthly package\'s own App Store price', async () => {
   await expect(lib.getPlusPrice()).resolves.toBe('$6.99');
 });
 
-it('logging out of Glimpse logs RevenueCat out too, only when it is set up and on an account', async () => {
+it('logging out of Peekaboo logs RevenueCat out too, only when it is set up and on an account', async () => {
   const { lib, revenueCat, afterSignOut } = loadPlus();
   expect(afterSignOut).toHaveLength(1);
   // Not set up yet: nothing to log out of.
@@ -372,7 +372,7 @@ it('Android, Expo Go or no key: buying is off and nothing touches RevenueCat', a
   expect(lib.CAN_BUY_PLUS).toBe(false);
   await lib.configurePurchases('alice');
   await expect(lib.getPlusPrice()).resolves.toBeNull();
-  await expect(lib.buyPlus()).rejects.toThrow('Glimpse+ is coming soon.');
+  await expect(lib.buyPlus()).rejects.toThrow('Peekaboo+ is coming soon.');
   await expect(lib.restorePurchases()).resolves.toBe('not-found');
   // "Manage subscription" opens Apple's page.
   await lib.openManageSubscription();
@@ -423,7 +423,7 @@ it('asking the server again does nothing when nobody is logged in', async () => 
 });
 
 // ---------------------------------------------------------------------------
-// When Glimpse+ ends: plusSurelyOff is only true when BOTH the server and the App Store have really said "no".
+// When Peekaboo+ ends: plusSurelyOff is only true when BOTH the server and the App Store have really said "no".
 // ---------------------------------------------------------------------------
 
 it('Plus that ends is "surely off" only once the server and the App Store have both answered no', async () => {

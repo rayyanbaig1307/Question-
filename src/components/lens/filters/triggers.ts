@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// How much each Glimpse+ face filter reacts to your face. Used in two places: faceTrack.ts (on the app's
+// How much each Peekaboo+ face filter reacts to your face. Used in two places: faceTrack.ts (on the app's
 // main thread, for the bouncy eyes and the aura's charge) and the filter drawing (on the drawing thread), so
 // both always use the very same numbers.
 //

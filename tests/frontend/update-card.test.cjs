@@ -2,9 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, act, textOf, button, readSource } = require('./harness.cjs');
 
-// 👀 The "Glimpse has a new icon – update the app" card at the top of Home (src/components/home/UpdateCard.tsx).
-// The owner, 17 Dec 2026: "The new update is out but the updated icon and glimpse name isn't showing for existing
-// users" – the icon and the name only come with the App Store download, so people on an old one are asked to update.
+// 👀 The "Peekaboo is back – update the app" card at the top of Home (src/components/home/UpdateCard.tsx).
+// The icon and the name on the home screen only come with the App Store download, so people still on a Glimpse
+// download (the app is called Peekaboo again since 23 Dec 2026) are asked to update – once the Peekaboo download
+// is in the App Store (lib/updateNudge.ts).
 
 const STORE = 'https://apps.apple.com/app/id6829561855';
 
@@ -44,18 +45,18 @@ async function render(screen, props = { watch: true }) {
 
 const words = (tree) => { const json = tree.toJSON(); return json ? textOf(json) : ''; };
 
-test('an old App Store download: the card says there is a new icon and how to get it', async () => {
+test('a Glimpse App Store download: the card says Peekaboo is back and how to get it', async () => {
   const { screen } = card();
   const tree = await render(screen);
   try {
-    assert.match(words(tree), /Glimpse has a new icon/);
-    assert.match(words(tree), /Update the app to get the new icon and the name Glimpse on your home screen/);
+    assert.match(words(tree), /Peekaboo is back/);
+    assert.match(words(tree), /Update the app to get the pink icon and the name Peekaboo on your home screen/);
     assert.ok(button(tree, 'Update'));
     assert.ok(button(tree, 'Not now'));
   } finally { await act(() => tree.unmount()); }
 });
 
-test('a download that already has the new icon: nothing at all, and the phone is not even asked', async () => {
+test('a download that already has the Peekaboo icon: nothing at all, and the phone is not even asked', async () => {
   const { screen, asked } = card({ old: false });
   const tree = await render(screen);
   try {
@@ -64,7 +65,7 @@ test('a download that already has the new icon: nothing at all, and the phone is
   } finally { await act(() => tree.unmount()); }
 });
 
-test('"Update" opens Glimpse in the App Store', async () => {
+test('"Update" opens Peekaboo in the App Store', async () => {
   const { screen, opened } = card();
   const tree = await render(screen);
   try {
@@ -84,7 +85,7 @@ test("the App Store can't be opened: the card says what to do by hand", async ()
     assert.equal(screen.calls.alerts.length, 1);
     const [title, message] = screen.calls.alerts[0];
     assert.equal(title, 'Could not open the App Store');
-    assert.match(message, /search for Glimpse and tap Update/);
+    assert.match(message, /search for Peekaboo and tap Update/);
   } finally { await act(() => tree.unmount()); }
 });
 
@@ -113,7 +114,7 @@ test('nothing while Home is not on screen; it is there as soon as Home is', asyn
     assert.deepEqual(asked, []);
     // Home comes on screen: now it shows.
     await act(async () => { tree.update(element(true)); });
-    assert.match(words(tree), /Glimpse has a new icon/);
+    assert.match(words(tree), /Peekaboo is back/);
     assert.equal(asked.length, 1);
   } finally { await act(() => tree.unmount()); }
 });
@@ -129,7 +130,7 @@ test('nothing is drawn until the phone has said whether the card is put away (no
   try {
     assert.equal(tree.toJSON(), null);
     await release(false);
-    assert.match(words(tree), /Glimpse has a new icon/);
+    assert.match(words(tree), /Peekaboo is back/);
   } finally { await act(() => tree.unmount()); }
 });
 
@@ -175,7 +176,7 @@ test('the three days are over: the card is back the next time Home is on screen'
     memory.resting = false;
     await act(async () => { tree.update(element(false)); });
     await act(async () => { tree.update(element(true)); });
-    assert.match(words(tree), /Glimpse has a new icon/);
+    assert.match(words(tree), /Peekaboo is back/);
   } finally { await act(() => tree.unmount()); }
 });
 
@@ -183,7 +184,7 @@ test('for a screen reader: each button says what it does', async () => {
   const { screen } = card();
   const tree = await render(screen);
   try {
-    assert.equal(button(tree, 'Update').props.accessibilityLabel, 'Update Glimpse in the App Store');
+    assert.equal(button(tree, 'Update').props.accessibilityLabel, 'Update Peekaboo in the App Store');
     assert.equal(button(tree, 'Not now').props.accessibilityLabel, 'Not now. Hide this for 3 days');
   } finally { await act(() => tree.unmount()); }
 });

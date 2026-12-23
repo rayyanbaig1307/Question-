@@ -62,12 +62,12 @@ export async function findPost(postId: string): Promise<Post | null> {
   return (data as Post | null) ?? null;
 }
 
-// `drop: true` makes it your Glimpse drop for today (the database works out if it was on time).
+// `drop: true` makes it your Peekaboo drop for today (the database works out if it was on time).
 export async function createPost(
   userId: string,
   capture: Capture,
   caption: string,
-  // `rewind`: ⏰ Glimpse+ drop rewind – ask the server to post this late drop without the "late" label
+  // `rewind`: ⏰ Peekaboo+ drop rewind – ask the server to post this late drop without the "late" label
   // (it checks Plus and the weekly allowance itself; see post.drop_rewound for the answer).
   options: { drop?: boolean; rewind?: boolean; audience?: Audience } = {},
 ): Promise<Post> {

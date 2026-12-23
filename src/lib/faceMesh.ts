@@ -162,7 +162,7 @@ export const MESH = {
   noseTip: 1,
   chin: 152,
   forehead: 10,
-  // For the Glimpse+ face filters (components/lens/filters): eye corners and the bottom of each eye, the
+  // For the Peekaboo+ face filters (components/lens/filters): eye corners and the bottom of each eye, the
   // bottom of the nose, the inner lips, the mouth corners and a spot on each cheek for blush.
   rightEyeOuter: 33,
   rightEyeInner: 133,

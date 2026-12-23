@@ -7,7 +7,7 @@ import { loadLibrary } from './libHarness.mjs';
 // tests/database/group-polls.test.mjs, and over real HTTP in tests/integration/postgrest.mjs.
 
 const MIGRATION = readFileSync('supabase/migrations/20270107000000_group_polls.sql', 'utf8');
-const WORD_NOT_ALLOWED = "That word isn't allowed on Glimpse.";
+const WORD_NOT_ALLOWED = "That word isn't allowed on Peekaboo.";
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // answers: what each request gets back ({ data, error, status }), in order. requests: what was asked.
@@ -33,7 +33,7 @@ function setup(answers = []) {
 }
 
 const pollRow = (changes = {}) => ({
-  id: 'p1', kind: 'text', body: '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Glimpse to vote',
+  id: 'p1', kind: 'text', body: '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Peekaboo to vote',
   poll_question: 'Where should we eat?', poll_options: ['Pizza', 'Tacos'], poll_counts: [2, 1], poll_closed_at: null, ...changes,
 });
 

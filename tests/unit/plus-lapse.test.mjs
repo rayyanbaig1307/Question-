@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { loadLibrary } from './libHarness.mjs';
 
-// When Glimpse+ ends, the two things that stay on the phone go back to free: a Plus app theme (back to Dark,
+// When Peekaboo+ ends, the two things that stay on the phone go back to free: a Plus app theme (back to Dark,
 // with one restart) and a Plus app icon (back to the normal one). Free choices are left alone.
 function loadLapse({ theme = 'dark', icon = 'classic', canChangeIcon = true } = {}) {
   const done = { savedTheme: null, reloads: 0, icon };

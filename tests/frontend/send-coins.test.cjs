@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, loadPure, renderScreen, act, textOf, unmount, host } = require('./harness.cjs');
 
 const MAYA = { id: 'maya-id', username: 'maya', display_name: '', avatar_path: null };
-const SMALL_PRINT_START = 'Coins are only for use inside Glimpse';
+const SMALL_PRINT_START = 'Coins are only for use inside Peekaboo';
 
 // The real words and helpers of lib/coins.ts (error texts, ids, "1,250"), with a stand-in server.
 function coinsLib({ balance, here, send, ids, asked, refresh }) {

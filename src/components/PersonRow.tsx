@@ -12,7 +12,7 @@ import { colors, font, radius, space } from '@/theme';
 // One person in a list: picture, name, @username (tap → their profile), and a button on the right.
 // The picture shows their story ring (tap → their story), unless `plain` (lists inside a sheet).
 // `status`: a short green line under the @username, like "🟢 Down now · 45m left".
-// `online`: a small green dot on the picture – they have Glimpse open right now (lib/online.ts).
+// `online`: a small green dot on the picture – they have Peekaboo open right now (lib/online.ts).
 // `note`: a short quiet line under the @username, like "3 friends in common" (people you may know).
 // `birthday`: a 🎂 next to the name – it's their birthday today, and they said friends may know (lib/birthdays.ts).
 export function PersonRow({ person, right, plain = false, status, note, online = false, birthday = false }: {

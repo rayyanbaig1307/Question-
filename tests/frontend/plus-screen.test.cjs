@@ -1,11 +1,11 @@
-// The Glimpse+ screen (src/app/(app)/plus.tsx): what it shows for each buy and restore result, the price
+// The Peekaboo+ screen (src/app/(app)/plus.tsx): what it shows for each buy and restore result, the price
 // button, and the "a few seconds" note right after buying. The buying itself is tested in
 // tests/unit/plus-purchases.test.mjs.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScreen, renderScreen, act, textOf, unmount, host, frameAccessMock } = require('./harness.cjs');
 
-const WAITING = "Waiting for a parent to approve. You'll get Glimpse+ as soon as it's approved.";
+const WAITING = "Waiting for a parent to approve. You'll get Peekaboo+ as soon as it's approved.";
 
 // `frames`: a stand-in for lib/frameAccess.ts (left out: an older download without the 4 stretchy filters).
 function plusScreen({ buy = async () => 'bought', restore = async () => 'restored', price = async () => '$6.99', plus = false, store = false, server = false, frames } = {}) {
@@ -65,7 +65,7 @@ test('a real purchase says welcome', async () => {
   const tree = await renderScreen(screen);
   try {
     await act(() => bigButton(tree).props.onPress());
-    assert.deepEqual(toasts(screen), ['Welcome to Glimpse+ ⭐']);
+    assert.deepEqual(toasts(screen), ['Welcome to Peekaboo+ ⭐']);
   } finally { await unmount(tree); }
 });
 
@@ -110,8 +110,8 @@ test('no monthly price: "Couldn\'t load the price · Retry" asks again', async (
 
 test('Restore purchases: found, not found, or closed', async () => {
   for (const [result, expected] of [
-    ['restored', ['Glimpse+ is back ⭐']],
-    ['not-found', ["We didn't find a Glimpse+ subscription on this Apple Account."]],
+    ['restored', ['Peekaboo+ is back ⭐']],
+    ['not-found', ["We didn't find a Peekaboo+ subscription on this Apple Account."]],
     ['cancelled', []],
   ]) {
     const { screen } = plusScreen({ restore: async () => result });
@@ -146,14 +146,14 @@ test('the small print names the Apple Account and where to cancel', async () => 
   const { screen } = plusScreen();
   const tree = await renderScreen(screen);
   try {
-    const print = texts(tree).find((text) => text.startsWith('Glimpse+ is $6.99 per month'));
+    const print = texts(tree).find((text) => text.startsWith('Peekaboo+ is $6.99 per month'));
     assert.ok(print, 'the price is in the small print');
     assert.match(print, /charged to your Apple Account/);
     assert.match(print, /Settings → your name → Subscriptions, at least 24 hours before it renews/);
   } finally { await unmount(tree); }
 });
 
-// 🎭 The face filters line counts only the Glimpse+ filters this phone really has. Soft Glow and Golden Hour are free,
+// 🎭 The face filters line counts only the Peekaboo+ filters this phone really has. Soft Glow and Golden Hour are free,
 // so they don't count; the 4 stretchy ones (Big Mouth, Tiny Face, Gigachin, Pixel Panic) are only on the new download.
 test('the face filters line: 5 on older downloads, 9 on the new one, and 5 again if the stretchy ones broke', async () => {
   const OLD = '5 live face filters (Heart Eyes, Crybaby, Aura & more)';

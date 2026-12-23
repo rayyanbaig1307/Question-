@@ -62,7 +62,7 @@ type ChatRow = {
 // requests and activity live in the Inbox (the 🔔 bell at the top of Home); when something waits there, a row
 // near the top of this list says so. Pull down to refresh.
 // 💬 Your chats (the owner, 8 Dec 2026: "I should only have people in my DMs who I have messaged"): CHATS lists only
-// friends YOU have sent something to (lib/chat.ts fetchChatPartners), and any chat you pinned (Glimpse+). So
+// friends YOU have sent something to (lib/chat.ts fetchChatPartners), and any chat you pinned (Peekaboo+). So
 // nobody's message is ever missed, a friend you never wrote to who sent you something you haven't opened yet shows
 // under NEW, above CHATS – only until you open it. The pencil at the top puts the cursor in the search box: the
 // search finds ALL your friends, so a "new chat" is just finding that friend.
@@ -78,7 +78,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   const { confirmBlock } = useSafetyActions();
   const tabSpace = useTabBarSpace();
   const [rows, setRows] = useState<ChatRow[] | null>(null);
-  // ⭐ Who has Glimpse+ among your chats: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Peekaboo+ among your chats: one question for all of them (lib/plus.ts).
   usePlusFor((rows ?? []).map((row) => row.friend.id));
   const [groups, setGroups] = useState<PeekGroup[]>([]);
   // Each group's chat: unread count and latest message.
@@ -94,7 +94,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   const [follow, setFollow] = useState<FollowState | null>(null);
   // Pull up 📍: the friend menu can start one (only once the server has it; loaded elsewhere).
   const pullUps = usePullUps(userId, false);
-  // See who's online 🟢: a green dot on friends who have Glimpse open, and a small grey "● 5m", "● 3h" or "● 1d"
+  // See who's online 🟢: a green dot on friends who have Peekaboo open, and a small grey "● 5m", "● 3h" or "● 1d"
   // next to the name of friends who were on in the last 2 days. Asked (and drawn again as the times count up) only
   // while this page is the one on screen; nothing at all until the server has it.
   const focused = useIsFocused();
@@ -105,7 +105,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   // Peek streaks ⚡: "⚡ 12" next to a friend you've swapped peeks with every day ("😴 12" on the last-chance day).
   // Nothing until the server has it.
   const streaks = usePeekStreaks(userId, visible && focused);
-  // The one-time "friends can now see when you're on Glimpse" card is up: the birthday card waits for another time
+  // The one-time "friends can now see when you're on Peekaboo" card is up: the birthday card waits for another time
   // (only one of these cards at once).
   // A peek just came in or went out: ask for the streaks again straight away, so the ⚡ shows the moment you've both
   // sent one (not a minute later).
@@ -124,7 +124,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
   }, [visible, focused, rows, showToast]);
   const [onlineNoticeUp, setOnlineNoticeUp] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  // Your pinned chats (Glimpse+ ⭐, up to 3), kept on this phone.
+  // Your pinned chats (Peekaboo+ ⭐, up to 3), kept on this phone.
   const { pins, plus, toggle: togglePinned } = useChatPins();
   const active = useRef(true);
   useEffect(() => {
@@ -295,8 +295,8 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
       ? groups.length === 0 || groups.some((group) => pinKeyForGroup(group.id) === key)
       : (rows ?? []).some((row) => pinKeyForFriend(row.friend.id) === key);
 
-  // "📌 Pin to top" / "Unpin" in a chat's hold-down menu. Pinning is Glimpse+ ⭐ – without it, this shows
-  // what Glimpse+ is.
+  // "📌 Pin to top" / "Unpin" in a chat's hold-down menu. Pinning is Peekaboo+ ⭐ – without it, this shows
+  // what Peekaboo+ is.
   function pinOption(key: string) {
     const isPinned = pins.includes(key);
     return {
@@ -480,7 +480,7 @@ export function ChatPage({ visible, inboxCount, onRefreshInbox }: {
             ) : (
             <>
               {/* 🎂 Friends whose birthday it is today (only friends who said yes), then at most one one-time card: "friends
-                  can now see when you're on Glimpse" first, then "Let your friends know when it's your birthday?" (only
+                  can now see when you're on Peekaboo" first, then "Let your friends know when it's your birthday?" (only
                   if you saved a birthday and haven't answered). */}
               <BirthdaysToday people={rows.filter((row) => birthdays.has(row.friend.id)).map((row) => row.friend)} />
               <OnlineNoticeCard me={userId} watch={visible && focused} onShowing={setOnlineNoticeUp} />
@@ -661,7 +661,7 @@ function ChatRowView({ row, me, pinned, muted, presence, birthday, streak, onMen
   me: string;
   pinned: boolean;
   muted: boolean;
-  // See who's online 🟢: they have Glimpse open right now (a small green dot on their picture), or how long ago
+  // See who's online 🟢: they have Peekaboo open right now (a small green dot on their picture), or how long ago
   // they had it open (a small grey dot and "5m", "3h" or "1d" next to their name, up to 2 days). null: nothing.
   presence: Presence | null;
   // It's their birthday today (and they said friends may know): a 🎂 next to their name.
@@ -797,7 +797,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     flex: 1,
   },
-  // See-through on a Glimpse+ theme with a moving picture behind (theme.ts pageBackground).
+  // See-through on a Peekaboo+ theme with a moving picture behind (theme.ts pageBackground).
   fill: {
     flex: 1,
     backgroundColor: pageBackground,

@@ -824,7 +824,7 @@ def playtime(p: Pic):
     lens(p, 108, 120, 32, barrel=(36, 36, 40), coat=(90, 140, 255), knurl=False)
 
 
-# id → (name shown on screen, drawing). Order matches the camera row (free first, then Glimpse+).
+# id → (name shown on screen, drawing). Order matches the camera row (free first, then Peekaboo+).
 CAMERAS = [
     ("natural", "Natural", natural),
     ("daily35", "Everyday", daily35),
@@ -871,7 +871,7 @@ def make_preview(pics):
     rows = math.ceil(len(pics) / cols)
     sheet = Image.new("RGB", (cols * cell_w, rows * cell_h + 60), (0, 0, 0))
     d = ImageDraw.Draw(sheet)
-    d.text((20, 18), "Camera pictures – big (216 px), and at 56 px (real size on a 1x screen). * = Glimpse+",
+    d.text((20, 18), "Camera pictures – big (216 px), and at 56 px (real size on a 1x screen). * = Peekaboo+",
            fill=(200, 200, 200), font=font(22))
     f = font(22)
     for i, (cid, name, im) in enumerate(pics):

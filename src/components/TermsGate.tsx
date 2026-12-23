@@ -161,7 +161,7 @@ export function TermsGate() {
           <Text style={styles.emoji}>📜</Text>
           <Text style={styles.title}>Our Terms</Text>
           <Text style={styles.text}>
-            To keep using Glimpse, please read and agree to our Terms of Service. They include the Privacy Policy. In
+            To keep using Peekaboo, please read and agree to our Terms of Service. They include the Privacy Policy. In
             short:
           </Text>
           <View style={styles.card}>
@@ -228,7 +228,7 @@ export function CouldNotCheck({ onRetry, checking = false }: { onRetry: () => vo
       <Text style={styles.emoji}>📶</Text>
       <Text style={styles.title}>Couldn&apos;t check</Text>
       <Text style={[styles.text, styles.centerText]}>
-        We couldn&apos;t reach Glimpse just now. Check your internet connection and try again.
+        We couldn&apos;t reach Peekaboo just now. Check your internet connection and try again.
       </Text>
       <View style={styles.buttons}>
         <Button title="Try again" icon="refresh" loading={checking} onPress={onRetry} />

@@ -49,11 +49,11 @@ test('Send to… with a drop that was refused and a peek that went: the peek sti
   const { screen, done } = banner();
   const tree = await render(screen.exports.OutboxToasts, { userId: 'alice' });
   try {
-    const dropJob = { key: 'd', owner: 'alice', group: 'g', state: 'failed', final: true, error: "You've already posted today's Glimpse drop", what: { kind: 'post', caption: '', audience: 'everyone', drop: true } };
+    const dropJob = { key: 'd', owner: 'alice', group: 'g', state: 'failed', final: true, error: "You've already posted today's Peekaboo drop", what: { kind: 'post', caption: '', audience: 'everyone', drop: true } };
     await act(() => done(dropJob));
     await act(() => done(peek('sent')));
     const toasts = screen.calls.toasts.map(([words]) => words);
-    assert.deepEqual(toasts, ["Your drop didn't post: You've already posted today's Glimpse drop", 'Peek sent to Ray! 💌']);
+    assert.deepEqual(toasts, ["Your drop didn't post: You've already posted today's Peekaboo drop", 'Peek sent to Ray! 💌']);
   } finally { await act(() => tree.unmount()); }
 });
 
@@ -155,7 +155,7 @@ test('a poll on its way: its bubble says the question, a failure says "your poll
 
 // A bubble that couldn't be sent turns the card colour with a red edge. Its words must turn the normal text colour
 // too: white words (the accent's) on the light card were almost invisible, and dark ones on the dark gold and blue
-// Glimpse+ cards too. While it's sending, the words stay the accent's.
+// Peekaboo+ cards too. While it's sending, the words stay the accent's.
 test('a bubble that could not be sent shows its words in the normal text colour, in every theme', async () => {
   const named = { colors: new Proxy({}, { get: (_target, name) => String(name) }), font: {}, radius: {}, space: {} };
   const bubble = loadScreen('src/components/chat/PendingBubble.tsx', { '@/theme': named }).exports;

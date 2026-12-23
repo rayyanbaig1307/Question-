@@ -1,5 +1,5 @@
 // The owner's list of banned words (the name of a famous game and its short name, the company that makes it, a
-// place in it and two people in it) must never be anywhere in Glimpse: not in code, comments, copy, docs, tests,
+// place in it and two people in it) must never be anywhere in Peekaboo: not in code, comments, copy, docs, tests,
 // file names, the text inside pictures or commit messages. A legal rule (docs/MAIN_CHARACTER.md).
 //
 // The words are not written here or anywhere else in the repo: src/lib/mainCharacter/blockedWords.ts keeps only

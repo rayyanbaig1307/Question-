@@ -226,7 +226,7 @@ test('a disabled icon button cannot run its action', async () => {
   } finally { await unmount(tree); }
 });
 
-// 🏷️ Stickers in chat: free ones send, Glimpse+ ones only with Glimpse+ (otherwise the Glimpse+ screen opens).
+// 🏷️ Stickers in chat: free ones send, Peekaboo+ ones only with Peekaboo+ (otherwise the Peekaboo+ screen opens).
 const stickerFlow = async ({ plus, pick }) => {
   const { screen, calls } = fixture({ plus });
   const tree = await renderScreen(screen);
@@ -251,13 +251,13 @@ test('word stickers are sent by their sticker name', async () => {
   assert.deepEqual(plain(calls.stickers.map(args => args[2])), ['word-no-way']);
 });
 
-test('without Glimpse+ a Plus sticker is not sent; the Glimpse+ screen opens instead', async () => {
+test('without Peekaboo+ a Plus sticker is not sent; the Peekaboo+ screen opens instead', async () => {
   const { calls } = await stickerFlow({ plus: false, pick: picker => picker.onPickSpecial('plus-slay') });
   assert.deepEqual(calls.stickers, []);
   assert.deepEqual(calls.pushed, ['/plus']);
 });
 
-test('with Glimpse+ a Plus sticker is sent', async () => {
+test('with Peekaboo+ a Plus sticker is sent', async () => {
   const { calls, stickers } = await stickerFlow({ plus: true, pick: picker => picker.onPickSpecial('plus-slay') });
   assert.deepEqual(plain(calls.stickers.map(args => args[2])), ['plus-slay']);
   assert.deepEqual(stickers, ['plus-slay']);

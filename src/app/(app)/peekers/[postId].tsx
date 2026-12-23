@@ -15,7 +15,7 @@ import { colors, font, radius, space } from '@/theme';
 export default function Peekers() {
   const { postId } = useLocalSearchParams<{ postId: string }>();
   const [peekers, setPeekers] = useState<Peeker[] | null>(null);
-  // ⭐ Who has Glimpse+ among the people who peeked: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Peekaboo+ among the people who peeked: one question for all of them (lib/plus.ts).
   usePlusFor((peekers ?? []).map((peeker) => peeker.viewer_id));
 
   useFocusEffect(

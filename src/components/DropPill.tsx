@@ -19,7 +19,7 @@ function usePulse() {
 }
 
 // On the camera, once today's drop has happened and you haven't posted yours:
-// "👀 Glimpse! 1:42 left" (pulsing), or later "👀 Post today's drop – you're late". Tap it to open the drop camera.
+// "👀 Peekaboo! 1:42 left" (pulsing), or later "👀 Post today's drop – you're late". Tap it to open the drop camera.
 export function DropPill() {
   const status = useDropStatus();
   const pulse = usePulse();
@@ -36,7 +36,7 @@ export function DropPill() {
           router.push({ pathname: '/camera', params: { drop: '1' } });
         }}
         accessibilityRole="button"
-        accessibilityLabel={live ? 'Glimpse drop is live, post now' : "Post today's Glimpse drop"}>
+        accessibilityLabel={live ? 'Peekaboo drop is live, post now' : "Post today's Peekaboo drop"}>
         <LinearGradient
           colors={live ? [colors.red, colors.accent] : [colors.card, colors.card]}
           start={{ x: 0, y: 0 }}
@@ -44,7 +44,7 @@ export function DropPill() {
           style={StyleSheet.absoluteFill}
         />
         <Text style={styles.pillText} numberOfLines={1}>
-          {live ? `👀 Glimpse! ${formatClock(status.endsAt.getTime() - status.now)} left · tap to post` : "👀 Post today's drop · you're late"}
+          {live ? `👀 Peekaboo! ${formatClock(status.endsAt.getTime() - status.now)} left · tap to post` : "👀 Post today's drop · you're late"}
         </Text>
       </Bouncy>
     </Animated.View>
@@ -69,7 +69,7 @@ export function DropTimer() {
       <Animated.View style={[styles.timer, pulse]}>
         <LinearGradient colors={[colors.red, colors.accent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         <Text style={styles.timerBig}>⏱ {formatClock(left)}</Text>
-        <Text style={styles.timerSmall}>Glimpse! Show what you&apos;re doing 👀</Text>
+        <Text style={styles.timerSmall}>Peekaboo! Show what you&apos;re doing 👀</Text>
         <View style={styles.track}>
           <View style={[styles.bar, { width: `${(left / DROP_WINDOW_MS) * 100}%` }]} />
         </View>

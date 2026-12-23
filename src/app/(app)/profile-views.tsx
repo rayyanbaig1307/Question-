@@ -30,16 +30,16 @@ import { markProfileScreenshotsSeen, refreshProfileScreenshots, useNewProfileScr
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
 
-// 👀 Who viewed your profile in the last 30 days. Everyone sees how many; Glimpse+ shows who.
-// Without Glimpse+ each viewer gives one small clue ("L•••• viewed you") – never who it is.
+// 👀 Who viewed your profile in the last 30 days. Everyone sees how many; Peekaboo+ shows who.
+// Without Peekaboo+ each viewer gives one small clue ("L•••• viewed you") – never who it is.
 // The server decides who sees the names. Right after buying, the App Store knows a few seconds before the
-// server does: then this screen says "Unlocking your Glimpse+…" instead of asking you to buy it again.
+// server does: then this screen says "Unlocking your Peekaboo+…" instead of asking you to buy it again.
 //
-// 🪙 Gold coins: without Glimpse+ you can also pay coins ("🔒 See who · 50 coins") to see the names for a few
+// 🪙 Gold coins: without Peekaboo+ you can also pay coins ("🔒 See who · 50 coins") to see the names for a few
 // days. The price comes from the server; there is always an "Are you sure?" step before any coins are taken.
-// The coin card is hidden when this server has no coins, and Glimpse+ members never see it.
+// The coin card is hidden when this server has no coins, and Peekaboo+ members never see it.
 //
-// On top (the owner, 16 Dec 2026): "📸 N profile screenshots ›" (tap to see who took them, with Glimpse+) with
+// On top (the owner, 16 Dec 2026): "📸 N profile screenshots ›" (tap to see who took them, with Peekaboo+) with
 // "N new" for the ones since you last looked, and – only while this phone isn't signed up for notifications – a
 // row to turn them on, so you hear about the next screenshot.
 export default function ProfileViewsScreen() {
@@ -248,7 +248,7 @@ export default function ProfileViewsScreen() {
       />
     );
   } else {
-    // Free: the count, with the faces hidden. (The server doesn't send names without Glimpse+.)
+    // Free: the count, with the faces hidden. (The server doesn't send names without Peekaboo+.)
     // Each viewer gives one small clue. An older server sends no clues: then the rows are blank, as before.
     // Just bought it: the faces stay hidden until the server knows, with "Unlocking…" instead of the buy button.
     const rows: (ViewHint | null)[] =
@@ -268,7 +268,7 @@ export default function ProfileViewsScreen() {
             {more > 0 ? <Text style={styles.more}>…and {more} more</Text> : null}
             {storePlus ? (
               <View style={styles.upsell}>
-                <Text style={styles.upsellText}>⏳ Unlocking your Glimpse+…</Text>
+                <Text style={styles.upsellText}>⏳ Unlocking your Peekaboo+…</Text>
                 <Text style={styles.unlockingText}>This takes a few seconds. Pull down to refresh.</Text>
               </View>
             ) : (
@@ -321,7 +321,7 @@ export default function ProfileViewsScreen() {
           <Text style={styles.bellText}>
             {bell === 'ask'
               ? '🔔 Get told when someone screenshots your profile'
-              : '🔔 Notifications are off for Glimpse on this phone'}
+              : '🔔 Notifications are off for Peekaboo on this phone'}
           </Text>
           <Text style={styles.bellAction}>{bell === 'ask' ? 'Turn on' : 'Open Settings'}</Text>
         </Pressable>
@@ -331,7 +331,7 @@ export default function ProfileViewsScreen() {
   );
 }
 
-// One viewer without Glimpse+: the face stays hidden, with one small clue and how long ago.
+// One viewer without Peekaboo+: the face stays hidden, with one small clue and how long ago.
 function HintRow({ hint }: { hint: ViewHint }) {
   const words = viewHintText(hint);
   const ago = timeAgo(hint.lastViewedAt);
@@ -363,7 +363,7 @@ function dayText(iso: string): string {
   return day.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
-// 🪙 The gold card under the Glimpse+ offer: "🔒 See who · 50 coins", then "Are you sure?" before anything is paid.
+// 🪙 The gold card under the Peekaboo+ offer: "🔒 See who · 50 coins", then "Are you sure?" before anything is paid.
 // Always in the gold look (dark card, gold button), whatever the app's theme.
 function CoinUnlock({
   price,

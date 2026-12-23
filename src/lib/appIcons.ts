@@ -1,12 +1,12 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
-import { isBuildBeforeGlimpse, nativeBuild } from './appBuild';
+import { isGlimpseBuild, nativeBuild } from './appBuild';
 
-export { isBuildBeforeGlimpse } from './appBuild';
+export { isGlimpseBuild } from './appBuild';
 
 // ---------------------------------------------------------------------------
-// App icons 📱 (Glimpse+): pick a different picture for Glimpse on your home screen.
+// App icons 📱 (Peekaboo+): pick a different picture for Peekaboo on your home screen.
 //
 // The icons themselves are built into the app (scripts/make-plus-icons.py makes them, app.json lists them
 // for plugins/with-ios-app-icons.js). Changing them needs a new app build, not just an update.
@@ -22,7 +22,7 @@ const AltIcons: typeof import('expo-alternate-app-icons') | null =
       require('expo-alternate-app-icons')
     : null;
 
-// True when this phone can change Glimpse's icon.
+// True when this phone can change Peekaboo's icon.
 export const CAN_CHANGE_APP_ICON = (() => {
   try {
     return !!AltIcons?.supportsAlternateIcons;
@@ -40,32 +40,34 @@ export type AppIcon = {
   // The name the iPhone knows it by (the same names as in app.json). Classic is the normal icon: null.
   name: string | null;
   label: string;
-  // Free for everyone (only Classic) or Glimpse+.
+  // Free for everyone (only Classic) or Peekaboo+.
   plus: boolean;
   // A small picture for the App icon screen.
   preview: number;
 };
 
-// App builds before the rename to Glimpse (build 15 and older, version 1.2.0) still have the pink icon as their
-// normal one, and have no extra icon called "Peekaboo" – asking the iPhone for it fails with "Resource temporarily
-// unavailable". An update can't change which icons a build holds, so on those builds the list is as it was:
-// Classic shows the pink picture and there is no separate Peekaboo choice.
+// Peekaboo downloads (build 15 and older, and every build after 18) have the pink icon as their normal one: Classic
+// shows the pink picture and there is no separate Peekaboo choice – asking the iPhone for an extra icon the
+// download doesn't hold fails with "Resource temporarily unavailable".
+// The Glimpse downloads (builds 16–18) are the other way round: their normal icon is the white eye on black, and
+// the pink one is an extra icon called "Peekaboo". An update can't change which icons a build holds, so on those
+// builds Classic shows the eye and the pink Peekaboo icon is its own free choice.
 // (Which download this is: lib/appBuild.ts.)
-const BEFORE_GLIMPSE = isBuildBeforeGlimpse(nativeBuild());
+const GLIMPSE_BUILD = isGlimpseBuild(nativeBuild());
+
+// The eye picture, only for the Glimpse downloads' Classic.
+const EYE_PREVIEW: number = require('../../assets/icons/preview/glimpse.png');
 
 // The icons this build really has.
-export function iconsFor(all: AppIcon[], beforeGlimpse: boolean): AppIcon[] {
-  if (!beforeGlimpse) return all;
-  const pink = all.find((icon) => icon.key === 'peekaboo');
-  return all
-    .filter((icon) => icon.key !== 'peekaboo')
-    .map((icon) => (icon.key === 'classic' && pink ? { ...icon, preview: pink.preview } : icon));
+export function iconsFor(all: AppIcon[], glimpseBuild: boolean, eyePreview: number = EYE_PREVIEW): AppIcon[] {
+  if (!glimpseBuild) return all.filter((icon) => icon.key !== 'peekaboo');
+  return all.map((icon) => (icon.key === 'classic' ? { ...icon, preview: eyePreview } : icon));
 }
 
 const ALL_ICONS: AppIcon[] = [
   { key: 'classic', name: null, label: 'Classic', plus: false, preview: require('../../assets/icons/preview/classic.png') },
-  // The old pink Peekaboo icon, free for everyone who liked it (from the rename to Glimpse, Dec 2026).
-  { key: 'peekaboo', name: 'Peekaboo', label: 'Peekaboo', plus: false, preview: require('../../assets/icons/preview/peekaboo.png') },
+  // Only on the Glimpse downloads (builds 16–18): the pink Peekaboo icon as an extra icon, free for everyone.
+  { key: 'peekaboo', name: 'Peekaboo', label: 'Peekaboo', plus: false, preview: require('../../assets/icons/preview/classic.png') },
   { key: 'dark-gold', name: 'DarkGold', label: 'Dark Gold', plus: true, preview: require('../../assets/icons/preview/dark-gold.png') },
   { key: 'midnight', name: 'Midnight', label: 'Midnight', plus: true, preview: require('../../assets/icons/preview/midnight.png') },
   { key: 'mint', name: 'Mint', label: 'Mint', plus: true, preview: require('../../assets/icons/preview/mint.png') },
@@ -83,7 +85,7 @@ const ALL_ICONS: AppIcon[] = [
   { key: 'fx-galaxy', name: 'FxGalaxy', label: 'Galaxy', plus: true, preview: require('../../assets/icons/preview/fx-galaxy.png') },
 ];
 
-export const APP_ICONS: AppIcon[] = iconsFor(ALL_ICONS, BEFORE_GLIMPSE);
+export const APP_ICONS: AppIcon[] = iconsFor(ALL_ICONS, GLIMPSE_BUILD);
 
 // The icon on the home screen right now (Classic when it can't be changed, or when the phone says an icon
 // we don't know).
@@ -101,7 +103,7 @@ export function currentAppIcon(): AppIconKey {
 // "You have changed the icon" message is still going away, or the app was only just opened). Asking again a moment
 // later can work, so that one answer is tried again a few times before giving up.
 //
-// If it keeps saying it, the iPhone's own icon changer is stuck for Glimpse (17 Dec 2026, the owner: "None of the
+// If it keeps saying it, the iPhone's own icon changer is stuck for the app (17 Dec 2026, the owner: "None of the
 // app icons work"). Since iOS 26.1, one refused change – like asking an older build for an icon it didn't have – can
 // make the iPhone refuse EVERY icon until it is restarted (Apple's developer forums, threads 809474 and 812125).
 // The icons are in the app: Apple lists all 16 inside builds 16 and 18. Nothing in the app can un-stick it, so the
@@ -112,7 +114,7 @@ export function iconIsBusy(error: unknown): boolean {
   return /temporarily unavailable/i.test(String((error as { message?: unknown } | null)?.message ?? error ?? ''));
 }
 export const ICON_STILL_BUSY =
-  "Your iPhone isn't letting Glimpse change its icon right now. Turn your iPhone off and on again, then pick the icon once more.";
+  "Your iPhone isn't letting Peekaboo change its icon right now. Turn your iPhone off and on again, then pick the icon once more.";
 
 // Changes the home-screen icon. The iPhone shows its own little "You have changed the icon" message.
 // Throws if it can't be done here, or if the phone said no.
@@ -122,7 +124,7 @@ export async function setAppIcon(
 ): Promise<void> {
   const icon = APP_ICONS.find((item) => item.key === key);
   if (!icon) throw new Error("That icon doesn't exist.");
-  if (!AltIcons || !CAN_CHANGE_APP_ICON) throw new Error('Changing the app icon needs the newest Glimpse on an iPhone.');
+  if (!AltIcons || !CAN_CHANGE_APP_ICON) throw new Error('Changing the app icon needs the newest Peekaboo on an iPhone.');
   for (let attempt = 1; ; attempt++) {
     try {
       await AltIcons.setAlternateAppIcon(icon.name);

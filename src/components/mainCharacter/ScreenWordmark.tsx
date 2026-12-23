@@ -5,10 +5,10 @@ import { WATERMARK, watermarkRect } from '@/lib/watermark';
 import wordmarkWhite from '../../../assets/images/wordmark-white.png';
 
 // ---------------------------------------------------------------------------
-// Main Character Mode 🌆: the small white Glimpse logo on the live poster and on the finished poster
+// Main Character Mode 🌆: the small white Peekaboo logo on the live poster and on the finished poster
 // (docs/MAIN_CHARACTER.md). Only on screen, so screenshots and screen recordings carry it too. The saved and shared
 // files get their own copy when they leave the app (lib/watermark.ts puts it on); the copies that stay inside
-// Glimpse (story, friends) never have one.
+// Peekaboo (story, friends) never have one.
 //
 // It sits at the same spot as on the saved file (top left, lib/watermark.ts watermarkRect), measured on the part of
 // the poster you can see. It can't be tapped and VoiceOver skips it.

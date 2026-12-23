@@ -172,7 +172,7 @@ export function liveUnavailableReason(): LiveUnavailableReason | null {
 }
 
 export const LIVE_UNAVAILABLE_WORDS: Record<LiveUnavailableReason, string> = {
-  update: 'Update Glimpse to watch lives 🔴',
+  update: 'Update Peekaboo to watch lives 🔴',
   android: "Lives aren't on Android yet – soon! 🔴",
   off: 'Lives are switched off for now.',
   broken: "Lives aren't working on this phone right now.",
@@ -308,7 +308,7 @@ export function whileLeaving(work: Promise<unknown>): void {
   leaving.add(tracked);
 }
 
-// Each waiting job is a restart (app update, theme, Glimpse+ ending). The app update goes first: it
+// Each waiting job is a restart (app update, theme, Peekaboo+ ending). The app update goes first: it
 // restarts into the new version, which also picks up a new theme. The rest only run if it didn't restart.
 function runWaitingWork() {
   if (!waiting.size) return;
@@ -339,7 +339,7 @@ function runWaitingWork() {
 }
 
 // ---------------------------------------------------------------------------
-// One camera user at a time. The Glimpse camera (and its face filters) and LiveKit each open the phone's
+// One camera user at a time. The Peekaboo camera (and its face filters) and LiveKit each open the phone's
 // camera, and two at once fails. So before a live sends your camera:
 //   holdCameraForLive() → await waitForCameraRelease() → publish.  When leaving: releaseCameraFromLive().
 // holdCameraForLive() returns a number for this hold. A screen that passes it to releaseCameraFromLive(hold)

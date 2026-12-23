@@ -22,7 +22,7 @@ const SONG = {
   song_link_url: 'https://music.apple.com/song/tessa',
 };
 const person = (id, changes = {}) => ({ id, username: id, display_name: `${id[0].toUpperCase()}${id.slice(1)} A`, bio: null, avatar_path: `${id}/me.jpg`, is_private: false, ...changes });
-const alice = (changes = {}) => person(ALICE, { bio: 'Founder of Glimpse', ...changes });
+const alice = (changes = {}) => person(ALICE, { bio: 'Founder of Peekaboo', ...changes });
 const post = (id, user = ALICE) => ({ id, user_id: user, media_path: `${user}/posts/${id}.jpg`, media_type: 'photo', poster_path: null, overlay_path: null, blur_path: null, drop_day: null, dare_day: null });
 const SNAP = { snapchat: 'ali.snap', instagram: 'ali_gram', tiktok: null, shown: true };
 const flush = () => act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
@@ -228,7 +228,7 @@ const MY_PROFILE = [
   'tap:People I follow: 134', 'number:134 Following',
   'name:Alice A',
   'text:@alice', 'plus',
-  'text:Founder of Glimpse',
+  'text:Founder of Peekaboo',
   'socials',
   'button:Share profile',
   'song:Tessa', 'button:Change',
@@ -333,7 +333,7 @@ test('Me tab: no social links → nothing there, and Share profile comes straigh
   try {
     assert.equal(tree.root.findByType('SocialPills').props.socials, null);
     const order = outline(tree);
-    assert.deepEqual(order.slice(order.indexOf('text:Founder of Glimpse'), order.indexOf('song:Tessa')), ['text:Founder of Glimpse', 'socials', 'button:Share profile']);
+    assert.deepEqual(order.slice(order.indexOf('text:Founder of Peekaboo'), order.indexOf('song:Tessa')), ['text:Founder of Peekaboo', 'socials', 'button:Share profile']);
   } finally { await unmount(tree); }
 });
 
@@ -347,7 +347,7 @@ test('Me tab: links hidden from your friends get the note – between the links 
   } finally { await unmount(tree); }
 });
 
-test('Me tab: a private account and Glimpse+ show by your @username, like the old profile', async () => {
+test('Me tab: a private account and Peekaboo+ show by your @username, like the old profile', async () => {
   const setup = world({ profiles: { [ALICE]: alice({ is_private: true, display_name: '', bio: '' }) } });
   const tree = await setup.me();
   try {

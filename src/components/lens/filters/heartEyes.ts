@@ -7,7 +7,7 @@ import { addHeart, clamp01, eyeOf, faceGeom, faceOk, fillPaint, hash01, num, rad
 import { kissTrigger, levelOf } from './triggers';
 
 // ---------------------------------------------------------------------------
-// 😘 Heart Eyes (Glimpse+): big glossy hearts over your eyes that beat, rosy blush with little anime blush
+// 😘 Heart Eyes (Peekaboo+): big glossy hearts over your eyes that beat, rosy blush with little anime blush
 // lines on your cheeks, and little hearts floating up from your lips. Blow a kiss for many more hearts.
 //
 // Like Crybaby's tears, the floating hearts are not remembered from frame to frame: each one is worked out

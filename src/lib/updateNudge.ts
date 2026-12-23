@@ -1,19 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
 
-import { isBuildBeforeGlimpse, nativeBuild } from './appBuild';
+import { isGlimpseBuild, nativeBuild } from './appBuild';
 import { updateChannel } from './lensDiagnostics';
 
 // ---------------------------------------------------------------------------
-// "Update the app" 👀 for people still on an old App Store download (17 Dec 2026, the owner: "The new update is out
-// but the updated icon and glimpse name isn't showing for existing users").
+// "Update the app" 👀 for people still on a Glimpse download (the owner, 23 Dec 2026: "we're switching everything
+// back to Peekaboo").
 //
-// The eye icon and the name Glimpse under it are part of the App Store download (version 1.2.1, build 18). An
-// update over the air can't change them. So everyone still on 1.2.0 or older keeps the pink Peekaboo icon and the
-// old name until their iPhone installs the new version – which can take days by itself, and never happens with
-// automatic updates switched off. Inside the app everything already says Glimpse, so nothing tells them.
-// This does: a card at the top of Home (components/home/UpdateCard.tsx) with a button that opens Glimpse in the
-// App Store.
+// The icon and the name under it are part of the App Store download. An update over the air can't change them.
+// So everyone on a Glimpse download (builds 16–18, App Store 1.2.1) keeps the eye icon and the name Glimpse on
+// their home screen until their iPhone installs the next version – which can take days by itself, and never
+// happens with automatic updates switched off. Inside the app everything already says Peekaboo again.
+// The card at the top of Home (components/home/UpdateCard.tsx) tells them, with a button that opens Peekaboo in
+// the App Store.
+//
+// It stays OFF until the Peekaboo download is really in the App Store: before that the button would open a page
+// with nothing to update. Set PEEKABOO_DOWNLOAD_IN_STORE to true (and publish) the day Apple approves it.
 //
 // iPhone only: there is no newer Android download to send anyone to.
 //
@@ -24,18 +27,21 @@ import { updateChannel } from './lensDiagnostics';
 //   down on the App Store's own list of updates fixes that. No link avoids it.
 // ---------------------------------------------------------------------------
 
-// True when this phone's download still has the old icon and name, and the App Store is where its next one comes
+// True when this phone's download still has the Glimpse icon and name, and the App Store is where its next one comes
 // from. `channel`: the update channel the download listens on (App Store downloads: 'production'). A test download
 // from TestFlight ('testing', 'preview') gets its updates in TestFlight, so it is never sent to the App Store.
 // A download that can't say its channel counts as an App Store one.
 export function needsStoreUpdate(os: string, build: string | null | undefined, channel?: string | null): boolean {
-  if (os !== 'ios' || !isBuildBeforeGlimpse(build)) return false;
+  if (os !== 'ios' || !isGlimpseBuild(build)) return false;
   return channel == null || channel === 'production';
 }
 
+// Is the Peekaboo download (the build after 18) live in the App Store yet? Not yet.
+export const PEEKABOO_DOWNLOAD_IN_STORE = false;
+
 export const NEEDS_STORE_UPDATE = (() => {
   try {
-    return needsStoreUpdate(Platform.OS, nativeBuild(), updateChannel());
+    return PEEKABOO_DOWNLOAD_IN_STORE && needsStoreUpdate(Platform.OS, nativeBuild(), updateChannel());
   } catch {
     return false;
   }
@@ -48,7 +54,7 @@ export function storeLinks(appStoreLink: string): string[] {
   return direct === appStoreLink ? [appStoreLink] : [direct, appStoreLink];
 }
 
-// Opens Glimpse in the App Store. Throws when no link could be opened.
+// Opens Peekaboo in the App Store. Throws when no link could be opened.
 export async function openStore(
   appStoreLink: string,
   open: (url: string) => Promise<unknown> = (url) => Linking.openURL(url),
@@ -65,7 +71,7 @@ export async function openStore(
   throw problem ?? new Error('Could not open the App Store.');
 }
 
-// "Not now" puts the card away on this phone for a few days, then it comes back (the icon is still the old one).
+// "Not now" puts the card away on this phone for a few days, then it comes back (the icon is still the Glimpse one).
 export const UPDATE_CARD_REST_MS = 3 * 24 * 60 * 60 * 1000;
 const REST_KEY = 'peekaboo-update-card-rest-until';
 

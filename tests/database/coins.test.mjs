@@ -69,7 +69,7 @@ test('A refund takes that pack\'s coins back, once', async () => {
   assert.equal(await refund('tx-2'), 'already');
   assert.equal(await balance(0), 100);
   assert.equal(await refund('tx-never'), 'unknown');
-  assert.equal(await refund('tx-1', 'peekaboo_plus_monthly'), 'unknown_product', 'a Glimpse+ refund takes no coins');
+  assert.equal(await refund('tx-1', 'peekaboo_plus_monthly'), 'unknown_product', 'a Peekaboo+ refund takes no coins');
   assert.equal(await balance(0), 100);
 });
 

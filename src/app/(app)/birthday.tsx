@@ -10,7 +10,7 @@ import { useMe } from '@/lib/auth';
 import { fetchMyBirthday } from '@/lib/birthday';
 import { colors, font } from '@/theme';
 
-// Add your birthday (asked once when you open Glimpse, or from Settings) – or, with `change=1` (Settings →
+// Add your birthday (asked once when you open Peekaboo, or from Settings) – or, with `change=1` (Settings →
 // Birthday, when you already have one), correct the date of birth you saved. Only you ever see the date (friends
 // only see a 🎂 on the day, and only if you turn on "Let friends know when it's my birthday").
 export default function Birthday() {
@@ -39,7 +39,7 @@ export default function Birthday() {
     return (
       <FormScreen
         title="Change your date of birth 🎂"
-        subtitle="Typed it wrong when you signed up? Fix it here. Only you see the date. Please give your real one: some things on Glimpse are only for people 18 and over.">
+        subtitle="Typed it wrong when you signed up? Fix it here. Only you see the date. Please give your real one: some things on Peekaboo are only for people 18 and over.">
         {current === undefined ? (
           <ActivityIndicator color={colors.accent} />
         ) : (
@@ -57,7 +57,7 @@ export default function Birthday() {
   }
 
   return (
-    <FormScreen title="When's your birthday? 🎂" subtitle="Only you see the date (friends only see 🎂 on the day, if you turn that on). It helps keep Glimpse safe and right for your age.">
+    <FormScreen title="When's your birthday? 🎂" subtitle="Only you see the date (friends only see 🎂 on the day, if you turn that on). It helps keep Peekaboo safe and right for your age.">
       <BirthdayForm
         onSaved={() => {
           showToast('Birthday saved 🎂');

@@ -239,7 +239,7 @@ test('the store shows what coins are, your balance and the four packs with their
     const all = texts(tree);
     assert.ok(all.includes('Gold coins'));
     assert.equal(flat(tree.root.findAllByType('Text').find((node) => textOf(node) === 'Gold coins').props.style).color, GOLD);
-    assert.ok(all.some((text) => text.includes('Buy them with real money and spend them inside Glimpse') && text.includes('Coins never turn back into cash.')));
+    assert.ok(all.some((text) => text.includes('Buy them with real money and spend them inside Peekaboo') && text.includes('Coins never turn back into cash.')));
     assert.ok(all.includes('Your coins') && all.includes('1,250'));
     assert.ok(tree.root.findAllByType('Sparkle').length >= 2);
 
@@ -260,7 +260,7 @@ test('the store shows what coins are, your balance and the four packs with their
 
     // Under the packs: the badge place, the three rows, the small print and the rules.
     assert.equal(tree.root.findAllByType('StoreBadgeDrop').length, 1);
-    assert.ok(all.includes("Coins are only for use inside Glimpse. They have no cash value and can’t be cashed out."));
+    assert.ok(all.includes("Coins are only for use inside Peekaboo. They have no cash value and can’t be cashed out."));
     assert.equal(state.packQuestions, 1);
     assert.deepEqual(state.refreshes, ['alice'], 'the balance is asked for when the store opens');
     assert.deepEqual(state.buys, []);

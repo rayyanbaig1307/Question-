@@ -4,10 +4,10 @@ const { loadScreen, loadPure, renderScreen, act, button, host, textOf, unmount }
 
 // Main Character Mode 🌆, the route (src/app/(app)/main-character.tsx). It only checks the phone can do it:
 // - Android, no face tracking (Expo Go, older downloads, the website), or – if the mode is ever set back to the
-//   owner's test channel only – an iPhone on another channel → the "needs the newest Glimpse app on an iPhone"
+//   owner's test channel only – an iPhone on another channel → the "needs the newest Peekaboo app on an iPhone"
 //   page with a Back button, and the real screen is never loaded;
 // - an iPhone with face tracking (on for everyone since 22 Nov, any channel) → the real screen (MainCharacterStudio);
-// - if it ever becomes Glimpse+ only: people we're sure don't have Plus go to the Glimpse+ page; while Plus is
+// - if it ever becomes Peekaboo+ only: people we're sure don't have Plus go to the Peekaboo+ page; while Plus is
 //   still being checked the screen shows.
 
 const config = loadPure('src/lib/mainCharacter/config.ts');
@@ -15,7 +15,7 @@ const config = loadPure('src/lib/mainCharacter/config.ts');
 const harnessReactNative = loadScreen('src/lib/mainCharacter/config.ts').modules['react-native'];
 
 // `os`: Platform.OS. `faceMesh`: this download has face tracking. `channel`: the update channel. `plus`: what the
-// Glimpse+ check says. `configChanges`: switches changed for this test.
+// Peekaboo+ check says. `configChanges`: switches changed for this test.
 function loadRoute({ os = 'ios', faceMesh = true, channel = 'testing', plus = 'no', configChanges = {} } = {}) {
   const loads = { studio: 0 };
   const screen = loadScreen('src/app/(app)/main-character.tsx', {
@@ -75,14 +75,14 @@ for (const [name, options] of [
       assert.equal(tree.root.findAllByType('MainCharacterStudio').length, 0);
       if (options.faceMesh === false) assert.equal(loads.studio, 0, 'without face tracking the screen (Skia, camera) is never loaded');
       const words = tree.root.findAllByType('Text').map(textOf).join(' ');
-      assert.match(words, /Main Character Mode needs the newest Glimpse app on an iPhone\./);
+      assert.match(words, /Main Character Mode needs the newest Peekaboo app on an iPhone\./);
       await act(() => button(tree, 'Back').props.onPress());
       assert.deepEqual(screen.calls.routes, [['back']]);
     } finally { await unmount(tree); }
   });
 }
 
-test('Glimpse+ only (MAIN_CHARACTER_PLUS): without Plus it goes to the Glimpse+ page; with Plus or still checking, the screen shows', async (t) => {
+test('Peekaboo+ only (MAIN_CHARACTER_PLUS): without Plus it goes to the Peekaboo+ page; with Plus or still checking, the screen shows', async (t) => {
   await t.test('no Plus', async () => {
     const { tree, screen } = await show({ plus: 'no', configChanges: { MAIN_CHARACTER_PLUS: true } });
     try {
@@ -106,7 +106,7 @@ test('Glimpse+ only (MAIN_CHARACTER_PLUS): without Plus it goes to the Glimpse+ 
       assert.deepEqual(screen.calls.routes, []);
     } finally { await unmount(tree); }
   });
-  await t.test('not on this phone: no trip to the Glimpse+ page either', async () => {
+  await t.test('not on this phone: no trip to the Peekaboo+ page either', async () => {
     const { tree, screen } = await show({ os: 'android', plus: 'no', configChanges: { MAIN_CHARACTER_PLUS: true } });
     try {
       assert.deepEqual(screen.calls.routes, []);

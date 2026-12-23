@@ -211,7 +211,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
     )
     .slice(0, QUICK_ADD_SHOWN);
 
-  // The search: your own friends that match (by name or username) come first, then other people on Glimpse
+  // The search: your own friends that match (by name or username) come first, then other people on Peekaboo
   // whose username starts with what you typed.
   const friends = friendsIn(follow, userId);
   const friendMatches = trimmed ? filterPeople(friends, trimmed) : [];
@@ -219,7 +219,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   const newPeople = (found ?? []).filter((person) => !friendMatches.some((friend) => friend.id === person.id));
   const searchRows = [...friendMatches, ...newPeople];
 
-  // ⭐ Who has Glimpse+ among everyone on this page: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Peekaboo+ among everyone on this page: one question for all of them (lib/plus.ts).
   usePlusFor([
     ...requestIds,
     ...quickAdd.map((suggestion) => suggestion.person.id),
@@ -270,7 +270,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
               <EmptyState
                 emoji="🕵️"
                 title={`Nobody called @${trimmed}…`}
-                message="Check the spelling – or maybe they're not on Glimpse yet. Send them an invite!">
+                message="Check the spelling – or maybe they're not on Peekaboo yet. Send them an invite!">
                 <PillButton title="Invite friends" icon="paper-plane" onPress={invite} />
               </EmptyState>
             ) : null}
@@ -315,7 +315,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
                   <View style={styles.rows}>
                     <SectionLabel title="Quick Add" />
                     {/* The people the server picked: friends of your friends, then everyone your age you don't follow
-                        yet ("On Glimpse"). */}
+                        yet ("On Peekaboo"). */}
                     {quickAdd.map((suggestion) => (
                       <PersonLine
                         key={suggestion.person.id}
@@ -343,7 +343,7 @@ export function FriendsPage({ visible }: { visible: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  // See-through on a Glimpse+ theme with a moving picture behind (theme.ts pageBackground).
+  // See-through on a Peekaboo+ theme with a moving picture behind (theme.ts pageBackground).
   fill: {
     flex: 1,
     backgroundColor: pageBackground,

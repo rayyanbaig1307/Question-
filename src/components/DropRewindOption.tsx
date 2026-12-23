@@ -8,10 +8,10 @@ import { refreshServerPlus, usePlus, useServerPlus, useStorePlus } from '@/lib/p
 import { shortDate, type PlusAllowances } from '@/lib/plusExtras';
 import { colors, font, radius, space } from '@/theme';
 
-// ⏰ Drop rewind (Glimpse+): once a week, post a late drop without the "late" label.
+// ⏰ Drop rewind (Peekaboo+): once a week, post a late drop without the "late" label.
 // Only shows once today's drop is late. The server checks Plus and the weekly allowance again when the drop
 // is posted – if it says no, the drop is simply posted late. Right after buying, the App Store knows a few
-// seconds before the server does: then this says "Unlocking your Glimpse+…" (tap to check again).
+// seconds before the server does: then this says "Unlocking your Peekaboo+…" (tap to check again).
 export function DropRewindOption({ allowances, selected, onChange }: {
   allowances: PlusAllowances;
   selected: boolean;
@@ -37,9 +37,9 @@ export function DropRewindOption({ allowances, selected, onChange }: {
 
   const title = plus ? `⏰ Post without 'late' (${left} left this week)` : "⏰ Post without 'late'";
   const subtitle = unlocking
-    ? '⏳ Unlocking your Glimpse+… tap to check again'
+    ? '⏳ Unlocking your Peekaboo+… tap to check again'
     : !plus
-      ? 'Once a week with Glimpse+ ⭐'
+      ? 'Once a week with Peekaboo+ ⭐'
       : left > 0
         ? 'Your friends won\'t see the "late" label on this one'
         : `You've used this week's. Next one on ${shortDate(allowances.rewindResetsAt)}`;

@@ -5,7 +5,7 @@ import qrcode from 'qrcode-generator';
 //
 // `qrMatrix` turns a text into the grid of dark and light squares. `qrDrawing` says where each part goes
 // when the code is drawn with dots: which squares become dots, where the three big corner "eyes" sit, and
-// which squares in the middle stay empty for the Glimpse logo.
+// which squares in the middle stay empty for the Peekaboo logo.
 //
 // The package (qrcode-generator) is plain JavaScript: no native part, so it works in every app build.
 // ---------------------------------------------------------------------------

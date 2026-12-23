@@ -75,7 +75,7 @@ const FaceLens: typeof import('./FaceLensCamera').FaceLensCamera | null = FACE_L
   : null;
 
 // The face-tracking camera for the face filters (Soft Glow, Golden Hour, Heart Eyes, …; MediaPipe face tracking),
-// only on downloads that have it. Glimpse+.
+// only on downloads that have it. Peekaboo+.
 const SoftGlow: typeof import('@/components/lens/SoftGlowCamera').SoftGlowCamera | null = FACE_MESH_AVAILABLE
   ? // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('@/components/lens/SoftGlowCamera').SoftGlowCamera
@@ -106,8 +106,8 @@ const MODE_RING: Record<CameraMode, string> = {
   mainCharacter: '#FF6B3D',
 };
 
-// How long a Plus filter may stay on while we still can't tell whether you have Glimpse+ (just after the app
-// starts, or no internet). After that it switches off and the Glimpse+ screen opens.
+// How long a Plus filter may stay on while we still can't tell whether you have Peekaboo+ (just after the app
+// starts, or no internet). After that it switches off and the Peekaboo+ screen opens.
 const PLUS_CHECK_MS = 8000;
 
 // The Camera page of the home screen: a full-screen camera. You get to it with the round camera button in the
@@ -136,7 +136,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   // The group chat says Guess Who can work there: the group has at least 3 people and the server has group
   // Guess Who. Without it, there's no Guess Who bubble at all.
   groupGuessOk?: boolean;
-  // Taking your Glimpse drop photo (2-minute countdown at the top).
+  // Taking your Peekaboo drop photo (2-minute countdown at the top).
   drop?: boolean;
   // Taking a photo for Guess Who (posted anonymously).
   guess?: boolean;
@@ -206,7 +206,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   // True while the selfie flash is on: the flash then covers the buttons too, so the whole screen lights you up.
   const [flashing, setFlashing] = useState(false);
 
-  // Videos: hold the shutter to record (up to 30 seconds, or 60 with Glimpse+). The camera switches to video
+  // Videos: hold the shutter to record (up to 30 seconds, or 60 with Peekaboo+). The camera switches to video
   // while you hold.
   const [mic, requestMic] = useMicrophonePermissions();
   const [mode, setMode] = useState<'picture' | 'video'>('picture');
@@ -235,7 +235,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   const faceLook: FaceLook | null = lensesHere && homeMode === 'googly' ? 'googly' : null;
   const lensOn = faceLook !== null && FaceLens !== null;
   const lensRef = useRef<FaceLensHandle>(null);
-  // Glimpse+: `plus` only decides how long videos can be (30 or 60 seconds).
+  // Peekaboo+: `plus` only decides how long videos can be (30 or 60 seconds).
   const plus = usePlus();
   // 'yes', 'no', or 'checking' (not sure yet) – decides whether a Plus filter may be switched on.
   const plusAnswer = usePlusAnswer();
@@ -244,7 +244,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   // you can be in.
   const warpsOn = useWarpLooksOn();
   const modeHere = (m: CameraMode) => warpsOn || !isWarpLook(m);
-  // The face filters (Glimpse+): the face-tracking camera with the chosen look drawn on top.
+  // The face filters (Peekaboo+): the face-tracking camera with the chosen look drawn on top.
   const meshLook: LensLook | null =
     lensesHere && SoftGlow !== null && isLensLook(homeMode) && modeHere(homeMode) ? homeMode : null;
   const glowOn = meshLook !== null;
@@ -265,7 +265,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   function changeMode(next: CameraMode): boolean {
     // A stretchy filter this phone can't show (it just switched itself off): the row glides back.
     if (!modeHere(next)) return false;
-    // The face filters are Glimpse+: when we're sure you don't have Plus, show what Glimpse+ is instead.
+    // The face filters are Peekaboo+: when we're sure you don't have Plus, show what Peekaboo+ is instead.
     // The same once the wait for an answer is used up. (While we're still checking, the filter goes on – see
     // just below.)
     const waitUsedUp =
@@ -274,7 +274,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       router.push('/plus');
       return false;
     }
-    // 🌆 Main Character, if it is ever made Glimpse+ only: the same, when we're sure you don't have Plus.
+    // 🌆 Main Character, if it is ever made Peekaboo+ only: the same, when we're sure you don't have Plus.
     // (While we're still checking, the Main Character screen itself asks again.)
     if (next === 'mainCharacter' && MAIN_CHARACTER_PLUS && plusAnswer === 'no') {
       router.push('/plus');
@@ -301,7 +301,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
 
   // A Plus filter is on, but Plus isn't (or is no longer) confirmed: back to the plain camera. Right away when
   // we're sure you don't have Plus (e.g. it ran out), or once the PLUS_CHECK_MS wait is used up when we still
-  // can't tell. The Glimpse+ screen only opens if this camera is on screen.
+  // can't tell. The Peekaboo+ screen only opens if this camera is on screen.
   useEffect(() => {
     if (plusAnswer !== 'checking') {
       plusWaitStart.current = null;
@@ -354,10 +354,10 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     lensesHere && homeMode === 'photo' && !dropOn && !guessOn && !groupGuessOn && !checkIn && !cameraHeld && !!permission?.granted;
   const filmOn = filmHere && !recording;
 
-  // A Glimpse+ camera look: the same rules as the Glimpse+ face filters above. Sure you don't have Plus (or the wait
-  // is used up): the Glimpse+ screen opens and the look isn't picked. Not sure yet: it goes on, and goes back to
+  // A Peekaboo+ camera look: the same rules as the Peekaboo+ face filters above. Sure you don't have Plus (or the wait
+  // is used up): the Peekaboo+ screen opens and the look isn't picked. Not sure yet: it goes on, and goes back to
   // Natural after PLUS_CHECK_MS if Plus still isn't confirmed. (The editor checks again before anything is sent.)
-  // `plusLookPicked`: you picked one just now – only then does the Glimpse+ screen open by itself. A Glimpse+ look
+  // `plusLookPicked`: you picked one just now – only then does the Peekaboo+ screen open by itself. A Peekaboo+ look
   // remembered from before just quietly goes back to Natural.
   const plusLookPicked = useRef(false);
   function pickFilmLook(id: string) {
@@ -474,7 +474,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         ...(fromRoll ? { roll: '1' } : {}),
         // Face lens: where the drawings were, so they're on the photo as stickers you can still move.
         ...(lens.length > 0 ? { lens: JSON.stringify(lens) } : {}),
-        // 🎞️ The film camera look: the editor lays it on the photo (and checks Glimpse+ again). With a shape, also
+        // 🎞️ The film camera look: the editor lays it on the photo (and checks Peekaboo+ again). With a shape, also
         // where its frame guide was on the screen (the editor cuts the photo to exactly that).
         ...(look && !filmIsPlain(look) ? { film: JSON.stringify(look) } : {}),
         ...(look && look.shape !== 'full' && box ? { filmBox: JSON.stringify(box) } : {}),
@@ -592,7 +592,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       return;
     }
     const withSound = mic?.granted ?? false;
-    // How long this video can be: 30 seconds, or 60 with Glimpse+.
+    // How long this video can be: 30 seconds, or 60 with Peekaboo+.
     const videoSeconds = maxVideoSeconds(plus);
     stopAsked.current = false;
     setBusy(true);
@@ -782,7 +782,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         // Guess Who in a group and a check-in are photos only.
         mediaTypes: groupGuessOn || checkIn ? ['images'] : ['images', 'videos'],
         quality: 0.9,
-        // The picker allows the Glimpse+ length; a longer-than-free video is checked just below.
+        // The picker allows the Peekaboo+ length; a longer-than-free video is checked just below.
         videoMaxDuration: PLUS_VIDEO_SECONDS,
         // A video from Photos is made smaller before it's sent (an iPhone does this itself), like the ones recorded
         // here. A full-size one is many times heavier, and everyone who watches it has to download all of it.
@@ -808,20 +808,20 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     const asset = result.assets[0];
     if (!asset) return;
     if (asset.type === 'video') {
-      // Glimpse videos are short and small, so uploads stay quick.
+      // Peekaboo videos are short and small, so uploads stay quick.
       const check = checkPickedVideo(asset.duration, asset.fileSize, plus);
       if (check === 'too-long') {
         Alert.alert('Too long', `Pick a video of ${maxVideoSeconds(plus)} seconds or less.`);
         return;
       }
       if (check === 'needs-plus') {
-        // 30–60 seconds: that's a Glimpse+ length.
+        // 30–60 seconds: that's a Peekaboo+ length.
         Alert.alert(
-          'Videos up to 60 s come with Glimpse+ ⭐',
-          `Without Glimpse+, videos can be up to ${FREE_VIDEO_SECONDS} seconds. Pick a shorter one, or get Glimpse+.`,
+          'Videos up to 60 s come with Peekaboo+ ⭐',
+          `Without Peekaboo+, videos can be up to ${FREE_VIDEO_SECONDS} seconds. Pick a shorter one, or get Peekaboo+.`,
           [
             { text: 'Not now', style: 'cancel' },
-            { text: 'See Glimpse+ ⭐', onPress: () => router.push('/plus') },
+            { text: 'See Peekaboo+ ⭐', onPress: () => router.push('/plus') },
           ],
         );
         return;
@@ -878,7 +878,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         <View style={styles.permission}>
           <Text style={styles.permissionEmoji}>📸</Text>
           <Text style={styles.permissionTitle}>Let&apos;s take some photos!</Text>
-          <Text style={styles.permissionText}>Glimpse needs your camera to take photos.</Text>
+          <Text style={styles.permissionText}>Peekaboo needs your camera to take photos.</Text>
           {!permission.canAskAgain ? (
             <Button title="Open Settings" icon="settings-outline" onPress={() => Linking.openSettings()} />
           ) : (
@@ -1010,7 +1010,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
                 : mainCharacterOn
                   ? 'Open Main Character Mode'
                   : autoDrop
-                    ? 'Take your Glimpse drop photo'
+                    ? 'Take your Peekaboo drop photo'
                     : groupGuessOn
                       ? 'Take your Guess Who photo'
                       : checkIn

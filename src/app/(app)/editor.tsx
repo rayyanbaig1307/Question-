@@ -45,7 +45,7 @@ const WORD_COLORS = [colors.pink, colors.purple, colors.blue, colors.yellow, col
 // (react-native-view-shot needs an extra package there that the app doesn't have). So on the web,
 // Send and Save say so in a message people can see, instead of failing quietly (pop-up alerts don't show on the web).
 const CAN_MAKE_PICTURE = Platform.OS !== 'web';
-const PICTURE_NOT_ON_WEB = "Sending and saving from the web isn't ready yet. Please use the Glimpse phone app.";
+const PICTURE_NOT_ON_WEB = "Sending and saving from the web isn't ready yet. Please use the Peekaboo phone app.";
 
 // The finished picture is taken at full quality: it is saved once more before it's uploaded (lib/media.ts
 // resizePhoto), and saving a picture twice at reduced quality is what made photos look soft.
@@ -179,7 +179,7 @@ export default function Editor() {
   // straight to a chat. With a shape (3:4, 1:1, …) the picture that is sent stays the shape of the screen, so the
   // full-screen viewers (stories, peeks) show all of it: the shaped photo sits in its middle, as wide as the screen,
   // black around it. Exactly what was in the camera's frame guide fills that shaped box (filmPlacement).
-  // A Glimpse+ look is checked again here (route params can say anything): when we're sure you don't have Glimpse+,
+  // A Peekaboo+ look is checked again here (route params can say anything): when we're sure you don't have Peekaboo+,
   // the photo is plain; while we can't tell yet, sending and saving wait until we can (or you remove the look).
   const takenFilm = useMemo(() => parseFilm(isVideo ? null : filmParam), [filmParam, isVideo]);
   const filmShown = !isVideo && !!filmParam;
@@ -200,18 +200,18 @@ export default function Editor() {
   }, [filmShown, film.shape, straightToGroupGuess, filmBox, width, height]);
   useEffect(() => {
     if (!lookRefused) return;
-    Alert.alert('Glimpse+ camera ⭐', `${takenLook.name} comes with Glimpse+, so this photo is without its look.`, [
+    Alert.alert('Peekaboo+ camera ⭐', `${takenLook.name} comes with Peekaboo+, so this photo is without its look.`, [
       { text: 'OK', style: 'cancel' },
-      { text: 'See Glimpse+ ⭐', onPress: () => router.push('/plus') },
+      { text: 'See Peekaboo+ ⭐', onPress: () => router.push('/plus') },
     ]);
   }, [lookRefused, takenLook.name]);
-  // Before anything is sent or saved: a Glimpse+ look needs Glimpse+ confirmed.
+  // Before anything is sent or saved: a Peekaboo+ look needs Peekaboo+ confirmed.
   function filmLookAllowed(): boolean {
     const shown = filmLook(film.look);
     if (!filmShown || !shown.plus || plusAnswer === 'yes') return true;
     Alert.alert(
-      'Glimpse+ camera ⭐',
-      `${shown.name} comes with Glimpse+, and we couldn't check yours just now. Try again in a moment, or send it without this look.`,
+      'Peekaboo+ camera ⭐',
+      `${shown.name} comes with Peekaboo+, and we couldn't check yours just now. Try again in a moment, or send it without this look.`,
       [
         { text: 'Wait', style: 'cancel' },
         { text: 'Remove the look', onPress: () => setLookOff(true) },
@@ -384,8 +384,8 @@ export default function Editor() {
     return true;
   }
 
-  // Save it with everything on it: to the phone's Photos and to your Keeps in Glimpse.
-  // Your Keeps get the clean picture; the copy in Photos leaves the app, so it gets the small Glimpse wordmark
+  // Save it with everything on it: to the phone's Photos and to your Keeps in Peekaboo.
+  // Your Keeps get the clean picture; the copy in Photos leaves the app, so it gets the small Peekaboo wordmark
   // (lib/shareOut.ts – videos go as they are).
   const [saved, setSaved] = useState(false);
   async function keep() {

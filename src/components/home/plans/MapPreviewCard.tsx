@@ -25,11 +25,11 @@ export function pinLetter(name: string): string {
 }
 
 // 🗺️ The small map on the Plans tab: your city with the friends who share their spot. It can't be moved or zoomed –
-// a tap anywhere opens the Friend Map. Centred on your own saved spot, else where the phone is (only if Glimpse may
+// a tap anywhere opens the Friend Map. Centred on your own saved spot, else where the phone is (only if Peekaboo may
 // already use the location – it never asks here), else the biggest group of friends; always city-sized, never the
 // whole Earth (mapPreview.ts). A friend who shares only a rough area (everyone under 18) is a soft circle, not a pin. A pin is a letter, never a
 // photo (pinLetter: a photo could come out blank on Android).
-// Nobody sharing: still your own city when Glimpse knows where you are, with "No friends on the map yet." and Invite
+// Nobody sharing: still your own city when Peekaboo knows where you are, with "No friends on the map yet." and Invite
 // friends; when it doesn't know, the words with Invite friends and Open the map.
 // `visible`: the Plans tab is on screen. The map is only there while it is (a hidden page draws no map).
 // `spots`: everyone on your map (lib/location.ts fetchMapLocations, loaded by the page); null while loading.
@@ -85,7 +85,7 @@ export function MapPreviewCard({ me, visible, spots, failed }: {
   const invite = () => router.push('/invite-friends');
 
   if (friends.length === 0 && !centre) {
-    // Nobody on the map, and Glimpse doesn't know where you are (no saved spot, location not allowed): words only.
+    // Nobody on the map, and Peekaboo doesn't know where you are (no saved spot, location not allowed): words only.
     // The Friend Map is still one tap away – that's where you can share your own spot.
     return (
       <View style={[styles.card, styles.textCard]}>

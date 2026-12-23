@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 // 📇 Import contacts (the owner, 8 Dec 2026): your phone's contacts, each with an Invite button that opens a text
 // message to them with your username and the App Store link. The contacts are only read on this phone: nothing is
-// sent to Glimpse's server, and nothing is saved.
+// sent to Peekaboo's server, and nothing is saved.
 //
 // Reading contacts is a native part of the app (expo-contacts). An app built before it was added doesn't have it –
 // then CONTACTS_AVAILABLE is false and the "Import contacts" button is hidden. (Its top level throws on such a

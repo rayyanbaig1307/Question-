@@ -5,9 +5,9 @@ import wordmarkNavy from '../../assets/images/wordmark-navy.png';
 import wordmarkWhite from '../../assets/images/wordmark-white.png';
 import { isDark } from '@/theme';
 
-// The "glimpse" name as a logo. White letters for dark backgrounds, black letters for light ones.
-// Made by scripts/make-glimpse-assets.py.
-const ASPECT = 872 / 240;
+// The "peekaboo" name as a logo (the "oo" are the googly eyes). White letters for dark backgrounds,
+// navy letters for light ones – the eyes look the same on both. Made by scripts/make-brand-assets.py.
+const ASPECT = 1171 / 240;
 
 export function Wordmark({ height = 30, onDark = isDark, style }: {
   height?: number;
@@ -20,7 +20,7 @@ export function Wordmark({ height = 30, onDark = isDark, style }: {
       source={onDark ? wordmarkWhite : wordmarkNavy}
       style={[{ height, width: Math.round(height * ASPECT) }, style]}
       contentFit="contain"
-      accessibilityLabel="Glimpse"
+      accessibilityLabel="Peekaboo"
     />
   );
 }

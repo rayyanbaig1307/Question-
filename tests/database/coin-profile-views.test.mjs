@@ -61,7 +61,7 @@ test('Without an unlock nothing old has changed: counts, clues, no names – plu
   for (const i of [1, 2, 3]) assert.ok(!sent.includes(users[i]), 'no viewer id');
 });
 
-test('Paying 50 coins shows the same list a Glimpse+ member gets, for 7 days', async () => {
+test('Paying 50 coins shows the same list a Peekaboo+ member gets, for 7 days', async () => {
   await giveCoins(OWNER, 120);
   const paid = await unlock();
   assert.equal(paid.charged, true);
@@ -71,7 +71,7 @@ test('Paying 50 coins shows the same list a Glimpse+ member gets, for 7 days', a
   assert.deepEqual(await spends(), [{ amount: -50, kind: 'spend', reason: 'who_viewed' }]);
 
   const withCoins = await views();
-  assert.equal(withCoins.plus, false, '"plus" still means Glimpse+ only');
+  assert.equal(withCoins.plus, false, '"plus" still means Peekaboo+ only');
   assert.equal(withCoins.unlocked, true);
   assert.equal(new Date(withCoins.unlocked_until).getTime(), new Date(paid.unlocked_until).getTime());
   assert.equal(withCoins.unlock_price, 50);
@@ -80,7 +80,7 @@ test('Paying 50 coins shows the same list a Glimpse+ member gets, for 7 days', a
   assert.equal(withCoins.viewers[0].viewer_id, users[1], 'newest first');
   assert.equal(withCoins.viewers[0].visits, 2);
 
-  // The very same list a Glimpse+ member would get.
+  // The very same list a Peekaboo+ member would get.
   await db.query('delete from private.profile_view_unlocks');
   await givePlus(OWNER);
   const withPlus = await views();
@@ -151,7 +151,7 @@ test('Not enough coins: refused, nothing taken, nothing unlocked', async () => {
   await refuses(unlock(1), /not_enough_coins/);
 });
 
-test('A Glimpse+ member is never charged', async () => {
+test('A Peekaboo+ member is never charged', async () => {
   await giveCoins(OWNER, 100);
   await givePlus(OWNER);
   const answer = await unlock();
@@ -160,7 +160,7 @@ test('A Glimpse+ member is never charged', async () => {
   assert.deepEqual(await unlockRows(), []);
   const seen = await views();
   assert.deepEqual({ plus: seen.plus, unlocked: seen.unlocked, people: seen.viewers.length }, { plus: true, unlocked: false, people: 3 });
-  // A Glimpse+ member with no coins isn't refused either.
+  // A Peekaboo+ member with no coins isn't refused either.
   await givePlus(1);
   assert.equal((await unlock(1)).charged, false);
 });

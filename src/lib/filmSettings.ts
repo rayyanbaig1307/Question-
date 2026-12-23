@@ -9,7 +9,7 @@ import { cleanFilm, cleanTimer, DEFAULT_FILM, type FilmSettings, type TimerSecon
 // (like flipping the camera does), so a forgotten setting never surprises you.
 // Kept in memory too, so the home camera and a chat's camera share it straight away. Any problem with the phone's
 // memory is ignored: the worst that happens is that the camera opens on Natural.
-// A Glimpse+ camera that was saved stays saved; the camera page itself switches it off if you don't have Glimpse+.
+// A Peekaboo+ camera that was saved stays saved; the camera page itself switches it off if you don't have Peekaboo+.
 // ---------------------------------------------------------------------------
 
 export type SavedCamera = { film: FilmSettings; timer: TimerSeconds };
