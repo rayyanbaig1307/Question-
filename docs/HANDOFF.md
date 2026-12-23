@@ -39,11 +39,17 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
-## 23 Dec – Peekaboo again (the owner: "we're gonna be switching everything back to Peekaboo … Everything's just Peekaboo from now on") – on `testing` only
+## 23 Dec – Peekaboo again (the owner: "we're gonna be switching everything back to Peekaboo … Everything's just Peekaboo from now on") – LIVE on the App Store app (`production`) and on `testing`
 
 - Branch `claude/vibrant-cerf-kwc5oe` (= `claude/gold-coins` + two commits: `1c587c6` the name and icon, `3f3ade7`
-  the colours). `testing` update group `942e3ffc-a707-4854-a138-3c9f3131cafb` (commit `3f3ade7`). **Nothing on
-  `production`, nothing applied to the live database, no new build yet.**
+  the colours). `testing` update group `942e3ffc-a707-4854-a138-3c9f3131cafb` (commit `3f3ade7`). **Nothing applied to the
+  live database, no new build yet.**
+- **On `production` since 23 Dec** (the owner: "send … the old Peekaboo app look to the live app"): update group
+  `b3d089b7-68a1-4b38-be46-ffcdebdd61c2`, commit `cb062e4` = the live commit `51feca7` + the same two commits, with
+  the coin and film camera files left out (they stay `testing`-only). `cb062e4` is merged into this branch (a merge
+  that keeps this branch's files), so `check-before-publish.mjs production` passes from here. Checked first: Apple
+  reviewing nothing (1.2.1 Ready for Sale), typecheck, lint, all tests, the bundle holds the real project address
+  and no coins. To take it back: republish `49b7d3df-e8a2-4a13-824d-7acf0447db80`.
 - **What changed**: the 14 Dec rename (`db32cce`) and the 12 Dec black-and-white look (`258beba`, plus the Settings
   part of `2cbda21`) are undone. The app, legal pages, website folder and Edge Function messages say Peekaboo; the
   pink icon, start screen, wordmark and logo files are back; pink accent, pink → purple camera button and story
@@ -63,8 +69,7 @@ and the owner's standing preferences.
      `username-auth`).
   2. A new iPhone build (1.2.2) for TestFlight, then App Store review; in App Store Connect the app's name, subtitle,
      screenshots and the Peekaboo+ names go back too (`legal/APPLE_APP_STORE_CHECKLIST.md`).
-  3. `production` update for the App Store app – from the live commit plus these two commits, NOT from this branch's
-     tip (coins and film cameras are `testing`-only), and never while Apple is reviewing.
+  3. (Done 23 Dec – see above.)
   4. The public website: `website/` is rebuilt here, but it only uploads from `claude/festive-dirac-6bcgh2`
      (`.github/workflows/website.yml`) – merge this branch there when the owner says so.
   5. Instagram `glimpse.socials` and TikTok `glimpse.app` → `peekaboo.socials` with the pink icon: the owner does this
