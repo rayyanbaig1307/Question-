@@ -59,10 +59,12 @@ and the owner's standing preferences.
   - **Build 19 (1.2.2)**: EAS build `2874b8c7-43d8-439b-83ba-da9459ad0e61`, profile `production` (channel
     `production`), commit `cb062e4` (the live code – no coins, no film cameras). Sent to App Store Connect with EAS
     submission `d893e689-9031-421f-80a4-2b5890e1aa11` (the 9 Dec way, but with `eas env:pull` – `env:exec` does not
-    hand over the key file path). It is in TestFlight; NOT sent to Apple's review. The owner still has to: make
-    version 1.2.2 in App Store Connect, pick build 19, set the name back to Peekaboo in App Information, swap the
-    screenshots, press Add for Review. No `production` update while Apple reviews. On approval day set
-    `PEEKABOO_DOWNLOAD_IN_STORE = true` and publish.
+    hand over the key file path). **1.2.2 (build 19) is WITH APPLE since 23 Dec 22:35 UTC** (the owner said yes): made through the App
+    Store Connect API (version `4abf139a-fb65-4533-af86-cf43f694e42e`, review submission
+    `c41e40dc-c985-4843-99bb-e37efde3d9b6`), name set to "Peekaboo: Friends & Moments", What's New rewritten, the
+    1.2.1 screenshots kept, release right after approval. **No `production` update while Apple reviews** (check
+    with `scripts/asc-review-status.mjs`). On approval day set `PEEKABOO_DOWNLOAD_IN_STORE = true` and publish.
+    If Apple rejects it for the screenshots, new ones are needed from the owner.
 - **What changed**: the 14 Dec rename (`db32cce`) and the 12 Dec black-and-white look (`258beba`, plus the Settings
   part of `2cbda21`) are undone. The app, legal pages, website folder and Edge Function messages say Peekaboo; the
   pink icon, start screen, wordmark and logo files are back; pink accent, pink → purple camera button and story
