@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
   },
   title: {
     ...font.body,
-    fontWeight: '700',
+    fontWeight: '900',
   },
   loading: {
     flex: 1,

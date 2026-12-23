@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   },
   rowPlace: {
     ...font.body,
-    fontWeight: '700',
+    fontWeight: '900',
     width: 36,
     textAlign: 'center',
   },

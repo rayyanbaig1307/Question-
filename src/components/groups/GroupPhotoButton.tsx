@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   letters: {
     color: colors.white,
     fontSize: 28,
-    fontWeight: '700',
+    fontWeight: '900',
     paddingHorizontal: space.sm,
   },
   // The small camera on the bottom right, with a thin edge in the page color.

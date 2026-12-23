@@ -249,7 +249,7 @@ describe('legal documents', () => {
     expect(support).toContain('**How do I remove someone from my live?**');
     expect(support).toContain('**How do I turn off live notifications?**');
     expect(support).toContain('**Friends going live 🔴**');
-    expect(file('src/app/(app)/settings.tsx')).toContain('title="Friends going live"');
+    expect(file('src/app/(app)/settings.tsx')).toContain('title="Friends going live 🔴"');
     expect(checklist).toContain('add **no background modes**');
     expect(checklist).toContain('**live comments** (1.2)');
     expect(checklist).toContain('**watching lives**');

@@ -80,6 +80,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   lineOn: {
-    backgroundColor: colors.blue,
+    backgroundColor: colors.accent,
   },
 });

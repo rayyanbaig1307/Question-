@@ -86,8 +86,10 @@ export function PlansHomeButton({ visible = true, onOpen = openPlansTab }: { vis
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={fresh > 0 ? `Plans, ${fresh} new from friends` : 'Plans'}>
-      {/* A thin clipboard, like the bell next to it. */}
-      <Ionicons name="clipboard-outline" size={22} color={colors.text} />
+      {/* Doesn't grow with the phone's text size, so it always fits in the round button. */}
+      <Text style={styles.homeEmoji} allowFontScaling={false}>
+        📋
+      </Text>
       {fresh > 0 ? <View style={styles.dot} /> : null}
     </Pressable>
   );
@@ -245,6 +247,9 @@ const styles = StyleSheet.create({
   homeButtonNew: {
     borderWidth: 2,
     borderColor: colors.accent,
+  },
+  homeEmoji: {
+    fontSize: 20,
   },
   dot: {
     position: 'absolute',

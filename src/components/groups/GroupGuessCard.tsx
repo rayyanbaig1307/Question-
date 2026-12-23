@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   },
   title: {
     ...font.body,
-    fontWeight: '700',
+    fontWeight: '900',
   },
   time: {
     ...font.small,

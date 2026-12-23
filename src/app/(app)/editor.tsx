@@ -578,7 +578,7 @@ export default function Editor() {
                   setComposer({ editingId: null, draft: { content: '', color: TEXT_COLORS[0], look: 'shadow' } })
                 }
               />
-              <IconButton glyph="sticker" label="Add sticker" onPress={() => setStickersOpen(true)} />
+              <IconButton icon="happy-outline" label="Add sticker" onPress={() => setStickersOpen(true)} />
               {/* 📍 A location sticker: the area (or, for adults, the place) where you are – lib/geotag.ts. */}
               <IconButton icon="location-outline" label="Add location sticker" onPress={() => router.push({ pathname: '/add-place', params: { for: 'sticker' } })} />
               {/* 🎵 Hidden while music is switched off (lib/songs.ts). */}
@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
   filterNameText: {
     color: colors.white,
     fontSize: 22,
-    fontWeight: '700',
+    fontWeight: '900',
   },
   dots: {
     flexDirection: 'row',
@@ -893,7 +893,7 @@ const styles = StyleSheet.create({
   },
   sendText: {
     color: colors.onAccent,
-    fontWeight: '700',
+    fontWeight: '900',
     fontSize: 17,
   },
   trash: {

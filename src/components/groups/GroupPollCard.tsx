@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     ...font.label,
     color: colors.purple,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '900',
     letterSpacing: 0.5,
   },
   labelClosed: {

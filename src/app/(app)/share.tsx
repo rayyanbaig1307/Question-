@@ -697,7 +697,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...font.body,
-    fontWeight: '700',
+    fontWeight: '900',
     fontSize: 17,
     marginTop: space.md,
     marginLeft: space.xs,

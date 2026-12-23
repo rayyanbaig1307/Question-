@@ -27,7 +27,6 @@ import {
   useCoinsHere,
 } from '@/lib/coins';
 import { fetchProfile } from '@/lib/profiles';
-import { thinIcon } from '@/lib/thinIcon';
 import type { Profile } from '@/lib/types';
 import { radius, space } from '@/theme';
 
@@ -331,7 +330,7 @@ export default function SendCoinsScreen() {
                 onPress={() => type(key)}
                 style={styles.key}>
                 {key === 'back' ? (
-                  <Ionicons name={thinIcon('backspace')} size={26} color={gold.text} />
+                  <Ionicons name="backspace-outline" size={26} color={gold.text} />
                 ) : (
                   <Text style={styles.keyText} maxFontSizeMultiplier={1}>
                     {key}

@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   },
   countText: {
     color: colors.white,
-    fontWeight: '700',
+    fontWeight: '900',
     fontSize: 13,
   },
 });

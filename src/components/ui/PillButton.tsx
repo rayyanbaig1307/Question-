@@ -4,7 +4,6 @@ import { ActivityIndicator, StyleSheet, Text, type StyleProp, type ViewStyle } f
 
 import { Bouncy } from '@/components/Bouncy';
 import { colors, pill, radius, space } from '@/theme';
-import { thinIcon } from '@/lib/thinIcon';
 
 // ---------------------------------------------------------------------------
 // The rounded button of the new look.
@@ -82,7 +81,7 @@ export function PillButton({
         <ActivityIndicator color={textColor} />
       ) : (
         <>
-          {icon ? <Ionicons name={thinIcon(icon)} size={small ? 16 : 20} color={textColor} /> : null}
+          {icon ? <Ionicons name={icon} size={small ? 16 : 20} color={textColor} /> : null}
           <Text
             style={[styles.text, small && styles.smallText, { color: textColor }]}
             numberOfLines={1}
