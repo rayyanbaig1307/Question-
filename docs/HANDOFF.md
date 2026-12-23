@@ -63,7 +63,7 @@ and the owner's standing preferences.
     Store Connect API (version `4abf139a-fb65-4533-af86-cf43f694e42e`, review submission
     `c41e40dc-c985-4843-99bb-e37efde3d9b6`), name set to "Peekaboo: Friends & Moments", What's New rewritten, the
     1.2.1 screenshots kept, release right after approval. **No `production` update while Apple reviews** (check
-    with `scripts/asc-review-status.mjs`). On approval day set `PEEKABOO_DOWNLOAD_IN_STORE = true` and publish.
+    with `scripts/asc-review-status.mjs`). **The owner does NOT want the update card (23 Dec: "I don't want to have the update card") – leave `PEEKABOO_DOWNLOAD_IN_STORE = false`.** Instagram and TikTok are renamed to peekaboo.socials (the owner did it).
     If Apple rejects it for the screenshots, new ones are needed from the owner.
 - **What changed**: the 14 Dec rename (`db32cce`) and the 12 Dec black-and-white look (`258beba`, plus the Settings
   part of `2cbda21`) are undone. The app, legal pages, website folder and Edge Function messages say Peekaboo; the
