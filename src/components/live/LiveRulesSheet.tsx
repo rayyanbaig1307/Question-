@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   bullet: {
     ...font.body,
     color: colors.live,
-    fontWeight: '700',
+    fontWeight: '900',
   },
   text: {
     ...font.body,

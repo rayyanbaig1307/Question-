@@ -167,7 +167,7 @@ test('the Home 📋: loads once the app has finished opening and Home is on scre
     // The server answered: the button shows, and it loads again every minute while Home stays on screen – so a
     // friend's plan that came without a notification still puts the dot on.
     await act(() => lib.set({ ...SHOWN }));
-    assert.equal(tree.root.findAllByType('Ionicons')[0]?.props.name, 'clipboard-outline');
+    assert.ok(textOf(tree.toJSON()).includes('📋'));
     assert.deepEqual([...screen.calls.intervalMs.values()], [60_000]);
     await act(() => [...screen.calls.intervals.values()][0]());
     assert.deepEqual(lib.calls.refresh, [[ALICE, undefined], [ALICE, undefined]]);

@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   },
   mainText: {
     ...font.body,
-    fontWeight: '700',
+    fontWeight: '900',
     color: colors.pink,
     textAlign: 'center',
   },

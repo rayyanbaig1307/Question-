@@ -348,6 +348,6 @@ const styles = StyleSheet.create({
   replyText: {
     ...font.label,
     color: colors.onAccent,
-    fontWeight: '700',
+    fontWeight: '900',
   },
 });

@@ -43,9 +43,9 @@ test('pill: the main button is the text color with words in the background color
     // The words on the button are always easy to read.
     assert.ok(contrast(theme.pill.bg, theme.pill.text) >= 7, `${saved}: ${theme.pill.bg} on ${theme.pill.text}`);
   }
-  // Dark: off-white with black words. Light: near-black with white words (like X).
-  assert.deepEqual({ ...loadTheme('dark').pill }, { bg: '#E7E9EA', text: '#000000' });
-  assert.deepEqual({ ...loadTheme('light').pill }, { bg: '#0F1419', text: '#FFFFFF' });
+  // Dark: white with near-black words. Light: near-black with cream words (the mockups' button, flipped).
+  assert.deepEqual({ ...loadTheme('dark').pill }, { bg: '#FFFFFF', text: '#0B0B10' });
+  assert.deepEqual({ ...loadTheme('light').pill }, { bg: '#1B1428', text: '#FFF8FC' });
 });
 
 test('avatarTint: the same name always gets the same color, whatever the theme', () => {
@@ -126,7 +126,7 @@ test('Avatar: a person without a photo gets their letter in white on the blue â†
 // ---------------------------------------------------------------------------
 
 const THEME = {
-  colors: { card: 'CARD', text: 'TEXT', textMuted: 'MUTED', pink: 'PINK', blue: 'BLUE', white: 'WHITE', bg: 'BG', accent: 'ACCENT' },
+  colors: { card: 'CARD', text: 'TEXT', textMuted: 'MUTED', pink: 'PINK', white: 'WHITE', bg: 'BG', accent: 'ACCENT' },
   pill: { bg: 'PILL_BG', text: 'PILL_TEXT' },
   radius: { pill: 999 },
   space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 },
@@ -289,14 +289,14 @@ test('CircleButton: soft, solid and pink', async () => {
   }
 });
 
-test('CircleButton: a small blue dot, or a small blue number (99+ above 99), hidden from screen readers', async () => {
+test('CircleButton: a small pink dot, or a small pink number (99+ above 99), hidden from screen readers', async () => {
   const { Part } = loadPart('CircleButton');
   const corner = (tree) => tree.root.findAllByType('View').map((node) => ({ style: flat(node.props.style), node }));
 
   let tree = await render(React.createElement(Part, { icon: 'notifications-outline', label: 'Inbox, 3 new', onPress() {}, dot: true }));
   let marks = corner(tree);
   assert.equal(marks.length, 1);
-  assert.equal(marks[0].style.backgroundColor, 'BLUE');
+  assert.equal(marks[0].style.backgroundColor, 'PINK');
   assert.ok(marks[0].style.width <= 12 && marks[0].style.width === marks[0].style.height);
   assert.equal(marks[0].node.props.importantForAccessibility, 'no-hide-descendants');
   assert.equal(marks[0].node.props.accessibilityElementsHidden, true);
@@ -309,7 +309,7 @@ test('CircleButton: a small blue dot, or a small blue number (99+ above 99), hid
     tree = await render(React.createElement(Part, { icon: 'notifications-outline', label: 'Inbox', onPress() {}, count, dot: true }));
     marks = corner(tree);
     assert.equal(marks.length, 1, 'the number takes the dot\'s place');
-    assert.equal(marks[0].style.backgroundColor, 'BLUE');
+    assert.equal(marks[0].style.backgroundColor, 'PINK');
     assert.equal(textOf(tree.root.findByType('Text')), shown);
     assert.equal(flat(tree.root.findByType('Text').props.style).color, 'WHITE');
     assert.ok(tree.root.findByType('Text').props.maxFontSizeMultiplier <= 1.2);

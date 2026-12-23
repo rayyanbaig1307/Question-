@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   sortLineOn: {
-    backgroundColor: colors.blue,
+    backgroundColor: colors.accent,
   },
   empty: {
     ...font.small,

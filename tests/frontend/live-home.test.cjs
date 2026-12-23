@@ -151,7 +151,7 @@ test('older downloads never ask who is live; newer ones ask again every 30 secon
 });
 
 // ---------------------------------------------------------------------------
-// Settings → Notifications → "Friends going live"
+// Settings → Notifications → "Friends going live 🔴"
 // ---------------------------------------------------------------------------
 
 function loadSettings(available) {
@@ -183,7 +183,7 @@ function loadSettings(available) {
   return { screen, saved };
 }
 
-test('Settings shows "Friends going live" only on downloads that can do lives, and saves it', async () => {
+test('Settings shows "Friends going live 🔴" only on downloads that can do lives, and saves it', async () => {
   let setup = loadSettings(false);
   let tree;
   await act(async () => { tree = renderer.create(React.createElement(setup.screen.Component)); });
@@ -195,8 +195,8 @@ test('Settings shows "Friends going live" only on downloads that can do lives, a
   await act(async () => { tree = renderer.create(React.createElement(setup.screen.Component)); });
   await act(async () => {});
   try {
-    assert.ok(textOf(tree.toJSON()).includes('Friends going live'));
-    const row = tree.root.findAll((node) => node.props?.title === 'Friends going live')[0];
+    assert.ok(textOf(tree.toJSON()).includes('Friends going live 🔴'));
+    const row = tree.root.findAll((node) => node.props?.title === 'Friends going live 🔴')[0];
     const toggle = row.findAllByType('Switch')[0];
     assert.equal(toggle.props.value, true);
     await act(() => toggle.props.onValueChange(false));

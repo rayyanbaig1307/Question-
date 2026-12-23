@@ -740,8 +740,8 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
           {liveOn || mainCharacterOn || rollIsInChat ? (
             <View style={styles.shutterSpacer} />
           ) : (
-            // Your phone's Photos (the camera roll).
-            <IconButton glyph="roll" label="Pick from gallery" onPress={pickFromGallery} />
+            // 🖼️ Your phone's Photos (the camera roll).
+            <IconButton emoji="🖼️" label="Pick from gallery" onPress={pickFromGallery} />
           )}
           {/* The big shutter button: tap for a photo, hold for a video. It squishes when you press it. */}
           <Bouncy
@@ -849,7 +849,7 @@ const styles = StyleSheet.create({
   noteLabel: {
     color: colors.purple,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '900',
     letterSpacing: 0.5,
   },
   checkInLabel: {
@@ -875,7 +875,7 @@ const styles = StyleSheet.create({
   badgeText: {
     color: colors.white,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '900',
   },
   tools: {
     flexDirection: 'row',

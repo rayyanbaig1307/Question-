@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   lockedTitle: {
     color: colors.white,
     fontSize: 22,
-    fontWeight: '700',
+    fontWeight: '900',
     textAlign: 'center',
     marginTop: space.sm,
   },
@@ -524,6 +524,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   captionName: {
-    fontWeight: '700',
+    fontWeight: '900',
   },
 });
