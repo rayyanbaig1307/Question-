@@ -50,6 +50,19 @@ and the owner's standing preferences.
   that keeps this branch's files), so `check-before-publish.mjs production` passes from here. Checked first: Apple
   reviewing nothing (1.2.1 Ready for Sale), typecheck, lint, all tests, the bundle holds the real project address
   and no coins. To take it back: republish `49b7d3df-e8a2-4a13-824d-7acf0447db80`.
+- **Also done 23 Dec (the owner: "go ahead with all three"):**
+  - Database: `20270224000000_peekaboo_name.sql` is LIVE (14 functions, none says Glimpse now; coin pack ids
+    untouched). The Edge Functions were NOT redeployed – not needed: live `username-auth` already said Peekaboo, and
+    `revenuecat-webhook` / `live-token` differ from the repo only in comments.
+  - Website: this branch was pushed to `claude/festive-dirac-6bcgh2` (fast-forward); the Website workflow ran and
+    the public pages say Peekaboo.
+  - **Build 19 (1.2.2)**: EAS build `2874b8c7-43d8-439b-83ba-da9459ad0e61`, profile `production` (channel
+    `production`), commit `cb062e4` (the live code – no coins, no film cameras). Sent to App Store Connect with EAS
+    submission `d893e689-9031-421f-80a4-2b5890e1aa11` (the 9 Dec way, but with `eas env:pull` – `env:exec` does not
+    hand over the key file path). It is in TestFlight; NOT sent to Apple's review. The owner still has to: make
+    version 1.2.2 in App Store Connect, pick build 19, set the name back to Peekaboo in App Information, swap the
+    screenshots, press Add for Review. No `production` update while Apple reviews. On approval day set
+    `PEEKABOO_DOWNLOAD_IN_STORE = true` and publish.
 - **What changed**: the 14 Dec rename (`db32cce`) and the 12 Dec black-and-white look (`258beba`, plus the Settings
   part of `2cbda21`) are undone. The app, legal pages, website folder and Edge Function messages say Peekaboo; the
   pink icon, start screen, wordmark and logo files are back; pink accent, pink → purple camera button and story
