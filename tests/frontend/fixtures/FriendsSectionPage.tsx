@@ -51,7 +51,7 @@ export function FriendsSectionPage({ visible }: { visible: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  // See-through on a Glimpse+ theme with a moving picture behind (theme.ts pageBackground).
+  // See-through on a Peekaboo+ theme with a moving picture behind (theme.ts pageBackground).
   fill: {
     flex: 1,
     backgroundColor: pageBackground,

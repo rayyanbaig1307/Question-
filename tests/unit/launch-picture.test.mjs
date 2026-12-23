@@ -1,5 +1,5 @@
 // The iPhone's saved picture of the old Peekaboo start screen (src/lib/launchPicture.ts): thrown away once per
-// Glimpse download, only on an iPhone, and never anything else.
+// download from build 16 on, only on an iPhone, and never anything else.
 import { expect, it } from 'vitest';
 import { loadLibrary } from './libHarness.mjs';
 
@@ -69,12 +69,12 @@ it('touches nothing if the app folders look different', () => {
   expect(state.deleted).toEqual([]);
 });
 
-it('throws the picture away once on a Glimpse download, then never again for that download', () => {
+it('throws the picture away once on a download, then never again for that download', () => {
   const { lib, state } = phone();
   expect(lib.clearOldLaunchPicture()).toBe(true);
   expect(state.deleted).toEqual([SPLASH]);
   expect(markOf(state)).toEqual({ build: '18' });
-  // The iPhone makes a new (Glimpse) picture; it is left alone from now on.
+  // The iPhone makes a new picture; it is left alone from now on.
   state.folders.add(SPLASH);
   expect(lib.clearOldLaunchPicture()).toBe(false);
   expect(state.deleted).toEqual([SPLASH]);
@@ -87,7 +87,7 @@ it('a newer download clears it once more', () => {
   expect(markOf(state)).toEqual({ build: '19' });
 });
 
-it('only on an iPhone with a Glimpse download', () => {
+it('only on an iPhone with build 16 or newer', () => {
   for (const setup of [{ os: 'android' }, { os: 'web' }, { build: null }, { build: '15' }, { build: '10' }]) {
     const { lib, state } = phone(setup);
     expect(lib.clearOldLaunchPicture()).toBe(false);

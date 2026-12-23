@@ -120,7 +120,7 @@ test('the words on the screen: the title, the line under it, your card, Scan a c
   try {
     const title = view.all('Text').find((node) => textOf(node) === 'Invite your friends to peek');
     assert.equal(title.props.accessibilityRole, 'header');
-    assert.ok(view.texts().includes('Glimpse is better with your close friends'));
+    assert.ok(view.texts().includes('Peekaboo is better with your close friends'));
 
     // Your card: your name and your username (the card makes the code from the username).
     const card = view.tree.root.findByType(setup.card.exports.InviteCard);
@@ -416,19 +416,19 @@ async function drawCode(props, options) {
   return { tree, box, inner, dots, eyes, logo };
 }
 
-test('the code: one picture for a screen reader ("Your Glimpse code"), the dots inside are not read out', async () => {
+test('the code: one picture for a screen reader ("Your Peekaboo code"), the dots inside are not read out', async () => {
   const { tree, box, inner } = await drawCode({ text: ALICE_CODE, size: 200 });
   try {
     assert.equal(box.props.accessible, true);
     assert.equal(box.props.accessibilityRole, 'image');
-    assert.equal(box.props.accessibilityLabel, 'Your Glimpse code');
+    assert.equal(box.props.accessibilityLabel, 'Your Peekaboo code');
     assert.equal(inner.props.accessibilityElementsHidden, true);
     assert.equal(inner.props.importantForAccessibility, 'no-hide-descendants');
   } finally { await unmount(tree); }
 
-  const named = await drawCode({ text: ALICE_CODE, size: 200, label: "Sam's Glimpse code" });
+  const named = await drawCode({ text: ALICE_CODE, size: 200, label: "Sam's Peekaboo code" });
   try {
-    assert.equal(named.box.props.accessibilityLabel, "Sam's Glimpse code");
+    assert.equal(named.box.props.accessibilityLabel, "Sam's Peekaboo code");
   } finally { await unmount(named.tree); }
 });
 
@@ -491,7 +491,7 @@ test('the three corner eyes are solid rounded squares: a thick ring with a round
   } finally { await unmount(tree); }
 });
 
-test('the Glimpse eyes sit in the middle on the brand colors, and cover at most 26% of the width', async () => {
+test('the Peekaboo eyes sit in the middle on the brand colors, and cover at most 26% of the width', async () => {
   for (const [text, size] of [[ALICE_CODE, 200], [ALICE_CODE, 170], [`${LINK}#@a_very_long_username_30_chars.`, 170], [`${LINK}#@a`, 130]]) {
     const { tree, inner, logo } = await drawCode({ text, size }, { pixelRatio: 3 });
     try {
@@ -505,7 +505,7 @@ test('the Glimpse eyes sit in the middle on the brand colors, and cover at most 
       const code = flat(inner.props.style);
       assert.ok(Math.abs(tile.left + tile.width / 2 - code.width / 2) < 1e-6);
       assert.ok(Math.abs(tile.top + tile.height / 2 - code.height / 2) < 1e-6);
-      // The picture is the Glimpse eyes, kept whole inside the tile.
+      // The picture is the Peekaboo eyes, kept whole inside the tile.
       const picture = logo[0].findByType('Image').props;
       assert.equal(picture.source, 'the-peekaboo-eyes.png');
       assert.equal(picture.contentFit, 'contain');

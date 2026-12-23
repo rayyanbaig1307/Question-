@@ -17,7 +17,7 @@ import { outboxBusy } from './outbox';
 // Never while something is still being sent (lib/outbox.ts), while the editor or "Send to…" is open, or during
 // the 2 minutes of the drop either: the downloaded version is kept and used the next time you come back to the
 // app with nothing sending (or the next time the app starts – expo-updates does that by itself).
-// 19 Dec 2026 (the owner: the Glimpse / "Continue with Apple" page "kind of flickers back and forth"): a fresh
+// 19 Dec 2026 (the owner: the Peekaboo / "Continue with Apple" page "kind of flickers back and forth"): a fresh
 // install always starts on the older version built into the download, so the restart came right away, on the
 // welcome page, with expo-updates' own white restart screen. Now:
 // - never while you're logged out (welcome, log in, the Apple / Google sheet) – the new version is used the next

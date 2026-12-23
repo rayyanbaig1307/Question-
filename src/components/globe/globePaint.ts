@@ -3,7 +3,7 @@ import { PaintStyle, Skia, TileMode, type SkCanvas } from '@shopify/react-native
 import { lineOnDisc, outlineOnDisc } from '@/lib/globeMath';
 
 // ---------------------------------------------------------------------------
-// The drawing of the 3D globe 🌍: space with stars, a soft pink-purple glow (Glimpse's own colours), a blue ball,
+// The drawing of the 3D globe 🌍: space with stars, a soft pink-purple glow (Peekaboo's own colours), a blue ball,
 // thin grid lines, green land and a little light and shade so it looks round. Our own drawing – no pictures.
 //
 // It runs on the drawing thread (GlobeView.tsx) and in the tests with Skia's web version

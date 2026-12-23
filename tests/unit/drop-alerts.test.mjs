@@ -70,7 +70,7 @@ describe('setting the alerts never takes away one that is still wanted', () => {
     expect(calls.set).toEqual(wanted.map((alert) => alert.id));
     expect(calls.cancelled).toEqual([]);
     const first = waiting.get(wanted[0].id);
-    expect(first.content.title).toBe('Glimpse! 👀');
+    expect(first.content.title).toBe('Peekaboo! 👀');
     expect(first.content.body).toBe("You have 2 minutes to show what you're doing.");
     expect(first.content.data).toEqual({ type: 'drop', day: wanted[0].day, at: wanted[0].at.getTime() });
     expect(first.trigger).toMatchObject({ type: 'date', channelId: 'drops' });

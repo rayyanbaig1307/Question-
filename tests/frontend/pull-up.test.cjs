@@ -667,7 +667,7 @@ test('the invite screen: the plan box counts its letters from 80 on, and its "Ne
 
 test('the invite screen: no note says so in red under the box (and goes back up to it); no place is fine; a slur says "Plan not sent"', async () => {
   const lib = pullUpLib();
-  const { screen } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Glimpse." : null) });
+  const { screen } = newScreen({ lib, clean: (text) => (text.includes('slur') ? "That word isn't allowed on Peekaboo." : null) });
   const scrolled = [];
   let tree;
   await renderer.act(async () => {
@@ -691,7 +691,7 @@ test('the invite screen: no note says so in red under the box (and goes back up 
     await send();
     assert.equal(scrolled.length, 1, 'nothing to go back up to');
     // The word filter still pops up (it says which words aren't allowed).
-    assert.deepEqual(screen.calls.alerts, [['Plan not sent', "That word isn't allowed on Glimpse."]]);
+    assert.deepEqual(screen.calls.alerts, [['Plan not sent', "That word isn't allowed on Peekaboo."]]);
     assert.deepEqual(lib.calls.send, []);
   } finally { await unmount(tree); }
 });

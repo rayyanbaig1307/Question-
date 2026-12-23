@@ -4,9 +4,9 @@ import { CAN_SAVE_TO_PHOTOS, saveToPhotos } from './keeps';
 import { watermarkPhoto } from './watermark';
 
 // ---------------------------------------------------------------------------
-// The ONLY way a photo or video leaves Glimpse: the phone's share sheet and Save to Photos.
-// Photos that leave get the small Glimpse wordmark (lib/watermark.ts); the file you gave is never changed, so
-// the copy inside Glimpse (story, post, peek, Keeps) stays clean. Videos go as they are for now (the wordmark
+// The ONLY way a photo or video leaves Peekaboo: the phone's share sheet and Save to Photos.
+// Photos that leave get the small Peekaboo wordmark (lib/watermark.ts); the file you gave is never changed, so
+// the copy inside Peekaboo (story, post, peek, Keeps) stays clean. Videos go as they are for now (the wordmark
 // on videos needs a new app download).
 // tests/unit/exit-guard.test.mjs checks that no other file sends pictures out of the app.
 // ---------------------------------------------------------------------------

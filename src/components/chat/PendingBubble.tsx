@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     color: colors.onAccent,
   },
   // A bubble that couldn't be sent is on the card colour, so its words use the normal text colour (white words on
-  // it were almost invisible in the light theme, and dark on dark in the gold and blue Glimpse+ themes).
+  // it were almost invisible in the light theme, and dark on dark in the gold and blue Peekaboo+ themes).
   wordsFailed: {
     color: colors.text,
   },

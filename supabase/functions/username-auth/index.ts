@@ -15,7 +15,7 @@ const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
 const USERNAME = /^[a-z0-9_.]{3,20}$/;
 
 // What a sign-up request gets now. Old downloads show this sentence under their old sign-up form.
-const SIGNUP_CLOSED = 'New accounts are made with the Apple or Google button now – get the newest Glimpse to make one.';
+const SIGNUP_CLOSED = 'New accounts are made with the Apple or Google button now – get the newest Peekaboo to make one.';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

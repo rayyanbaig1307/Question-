@@ -1,4 +1,4 @@
-// "How did you hear about Glimpse?" (supabase/migrations/20261227000000_heard_about.sql). Runs all migrations in
+// "How did you hear about Peekaboo?" (supabase/migrations/20261227000000_heard_about.sql). Runs all migrations in
 // a local, in-memory PostgreSQL (PGlite) with invented users.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -137,7 +137,7 @@ test('nobody can add a row in someone else\'s name, or act on things they cannot
     'yourself into a group': ["insert into peek_group_members (group_id, user_id, joined_day) values ($1, $2, current_date) returning 1", [N.G1, N.A]],
     'a block in someone else\'s name': ['insert into blocks (blocker_id, blocked_id) values ($1, $2) returning 1', [N.V, N.F]],
     'a spot on the map for someone else': ['insert into locations (user_id, latitude, longitude) values ($1, 1, 1) returning 1', [N.H]],
-    'free Glimpse+': ["insert into plus_members (user_id, expires_at) values ($1, now() + interval '10 years') returning 1", [N.A]],
+    'free Peekaboo+': ["insert into plus_members (user_id, expires_at) values ($1, now() + interval '10 years') returning 1", [N.A]],
     'a new birthday written straight into the table': ["insert into age_checks (user_id, birthday) values ($1, '1990-01-01') returning 1", [N.A]],
     'tomorrow\'s dare': ['insert into daily_dares (day, idea_id) values (current_date + 1, $1) returning 1', [N.idea]],
     'a report in someone else\'s name': ["insert into reports (reporter_id, content_type, content_id, reason) values ($1, 'user', $2, 'spam') returning 1", [N.V, N.F]],

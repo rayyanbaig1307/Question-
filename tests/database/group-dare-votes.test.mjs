@@ -360,8 +360,8 @@ test('The streak mixes group dares with one-to-one chat dares and keeps the 3-da
   assert.equal(await streak(0, 1), 3);
 });
 
-test('Applied after the Glimpse+ streak (out of filename order), this update keeps that streak instead of replacing it', async () => {
-  // A database where a Glimpse+-style streak (private.dare_streak_since, as in 20261218000000_plus_extras.sql)
+test('Applied after the Peekaboo+ streak (out of filename order), this update keeps that streak instead of replacing it', async () => {
+  // A database where a Peekaboo+-style streak (private.dare_streak_since, as in 20261218000000_plus_extras.sql)
   // is already in place before this update arrives. (A stand-in with a marker answer, so it is easy to spot.)
   const other = await initializeDatabase(await PGlite.create(), { includeFixes: false });
   try {
@@ -374,16 +374,16 @@ test('Applied after the Glimpse+ streak (out of filename order), this update kee
     const source = async () => (await other.query("select prosrc from pg_proc where oid = 'private.dare_streak(uuid,uuid)'::regprocedure")).rows[0].prosrc;
     const before = await source();
     await applyMigrationFile(other, VOTES_MIGRATION);
-    assert.equal(await source(), before, 'the Glimpse+ streak was replaced');
+    assert.equal(await source(), before, 'the Peekaboo+ streak was replaced');
     assert.equal((await other.query('select private.dare_streak(gen_random_uuid(), gen_random_uuid()) as n')).rows[0].n, 77);
-    // The rest of this update is in place (the votes and the "does it count" rule the Glimpse+ streak uses).
+    // The rest of this update is in place (the votes and the "does it count" rule the Peekaboo+ streak uses).
     assert.ok((await other.query("select to_regprocedure('private.group_proof_counts(integer,integer,boolean)') as f")).rows[0].f);
     assert.ok((await other.query("select to_regclass('public.group_proof_votes') as t")).rows[0].t);
     // Running this update again still leaves it alone.
     await applyMigrationFile(other, VOTES_MIGRATION);
     assert.equal(await source(), before);
   } finally { await other.close(); }
-  // In filename order this update brings its own streak with group dares (see above). Once the Glimpse+
+  // In filename order this update brings its own streak with group dares (see above). Once the Peekaboo+
   // update (20261218000000) is in too, its streak takes over and adds group dares through streak_moments_sql.
   const ordinary = (await db.query("select prosrc from pg_proc where oid = 'private.dare_streak(uuid,uuid)'::regprocedure")).rows[0].prosrc;
   if (/dare_streak_since/.test(ordinary)) {

@@ -196,7 +196,7 @@ test('Friends pill: today\'s feed – friends first, then "More from everyone", 
     // Bob is a bestie: his newest post is first, with the label.
     assert.deepEqual(cards(tree), ['b1', 'a1', 'z1', 'z2']);
     assert.equal(card(tree, 'b1').props.bestie, true);
-    assert.equal(words(tree).filter((text) => text === '✨ More from everyone on Glimpse').length, 1);
+    assert.equal(words(tree).filter((text) => text === '✨ More from everyone on Peekaboo').length, 1);
     assert.ok(words(tree).includes("You're all caught up 🌱"));
     // The Besties list is not downloaded until you ask for it.
     assert.deepEqual(bestieListAsks(setup.asked), []);
@@ -220,7 +220,7 @@ test('Besties pill: only your besties\' posts – no "More from everyone", no la
     for (const id of cards(tree)) {
       assert.equal(card(tree, id).props.bestie, false, 'no "Bestie" label here: every post is a bestie\'s');
     }
-    assert.ok(!words(tree).includes('✨ More from everyone on Glimpse'));
+    assert.ok(!words(tree).includes('✨ More from everyone on Peekaboo'));
     assert.ok(!words(tree).includes("You're all caught up 🌱"));
     assert.ok(words(tree).includes("That's the latest from your besties 💗"));
     // The top of Home (stories and the rest) stays.
@@ -230,7 +230,7 @@ test('Besties pill: only your besties\' posts – no "More from everyone", no la
     // divider – and nothing from the Besties list has leaked into it (not Bob's old post, not the stranger's).
     await pickPill(tree, 'friends');
     assert.deepEqual(cards(tree), ['b1', 'd1', 'a1', 'z1']);
-    assert.ok(words(tree).includes('✨ More from everyone on Glimpse'));
+    assert.ok(words(tree).includes('✨ More from everyone on Peekaboo'));
   } finally { await unmount(tree); }
 });
 

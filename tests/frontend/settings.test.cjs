@@ -29,7 +29,7 @@ function settingsHarness({ birthday = '1990-01-01', delayWrite = false, delayLoc
     '@/lib/notificationPrefs': { ALL_ON: {}, fetchNotificationPrefs: async () => ({ messages: true, drops: true }), saveNotificationPrefs: async () => {} },
     '@/lib/notifications': { scheduleDropNotifications: async () => {} },
     '@/lib/profiles': { deleteMyAccount: async (...args) => { state.deleted.push(args); if (deleteAccount) await deleteAccount(); }, updateMyProfile: async (_id, changes) => { if (++state.writes === 1 && delayWrite) await pending; Object.assign(saved, changes); return { ...saved }; } },
-    // Glimpse+: `storePlus` = the App Store says you're paying; `plus` = you have Plus (the App Store or the
+    // Peekaboo+: `storePlus` = the App Store says you're paying; `plus` = you have Plus (the App Store or the
     // server). Delete account then warns about Apple billing.
     '@/lib/plus': {
       usePlus: () => plus, useStorePlus: () => storePlus,
@@ -290,9 +290,9 @@ test('Settings rows that only hold a switch are not marked as disabled (screen r
   } finally { await unmount(tree); }
 });
 
-const BILLING = 'If you pay for Glimpse+, Apple keeps billing you until you cancel it. Please cancel it first.';
+const BILLING = 'If you pay for Peekaboo+, Apple keeps billing you until you cancel it. Please cancel it first.';
 
-test('Delete account warns a Glimpse+ subscriber that Apple keeps billing, and opens Apple\'s subscriptions', async () => {
+test('Delete account warns a Peekaboo+ subscriber that Apple keeps billing, and opens Apple\'s subscriptions', async () => {
   const fixture = settingsHarness({ storePlus: true });
   const tree = await renderScreen(fixture.screen);
   try {
@@ -312,7 +312,7 @@ test('Delete account warns a Glimpse+ subscriber that Apple keeps billing, and o
   } finally { await unmount(tree); }
 });
 
-test('Delete account also warns when only the server knows about your Glimpse+ (bought on another phone)', async () => {
+test('Delete account also warns when only the server knows about your Peekaboo+ (bought on another phone)', async () => {
   const fixture = settingsHarness({ storePlus: false, plus: true });
   const tree = await renderScreen(fixture.screen);
   try {
@@ -323,7 +323,7 @@ test('Delete account also warns when only the server knows about your Glimpse+ (
   } finally { await unmount(tree); }
 });
 
-test('Delete account says nothing about billing without Glimpse+', async () => {
+test('Delete account says nothing about billing without Peekaboo+', async () => {
   const fixture = settingsHarness({ storePlus: false });
   const tree = await renderScreen(fixture.screen);
   try {
@@ -340,13 +340,13 @@ test('Delete account says nothing about billing without Glimpse+', async () => {
 test('Settings shows the version of the download itself, not the one an update carries', async () => {
   const footer = tree => tree.root.findAllByType('Text').map(textOf).find(text => text.includes('made with'));
   const cases = [
-    [{ app: { nativeApplicationVersion: '1.0.0', nativeBuildVersion: '10' }, configVersion: '1.1.0' }, 'Glimpse 1.0.0 (10) · made with 💛'],
-    [{ app: { nativeApplicationVersion: '1.1.0', nativeBuildVersion: '11' }, configVersion: '1.1.0' }, 'Glimpse 1.1.0 (11) · made with 💛'],
-    [{ app: { nativeApplicationVersion: '1.0.0', nativeBuildVersion: null }, configVersion: '1.1.0' }, 'Glimpse 1.0.0 · made with 💛'],
+    [{ app: { nativeApplicationVersion: '1.0.0', nativeBuildVersion: '10' }, configVersion: '1.1.0' }, 'Peekaboo 1.0.0 (10) · made with 💛'],
+    [{ app: { nativeApplicationVersion: '1.1.0', nativeBuildVersion: '11' }, configVersion: '1.1.0' }, 'Peekaboo 1.1.0 (11) · made with 💛'],
+    [{ app: { nativeApplicationVersion: '1.0.0', nativeBuildVersion: null }, configVersion: '1.1.0' }, 'Peekaboo 1.0.0 · made with 💛'],
     // No native part to ask (very old download): the update's version, as before.
-    [{ app: null, configVersion: '1.1.0' }, 'Glimpse 1.1.0 · made with 💛'],
-    // Expo Go answers with its own version, not Glimpse's: the update's version.
-    [{ app: { nativeApplicationVersion: '58.0.2', nativeBuildVersion: '400' }, environment: 'storeClient', configVersion: '1.1.0' }, 'Glimpse 1.1.0 · made with 💛'],
+    [{ app: null, configVersion: '1.1.0' }, 'Peekaboo 1.1.0 · made with 💛'],
+    // Expo Go answers with its own version, not Peekaboo's: the update's version.
+    [{ app: { nativeApplicationVersion: '58.0.2', nativeBuildVersion: '400' }, environment: 'storeClient', configVersion: '1.1.0' }, 'Peekaboo 1.1.0 · made with 💛'],
   ];
   for (const [options, expected] of cases) {
     const fixture = settingsHarness(options);
@@ -441,7 +441,7 @@ test('there is no "Scratch to reveal drops" switch any more', async () => {
 
 
 // 🔔 The owner (2 Dec): most people never allowed notifications. Switching one ON in Settings now asks the phone if
-// it never was asked, and says so when they are turned off for Glimpse in the phone's Settings.
+// it never was asked, and says so when they are turned off for Peekaboo in the phone's Settings.
 test('turning a notification switch on asks the phone when needed, and says when notifications are blocked on the phone', async () => {
   for (const [access, alerted] of [['granted', false], ['blocked', true], ['none', false]]) {
     const fixture = settingsHarness();
@@ -513,7 +513,7 @@ test('Settings: under 18 – the switch is not locked: it shows your own choice 
     assert.equal(fixture.screen.calls.alerts.length, 1);
     const [title, body, buttons] = fixture.screen.calls.alerts[0];
     assert.equal(title, 'Make your account public?');
-    assert.match(body, /^Anyone on Glimpse will be able to see the posts you share with everyone/);
+    assert.match(body, /^Anyone on Peekaboo will be able to see the posts you share with everyone/);
     assert.match(body, /People still need your OK to follow you/);
     assert.equal(buttons.map(choice => choice.text).join(' | '), 'Keep private | Make public');
     assert.equal(buttons[0].style, 'cancel');

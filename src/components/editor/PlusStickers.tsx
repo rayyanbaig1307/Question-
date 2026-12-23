@@ -1,8 +1,8 @@
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 // ---------------------------------------------------------------------------
-// Glimpse+ ⭐ sticker packs. Every sticker is drawn with plain boxes and text (no pictures, no blur), so it
-// gets saved into the photo just like it looks on screen. The looks come from the Glimpse+ look book
+// Peekaboo+ ⭐ sticker packs. Every sticker is drawn with plain boxes and text (no pictures, no blur), so it
+// gets saved into the photo just like it looks on screen. The looks come from the Peekaboo+ look book
 // (docs/peekaboo-plus-preview.html → "Sticker packs"). No googly eyes here – those stay free for everyone.
 // ---------------------------------------------------------------------------
 
@@ -112,7 +112,7 @@ const BY_ID = new Map(
   [...PLUS_PACKS, ...RETIRED_PACKS].flatMap((pack) => pack.stickers.map((s) => [s.id, s] as const)),
 );
 
-// True for the Glimpse+ stickers (their names all start with "plus-").
+// True for the Peekaboo+ stickers (their names all start with "plus-").
 export function isPlusSticker(id: string): boolean {
   return id.startsWith('plus-');
 }
@@ -122,7 +122,7 @@ export function plusStickerLabel(id: string): string {
   return (BY_ID.get(id)?.text ?? id).replace(/\n/g, ' ');
 }
 
-// Draws one Glimpse+ sticker. In the picker (`small`) it's drawn at half size.
+// Draws one Peekaboo+ sticker. In the picker (`small`) it's drawn at half size.
 export function PlusSticker({ id, small = false }: { id: string; small?: boolean }) {
   const def = BY_ID.get(id);
   if (!def) return null;

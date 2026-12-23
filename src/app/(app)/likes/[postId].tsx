@@ -16,7 +16,7 @@ export default function Likes() {
   const { postId } = useLocalSearchParams<{ postId: string }>();
   const [likers, setLikers] = useState<Liker[] | null>(null);
   const [failed, setFailed] = useState(false);
-  // ⭐ Who has Glimpse+ among them: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Peekaboo+ among them: one question for all of them (lib/plus.ts).
   usePlusFor((likers ?? []).map((liker) => liker.user_id));
 
   useFocusEffect(

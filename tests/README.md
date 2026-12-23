@@ -65,12 +65,12 @@ Database (PGlite, part of `npm test`):
   functions to app roles the way a hosted project does; the preflight file only reads, labels every query
   and finds what it should on an untouched database; its "names must still be free" list matches the names
   in the migration files.
-- `plus-extras.test.mjs`: Glimpse+ extras. Peek-a-Save brings back a daily or chat dare streak only for Plus,
+- `plus-extras.test.mjs`: Peekaboo+ extras. Peek-a-Save brings back a daily or chat dare streak only for Plus,
   only within 24 hours, once a month, only with a friend, and pushes the friend; a drop rewind only works for
   Plus, once a week, and can't be changed later; a Guess Who hint is Plus only, one per post, never names who
   posted it, and isn't given after you've guessed. Nobody can write those tables directly.
 - `local-db.test.mjs`: the `applyMigrationFile` helper works on PGlite and keeps nothing of a file that fails.
-- `plus-insights.test.mjs`: Glimpse+ insights (`20261217000000_plus_insights.sql`). A profile visit is saved at
+- `plus-insights.test.mjs`: Peekaboo+ insights (`20261217000000_plus_insights.sql`). A profile visit is saved at
   most once an hour, never for yourself or across a block; "Show me in Profile views" off hides you and your own
   viewers; story re-opens are counted; screenshots send the owner a push without a name; free users get counts
   only and Plus users get who; the tables can't be read directly; deleting an account removes its rows.
@@ -210,7 +210,7 @@ Database (PGlite, part of `npm test`):
   "safe on its own" checks now also apply the Plans file before their own.
 - `group-polls.test.mjs` (`20270107000000_group_polls.sql`, group chat polls 📊, 27 Nov): a poll is a `text` message
   whose text the server writes for old app versions ("📊 Poll: …", one "• option" line each, "Reopen or update
-  Glimpse to vote"), with the question and options tidied (spaces squeezed and trimmed), totals starting at 0 and the server's
+  Peekaboo to vote"), with the question and options tidied (spaces squeezed and trimmed), totals starting at 0 and the server's
   time, and it still passes the normal text message rules; only people in the group see it – also people added later
   – and not outsiders, blocks either way, people who left or visitors; the same id again gives back the same poll
   with no second notification or count, and someone else's id (or a message that isn't that poll) is refused; each
@@ -392,7 +392,7 @@ API and library (Vitest, part of `npm test`):
   changed Pull up sentences.
 - `tests/unit/legal-docs.test.mjs`: the app's copy (`src/lib/legalDocs.ts`) and every website page match
   `legal/*.md` (the operator-only part of the Dare Safety Rules never shows), and TERMS_VERSION is bumped when
-  the Terms change. The Terms have the Glimpse+ wording Apple checks. The documents say what the app and the
+  the Terms change. The Terms have the Peekaboo+ wording Apple checks. The documents say what the app and the
   database really do: who can add you as a friend straight away (18+ with a public account; everyone else gets
   a request, from the newest `send_friend_request`), that community dares need our OK first (from the newest
   `pick_daily_dare`), ML Kit's random code for each install (Privacy Policy and the App Privacy answers), every
@@ -662,7 +662,7 @@ Frontend (rendered screens, part of `npm test`):
   has it, its words, saving for this account, a failed save put back, two quick flicks); the (app) layout starts the
   one timer and no screen calls the server for it itself. Review round: the chat's top bar can get narrower (a long
   name or "Active 5m ago · 🔥 3 dare streak" ends in "…", never under •••); a Chat list row's label also says
-  "Pinned" / "Muted"; the one-time card "🟢 New: friends can see when you're on Glimpse" (Got it keeps it on and is
+  "Pinned" / "Muted"; the one-time card "🟢 New: friends can see when you're on Peekaboo" (Got it keeps it on and is
   remembered, Turn it off saves off, says so and is remembered, a failed save keeps the card, nothing when there's
   nothing to tell or the Chat page isn't on screen) and the birthday card waits while it's up. 30 Nov review fix: the
   card and the Settings line also say "how long ago you were on (up to 2 days)", and someone who tapped "Got it" on
@@ -706,14 +706,14 @@ Frontend (rendered screens, part of `npm test`):
   profile, a slur split across the username and the name is refused too (the app checks this; the database
   doesn't). Sign up has no form since 26 Nov 2026: `forms.test.cjs` checks it only shows the Apple/Google
   message (the server's own words) and leads to Log in.
-- 🎭 Glimpse+ face filters (9 Nov), on the camera side:
+- 🎭 Peekaboo+ face filters (9 Nov), on the camera side:
   - `mode-dial.test.cjs` (added to): the row is Dare, Guess Who, Googly, then the 7 Plus filters in the order of
     `src/lib/lensLooks.ts` (chat cameras get all of them); without Plus only the filter bubbles get the ⭐ and say
-    "needs Glimpse+"; a refused swipe or tap glides the row back; every filter has a VoiceOver hint and no
+    "needs Peekaboo+"; a refused swipe or tap glides the row back; every filter has a VoiceOver hint and no
     caption.
   - `camera-plus-filters.test.cjs` (new): CameraPage with face tracking. Without Plus a filter is refused and opens
-    Glimpse+; with Plus it shows on the selfie camera with its ring colour, and switching filters keeps the same
-    camera; Plus running out switches the filter off (the Glimpse+ screen only if the camera is on screen);
+    Peekaboo+; with Plus it shows on the selfie camera with its ring colour, and switching filters keeps the same
+    camera; Plus running out switches the filter off (the Peekaboo+ screen only if the camera is on screen);
     "not sure yet" lets it on and switches it off after the wait unless Plus is confirmed, and swapping filters
     (or off and on again) never starts the wait again – once it's used up a Plus filter is refused; chat cameras; the
     shutter photo comes from the face camera; holding the shutter records a plain video.
@@ -730,10 +730,10 @@ Frontend (rendered screens, part of `npm test`):
     gone when they broke before, and go away at once when they break while the row is on screen (home and chat
     rows); chat and group chat cameras get them; without Plus all 4 get the ⭐; they have VoiceOver hints and no
     caption.
-  - `camera-plus-filters.test.cjs` (added to): on the new download the 4 are Glimpse+ (refused and Glimpse+ opens
+  - `camera-plus-filters.test.cjs` (added to): on the new download the 4 are Peekaboo+ (refused and Peekaboo+ opens
     without Plus; with Plus each shows on the selfie camera with its own ring colour and the same face camera, and
-    the shutter photo comes from it); on an older download they never switch on and never open Glimpse+ (Plus
-    yes, no or not sure); when they break while one is on, the camera goes back to plain with no Glimpse+ screen
+    the shutter photo comes from it); on an older download they never switch on and never open Peekaboo+ (Plus
+    yes, no or not sure); when they break while one is on, the camera goes back to plain with no Peekaboo+ screen
     and they stay off; chat cameras; holding the shutter records a plain video.
   - `plus-screen.test.cjs` (added to): the face filters line says "5 live face filters (Heart Eyes, Crybaby, Aura &
     more)" on older downloads (unchanged) and "9 live face filters (Big Mouth, Heart Eyes & more)" on the new one,
@@ -772,9 +772,9 @@ Frontend (rendered screens, part of `npm test`):
     during the 3·2·1 sends nothing until you're back; another screen on top clears "live now"; the camera is
     given back only after LiveKit's camera stopped; a restart waits for "I've left" to reach the server.
 - 🌆 Main Character Mode (22 Nov):
-  - `main-character.test.cjs`: the page says "needs the newest Glimpse app on an iPhone" on Android, the website,
+  - `main-character.test.cjs`: the page says "needs the newest Peekaboo app on an iPhone" on Android, the website,
     without face tracking, on `production` and with no channel; the screen file is never loaded without face
-    tracking; the Glimpse+ gate.
+    tracking; the Peekaboo+ gate.
   - `main-character-studio.test.cjs`: swiping (round and round), each character's own scene vs a picked one, 🌴,
     flip; swipes, 🌴 and flip do nothing while the poster is made and on the result; the camera stays on from the
     press until the result; the no-face toast (also when the photo bake says `NO_FACE`); capture → banner →
@@ -795,7 +795,7 @@ Frontend (rendered screens, part of `npm test`):
     up; a failing frame pauses the camera part; the lite camera move never gets a broken number.
   - `camera-main-character.test.cjs` (the real ModeDial in CameraPage): parking on 🌆 gives the orange ring and the
     card with no page opening; the shutter (tap and hold), the card and the bubble open `/main-character` and take
-    no photo or video; chat cameras never have 🌆; the Glimpse+ variant.
+    no photo or video; chat cameras never have 🌆; the Peekaboo+ variant.
   - Added to: `mode-dial.test.cjs` (🌆 after Googly only on iPhone + face tracking + `testing`; never in chat rows;
     settling never opens a page, a tap does, also a second tap), `frame-feed.test.cjs` (with the Main Character
     look: FrameFeed from the start, the camera set up once, starting without camera pictures after the wait, a camera
@@ -1046,7 +1046,7 @@ the fixed tests but not the original-source loaders.
 
 See `docs/QA_API_ROUND2.md`, `docs/QA_FRONTEND_FINDINGS.md`, `tests/database/findings.txt` and
 `docs/QA_REPORT.txt` (its INTEGRATION UPDATE says what happened to each open item) for severity,
-reproduction, fixes and evidence. 41/41 public tables have RLS (counted again on 5 Nov, with the Glimpse+ and
+reproduction, fixes and evidence. 41/41 public tables have RLS (counted again on 5 Nov, with the Peekaboo+ and
 group dare vote tables); this flag alone does not prove every possible
 policy combination.
 
@@ -1110,7 +1110,7 @@ stress run and `QA_ORIGINAL=1` were not repeated.
 
 Re-run on 2026-11-05, after the owner's rule "only people who were in the group when the proof was posted can
 vote" (the vote checks the member's join time; app users lost the table rights to add or change member rows;
-the chat hides the buttons on older proofs; and if the Glimpse+ dare streak from `20261218000000_plus_extras`
+the chat hides the buttons on older proofs; and if the Peekaboo+ dare streak from `20261218000000_plus_extras`
 is already in the database, this file keeps it), and the fixes from its review (the chat reads your join time
 again on every reload and after a refused vote, so being removed and added back while the chat is open
 takes the buttons away too): `npm test` node part 393 passed, 0 failed (22 checks in
@@ -1121,14 +1121,14 @@ passed, 0 failed (the vote check now also covers someone added late and a forged
 0 failed (qa_original 15 or 16 failed, as expected: the old daily-dare vote race doesn't show up every run).
 One concurrency run made while three review helpers were running tests on the same machine timed out once
 on "Deleting an account with 25,000 peeks" (15-second limit); on a quiet machine it takes about 4.7 seconds
-and passed in both other runs. The two changed database checks, the Glimpse+ streak
+and passed in both other runs. The two changed database checks, the Peekaboo+ streak
 check and the three new "join time read again" screen checks were also run without the new code and failed
 there. Once, by hand: the other
 session's real `20261215`, `20261217` and `20261218` files applied before `20261216` keep their streak, and a
 group proof the group says is legit still counts in it. Browser, the HTTP stress run and `QA_ORIGINAL=1` were not
 repeated (they don't reach the group chat).
 
-Re-run on 2026-11-09, after the five Glimpse+ face filters (👀 Glimpse Eyes, 🧠 Brain Buffering, 😭 Crybaby,
+Re-run on 2026-11-09, after the five Peekaboo+ face filters (👀 Peekaboo Eyes, 🧠 Brain Buffering, 😭 Crybaby,
 ⚡ Aura Overload, 😘 Heart Eyes) and the review fix to their Plus check (while Plus is still "not sure", the wait
 is counted once from the first filter, so swapping filters can't keep one on for ever): `npm test` node part 665
 passed, 0 failed, 0 skipped (frontend 356, database 309), and the Vitest part 45 files, 665 passed. Type check and
@@ -1136,7 +1136,7 @@ lint: no errors. As the owner asked, nobody has looked at the new filters drawn 
 (TESTING Step 67); the REST, rehearsal, concurrency and browser runs were not repeated (no database or server
 change).
 
-Re-run on 2026-11-10, after the 4 stretchy Glimpse+ face filters (🫥 Tiny Face, 🗿 Gigachin, 😃 Big Mouth,
+Re-run on 2026-11-10, after the 4 stretchy Peekaboo+ face filters (🫥 Tiny Face, 🗿 Gigachin, 😃 Big Mouth,
 👾 Pixel Panic; new native package `react-native-vision-camera-worklets` 5.2.4, version 1.1.0) and the review fixes
 (see-through warps for two faces, letting go of camera-picture objects after every frame, camera errors only hiding
 the filters until the app closes unless they come just after switching on, a new FrameFeed per camera, the type
@@ -1210,5 +1210,5 @@ home-page,home-shell,home-tab-bar,invite-friends,me-page,onboarding-friends,qr-c
 and `tests/unit/{hidden-suggestions,home-tabs,invite-apps,me-cards,profile-code,qr}.test.mjs`.
 `qr-code-reads.test.cjs` draws real codes with `lib/qr.ts` and reads them back with a real QR reader (zxing-wasm,
 already installed with expo-camera). The website's 404 check looked for the heading "peekaboo" in small letters;
-the home page's heading has been "Glimpse" since the glass landing page (commit c0e7a91), so the check now looks
+the home page's heading has been "Peekaboo" since the glass landing page (commit c0e7a91), so the check now looks
 for that. Not tested here: a real phone camera reading a code, opening the other apps, haptics and screen readers.

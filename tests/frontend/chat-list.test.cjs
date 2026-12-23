@@ -28,7 +28,7 @@ test('an old native Clear chat confirmation cannot clear the next account’s ch
 });
 
 // ---------------------------------------------------------------------------
-// Pinned chats (Glimpse+): the real src/lib/chatPins.ts, with a pretend file on the phone.
+// Pinned chats (Peekaboo+): the real src/lib/chatPins.ts, with a pretend file on the phone.
 // ---------------------------------------------------------------------------
 const { textOf, readSource: readSourceOf } = require('./harness.cjs');
 
@@ -106,7 +106,7 @@ async function choose(tree, menus, rowName, label) {
   await act(() => item.onPress());
 }
 
-test('without Glimpse+, Pin to top opens the Glimpse+ page and pins nothing', async () => {
+test('without Peekaboo+, Pin to top opens the Peekaboo+ page and pins nothing', async () => {
   const { screen, menus, disk } = pinsSetup({ plus: false });
   const tree = await renderScreen(screen);
   await choose(tree, menus, 'CAROL', '📌 Pin to top');
@@ -117,7 +117,7 @@ test('without Glimpse+, Pin to top opens the Glimpse+ page and pins nothing', as
   await unmount(tree);
 });
 
-test('Glimpse+ pins up to 3 chats, shown first in pin order with a 📌, and saved for this account only', async () => {
+test('Peekaboo+ pins up to 3 chats, shown first in pin order with a 📌, and saved for this account only', async () => {
   const { screen, menus, disk } = pinsSetup({ plus: true, file: JSON.stringify({ someone: ['friend:erin'] }) });
   const tree = await renderScreen(screen);
   assert.deepEqual(rowNames(tree), ['Gang', 'Crew', 'BOB', 'CAROL', 'DAVE', 'ERIN']);
@@ -288,7 +288,7 @@ test('a new photo from Photos says "New Photo"; a new peek still says "New Peek"
 // square tiles, then your chats – with a pink dot on the right of a chat that has something new.
 // The Inbox bell moved to the top of Home; the "new in your Inbox" row stays here.
 // ---------------------------------------------------------------------------
-// Colors by name, so a test can see WHICH color something uses (Light, Dark and the Glimpse+ themes each have
+// Colors by name, so a test can see WHICH color something uses (Light, Dark and the Peekaboo+ themes each have
 // their own values). `avatarTint` is the color picked from a name, for a group without a photo.
 const LOOK = {
   colors: { pink: 'PINK', bg: 'BG', card: 'CARD', cardPressed: 'CARD-PRESSED', text: 'TEXT', textMuted: 'MUTED', textFaint: 'FAINT', white: 'WHITE', accent: 'ACCENT', blue: 'BLUE', purple: 'PURPLE', yellow: 'YELLOW' },
@@ -301,7 +301,7 @@ const LOOK = {
   gradients: { brand: ['BRAND-1', 'BRAND-2'], ocean: ['OCEAN-1', 'OCEAN-2'] },
 };
 const flat = style => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
-// The real pin rules (src/lib/chatPins.ts), with these pins saved on the phone for alice, who has Glimpse+.
+// The real pin rules (src/lib/chatPins.ts), with these pins saved on the phone for alice, who has Peekaboo+.
 function savedPins(pins) {
   class FakeFile {
     get exists() { return true; }
@@ -831,7 +831,7 @@ test('NEW: any unopened thing counts (a peek, a sticker…), so the number on th
   } finally { await unmount(tree); }
 });
 
-test('a pinned chat (Glimpse+) always stays, even with nobody you wrote to', async () => {
+test('a pinned chat (Peekaboo+) always stays, even with nobody you wrote to', async () => {
   const { screen } = newLook({ friends: ['bob', 'carol'], partners: [], pins: ['friend:carol'] });
   const tree = await renderScreen(screen);
   try {

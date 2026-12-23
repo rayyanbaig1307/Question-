@@ -6,10 +6,11 @@ import { APP_STORE_LINK } from '@/lib/invite';
 import { NEEDS_STORE_UPDATE, openStore, restUpdateCard, updateCardHidden } from '@/lib/updateNudge';
 import { colors, font, radius, space } from '@/theme';
 
-// 👀 "Glimpse has a new icon – update the app" at the top of Home, only on an iPhone that still has an old App
-// Store download (the pink Peekaboo icon and the old name on the home screen – lib/updateNudge.ts says why an
-// update over the air can't change those). "Update" opens Glimpse in the App Store; "Not now" puts the card away
-// for a few days. On every newer download this draws nothing at all. `watch`: Home is on screen.
+// 👀 "Peekaboo is back – update the app" at the top of Home, only on an iPhone that still has a Glimpse App
+// Store download (the eye icon and the name Glimpse on the home screen – lib/updateNudge.ts says why an
+// update over the air can't change those, and why the card is switched off until the Peekaboo download is in the
+// App Store). "Update" opens Peekaboo in the App Store; "Not now" puts the card away for a few days. On every
+// other download this draws nothing at all. `watch`: Home is on screen.
 export function UpdateCard({ watch }: { watch: boolean }) {
   // null: the phone hasn't said yet whether the card is put away – nothing is drawn until it has, so the card
   // never flashes up and away again.
@@ -36,7 +37,7 @@ export function UpdateCard({ watch }: { watch: boolean }) {
 
   function update() {
     openStore(APP_STORE_LINK).catch(() => {
-      Alert.alert('Could not open the App Store', 'Open the App Store yourself, search for Glimpse and tap Update.');
+      Alert.alert('Could not open the App Store', 'Open the App Store yourself, search for Peekaboo and tap Update.');
     });
   }
 
@@ -48,12 +49,12 @@ export function UpdateCard({ watch }: { watch: boolean }) {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>👀 Glimpse has a new icon</Text>
+      <Text style={styles.title}>👀 Peekaboo is back</Text>
       <Text style={styles.text}>
-        Update the app to get the new icon and the name Glimpse on your home screen.
+        Update the app to get the pink icon and the name Peekaboo on your home screen.
       </Text>
       <View style={styles.buttons}>
-        <Button title="Update" small onPress={update} style={styles.button} accessibilityLabel="Update Glimpse in the App Store" />
+        <Button title="Update" small onPress={update} style={styles.button} accessibilityLabel="Update Peekaboo in the App Store" />
         <Button
           title="Not now"
           small

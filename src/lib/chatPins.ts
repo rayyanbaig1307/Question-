@@ -5,7 +5,7 @@ import { useMe } from './auth';
 import { usePlus } from './plus';
 
 // ---------------------------------------------------------------------------
-// Pinned chats (Glimpse+ ⭐): up to 3 friends or groups that stay at the top of Chat.
+// Pinned chats (Peekaboo+ ⭐): up to 3 friends or groups that stay at the top of Chat.
 //
 // The pins are kept in a tiny file on this phone only, one list per account, like
 // { "<your user id>": ["friend:<id>", "group:<id>"] }. The order of the list is the order on screen.
@@ -104,7 +104,7 @@ function watch(watcher: () => void) {
   };
 }
 
-// For the Chat list: your pins (only with Glimpse+), and a way to pin or unpin a chat.
+// For the Chat list: your pins (only with Peekaboo+), and a way to pin or unpin a chat.
 export function useChatPins() {
   const { userId } = useMe();
   const plus = usePlus();

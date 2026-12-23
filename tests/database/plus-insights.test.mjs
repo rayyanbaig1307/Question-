@@ -1,4 +1,4 @@
-// Glimpse+ insights (20261217000000_plus_insights.sql): profile views, story rewatches, screenshots.
+// Peekaboo+ insights (20261217000000_plus_insights.sql): profile views, story rewatches, screenshots.
 // Every check runs all migrations in a local, in-memory PostgreSQL (PGlite). Invented users only.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -8,8 +8,8 @@ import { plusSurelyOff, refreshServerPlus, watchMyPlus } from '@/lib/plus';
 import { PLUS_THEMES, saveThemeChoice, themeChoice, type PlusTheme } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// When Glimpse+ ends (cancelled, or a payment didn't go through), everything goes back to free:
-// - Every Plus feature locks again by itself (they all check usePlus() or the server), and the Glimpse+
+// When Peekaboo+ ends (cancelled, or a payment didn't go through), everything goes back to free:
+// - Every Plus feature locks again by itself (they all check usePlus() or the server), and the Peekaboo+
 //   screen shows "Subscribe" again.
 // - The two things that stay on the phone are put back here: a Plus app theme goes back to Dark (the app
 //   restarts once in the new colours), and a Plus app icon goes back to the normal one.

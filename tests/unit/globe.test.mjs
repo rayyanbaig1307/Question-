@@ -218,7 +218,7 @@ describe('the drawing, for real (CanvasKit)', () => {
   const isLand = ([r, g, b]) => g > r && g > b;
   const isSea = ([r, g, b]) => b > g && b > r;
 
-  it('sea is blue, land is green, space is dark, and the glow round the ball is Glimpse pink', () => {
+  it('sea is blue, land is green, space is dark, and the glow round the ball is Peekaboo pink', () => {
     const made = { count: 0, freed: 0 };
     const lib = loadGlobe(realSkia(CK, made));
     // Facing the middle of the Pacific: sea in the middle.

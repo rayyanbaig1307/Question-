@@ -28,9 +28,9 @@ import { colors, radius, space } from '@/theme';
 
 // What the camera is for right now. 'photo' is the plain camera: nothing selected, nothing on screen.
 // The lens: 'googly' puts googly eyes on every face the camera sees.
-// The face filters (Soft Glow, Golden Hour, Glimpse Eyes, Brain Buffering, Crybaby, Aura Overload, Heart Eyes, …
+// The face filters (Soft Glow, Golden Hour, Peekaboo Eyes, Brain Buffering, Crybaby, Aura Overload, Heart Eyes, …
 // the list is in lib/lensLooks.ts) use MediaPipe face tracking – only on downloads that have it. Soft Glow and
-// Golden Hour are free, the rest are Glimpse+. The 4 stretchy ones (Tiny Face, Gigachin, Big Mouth, Pixel Panic)
+// Golden Hour are free, the rest are Peekaboo+. The 4 stretchy ones (Tiny Face, Gigachin, Big Mouth, Pixel Panic)
 // also need the camera's own pixels, so they're only on the newest downloads (lib/frameAccess.ts).
 // 'live' 🔴: go live to your friends (only on downloads that can, see LIVE_MODE below).
 // 'mainCharacter' 🌆: your face in a comic poster (home camera only, see homeModes below). The row parks on it;
@@ -43,7 +43,7 @@ type ModeItem = {
   // Never shown on the camera (no words there) – only read out by VoiceOver.
   label: string;
   hint?: string;
-  // A Glimpse+ filter.
+  // A Peekaboo+ filter.
   plus?: boolean;
 };
 
@@ -54,8 +54,8 @@ function lookHere(look: LensLookInfo, warpsOn: boolean): boolean {
 }
 
 // The round mode bubbles, in the order they sit on the row. The plain camera is the empty spot before them.
-// Guess Who comes first, and the Glimpse+ filters last (the owner, 6 Nov): stopping on a Plus filter
-// without Plus opens the Glimpse+ screen, so they mustn't sit between you and the everyday modes.
+// Guess Who comes first, and the Peekaboo+ filters last (the owner, 6 Nov): stopping on a Plus filter
+// without Plus opens the Peekaboo+ screen, so they mustn't sit between you and the everyday modes.
 // (Worked out when the app starts. If the stretchy filters break later, the row below leaves them out too.)
 export const CAMERA_MODES: ModeItem[] = [
   { key: 'guess', emoji: '🕵️', label: 'Guess Who' },
@@ -110,7 +110,7 @@ export const LENS_MODES: CameraMode[] = [
 
 export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess = false, locked = false, live = false }: {
   mode: CameraMode;
-  // Return false to say "not allowed" (e.g. a Glimpse+ filter without Plus): the row then glides back to the
+  // Return false to say "not allowed" (e.g. a Peekaboo+ filter without Plus): the row then glides back to the
   // mode you're still in, so it never stays parked on a bubble that isn't on.
   onChange: (mode: CameraMode) => boolean | void;
   dots?: Partial<Record<CameraMode, boolean>>;
@@ -118,7 +118,7 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
   // The camera inside a group chat: the lenses plus a Guess Who bubble (the photo goes into that group chat with
   // no name on it). Its Guess Who bubble never opens the Guess Who page – that page is for friends' posts.
   withGuess?: boolean;
-  // We're sure you don't have Glimpse+: the Plus bubbles get a small ⭐ so you know before you pick one.
+  // We're sure you don't have Peekaboo+: the Plus bubbles get a small ⭐ so you know before you pick one.
   locked?: boolean;
   // Show the 🔴 Go live bubble (home camera only; never in a chat's camera).
   live?: boolean;
@@ -205,12 +205,12 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
             onPress={() => pick(item.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={`${item.label} mode${needsPlus ? ', needs Glimpse+' : ''}`}
+            accessibilityLabel={`${item.label} mode${needsPlus ? ', needs Peekaboo+' : ''}`}
             accessibilityHint={item.hint}>
             <View style={[styles.bubble, active && styles.bubbleActive]}>
               <Text style={[styles.bubbleEmoji, active && styles.bubbleEmojiActive]}>{item.emoji}</Text>
               {dots?.[item.key] ? <View style={styles.dot} /> : null}
-              {/* A Glimpse+ filter and you don't have Plus: a small gold star. */}
+              {/* A Peekaboo+ filter and you don't have Plus: a small gold star. */}
               {needsPlus ? (
                 <View style={styles.plusBadge} testID="plus-badge">
                   <Text style={styles.plusBadgeStar}>⭐</Text>
@@ -245,7 +245,7 @@ export function ModeCaption({ mode, drop }: {
     return (
       <View style={[styles.caption, styles.captionQuiet]}>
         <Text style={styles.captionText} numberOfLines={2}>
-          🤪 The googly lens needs the newest Glimpse – update the app to use it
+          🤪 The googly lens needs the newest Peekaboo – update the app to use it
         </Text>
       </View>
     );
@@ -280,7 +280,7 @@ export function ModeCaption({ mode, drop }: {
     return (
       <Animated.View style={[styles.caption, pulse]}>
         <LinearGradient colors={[colors.red, colors.accent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-        <Text style={styles.captionText}>👀 Glimpse! {formatClock(drop.endsAt.getTime() - drop.now)} left</Text>
+        <Text style={styles.captionText}>👀 Peekaboo! {formatClock(drop.endsAt.getTime() - drop.now)} left</Text>
         <Text style={styles.captionHint}>Show what you&apos;re doing right now</Text>
       </Animated.View>
     );
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.white,
   },
-  // The ⭐ on a Glimpse+ filter when you don't have Plus.
+  // The ⭐ on a Peekaboo+ filter when you don't have Plus.
   plusBadge: {
     position: 'absolute',
     top: -3,

@@ -39,8 +39,8 @@ describe('the words and the counting', () => {
     expect(lib.suggestionWhy({ mutual: 2, reason: 'invite' })).toBe('2 friends in common');
     expect(lib.suggestionWhy({ mutual: 0, reason: 'mutual' })).toBe('You may know them');
   });
-  it('Quick Add: someone your age with no friends in common is "On Glimpse" – never "friends in common"', () => {
-    expect(lib.suggestionWhy({ mutual: 0, reason: 'new' })).toBe('On Glimpse');
+  it('Quick Add: someone your age with no friends in common is "On Peekaboo" – never "friends in common"', () => {
+    expect(lib.suggestionWhy({ mutual: 0, reason: 'new' })).toBe('On Peekaboo');
     expect(lib.suggestionWhy({ mutual: 0, reason: 'new' })).not.toMatch(/in common|may know|invite/);
     // Friends in common always win (the server never sends that, but the words stay true).
     expect(lib.suggestionWhy({ mutual: 2, reason: 'new' })).toBe('2 friends in common');
@@ -120,7 +120,7 @@ describe('people you may know from the server', () => {
     expect(calls.profiles).toEqual([['profiles', 'id', ['bob', 'gone', 'cara', 'me']]]);
     expect(list.map((row) => [row.person.id, row.mutual, row.reason])).toEqual([['bob', 3, 'mutual'], ['cara', 0, 'invite']]);
   });
-  it('Quick Add: people with the reason "new" keep it (with "On Glimpse"); a reason the app does not know counts as friends in common', async () => {
+  it('Quick Add: people with the reason "new" keep it (with "On Peekaboo"); a reason the app does not know counts as friends in common', async () => {
     const { lib, calls } = setup({
       rpc: {
         data: [
@@ -138,7 +138,7 @@ describe('people you may know from the server', () => {
     expect(calls.rpc).toEqual([['friend_suggestions', { expected_user_id: 'me', how_many: 50 }]]);
     expect(list.map((row) => [row.person.id, row.mutual, row.reason, lib.suggestionWhy(row)])).toEqual([
       ['bob', 2, 'mutual', '2 friends in common'],
-      ['dee', 0, 'new', 'On Glimpse'],
+      ['dee', 0, 'new', 'On Peekaboo'],
       ['eli', 0, 'mutual', 'You may know them'],
       ['fox', 1, 'mutual', '1 friend in common'],
     ]);

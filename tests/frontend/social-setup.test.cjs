@@ -115,7 +115,7 @@ test('social setup: a slur in the name, or swearing in the username, is refused 
   // Numbers for letters, dots, spaces, fancy letters, an invisible character, a Cyrillic look-alike letter, accents.
   for (const name of ['n1gg3r', 'F.A.G.G.O.T', 'K I K E', 'ｒｅｔａｒｄ', 'ki​ke', 'сhink', 'Wétbáck']) {
     const { calls, nameError, usernameError } = await trySetup(name, 'alice');
-    assert.deepEqual([name, nameError, usernameError, calls.saved.length], [name, "That word isn't allowed on Glimpse.", null, 0]);
+    assert.deepEqual([name, nameError, usernameError, calls.saved.length], [name, "That word isn't allowed on Peekaboo.", null, 0]);
   }
   for (const username of ['f.u.c.k', 'sh1t_head', 'fuckboy']) {
     const { calls, nameError, usernameError } = await trySetup('Fuck Off', username);

@@ -174,7 +174,7 @@ test('words that aren’t allowed, or a refusal from the server, are shown and n
   } finally { await unmount(refused.tree); }
 });
 
-test('Glimpse’s own words: "What’s new with you?" and "Write a reply…" (with who you answer)', async () => {
+test('Peekaboo’s own words: "What’s new with you?" and "Write a reply…" (with who you answer)', async () => {
   const post = await renderCompose();
   try {
     assert.equal(post.tree.root.findByType('TextInput').props.placeholder, 'What’s new with you?');

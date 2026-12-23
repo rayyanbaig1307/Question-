@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { usePlus } from './plus';
 
 // ---------------------------------------------------------------------------
-// Moving chat backgrounds (Glimpse+ ⭐) – which one you picked for each chat.
+// Moving chat backgrounds (Peekaboo+ ⭐) – which one you picked for each chat.
 //
 // The choice is kept in a tiny file on this phone only, so only you see it. It's a list like
 // { "<friend id>": "night", "group:<group id>": "candy" }.
@@ -59,7 +59,7 @@ export async function saveChatBackground(chatKey: string, backgroundId: string |
   await file.write(JSON.stringify(all));
 }
 
-// For a chat screen: the background you picked, the one to actually show (only with Glimpse+), and a way to
+// For a chat screen: the background you picked, the one to actually show (only with Peekaboo+), and a way to
 // change it.
 export function useChatBackground(chatKey: string) {
   const plus = usePlus();

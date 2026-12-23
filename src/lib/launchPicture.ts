@@ -4,19 +4,21 @@ import { Platform } from 'react-native';
 import { isBuildBeforeGlimpse, nativeBuild } from '@/lib/appBuild';
 
 // ---------------------------------------------------------------------------
-// The old Peekaboo logo for a split second when the app opens (20 Dec 2026, the owner).
+// The wrong logo for a split second when the app opens (20 Dec 2026, the owner).
 //
 // An iPhone doesn't draw an app's start screen fresh each time: it keeps a picture of it in the app's own folder
-// (Library/SplashBoard) and shows that picture while the app starts. After the update from the Peekaboo download
-// (build 15) to a Glimpse one (16 and newer) some iPhones kept the old picture, so the old pink Peekaboo logo
-// showed first and then faded into the Glimpse one. The Glimpse download itself has only the Glimpse start screen.
+// (Library/SplashBoard) and shows that picture while the app starts. After the update from the first Peekaboo
+// download (build 15) to a Glimpse one (16–18) some iPhones kept the old picture, so one logo showed first and then
+// faded into the other. The same happens the other way round when a Glimpse download updates to the Peekaboo one
+// that came after it (the app is called Peekaboo again since 23 Dec 2026).
 //
 // So once per download, a little after start-up, we throw that saved picture away. The next time the app opens
-// the iPhone draws the start screen again from the download – the Glimpse logo – and keeps that picture instead.
+// the iPhone draws the start screen again from the download it really has, and keeps that picture instead.
 // Nothing of yours is in that folder; it is only the iPhone's own pictures of the app.
 // ---------------------------------------------------------------------------
 
-// Remembers, on this phone, for which download the picture was already cleared.
+// Remembers, on this phone, for which download the picture was already cleared. (The file's name is from the
+// Glimpse days; it stays, so phones that already cleared theirs don't do it twice.)
 const MARK_FILE = 'glimpse-launch-picture.json';
 
 // How long after the app opens it happens, so it never slows the start.
@@ -52,8 +54,8 @@ function writeMark(build: string) {
 }
 
 // Throws away the iPhone's saved picture of the start screen, once per download. Returns true if it did.
-// iPhone only, and only on a Glimpse download (build 15 and older still have the Peekaboo start screen inside
-// them, so a new picture would be the same). Never throws.
+// iPhone only, and only on build 16 and newer (build 15 and older never had another start screen before them, so
+// a new picture would be the same). Never throws.
 export function clearOldLaunchPicture(): boolean {
   try {
     if (Platform.OS !== 'ios') return false;

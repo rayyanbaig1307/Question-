@@ -300,7 +300,7 @@ export function FriendMapView({ embedded = false, active = true, bottomSpace = 0
 
   // The first zoom, always about a city (never "fit everyone" – friends in two countries would make that a continent):
   //   1. your own spot on the map,
-  //   2. else where the phone is – only if Glimpse may already use the location (whereAmI never asks; nothing saved),
+  //   2. else where the phone is – only if Peekaboo may already use the location (whereAmI never asks; nothing saved),
   //   3. else the middle of the biggest group of friends (the same rule as the Plans tab's small map),
   //   4. with nobody at all, a city to look at (NEUTRAL_REGION) – once; the next load tries again.
   // Not when you moved the map yourself while the phone was looking.
@@ -532,7 +532,7 @@ export function FriendMapView({ embedded = false, active = true, bottomSpace = 0
       const updated = await setLocationSharing(userId, !sharing);
       if (!updated) {
         Alert.alert(
-          'Location is turned off for Glimpse',
+          'Location is turned off for Peekaboo',
           'To share your spot with friends, allow location in your phone settings.',
           [
             { text: 'Not now', style: 'cancel' },
@@ -554,7 +554,7 @@ export function FriendMapView({ embedded = false, active = true, bottomSpace = 0
   }
 
   const friendSpots = (spots ?? []).filter((spot) => spot.user_id !== userId);
-  // ⭐ Who has Glimpse+ among the people on the map: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Peekaboo+ among the people on the map: one question for all of them (lib/plus.ts).
   usePlusFor((spots ?? []).map((spot) => spot.user_id));
   // 🌍 Everyone for the globe: you first (so your bubble leads when friends are right next to you).
   const mySpot = (spots ?? []).find((spot) => spot.user_id === userId);

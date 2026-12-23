@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { loadLibrary } from './libHarness.mjs';
 
-// Stickers in chat: which ones the app knows, their text version, and who can send the Glimpse+ ones.
+// Stickers in chat: which ones the app knows, their text version, and who can send the Peekaboo+ ones.
 const lib = loadLibrary('chatStickers', {
   mocks: {
     '@/components/editor/PlusStickers': {
@@ -29,7 +29,7 @@ it('the text version says which sticker it is', () => {
   expect(lib.stickerText('googly-eyes')).toBe('Sticker: Googly eyes 👀');
 });
 
-it('free stickers for everyone, Glimpse+ ones only with Glimpse+, unknown ones never', () => {
+it('free stickers for everyone, Peekaboo+ ones only with Peekaboo+, unknown ones never', () => {
   expect(lib.canSendSticker('caught', false)).toBe(true);
   expect(lib.canSendSticker('word-lol', false)).toBe(true);
   expect(lib.canSendSticker('plus-slay', false)).toBe(false);

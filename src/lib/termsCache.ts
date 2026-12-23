@@ -2,7 +2,7 @@ import { File, Paths } from 'expo-file-system';
 
 // ---------------------------------------------------------------------------
 // Remembers on this phone that you've agreed to the Terms, so the app doesn't have to wait for the server
-// at every start-up (that wait showed a blank cover for a split second after the Glimpse logo).
+// at every start-up (that wait showed a blank cover for a split second after the Peekaboo logo).
 //
 // The server stays the one that decides: the check still runs in the background every time, and if it ever
 // says you need to agree (the Terms changed), the Terms page shows as before. If that background check fails

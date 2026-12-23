@@ -76,11 +76,11 @@ export function TextComposer({ initial, onDone, onCancel }: {
 
   const change = (patch: Partial<TextSpec>) => setSpec((current) => ({ ...current, ...patch }));
 
-  // Plus-only choices show a ⭐ and say so when tapped without Glimpse+.
+  // Plus-only choices show a ⭐ and say so when tapped without Peekaboo+.
   function choose(plusOnly: boolean, apply: () => void) {
     if (plusOnly && !plus) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      showToast('That one comes with Glimpse+ ⭐');
+      showToast('That one comes with Peekaboo+ ⭐');
       return;
     }
     Haptics.selectionAsync();
@@ -265,7 +265,7 @@ function Bubble({ label, on, locked, textStyle, onPress }: {
       onPress={onPress}
       style={[styles.bubble, on && styles.bubbleOn, locked && styles.locked]}
       accessibilityRole="button"
-      accessibilityLabel={locked ? `${label}, Glimpse+ only` : label}
+      accessibilityLabel={locked ? `${label}, Peekaboo+ only` : label}
       accessibilityState={{ selected: on }}>
       <Text style={[styles.bubbleText, textStyle, on && styles.bubbleTextOn]}>{label}</Text>
       {locked ? <Text style={styles.star}>⭐</Text> : null}

@@ -221,7 +221,7 @@ export function ProfilePage({ id, active, tab }: {
   // The bio and song: from the server's rule when it has one, else from the profile. Nothing when locked.
   const bio = locked ? '' : about ? about.bio : (profile?.bio ?? '');
   const song = locked ? null : about ? songOf(about.song) : profileSong(profile);
-  // 📸 A screenshot while someone else's profile is on screen tells them (one push per person; Glimpse+ shows
+  // 📸 A screenshot while someone else's profile is on screen tells them (one push per person; Peekaboo+ shows
   // them who). On your own profile: how many new screenshots of it wait in Profile views.
   useProfileScreenshots(userId, profile ? id : null, active && !isMe);
   const newShots = useNewProfileScreenshots(userId, active && isMe).fresh;
@@ -451,7 +451,7 @@ export function ProfilePage({ id, active, tab }: {
             variant="secondary"
             small
             style={styles.share}
-            accessibilityLabel="Share profile: your Glimpse code and ways to send it"
+            accessibilityLabel="Share profile: your Peekaboo code and ways to send it"
             onPress={() => router.push('/invite-friends')}
           />
         ) : null}
@@ -601,7 +601,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
-  // The Me tab: see-through on a Glimpse+ theme with a moving picture behind, like the other tabs.
+  // The Me tab: see-through on a Peekaboo+ theme with a moving picture behind, like the other tabs.
   tabFill: {
     backgroundColor: pageBackground,
   },

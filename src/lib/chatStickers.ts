@@ -5,7 +5,7 @@ import { WORD_STICKERS } from '@/components/editor/stickers';
 // ---------------------------------------------------------------------------
 // Stickers in chat 🏷️. A sticker message saves the sticker's name (like 'googly-eyes', 'word-slay' or
 // 'plus-slay') and a short text version of it ("Sticker: SLAY") for the chat list, notifications and older
-// app versions. Glimpse+ stickers ('plus-…') can only be sent with Glimpse+: the picker locks them, and the
+// app versions. Peekaboo+ stickers ('plus-…') can only be sent with Peekaboo+: the picker locks them, and the
 // server refuses them too (supabase/migrations/20261221000000_chat_stickers.sql).
 // ---------------------------------------------------------------------------
 
@@ -51,7 +51,7 @@ export function stickerText(id: string): string {
   return `Sticker: ${stickerName(id)}`.slice(0, 80);
 }
 
-// Can you send this sticker? Free ones always; Glimpse+ ones only while you have Glimpse+.
+// Can you send this sticker? Free ones always; Peekaboo+ ones only while you have Peekaboo+.
 export function canSendSticker(id: string, plus: boolean): boolean {
   return isKnownSticker(id) && (plus || !isPlusSticker(id));
 }

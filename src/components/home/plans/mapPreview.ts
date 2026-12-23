@@ -5,7 +5,7 @@
 // The owner (18 Dec 2026): "zoomed to my city … not the whole Earth". So the map is ALWAYS city-sized, never a fit
 // of everyone (friends in two countries would make that a continent):
 //   1. my own saved spot (only there while I share my location),
-//   2. else where the phone is – only if Glimpse may already use the location (lib/worldMap.ts whereAmI never asks),
+//   2. else where the phone is – only if Peekaboo may already use the location (lib/worldMap.ts whereAmI never asks),
 //   3. else the friend who has the most other friends close by (the biggest group), the newest spot on a tie.
 // With none of these there is nobody on the map: the card says so instead of drawing a map.
 

@@ -6,12 +6,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 import { colors } from '@/theme';
 import { isPlusSticker, PlusSticker } from './PlusStickers';
 
-// Glimpse's own stickers, drawn by the app (no pictures needed).
+// Peekaboo's own stickers, drawn by the app (no pictures needed).
 export const SPECIAL_STICKERS = ['googly-eyes', 'googly-eye', 'peekaboo', 'peek-bubble', 'i-see-you', 'caught'] as const;
 export type SpecialStickerId = (typeof SPECIAL_STICKERS)[number];
 
 export function SpecialSticker({ id, small = false }: { id: string; small?: boolean }) {
-  // The Glimpse+ packs live in their own file.
+  // The Peekaboo+ packs live in their own file.
   if (isPlusSticker(id)) return <PlusSticker id={id} small={small} />;
   // The picker shows them at half size.
   const size = small ? 0.5 : 1;

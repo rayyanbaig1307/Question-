@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------------------------------------
 // Owner's setup steps (once, in this order):
 //  1. The migration supabase/migrations/20261226000000_livestreams.sql must be applied first.
-//  2. LiveKit Cloud (cloud.livekit.io): sign up → Create project "Glimpse" → Settings → API Keys → Create key.
+//  2. LiveKit Cloud (cloud.livekit.io): sign up → Create project "Peekaboo" → Settings → API Keys → Create key.
 //     Copy the API key, the API secret (it is shown only once) and the project address (wss://….livekit.cloud).
 //     Leave recording ("Egress") off. No webhook is needed.
 //  3. Supabase → Edge Functions → Secrets: add these three (the live-admin function uses the same three):

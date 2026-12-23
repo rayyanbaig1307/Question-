@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, act, unmount, host, textOf } = require('./harness.cjs');
 
-// "How did you hear about Glimpse?" – pick one and Continue, or Skip. Either way the app opens.
+// "How did you hear about Peekaboo?" – pick one and Continue, or Skip. Either way the app opens.
 const OPTIONS = [
   { source: 'friend', emoji: '👯', label: 'A friend' },
   { source: 'tiktok', emoji: '🎵', label: 'TikTok' },

@@ -1,8 +1,8 @@
-# Glimpse – Dare Safety Rules
+# Peekaboo – Dare Safety Rules
 
-> **Dares are no longer part of Glimpse.** They were removed in December 2026. These rules are kept here as a record: they applied to dares done before then (see section 4.9 of the [Terms of Service](TERMS_OF_SERVICE.md)).
+> **Dares are no longer part of Peekaboo.** They were removed in December 2026. These rules are kept here as a record: they applied to dares done before then (see section 4.9 of the [Terms of Service](TERMS_OF_SERVICE.md)).
 
-These rules apply to every dare, forfeit, drop, dare chain, community dare and friend challenge in Glimpse. They are part of the [Terms of Service](TERMS_OF_SERVICE.md).
+These rules apply to every dare, forfeit, drop, dare chain, community dare and friend challenge in Peekaboo. They are part of the [Terms of Service](TERMS_OF_SERVICE.md).
 
 ## The rules
 
@@ -19,11 +19,11 @@ These rules apply to every dare, forfeit, drop, dare chain, community dare and f
 11. **Nothing sexual.** No nudity and no sexual dares.
 12. **Under 18?** Only do physical dares with a parent or adult present, and never do a dare a parent wouldn't be okay with.
 13. **Film safely.** Don't film while doing something that needs both hands or your full attention. Have a friend film.
-14. **Community dares** are written by other users. The same rules apply to them, and you can report any dare idea that breaks these rules. A dare idea only becomes everyone's daily dare after the Glimpse team has read it and approved it. Ideas that break the rules are removed and their authors can be banned.
+14. **Community dares** are written by other users. The same rules apply to them, and you can report any dare idea that breaks these rules. A dare idea only becomes everyone's daily dare after the Peekaboo team has read it and approved it. Ideas that break the rules are removed and their authors can be banned.
 
-Glimpse checks every dare automatically. Dares about hurting someone (or yourself), rape, abuse, sexual stuff, hate or spam can't be sent. Sending lots of dares very fast is blocked too.
+Peekaboo checks every dare automatically. Dares about hurting someone (or yourself), rape, abuse, sexual stuff, hate or spam can't be sent. Sending lots of dares very fast is blocked too.
 
-If you see a dare in Glimpse that breaks these rules, report it.
+If you see a dare in Peekaboo that breaks these rules, report it.
 
 ## The "I understand" screen (shown once in the app before your first dare, forfeit or drop)
 
@@ -36,7 +36,7 @@ If you see a dare in Glimpse that breaks these rules, report it.
 > - **Everyone agrees**: only film and involve people who say yes.
 > - **Under 18?** Physical dares only with an adult present.
 >
-> By continuing you confirm you've read the [Dare Safety Rules], that **you decide what you do and take responsibility for it**, and that Glimpse doesn't supervise dares and isn't liable for what you choose to do.
+> By continuing you confirm you've read the [Dare Safety Rules], that **you decide what you do and take responsibility for it**, and that Peekaboo doesn't supervise dares and isn't liable for what you choose to do.
 >
 > [ I understand – let's go ]   [ Not now ]
 

@@ -73,7 +73,7 @@ export function FriendMapView({ embedded = false, active = true, bottomSpace = 0
 
       <ScrollView contentContainerStyle={[styles.list, bottomSpace > 0 && { paddingBottom: bottomSpace + space.lg }]}>
         <Text style={styles.note}>
-          🗺️ The map itself works in the Glimpse phone app. That&apos;s also where you choose to show or hide your spot.
+          🗺️ The map itself works in the Peekaboo phone app. That&apos;s also where you choose to show or hide your spot.
         </Text>
         <PullUpButton />
         <PlansRow fromHome={embedded} />

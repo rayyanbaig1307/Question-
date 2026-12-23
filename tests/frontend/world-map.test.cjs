@@ -301,7 +301,7 @@ test('the map opens on your area (about a city) around your own spot – not on 
   } finally { await unmount(tree); }
 });
 
-test('hidden from the map, it opens on where the phone is (only if Glimpse may already use the location); with neither, the biggest group of friends – never everyone', async () => {
+test('hidden from the map, it opens on where the phone is (only if Peekaboo may already use the location); with neither, the biggest group of friends – never everyone', async () => {
   const hidden = mapScreen({ sharing: false, spots: [spot('bob')], here: { latitude: 30, longitude: 40 } });
   let tree = await render(hidden.screen);
   try {
@@ -357,7 +357,7 @@ test('the map never opens on the whole Earth: it starts on a city, and with nobo
 });
 
 test('the first zoom never asks the phone for your location, and leaves the map alone if you moved it while the phone was looking', async () => {
-  // whereAmI only reads a position Glimpse may already use: it never pops the phone's question.
+  // whereAmI only reads a position Peekaboo may already use: it never pops the phone's question.
   const { readSource } = require('./harness.cjs');
   const lib = readSource('src/lib/worldMap.ts');
   const whereAmI = lib.slice(lib.indexOf('export async function whereAmI'), lib.indexOf('export async function locationNeverAsked'));
@@ -683,7 +683,7 @@ test('the spot bar: under 18 asks for areas only; no permission opens Settings; 
   const denied = spotBar({ here: null });
   tree = await renderBar(denied);
   try {
-    await act(() => byLabel(tree, /Allow location for Glimpse to check in/).props.onPress());
+    await act(() => byLabel(tree, /Allow location for Peekaboo to check in/).props.onPress());
     assert.equal(denied.calls.settingsOpened, 1);
   } finally { await unmount(tree); }
   let answer = { latitude: 1, longitude: 2, choices: [] };

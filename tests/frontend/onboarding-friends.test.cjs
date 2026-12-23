@@ -164,7 +164,7 @@ test('the words on the screen: Skip, the title, a line in our words, the search 
     assert.equal(flat(around(skip, 'View').props.style).justifyContent, 'flex-end');
 
     // The title is a heading for screen readers.
-    const title = view.all('Text').find((node) => textOf(node) === 'Find your friends on Glimpse');
+    const title = view.all('Text').find((node) => textOf(node) === 'Find your friends on Peekaboo');
     assert.equal(title.props.accessibilityRole, 'header');
     assert.ok(view.texts().includes("Follow the people you know. When they follow you back, you're friends!"));
 
@@ -238,7 +238,7 @@ test('the people asking to follow you come first ("Wants to follow you"), then p
       assert.equal(row.button.person.id, row.who);
       assert.equal(row.button.onHide, undefined);
     }
-    // ⭐ One question about Glimpse+ for everyone on the screen.
+    // ⭐ One question about Peekaboo+ for everyone on the screen.
     assert.deepEqual(setup.calls.plus, ['zoe', 'ben', 'cara', 'dan']);
   } finally { await view.close(); }
 });
@@ -347,7 +347,7 @@ test('search: a short wait, then usernames from the server, each with the right 
   try {
     await view.type('@Sam');
     // The top part steps aside while you search, so the people found are right under the box.
-    assert.equal(view.all('Text').some((node) => textOf(node) === 'Find your friends on Glimpse'), false);
+    assert.equal(view.all('Text').some((node) => textOf(node) === 'Find your friends on Peekaboo'), false);
     assert.equal(view.all(setup.wall.exports.BubbleWall).length, 0);
     assert.equal(view.search().value, '@Sam');
     // Nothing is asked yet: a spinner, and a 300 ms wait.
@@ -372,7 +372,7 @@ test('search: a short wait, then usernames from the server, each with the right 
 
     // Emptying the box brings the top part and the people you may know back.
     await view.type('');
-    assert.ok(view.all('Text').some((node) => textOf(node) === 'Find your friends on Glimpse'));
+    assert.ok(view.all('Text').some((node) => textOf(node) === 'Find your friends on Peekaboo'));
     assert.deepEqual(view.rows().map((row) => row.who), ['ben']);
   } finally { await view.close(); }
 });
@@ -383,7 +383,7 @@ test('search: nobody found says so in a friendly way; a search that fails ends t
   try {
     await view.type('nobodyhere');
     await view.waitOver();
-    assert.ok(view.texts().some((text) => text.replace(/\s+/g, ' ') === "Nobody called @nobodyhere. Check the spelling – or they're not on Glimpse yet. You can invite them on the next step."));
+    assert.ok(view.texts().some((text) => text.replace(/\s+/g, ' ') === "Nobody called @nobodyhere. Check the spelling – or they're not on Peekaboo yet. You can invite them on the next step."));
     assert.equal(view.all('ActivityIndicator').length, 0);
     assert.deepEqual(view.rows(), []);
 
@@ -625,7 +625,7 @@ test('a taller phone gets 3 rows of bubbles', async () => {
   } finally { await view.close(); }
 });
 
-test('with nobody to show, every bubble is a soft Glimpse one with an emoji – never a made-up letter', async () => {
+test('with nobody to show, every bubble is a soft Peekaboo one with an emoji – never a made-up letter', async () => {
   const setup = loadStep({ suggestions: [], height: 844 });
   const view = await open(setup);
   try {

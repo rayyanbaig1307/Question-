@@ -146,7 +146,7 @@ function TabButton({ tab, active, overCamera, count, dot, spoken, onPress }: {
   spoken: string;
   onPress: () => void;
 }) {
-  // Over the camera everything is white. Elsewhere the page you're on is in Glimpse pink (the owner, 8 Dec), the
+  // Over the camera everything is white. Elsewhere the page you're on is in Peekaboo pink (the owner, 8 Dec), the
   // rest is grey.
   const color = overCamera ? colors.white : active ? colors.accent : colors.textMuted;
 
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     flexDirection: 'row',
   },
-  // Solid, with a thin line on top. Over a Glimpse+ theme's moving picture it is a little see-through, so
+  // Solid, with a thin line on top. Over a Peekaboo+ theme's moving picture it is a little see-through, so
   // the picture runs underneath.
   background: {
     ...StyleSheet.absoluteFill,

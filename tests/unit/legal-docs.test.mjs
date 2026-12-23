@@ -1,5 +1,5 @@
 // The legal documents: the copies in the app (src/lib/legalDocs.ts) and on the website (website/) must match
-// legal/*.md, and the paid-app wording Apple checks (Glimpse+ terms, RevenueCat in the Privacy Policy) must be
+// legal/*.md, and the paid-app wording Apple checks (Peekaboo+ terms, RevenueCat in the Privacy Policy) must be
 // there. The documents must also say what the app and the database really do (who can add you as a friend, how
 // to report, who approves community dares). If this fails after editing legal/, run
 // `node scripts/sync-legal.mjs` and `node scripts/build-website.mjs`.
@@ -112,9 +112,9 @@ describe('legal documents', () => {
   });
 
   it('the Terms have the subscription wording Apple asks for', () => {
-    expect(terms).not.toMatch(/Glimpse is free\.|this is nil/);
+    expect(terms).not.toMatch(/Peekaboo is free\.|this is nil/);
     expect(terms).toContain('2865113 Ontario Inc.');
-    expect(terms).toContain('## 9. Glimpse+ (optional subscription)');
+    expect(terms).toContain('## 9. Peekaboo+ (optional subscription)');
     expect(terms).toContain('Apple Account');
     expect(terms).toContain('renews **every month**');
     expect(terms).toContain('at least 24 hours before the end of the current month');
@@ -124,7 +124,7 @@ describe('legal documents', () => {
     expect(terms).toContain('Sign in with Apple');
   });
 
-  it('the Privacy Policy names RevenueCat, the face filters and the Glimpse+ insights', () => {
+  it('the Privacy Policy names RevenueCat, the face filters and the Peekaboo+ insights', () => {
     expect(privacy).toContain('**RevenueCat, Inc.**');
     expect(privacy).toContain('ML Kit');
     expect(privacy).toContain('never store face points');
@@ -188,20 +188,20 @@ describe('legal documents', () => {
     expect(file('src/app/(app)/groups/chat/[id].tsx')).toContain('onLongPress={() => openMessageMenu(item)}');
   });
 
-  it('Support answers cancel, restore and refund for Glimpse+', () => {
-    expect(support).toContain('**Settings → your name → Subscriptions → Glimpse+**');
+  it('Support answers cancel, restore and refund for Peekaboo+', () => {
+    expect(support).toContain('**Settings → your name → Subscriptions → Peekaboo+**');
     expect(support).toContain('**Restore purchases**');
     expect(support).toContain('**reportaproblem.apple.com**');
-    // The same words as the Glimpse+ screen and the Terms.
+    // The same words as the Peekaboo+ screen and the Terms.
     expect(file('src/app/(app)/plus.tsx')).toContain('Restore purchases');
-    expect(terms).toContain('Settings → your name → Subscriptions → Glimpse+');
+    expect(terms).toContain('Settings → your name → Subscriptions → Peekaboo+');
   });
 
   it('the Dare Safety Rules say community dares need our OK, like the database', () => {
     // The database only picks an approved idea (supabase/migrations/20261220000000_launch_safety.sql).
     const pick = newestFunction('public.pick_daily_dare');
     expect(pick).toMatch(/d\.approved_at is not null/);
-    expect(dareRules).toContain("A dare idea only becomes everyone's daily dare after the Glimpse team has read it and approved it.");
+    expect(dareRules).toContain("A dare idea only becomes everyone's daily dare after the Peekaboo team has read it and approved it.");
     const row = checklist.split('\n').find((line) => line.includes('Physical harm, dares'));
     expect(row).toContain('approve');
     expect(row).toContain('1.4.5');
@@ -224,7 +224,7 @@ describe('legal documents', () => {
     expect(effectiveDate(privacy)).toBe('2026-12-19');
     const livekit = privacy.split('\n').find((line) => line.startsWith('| **LiveKit, Inc.**'));
     expect(livekit).toContain("doesn't keep the video or sound");
-    expect(livekit).toContain('your Glimpse user ID (a random code)');
+    expect(livekit).toContain('your Peekaboo user ID (a random code)');
     expect(privacy).toContain("We don't record or save it, and neither does LiveKit – but friends watching could screen-record it.");
     expect(privacy).toMatch(/Google ML Kit \(basic technical data and a random code for this install, as above\), LiveKit \(only while you're in a live\) and Photon by komoot/);
     expect(privacy).toMatch(/komoot GmbH \(Photon place search\)/);
@@ -298,12 +298,12 @@ describe('legal documents', () => {
     expect(privacy).toContain('are not shown to anyone any more. They stay stored until we clear the closed room out, or until you delete your account, whichever comes first.');
     expect(privacy).toContain('| Public chat photos, messages and stickers (the public chat was closed on 3 December 2026) | Not shown to anyone any more.');
     expect(privacy).toContain('| Reported public chat photos and messages |');
-    expect(privacy).not.toContain('are seen by everyone on Glimpse who is 18 or over');
+    expect(privacy).not.toContain('are seen by everyone on Peekaboo who is 18 or over');
     expect(privacy).not.toContain('To keep hit ups and the public chat for adults only');
     expect(checklist).toContain('And **3 December 2026**: the **public chat was closed** and taken out of the app');
     expect(readme).toContain('before that, 3 December 2026 – the public chat is closed, so section 6.5 about it is gone');
     expect(readme).toContain('before that, 3 December 2026 – the public chat is closed and out of the app');
-    for (const page of ['terms.html', 'guidelines.html']) expect(file(`website/${page}`), page).not.toMatch(/one room for everyone on Glimpse who is 18 or over/i);
+    for (const page of ['terms.html', 'guidelines.html']) expect(file(`website/${page}`), page).not.toMatch(/one room for everyone on Peekaboo who is 18 or over/i);
   });
 
   // Down now 🟢 (27 Nov): the documents must say what supabase/migrations/20270104000000_down_now.sql really does –
@@ -506,7 +506,7 @@ describe('legal documents', () => {
 
     expect(effectiveDate(privacy)).toBe('2026-12-19');
     expect(privacy).toContain('| **Group chat polls** | Polls you make in a group chat (the question, the 2 to 4 options, when you made it and when you closed it), which option you voted for in each poll and when, and a note of when you made each poll and changed a vote (kept for about a day, to stop spam). | To show the poll and its live results to the group, and to stop misuse. | Contract; legitimate interest (safety) |');
-    expect(privacy).toContain("- **Group chat polls:** everyone in the group chat sees a poll you make – the question, the options and how many votes each option has – and the totals change live as people vote. Nobody sees who voted for what: only you see your own vote (in a very small group, people may be able to work it out from the totals). Anyone in the group can vote once, and change or take back their vote, until the person who made the poll closes it; after that the totals stay as they are. If you leave the group (or are taken out of it), your vote stays in the totals – so nobody can tell what you voted from a total going down – but you can't change it unless you're added back. If you delete your account, your votes are deleted (the totals of polls that are still open go down). People you've blocked, or who blocked you, don't see your polls and can't vote on them. A new poll sends the same notification as a group chat message (you can turn these off in Settings → Notifications, or mute the group chat). Phones without the latest Glimpse update see a poll as a normal message with its question and options.");
+    expect(privacy).toContain("- **Group chat polls:** everyone in the group chat sees a poll you make – the question, the options and how many votes each option has – and the totals change live as people vote. Nobody sees who voted for what: only you see your own vote (in a very small group, people may be able to work it out from the totals). Anyone in the group can vote once, and change or take back their vote, until the person who made the poll closes it; after that the totals stay as they are. If you leave the group (or are taken out of it), your vote stays in the totals – so nobody can tell what you voted from a total going down – but you can't change it unless you're added back. If you delete your account, your votes are deleted (the totals of polls that are still open go down). People you've blocked, or who blocked you, don't see your polls and can't vote on them. A new poll sends the same notification as a group chat message (you can turn these off in Settings → Notifications, or mute the group chat). Phones without the latest Peekaboo update see a poll as a normal message with its question and options.");
     expect(privacy).toContain("| Group chat polls | Kept like other group chat messages: until the person who made it deletes it, the group is deleted, or that person's account is deleted. Votes go with the poll or with the voter's account (leaving the group doesn't delete them, and a closed poll's totals stay as they were). The notes of when you made a poll or changed a vote are deleted about a day later. |");
     expect(guidelines).toContain('- **Polls are for fun.** Ask the group things like where to eat or what to do. Don\'t make polls that rate, rank or vote on people (like "who\'s the ugliest?"), and don\'t use polls to bully, pressure or spam anyone. Slurs aren\'t allowed in polls. If a poll is mean, press and hold it, then **Report**.');
     expect(checklist).toContain('**Group chat polls** (question, options and votes, 27 Nov)');
@@ -559,13 +559,13 @@ describe('legal documents', () => {
     expect(sql).not.toMatch(/send_push|supabase_realtime/);
 
     expect(effectiveDate(privacy)).toBe('2026-12-19');
-    expect(privacy).toContain('| **Online status** | When you last had Glimpse open (one time, saved again about once a minute while the app is open), and your "Show when I\'m online" setting. | To show your friends a green dot when you\'re on Glimpse ("Online now"), and how long ago you were on (like "Active 3h ago") for up to 2 days. | Contract |');
-    expect(privacy).toContain('They see a green dot on your picture in their Chat list and friends list, and "Online now" in your chat with them. For up to 2 days after you last had Glimpse open, they see how long ago you were on: like "Active 3h ago" in your chat with them, and a short "3h" next to your name in their Chat list. Group chats don\'t show it.');
+    expect(privacy).toContain('| **Online status** | When you last had Peekaboo open (one time, saved again about once a minute while the app is open), and your "Show when I\'m online" setting. | To show your friends a green dot when you\'re on Peekaboo ("Online now"), and how long ago you were on (like "Active 3h ago") for up to 2 days. | Contract |');
+    expect(privacy).toContain('They see a green dot on your picture in their Chat list and friends list, and "Online now" in your chat with them. For up to 2 days after you last had Peekaboo open, they see how long ago you were on: like "Active 3h ago" in your chat with them, and a short "3h" next to your name in their Chat list. Group chats don\'t show it.');
     expect(privacy).not.toContain('for up to an hour');
     expect(privacy).toContain('- **Online status (the green dot):** only your friends see it, and only while you **both** have "Show when I\'m online" on (Settings → Privacy & safety; it\'s on unless you turn it off).');
-    expect(privacy).toContain("When you turn the switch off, nobody sees when you're on Glimpse, you don't see when your friends are on either, and the time we saved is deleted straight away.");
+    expect(privacy).toContain("When you turn the switch off, nobody sees when you're on Peekaboo, you don't see when your friends are on either, and the time we saved is deleted straight away.");
     expect(privacy).toContain("If you're under 18, friends who added you in one tap before friend requests needed your OK don't see it either. Ghost mode on the friend map is a different switch");
-    expect(privacy).toContain('| Online status | We keep only the last time you had Glimpse open. It is deleted straight away when you turn off "Show when I\'m online", and otherwise 2 days after you last had the app open.');
+    expect(privacy).toContain('| Online status | We keep only the last time you had Peekaboo open. It is deleted straight away when you turn off "Show when I\'m online", and otherwise 2 days after you last had the app open.');
     expect(privacy).toContain('stop friends seeing when you\'re online, and delete the time we saved ("Show when I\'m online");');
     expect(checklist).toContain("Updated again **29 November 2026** for See who's online (the green dot).");
     expect(checklist).toContain('And **30 November 2026**: friends see how long ago you were on (like "Active 3h ago") for up to 2 days.');
@@ -580,14 +580,14 @@ describe('legal documents', () => {
     const settings = file('src/app/(app)/settings.tsx');
     expect(settings).toContain('title="Show when I\'m online"');
     // Since 30 Nov the switch's words say "how long ago" too (the policy promises to tell you in the app).
-    expect(settings).toContain('subtitle="Friends see a green dot on your picture when you\'re on Glimpse, and how long ago you were on (up to 2 days). Turn it off and you won\'t see theirs either."');
+    expect(settings).toContain('subtitle="Friends see a green dot on your picture when you\'re on Peekaboo, and how long ago you were on (up to 2 days). Turn it off and you won\'t see theirs either."');
     // It starts on for everyone, so the app says so once (the policy promises to tell you in the app) – and once
     // more, about "how long ago", to people who saw the first card (only the green dot).
     expect(privacy).toContain('If we change how the app works, we update this policy and tell you in the app.');
     const card = file('src/components/home/OnlineNoticeCard.tsx');
-    expect(card).toContain('"🟢 New: friends can see when you\'re on Glimpse"');
+    expect(card).toContain('"🟢 New: friends can see when you\'re on Peekaboo"');
     expect(card).toContain("'🟢 New: friends can see how long ago you were on'");
-    expect(card.replace(/\s+/g, ' ')).toContain('Your friends see a green dot on your picture while you have Glimpse open, and how long ago you were on (like &quot;Active 3h ago&quot;) for up to 2 days.');
+    expect(card.replace(/\s+/g, ' ')).toContain('Your friends see a green dot on your picture while you have Peekaboo open, and how long ago you were on (like &quot;Active 3h ago&quot;) for up to 2 days.');
     const notice = file('src/lib/onlineNotice.ts');
     expect(notice).toContain('const seenKey = (me: string) => `peekaboo-online-notice-2:${me}`;');
     expect(notice).toContain('const firstCardKey = (me: string) => `peekaboo-online-notice:${me}`;');
@@ -617,7 +617,7 @@ describe('legal documents', () => {
     expect(terms).toContain('If you typed it wrong, you can correct it in Settings → Birthday; we keep a record of each change.');
     expect(terms).toContain('Giving a false birthday to use hit ups, or to reach people of a different age, is a serious breach and leads to a permanent ban.');
     expect(privacy).toContain('if you change your date of birth (Settings → Birthday), the old date, the new date and when you changed it;');
-    expect(privacy).toContain('and so is the record of each time you changed your date of birth (only the Glimpse team can see it, to notice misuse).');
+    expect(privacy).toContain('and so is the record of each time you changed your date of birth (only the Peekaboo team can see it, to notice misuse).');
     expect(privacy).toContain('your date of birth from Settings → Birthday');
     expect(checklist).toContain('a date of birth typed wrong can now be corrected in Settings (each change is recorded)');
     // No re-accept: the Terms only got friendlier.
@@ -758,7 +758,7 @@ describe('legal documents', () => {
     expect(privacy).toContain('Also one web link on your profile, if you add one (from 8 December 2026).');
     // Public, like the bio (the owner, 8 Dec 2026).
     expect(privacy).toContain('- **Your profile link:** if you add a web link to your profile (Edit profile → Link), it is **public, like your bio**');
-    expect(terms).toContain('It is public, like your bio: anyone on Glimpse who can see your profile can see it.');
+    expect(terms).toContain('It is public, like your bio: anyone on Peekaboo who can see your profile can see it.');
     expect(sql).toContain("return jsonb_build_object('snapchat', null, 'instagram', null, 'tiktok', null, 'link', found.link, 'shown', true);");
     expect(sql).toContain('or private.is_blocked(me, person) then');
     expect(effectiveDate(privacy)).toBe('2026-12-19');
@@ -815,7 +815,7 @@ describe('legal documents', () => {
     expect(privacy).toContain('If you were born on 29 February, it shows on 28 February in years without a 29 February.');
     expect(privacy).toContain("If you're under 18, friends who added you in one tap before friend requests needed your OK don't see it either. Turn the switch off and it's hidden straight away.");
     expect(privacy).toContain('Hit ups use your birthday the same way whether this switch is on or off.');
-    expect(privacy).toContain('Your "Let friends know when it\'s my birthday" setting is kept while your account exists too, and so is the record of each time you changed your date of birth (only the Glimpse team can see it, to notice misuse). All are deleted with your account.');
+    expect(privacy).toContain('Your "Let friends know when it\'s my birthday" setting is kept while your account exists too, and so is the record of each time you changed your date of birth (only the Peekaboo team can see it, to notice misuse). All are deleted with your account.');
     expect(privacy).toContain('choose whether friends see 🎂 on your birthday ("Let friends know when it\'s my birthday");');
     expect(checklist).toContain("Updated again **29 November 2026** for See who's online (the green dot). The same day also for Friends' birthdays 🎂.");
     expect(checklist).toContain("and Friends' birthdays 🎂 (never shown unless you turn on \"Let friends know when it's my birthday\"");
@@ -886,6 +886,6 @@ describe('legal documents', () => {
     }
     expect(terms).toContain('4.9 **Dares are gone.**');
     expect(terms).not.toContain('[Dare Safety Rules](DARE_SAFETY_RULES.md)');
-    expect(file('legal/DARE_SAFETY_RULES.md')).toContain('**Dares are no longer part of Glimpse.**');
+    expect(file('legal/DARE_SAFETY_RULES.md')).toContain('**Dares are no longer part of Peekaboo.**');
   });
 });

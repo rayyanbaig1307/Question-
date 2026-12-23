@@ -36,20 +36,19 @@ import {
 import { radius, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// The Glimpse+ ⭐ screen: what you get, the price, and the button to subscribe (iPhone only for now).
+// The Peekaboo+ ⭐ screen: what you get, the price, and the button to subscribe (iPhone only for now).
 // Opened from Settings and from anything locked (themes, chat backgrounds, stickers).
 // The header and what you get scroll; the Subscribe button, the price and the small print stay pinned to the
 // bottom, so they're always in view.
 // ---------------------------------------------------------------------------
 
 // The same pink → purple as the app icon (the same in every theme).
-// The Glimpse icon's black, behind the eye.
-const BRAND = ['#000000', '#000000'] as const;
+const BRAND = ['#FE59A5', '#E469C7', '#8650DB'] as const;
 const NAVY = '#2A1458';
 // The pinned bottom part grows only a little with big phone text sizes, so it never covers the list.
 const MAX_GROW = 1.1;
 
-// The face filters line counts only the Glimpse+ filters this phone really has (Soft Glow and Golden Hour are
+// The face filters line counts only the Peekaboo+ filters this phone really has (Soft Glow and Golden Hour are
 // free for everyone, so they don't count). The 4 stretchy ones (Big Mouth, Tiny Face, Gigachin, Pixel Panic) are
 // only on the newest downloads (lib/frameAccess.ts).
 function faceFiltersLine(warpsOn: boolean): string {
@@ -59,7 +58,7 @@ function faceFiltersLine(warpsOn: boolean): string {
     : `${count} live face filters (Heart Eyes, Crybaby, Aura & more)`;
 }
 
-// Everything you get with Glimpse+.
+// Everything you get with Peekaboo+.
 const features = (warpsOn: boolean): { emoji: string; title: string; soon?: boolean }[] => [
   { emoji: '👀', title: 'Who viewed your profile' },
   { emoji: '🔁', title: 'Who rewatched your story' },
@@ -76,8 +75,8 @@ const features = (warpsOn: boolean): { emoji: string; title: string; soon?: bool
   { emoji: '⭐', title: 'Plus badge next to your name' },
 ];
 
-// Apple said yes, but RevenueCat didn't switch Glimpse+ on (yet).
-const NOT_SWITCHED_ON = "Apple says you subscribed, but Glimpse+ hasn't switched on yet. Wait a minute, then tap Restore purchases.";
+// Apple said yes, but RevenueCat didn't switch Peekaboo+ on (yet).
+const NOT_SWITCHED_ON = "Apple says you subscribed, but Peekaboo+ hasn't switched on yet. Wait a minute, then tap Restore purchases.";
 
 export default function PlusScreen() {
   const plus = usePlus();
@@ -121,7 +120,7 @@ export default function PlusScreen() {
         // Only said when the App Store says Plus is really switched on.
         setNote(null);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        showToast('Welcome to Glimpse+ ⭐');
+        showToast('Welcome to Peekaboo+ ⭐');
       } else if (result === 'pending') {
         // Ask to Buy: Plus switches on by itself once a parent says yes.
         setNote(WAITING_FOR_PARENT);
@@ -143,9 +142,9 @@ export default function PlusScreen() {
       const result = await restorePurchases();
       if (result === 'restored') {
         setNote(null);
-        showToast('Glimpse+ is back ⭐');
+        showToast('Peekaboo+ is back ⭐');
       } else if (result === 'not-found') {
-        showToast("We didn't find a Glimpse+ subscription on this Apple Account.");
+        showToast("We didn't find a Peekaboo+ subscription on this Apple Account.");
       }
       // 'cancelled': you closed Apple's sign-in, so there's nothing to say.
     } catch (error) {
@@ -165,7 +164,7 @@ export default function PlusScreen() {
         {/* Top: the eyes, the name and a big "+". */}
         <View style={styles.hero}>
           <Animated.View style={eyesStyle}>
-            <Image source={logoEyes} style={styles.eyes} contentFit="contain" accessibilityLabel="Glimpse eyes" />
+            <Image source={logoEyes} style={styles.eyes} contentFit="contain" accessibilityLabel="Peekaboo eyes" />
           </Animated.View>
           <View style={styles.logoLine}>
             <Wordmark height={40} onDark />
@@ -173,7 +172,7 @@ export default function PlusScreen() {
           </View>
           <Text style={styles.title}>{plus ? "You're a member ⭐" : 'Unlock it all ⭐'}</Text>
           <Text style={styles.tagline}>
-            {plus ? 'Thank you for supporting Glimpse! Here is everything you get.' : 'See more, peek more, glow more.'}
+            {plus ? 'Thank you for supporting Peekaboo! Here is everything you get.' : 'See more, peek more, glow more.'}
           </Text>
           {plus && storePlus && !serverPlus ? (
             <Text style={styles.waitText}>A few extras, like who viewed your profile, can take a few seconds to switch on.</Text>
@@ -211,7 +210,7 @@ export default function PlusScreen() {
             <Text style={styles.soonTitle} maxFontSizeMultiplier={MAX_GROW}>Coming soon ⭐</Text>
             <Text style={styles.soonText} maxFontSizeMultiplier={MAX_GROW}>
               {Platform.OS === 'ios'
-                ? "You'll be able to get it right here. Keep Glimpse up to date!"
+                ? "You'll be able to get it right here. Keep Peekaboo up to date!"
                 : "It's coming to Android a bit later. Hang tight!"}
             </Text>
           </View>
@@ -228,7 +227,7 @@ export default function PlusScreen() {
         {/* The small print Apple asks for. */}
         {CAN_BUY_PLUS && !plus ? (
           <Text style={styles.smallPrint} maxFontSizeMultiplier={MAX_GROW}>
-            Glimpse+ is {price ?? 'charged'} per month, and payment is charged to your Apple Account. It renews automatically every
+            Peekaboo+ is {price ?? 'charged'} per month, and payment is charged to your Apple Account. It renews automatically every
             month until you cancel. Cancel anytime in Settings → your name → Subscriptions, at least 24 hours before it renews.
           </Text>
         ) : null}

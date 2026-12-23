@@ -122,7 +122,7 @@ it("(f) 23505 posts_one_drop_per_day with no row under our id: failed, final, 'a
   const job = await outbox.whenSent(key);
   expect(job.state).toBe('failed');
   expect(job.final).toBe(true);
-  expect(job.error).toMatch(/already posted today's Glimpse drop/);
+  expect(job.error).toMatch(/already posted today's Peekaboo drop/);
   expect(b.db.posts).toHaveLength(0);
 });
 
@@ -792,7 +792,7 @@ function pollServer(b, answers = []) {
     if (!row) {
       row = {
         id: args.poll, group_id: args.grp, sender_id: 'A', kind: 'text', created_at: '2026-11-22T22:01:00Z',
-        body: `📊 Poll: ${args.question}\n${args.options.map((o) => `• ${o}`).join('\n')}\nReopen or update Glimpse to vote`,
+        body: `📊 Poll: ${args.question}\n${args.options.map((o) => `• ${o}`).join('\n')}\nReopen or update Peekaboo to vote`,
         poll_question: args.question, poll_options: args.options, poll_counts: args.options.map(() => 0), poll_closed_at: null,
       };
       b.db.group_messages.push(row);

@@ -18,12 +18,21 @@ export function nativeBuild(): string | null {
   }
 }
 
-// The first download called Glimpse, with the eye icon (14 Dec 2026). Build 15 and older (App Store 1.2.0 and
-// before) are still called Peekaboo on the home screen, have the pink icon, and have no extra icon "Peekaboo".
+// For a short while (14–23 Dec 2026) the app was called Glimpse, with a white eye on black as its icon. Builds
+// 16, 17 and 18 (App Store 1.2.1) are those downloads: they say Glimpse on the home screen, their normal icon is
+// the eye, and the pink Peekaboo icon is an extra icon called "Peekaboo" inside them.
+// Build 15 and older, and every build after 18, are Peekaboo downloads: the name Peekaboo and the pink icon.
 export const FIRST_GLIMPSE_BUILD = 16;
+export const LAST_GLIMPSE_BUILD = 18;
 
-// True for a download from before the rename. A phone that can't say its number counts as new (false).
+// True for a download from before the Glimpse ones. A phone that can't say its number counts as new (false).
 export function isBuildBeforeGlimpse(build: string | null | undefined): boolean {
   const number = Number(build);
   return Number.isFinite(number) && number > 0 && number < FIRST_GLIMPSE_BUILD;
+}
+
+// True for one of the Glimpse downloads (16–18). A phone that can't say its number is not one.
+export function isGlimpseBuild(build: string | null | undefined): boolean {
+  const number = Number(build);
+  return Number.isFinite(number) && number >= FIRST_GLIMPSE_BUILD && number <= LAST_GLIMPSE_BUILD;
 }

@@ -22,7 +22,7 @@ export default function FriendsOf() {
   const [person, setPerson] = useState<Profile | null>(null);
   const [friends, setFriends] = useState<Profile[] | null>(null);
   const [follow, setFollow] = useState<FollowState | null>(null);
-  // ⭐ Who has Glimpse+ among their friends: one question for all of them (lib/plus.ts).
+  // ⭐ Who has Peekaboo+ among their friends: one question for all of them (lib/plus.ts).
   usePlusFor((friends ?? []).map((friend) => friend.id));
 
   const load = useCallback(() => {

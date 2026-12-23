@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 // The app is built with the React Compiler (app.json experiments.reactCompiler). It remembers a hook's answer
 // for as long as the hook's visible inputs stay the same. These hooks answer from a shared value that changes
 // behind the scenes (your Plus after buying, another person's Plus, a community dare arriving), so the compiler
-// kept the old answer on screens that were already open: after buying Glimpse+ the camera still said "not Plus"
+// kept the old answer on screens that were already open: after buying Peekaboo+ the camera still said "not Plus"
 // until the app was restarted. They opt out with 'use no memo'. This compiles them the way the app does and
 // checks the compiler left them alone.
 

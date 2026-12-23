@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
 
-// The 4 stretchy Glimpse+ filters (src/components/lens/warp/paintWarp.ts, through lensPaint.ts paintLook), drawn
+// The 4 stretchy Peekaboo+ filters (src/components/lens/warp/paintWarp.ts, through lensPaint.ts paintLook), drawn
 // on a pretend canvas with a pretend Skia that writes down every draw, every blur and every GPU program it is
 // handed (with its numbers). They must never stop the live camera, draw nothing without a camera picture, hand
 // each GPU program exactly the numbers it takes, stay cheap, and draw the same thing for the same moment (so the
@@ -155,7 +155,7 @@ function numbersIn(value, out = []) {
   return out;
 }
 
-it('the 4 stretchy looks are in the list, need the camera\'s pixels and are Glimpse+', () => {
+it('the 4 stretchy looks are in the list, need the camera\'s pixels and are Peekaboo+', () => {
   expect(LENS_LOOKS.filter((l) => l.needsFrames).map((l) => l.key)).toEqual(['tinyFace', 'gigachin', 'bigMouth', 'pixelPanic']);
   for (const key of WARP_LOOKS) {
     expect(isWarpLook(key)).toBe(true);

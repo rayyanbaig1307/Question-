@@ -64,7 +64,7 @@ test('The map card: friends who share – a still map of the city, pins for frie
     const map = tree.root.findByType('MapView');
     for (const off of ['scrollEnabled', 'zoomEnabled', 'rotateEnabled', 'pitchEnabled']) assert.equal(map.props[off], false, off);
     assert.equal(map.props.showsUserLocation, false);
-    // Where the phone is (Glimpse may already use the location – it is never asked for here).
+    // Where the phone is (Peekaboo may already use the location – it is never asked for here).
     assert.deepEqual(plain(map.props.region), { latitude: 43.6, longitude: -79.3, latitudeDelta: 0.12, longitudeDelta: 0.12 });
     assert.equal(calls.asked, 1);
     // The map can't be touched: the card takes every touch.
@@ -122,8 +122,8 @@ test('The map card: no map while the tab is hidden (the page is kept, hidden, be
   } finally { await unmount(tree); }
 });
 
-test('The map card: nobody sharing – your own city when Glimpse knows where you are, else words; always "No friends on the map yet." and Invite friends', async () => {
-  // Glimpse doesn't know where you are (no saved spot, location not allowed): words and two buttons, no map.
+test('The map card: nobody sharing – your own city when Peekaboo knows where you are, else words; always "No friends on the map yet." and Invite friends', async () => {
+  // Peekaboo doesn't know where you are (no saved spot, location not allowed): words and two buttons, no map.
   {
     const { calls, MapPreviewCard } = card();
     const tree = await render(React.createElement(MapPreviewCard, { me: ME, visible: true, spots: [], failed: false }));

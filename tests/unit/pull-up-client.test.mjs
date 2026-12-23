@@ -280,9 +280,9 @@ it('sending: gives back how many got it and loads again; a clear "no" throws the
   expect(t.loads).toHaveLength(1); // nothing to check after a clear "no"
 
   const word = t.lib.sendPullUp('me', { id: 'p3', friends: ['bob'], note: 'bad', place: 'Park', startsAt: null });
-  t.taps[2].answer(null, { code: '23514', message: "That word isn't allowed on Glimpse." });
+  t.taps[2].answer(null, { code: '23514', message: "That word isn't allowed on Peekaboo." });
   const clear = await word.catch((error) => error);
-  expect(clear).toMatchObject({ code: '23514', message: "That word isn't allowed on Glimpse." });
+  expect(clear).toMatchObject({ code: '23514', message: "That word isn't allowed on Peekaboo." });
   // A clear "no" was never sent: the screen may change it again.
   expect(t.lib.maybeSent(clear)).toBe(false);
   expect(t.lib.maybeSent(null)).toBe(false);

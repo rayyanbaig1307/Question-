@@ -38,7 +38,7 @@ import { colors, font, radius, saveThemeChoice, space, switchTrack, themeChoice,
 // The version of the app download itself, with its build number, e.g. "1.0.0 (10)". An app update sent over
 // the air carries the newest version number in its settings, so that one would make an older download say
 // "1.1.0" too; the download's own numbers can't be changed by an update. Expo Go reports its own version
-// (not Glimpse's), so there, and if the numbers can't be read, the update's version is shown as before.
+// (not Peekaboo's), so there, and if the numbers can't be read, the update's version is shown as before.
 function appVersion(): string {
   try {
     if (Constants.executionEnvironment !== ExecutionEnvironment.StoreClient) {
@@ -58,7 +58,7 @@ export default function Settings() {
   const { showToast, showOptions } = useOverlays();
   const location = useLocationSettings(userId);
   const plus = usePlus();
-  // The App Store says you pay for Glimpse+ (Delete account warns that deleting doesn't stop it).
+  // The App Store says you pay for Peekaboo+ (Delete account warns that deleting doesn't stop it).
   const storePlus = useStorePlus();
   const [notify, setNotify] = useState<NotificationPrefs | null>(null);
   // Plans for picked friends (saved as pull ups): the "Plan invites" switch only shows once the server has them.
@@ -232,11 +232,11 @@ export default function Settings() {
       await saveNotificationPrefs(userId, next, pullUps.available, plans.available);
       if (!active.current) return;
       // 🔔 Switched one on yourself: if the phone was never asked about notifications, it asks now. If they were
-      // turned off for Glimpse in the phone's Settings, say so (nothing can arrive until that changes).
+      // turned off for Peekaboo in the phone's Settings, say so (nothing can arrive until that changes).
       if (on && (await wantNotifications(userId)) === 'blocked' && active.current) {
         Alert.alert(
           'Notifications are off on this phone',
-          "Glimpse can't send you anything until you turn notifications on in your phone's Settings.",
+          "Peekaboo can't send you anything until you turn notifications on in your phone's Settings.",
           [
             { text: 'Not now', style: 'cancel' },
             { text: 'Open Settings', onPress: () => void Linking.openSettings().catch(() => {}) },
@@ -334,7 +334,7 @@ export default function Settings() {
       const updated = await setLocationSharing(userId, !hidden);
       if (request !== locationRequest.current) return;
       if (!updated) {
-        Alert.alert('Location is turned off', 'Allow location for Glimpse in your phone settings to share your spot.');
+        Alert.alert('Location is turned off', 'Allow location for Peekaboo in your phone settings to share your spot.');
         return;
       }
       showProfileChange(updated, { location_sharing: updated.location_sharing });
@@ -347,7 +347,7 @@ export default function Settings() {
 
   // Two steps before anything is deleted – there's no undo: a warning, then you type your username and
   // DELETE in capital letters (components/DeleteAccountCheck.tsx).
-  // If you have Glimpse+ (the App Store or the server says so), the first one also says Apple keeps billing until
+  // If you have Peekaboo+ (the App Store or the server says so), the first one also says Apple keeps billing until
   // you cancel (deleting your account can't stop an App Store subscription), with a button to Apple's
   // subscriptions sheet.
   function confirmDelete() {
@@ -356,7 +356,7 @@ export default function Settings() {
     Alert.alert(
       'Delete your account?',
       'Your profile, posts, stories, chats and friends will be gone forever. This cannot be undone.' +
-        (billing ? '\n\nIf you pay for Glimpse+, Apple keeps billing you until you cancel it. Please cancel it first.' : ''),
+        (billing ? '\n\nIf you pay for Peekaboo+, Apple keeps billing you until you cancel it. Please cancel it first.' : ''),
       [
         ...(billing ? [{ text: 'Manage subscription', onPress: () => { openManageSubscription(); } }] : []),
         { text: 'Cancel', style: 'cancel' },
@@ -409,11 +409,11 @@ export default function Settings() {
     <View style={styles.fill}>
       <ScreenHeader title="Settings" />
       <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
-        <Section title="Glimpse+">
+        <Section title="Peekaboo+">
           <Row
             icon="star"
-            title="Glimpse+"
-            subtitle={plus ? 'You have Glimpse+ – thank you!' : 'See who viewed your profile, themes, stickers and more'}
+            title="Peekaboo+"
+            subtitle={plus ? 'You have Peekaboo+ – thank you!' : 'See who viewed your profile, themes, stickers and more'}
             onPress={() => router.push('/plus')}
           />
           <Row icon="apps" title="App icon" onPress={() => router.push('/app-icon')} />
@@ -502,7 +502,7 @@ export default function Settings() {
             <Row
               icon="radio-button-on"
               title="Show when I'm online"
-              subtitle="Friends see a green dot on your picture when you're on Glimpse, and how long ago you were on (up to 2 days). Turn it off and you won't see theirs either."
+              subtitle="Friends see a green dot on your picture when you're on Peekaboo, and how long ago you were on (up to 2 days). Turn it off and you won't see theirs either."
               right={
                 <Switch
                   value={showOnline}
@@ -561,7 +561,7 @@ export default function Settings() {
           <Row icon="chatbubble-ellipses" title="Comments" right={notifySwitch('comments')} />
           <Row
             icon="eye"
-            title="Glimpse drops & nudges"
+            title="Peekaboo drops & nudges"
             subtitle="The 'you have 2 minutes' alert, and group nudges"
             right={notifySwitch('drops')}
           />
@@ -589,7 +589,7 @@ export default function Settings() {
           ) : null}
         </Section>
 
-        <Section title="Glimpse drops">
+        <Section title="Peekaboo drops">
           <Row
             icon="people-circle"
             title="Group Peek"
@@ -627,7 +627,7 @@ export default function Settings() {
           <View style={styles.themes}>
             {THEMES.map((option) => {
               const on = themeChoice === option.key;
-              // Plus themes are locked for people without Glimpse+.
+              // Plus themes are locked for people without Peekaboo+.
               const locked = !!option.plus && !plus;
               return (
                 <Pressable
@@ -635,7 +635,7 @@ export default function Settings() {
                   onPress={() => (locked ? router.push('/plus') : chooseTheme(option.key))}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on, disabled: locked }}
-                  accessibilityLabel={locked ? `${option.label}, Glimpse+ only` : option.label}
+                  accessibilityLabel={locked ? `${option.label}, Peekaboo+ only` : option.label}
                   style={[styles.theme, on && styles.themeOn, locked && styles.themeLocked]}>
                   {option.swatch ? (
                     <View style={[styles.swatch, { backgroundColor: option.swatch[0], borderColor: option.swatch[1] }]}>
@@ -648,7 +648,7 @@ export default function Settings() {
                     {option.label}
                   </Text>
                   {option.plus ? (
-                    <Text style={styles.plusTag}>{locked ? '🔒 ' : ''}⭐ Glimpse+</Text>
+                    <Text style={styles.plusTag}>{locked ? '🔒 ' : ''}⭐ Peekaboo+</Text>
                   ) : null}
                 </Pressable>
               );
@@ -667,7 +667,7 @@ export default function Settings() {
               title="Contact us"
               subtitle="Send us an email"
               onPress={() =>
-                Linking.openURL(`mailto:${CONTACT}?subject=${encodeURIComponent('Glimpse')}`).catch(() =>
+                Linking.openURL(`mailto:${CONTACT}?subject=${encodeURIComponent('Peekaboo')}`).catch(() =>
                   Alert.alert('No mail app found', 'Set up the Mail app on your phone to send us an email.'),
                 )
               }
@@ -696,7 +696,7 @@ export default function Settings() {
         </Section>
 
         <Text style={styles.footer}>
-          Glimpse {appVersion()} · made with 💛
+          Peekaboo {appVersion()} · made with 💛
         </Text>
       </ScrollView>
 
@@ -778,7 +778,7 @@ async function chooseTheme(choice: ThemeChoice) {
     await saveThemeChoice(choice);
     await reloadAppAsync();
   } catch (error) {
-    Alert.alert('Saved!', 'Close Glimpse and open it again to see the new colors.');
+    Alert.alert('Saved!', 'Close Peekaboo and open it again to see the new colors.');
     console.warn('Could not restart for the new theme', error);
   }
 }

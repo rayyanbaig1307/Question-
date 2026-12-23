@@ -112,7 +112,7 @@ test('a friend who is live shows on Home even when there are no stories or posts
     const row = tree.root.findAllByType('StoryRow');
     assert.equal(row.length, 1, 'the circles show');
     assert.deepEqual(row[0].props.lives.map((l) => l.live_id), [LIVE_A]);
-    assert.equal(tree.root.findAllByType('EmptyState').some((e) => e.props.title === 'Welcome to Glimpse!'), false);
+    assert.equal(tree.root.findAllByType('EmptyState').some((e) => e.props.title === 'Welcome to Peekaboo!'), false);
     assert.equal(setup.access.calls.isLiveAvailable, 0, 'Home never runs the real LiveKit check');
   } finally { await unmount(tree); }
 
@@ -121,7 +121,7 @@ test('a friend who is live shows on Home even when there are no stories or posts
   const tree2 = await renderHome(empty);
   try {
     assert.equal(tree2.root.findAllByType('StoryRow').length, 0);
-    assert.equal(tree2.root.findAllByType('EmptyState')[0].props.title, 'Welcome to Glimpse!');
+    assert.equal(tree2.root.findAllByType('EmptyState')[0].props.title, 'Welcome to Peekaboo!');
   } finally { await unmount(tree2); }
 });
 

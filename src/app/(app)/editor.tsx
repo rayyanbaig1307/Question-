@@ -42,7 +42,7 @@ const WORD_COLORS = [colors.pink, colors.purple, colors.blue, colors.yellow, col
 // (react-native-view-shot needs an extra package there that the app doesn't have). So on the web,
 // Send and Save say so in a message people can see, instead of failing quietly (pop-up alerts don't show on the web).
 const CAN_MAKE_PICTURE = Platform.OS !== 'web';
-const PICTURE_NOT_ON_WEB = "Sending and saving from the web isn't ready yet. Please use the Glimpse phone app.";
+const PICTURE_NOT_ON_WEB = "Sending and saving from the web isn't ready yet. Please use the Peekaboo phone app.";
 
 // The finished picture is taken at full quality: it is saved once more before it's uploaded (lib/media.ts
 // resizePhoto), and saving a picture twice at reduced quality is what made photos look soft.
@@ -325,8 +325,8 @@ export default function Editor() {
     return true;
   }
 
-  // Save it with everything on it: to the phone's Photos and to your Keeps in Glimpse.
-  // Your Keeps get the clean picture; the copy in Photos leaves the app, so it gets the small Glimpse wordmark
+  // Save it with everything on it: to the phone's Photos and to your Keeps in Peekaboo.
+  // Your Keeps get the clean picture; the copy in Photos leaves the app, so it gets the small Peekaboo wordmark
   // (lib/shareOut.ts – videos go as they are).
   const [saved, setSaved] = useState(false);
   async function keep() {

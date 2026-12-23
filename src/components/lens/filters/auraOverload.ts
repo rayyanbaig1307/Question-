@@ -8,7 +8,7 @@ import {
 } from './kit';
 
 // ---------------------------------------------------------------------------
-// ⚡ Aura Overload (Glimpse+): your aura bursts out – a pulsing purple ring round your head, crackling
+// ⚡ Aura Overload (Peekaboo+): your aura bursts out – a pulsing purple ring round your head, crackling
 // lightning bolts, little stars orbiting your head, glowing eyes and a purple glow in the corners of the
 // picture. It is on as soon as it sees you; open your mouth to charge it up to full power (more and longer
 // bolts, brighter everything). The charge (face.charge) is worked out in faceTrack.ts.

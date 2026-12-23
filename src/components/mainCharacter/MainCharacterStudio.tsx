@@ -447,7 +447,7 @@ export function MainCharacterStudio() {
           {!cameraAllowed && permission ? (
             <View style={styles.panel}>
               <Text style={styles.panelEmoji}>🌆</Text>
-              <Text style={styles.panelText}>Glimpse needs your camera to put your face in the poster.</Text>
+              <Text style={styles.panelText}>Peekaboo needs your camera to put your face in the poster.</Text>
               {permission.canAskAgain === false ? (
                 <Button title="Open Settings" icon="settings-outline" onPress={() => Linking.openSettings().catch(() => {})} />
               ) : (
@@ -584,7 +584,7 @@ function Finished({ uri, onTakeAnother, showToast }: {
   const [sharing, setSharing] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // The share sheet, with a copy that has the small Glimpse logo on it (lib/shareOut.ts adds it).
+  // The share sheet, with a copy that has the small Peekaboo logo on it (lib/shareOut.ts adds it).
   async function share() {
     if (sharing) return;
     setSharing(true);
@@ -609,7 +609,7 @@ function Finished({ uri, onTakeAnother, showToast }: {
         outcome === 'saved'
           ? 'Saved to Photos ✅'
           : outcome === 'no-permission'
-            ? 'Glimpse needs permission to save to Photos'
+            ? 'Peekaboo needs permission to save to Photos'
             : "Couldn't save to Photos on this phone.",
       );
     } catch (error) {

@@ -28,7 +28,7 @@ export default function MainCharacterScreen() {
   // Worked out once when the page opens.
   const [here] = useState(() => mainCharacterHere(Platform.OS, FACE_MESH_AVAILABLE, updateChannel()));
   const plusAnswer = usePlusAnswer();
-  // If it ever becomes a Glimpse+ feature: people we're sure don't have Plus see the Glimpse+ page instead.
+  // If it ever becomes a Peekaboo+ feature: people we're sure don't have Plus see the Peekaboo+ page instead.
   const needsPlus = here && Studio !== null && MAIN_CHARACTER_PLUS && plusAnswer === 'no';
 
   useEffect(() => {
@@ -46,7 +46,7 @@ function NotHere() {
     <SafeScreen style={styles.notHere}>
       <Text style={styles.emoji}>🌆</Text>
       <Text style={styles.title}>Main Character Mode</Text>
-      <Text style={styles.text}>Main Character Mode needs the newest Glimpse app on an iPhone.</Text>
+      <Text style={styles.text}>Main Character Mode needs the newest Peekaboo app on an iPhone.</Text>
       <Button title="Back" icon="arrow-back" onPress={() => router.back()} style={styles.back} />
     </SafeScreen>
   );

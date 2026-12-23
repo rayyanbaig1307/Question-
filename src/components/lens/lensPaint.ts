@@ -53,10 +53,10 @@ import type { WarpSource } from './warp/warpEffects';
 //    the other. A few soft golden orbs drift slowly through the air, away from the sun and away from faces.
 //    No star sparkles, no glitter and no glow above the head: those belong to Soft Glow.
 //
-// The five Glimpse+ face filters have a file each in ./filters (👀 Glimpse Eyes, 🧠 Brain Buffering,
+// The five Peekaboo+ face filters have a file each in ./filters (👀 Peekaboo Eyes, 🧠 Brain Buffering,
 // 😭 Crybaby, ⚡ Aura Overload, 😘 Heart Eyes); paintLook below picks the right one. Their bouncy springs,
 // the brain's loading and the aura's charge are worked out in faceTrack.ts and kept on each face.
-// The 4 stretchy Glimpse+ filters (🫥 Tiny Face, 🗿 Gigachin, 😃 Big Mouth, 👾 Pixel Panic) are in
+// The 4 stretchy Peekaboo+ filters (🫥 Tiny Face, 🗿 Gigachin, 😃 Big Mouth, 👾 Pixel Panic) are in
 // ./warp/paintWarp.ts: they move the camera's own pixels, so they also need the camera picture (`src`).
 //
 // The light is soft on purpose: it should look like real light, not like a sticker.

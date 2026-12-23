@@ -3,7 +3,7 @@ import { loadEdge, query, request } from './edgeHarness.mjs';
 
 // Review follow-up for the delete-account Edge Function (Apple subject check).
 // A phone can only make an Apple code for the Apple ID it is signed into. If that is not the Apple ID
-// linked to the Glimpse account, the real owner must still be able to delete their account –
+// linked to the Peekaboo account, the real owner must still be able to delete their account –
 // we just skip the Apple disconnect, and never cancel anyone's Apple login.
 
 const idToken = (sub) => `test.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.test`;
@@ -110,7 +110,7 @@ it('a code for someone else plus a forged subject in the body still never revoke
   expect(deleteUser).not.toHaveBeenCalledWith('user-B');
 });
 
-it('a matching Apple ID on the phone is still disconnected from Glimpse', async () => {
+it('a matching Apple ID on the phone is still disconnected from Peekaboo', async () => {
   const { handler, fetch, deleteUser } = service({
     identities: linkedApple, tokenReply: { refresh_token: 'rt-for-X', id_token: idToken('apple-X') },
   });

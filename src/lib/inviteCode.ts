@@ -40,7 +40,7 @@ export function inviteLink(code: string): string {
 
 // Finds the invite code in a link the phone opened. Gives back null for every other link.
 // Works with:
-//   peekaboo://invite/<code>                        (the "Open in Glimpse" button on the website)
+//   peekaboo://invite/<code>                        (the "Open in Peekaboo" button on the website)
 //   exp://192.168.1.2:8081/--/invite/<code>         (the same link in Expo Go, while testing)
 //   /invite/<code>                                  (a path inside the app)
 //   https://peekaboo-4gz.pages.dev/invite?c=<code>  (the website link itself; also …/invite#<code>)

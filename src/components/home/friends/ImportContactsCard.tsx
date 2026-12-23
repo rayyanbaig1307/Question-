@@ -7,7 +7,7 @@ import { colors, font, radius, space } from '@/theme';
 // How much the words on the card may grow with the phone's big-text setting.
 const BIG_TEXT_LIMIT = 1.4;
 
-// 📇 The card just above "Invite friends to Glimpse" on the Friends tab: "Import contacts". Tapping it opens the
+// 📇 The card just above "Invite friends to Peekaboo" on the Friends tab: "Import contacts". Tapping it opens the
 // Invite contacts screen (src/app/(app)/contacts.tsx). Only shown on app builds that can read contacts
 // (lib/contacts.ts – CONTACTS_AVAILABLE).
 export function ImportContactsCard({ onPress }: { onPress: () => void }) {

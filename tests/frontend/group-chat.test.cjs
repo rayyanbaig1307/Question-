@@ -310,9 +310,9 @@ test('an older group search response cannot erase newer matching results', async
 
 const texts = tree => tree.root.findAllByType('Text').map(textOf);
 
-// 🏷️ Stickers in group chats: free ones send, Glimpse+ ones only with Glimpse+.
+// 🏷️ Stickers in group chats: free ones send, Peekaboo+ ones only with Peekaboo+.
 for (const [plus, id, sends] of [[false, 'caught', true], [false, 'plus-bff', false], [true, 'plus-bff', true]]) {
-  test(`group sticker ${id} ${plus ? 'with' : 'without'} Glimpse+: ${sends ? 'sent' : 'not sent, Glimpse+ opens'}`, async () => {
+  test(`group sticker ${id} ${plus ? 'with' : 'without'} Peekaboo+: ${sends ? 'sent' : 'not sent, Peekaboo+ opens'}`, async () => {
     const { screen, calls } = fixture({ plus });
     const tree = await renderScreen(screen);
     await act(async () => tree.root.findAllByType('IconButton').find(node => node.props.label === 'Send a sticker').props.onPress());
@@ -927,7 +927,7 @@ test('a snap you opened on this phone that didn\'t load says "Tap to view" (not 
 // ---------------------------------------------------------------------------
 // 📊 Quick polls: anyone in the group makes one, everyone taps to vote and sees the totals live.
 // ---------------------------------------------------------------------------
-const POLL_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Glimpse to vote';
+const POLL_TEXT = '📊 Poll: Where should we eat?\n• Pizza\n• Tacos\nReopen or update Peekaboo to vote';
 const pollMessage = (changes = {}) => message({ id: 'poll1', sender_id: 'bob', kind: 'text', body: POLL_TEXT, poll_question: 'Where should we eat?', poll_options: ['Pizza', 'Tacos'], poll_counts: [0, 0], poll_closed_at: null, ...changes });
 const pollCard = tree => tree.root.findAllByType('GroupPollCard')[0];
 const iconLabels = tree => tree.root.findAllByType('IconButton').map(node => node.props.label);

@@ -36,7 +36,7 @@ const APPS: {
 const BUTTON_MAX = 56;
 const BUTTON_GAP = space.xs;
 
-// Invite your friends to peek 💌 – your invite card with your Glimpse code, a button to scan a friend's
+// Invite your friends to peek 💌 – your invite card with your Peekaboo code, a button to scan a friend's
 // code, and five ways to send your invite (your username + the App Store link).
 // It is the second step for a new account (?first=1: "Skip" and "Done" go Home), and "Share profile" on
 // your own profile opens it too (then it has a normal back button).
@@ -99,7 +99,7 @@ export default function InviteFriends() {
             Invite your friends to peek
           </Text>
           <Text style={styles.subtitle} maxFontSizeMultiplier={1.5}>
-            Glimpse is better with your close friends
+            Peekaboo is better with your close friends
           </Text>
         </View>
 

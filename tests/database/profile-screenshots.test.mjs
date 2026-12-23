@@ -1,6 +1,6 @@
 // Screenshots of a profile 📸 (20270212000000_profile_screenshots.sql, 20270213000000_profile_screenshots_once.sql):
 // the owner gets one push per person, without a name; how
-// many is for everyone, who is for Glimpse+. Every check runs all migrations in a local, in-memory PostgreSQL
+// many is for everyone, who is for Peekaboo+. Every check runs all migrations in a local, in-memory PostgreSQL
 // (PGlite). Invented users only.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,12 +29,12 @@ test('A screenshot of your profile sends you one push, without a name, that open
   const sent = await pushes();
   assert.equal(sent.length, 1);
   assert.equal(sent[0].title, '📸 Someone screenshotted your profile');
-  assert.equal(sent[0].body, 'See who with Glimpse+ ⭐');
+  assert.equal(sent[0].body, 'See who with Peekaboo+ ⭐');
   assert.deepEqual(sent[0].data, { type: 'profile_screenshots' });
   assert.doesNotMatch(JSON.stringify(sent[0]), /QA 1|qa_user_1/, 'the push never says who');
 });
 
-test('With Glimpse+ the push says "Tap to see who"', async () => {
+test('With Peekaboo+ the push says "Tap to see who"', async () => {
   await givePlus(0);
   await shot(1, 0);
   assert.equal((await pushes())[0].body, 'Tap to see who 👀');
@@ -76,7 +76,7 @@ test('Notifications for other things switched off do not stop this one; two phon
   assert.deepEqual((await pushes()).map((push) => push.to).sort(), ['ExponentPushToken[qa]', 'ExponentPushToken[second]']);
 });
 
-test('Free: how many only. Glimpse+: who, newest first', async () => {
+test('Free: how many only. Peekaboo+: who, newest first', async () => {
   await shot(1, 0);
   await shot(2, 0);
   await shot(2, 0);
@@ -84,7 +84,7 @@ test('Free: how many only. Glimpse+: who, newest first', async () => {
   assert.equal(free.plus, false);
   assert.equal(free.people, 2);
   assert.equal(free.screenshots, 3);
-  assert.deepEqual(free.takers, [], 'no names without Glimpse+');
+  assert.deepEqual(free.takers, [], 'no names without Peekaboo+');
 
   await givePlus(0);
   const paid = await mine(0);

@@ -14,7 +14,7 @@ import { clearMyPlaces, fetchMapStats, fetchRanking, type MapStats, type Ranking
 import { friendlyError } from '@/lib/errors';
 import { colors, font, radius, space } from '@/theme';
 
-// Glimpse's own pink → purple, see-through, laid over the map so it's "your colourful map".
+// Peekaboo's own pink → purple, see-through, laid over the map so it's "your colourful map".
 const TINT = ['rgba(255, 79, 154, 0.55)', 'rgba(155, 92, 255, 0.6)'] as const;
 
 // 🏆 My map: everything on top of the map – the tint, the title, the close button and the three counters:
@@ -139,7 +139,7 @@ export function MyMapPanel({ title, children }: { title: string; children?: Reac
           </View>
           {sheet === 'places' ? (
             <ScrollView contentContainerStyle={styles.sheetList}>
-              <Text style={styles.sheetNote}>Only the cities of your own check-ins. Glimpse never tracks where you go.</Text>
+              <Text style={styles.sheetNote}>Only the cities of your own check-ins. Peekaboo never tracks where you go.</Text>
               {(stats?.cities ?? []).length === 0 ? (
                 <Text style={styles.rowName}>No places yet – check in somewhere!</Text>
               ) : (

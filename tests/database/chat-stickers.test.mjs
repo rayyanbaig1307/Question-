@@ -1,5 +1,5 @@
 // Stickers in chat (supabase/migrations/20261221000000_chat_stickers.sql): anyone can send the free stickers,
-// only people with Glimpse+ right now can send the Glimpse+ ones ('plus-…'), in friend chats and group
+// only people with Peekaboo+ right now can send the Peekaboo+ ones ('plus-…'), in friend chats and group
 // chats. Runs all migrations in a local, in-memory PostgreSQL (PGlite) with invented users.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +23,7 @@ const sticker = (i, j, id, body = 'Sticker: test') =>
 const groupSticker = (i, grp, id) =>
   rpc(i, "insert into group_messages(group_id,kind,sticker,body) values($1,'sticker',$2,'Sticker: test') returning *", [grp, id]);
 
-test('Free stickers go to friends; Glimpse+ stickers need Glimpse+ right now', async () => {
+test('Free stickers go to friends; Peekaboo+ stickers need Peekaboo+ right now', async () => {
   await friend(db, users[0], users[1]);
   await db.query("insert into push_tokens(token,user_id,platform) values('ExponentPushToken[qa-st]',$1,'ios')", [users[1]]);
 
@@ -35,18 +35,18 @@ test('Free stickers go to friends; Glimpse+ stickers need Glimpse+ right now', a
   const pushes = (await db.query('select body from net.sent order by id')).rows.flatMap((r) => r.body);
   assert.ok(pushes.some((p) => p.body === 'Sent you a sticker ✨'), JSON.stringify(pushes));
 
-  // No Glimpse+: refused.
-  assert.match(await outcome(sticker(0, 1, 'plus-slay')), /part of Glimpse\+/);
-  // With Glimpse+: fine.
+  // No Peekaboo+: refused.
+  assert.match(await outcome(sticker(0, 1, 'plus-slay')), /part of Peekaboo\+/);
+  // With Peekaboo+: fine.
   await givePlus(0);
   assert.equal(await outcome(sticker(0, 1, 'plus-slay')), 'ok');
-  // Glimpse+ ran out: refused again.
+  // Peekaboo+ ran out: refused again.
   await db.query("update plus_members set expires_at = now() - interval '1 minute' where user_id = $1", [users[0]]);
-  assert.match(await outcome(sticker(0, 1, 'plus-slay')), /part of Glimpse\+/);
-  // Someone else's Glimpse+ doesn't count for you.
+  assert.match(await outcome(sticker(0, 1, 'plus-slay')), /part of Peekaboo\+/);
+  // Someone else's Peekaboo+ doesn't count for you.
   await givePlus(1);
-  assert.match(await outcome(sticker(0, 1, 'plus-bestie')), /part of Glimpse\+/);
-  // The friend still sees every sticker you sent, the Glimpse+ one too.
+  assert.match(await outcome(sticker(0, 1, 'plus-bestie')), /part of Peekaboo\+/);
+  // The friend still sees every sticker you sent, the Peekaboo+ one too.
   assert.equal((await rpc(1, "select count(*)::int as n from messages where kind = 'sticker'")).rows[0].n, 3);
 });
 
@@ -62,14 +62,14 @@ test('Sticker messages must look right, and only friends can get them', async ()
   assert.match(await outcome(sticker(0, 2, 'caught')), /row-level security/);
 });
 
-test('Group chats: free stickers for everyone, Glimpse+ ones only with Glimpse+', async () => {
+test('Group chats: free stickers for everyone, Peekaboo+ ones only with Peekaboo+', async () => {
   for (const i of [1, 2]) await friend(db, users[0], users[i]);
   const grp = (await rpc(0, "select create_peek_group('Squad',$1::uuid[],current_date) as id", [[users[1], users[2]]])).rows[0].id;
 
   const row = (await groupSticker(1, grp, 'peekaboo')).rows[0];
   assert.equal(row.sender_id, users[1]);
   assert.equal(row.sticker, 'peekaboo');
-  assert.match(await outcome(groupSticker(1, grp, 'plus-bff')), /part of Glimpse\+/);
+  assert.match(await outcome(groupSticker(1, grp, 'plus-bff')), /part of Peekaboo\+/);
   await givePlus(1);
   assert.equal(await outcome(groupSticker(1, grp, 'plus-bff')), 'ok');
   // Not in the group.

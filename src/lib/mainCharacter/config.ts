@@ -14,7 +14,7 @@ export const MAIN_CHARACTER_ENABLED = true;
 export const MAIN_CHARACTER_FOR_EVERYONE = true;
 // Android stays off, even once an Android download has the face mesh, until an Android phone passes the checks.
 export const MAIN_CHARACTER_ON_ANDROID = false;
-// true = Glimpse+ only (planned: free).
+// true = Peekaboo+ only (planned: free).
 export const MAIN_CHARACTER_PLUS = false;
 
 // Can this phone use Main Character Mode? `os` is Platform.OS, `faceMesh` is FACE_MESH_AVAILABLE and `channel`

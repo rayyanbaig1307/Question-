@@ -15,9 +15,9 @@ import { timeAgo } from '@/lib/time';
 import { colors, font, space } from '@/theme';
 
 // 📸 Who took a screenshot of one of your posts – or of your profile (`/screenshots/profile`). Everyone sees how
-// many; Glimpse+ shows who.
+// many; Peekaboo+ shows who.
 // The server decides who sees the names. Right after buying, the App Store knows a few seconds before the
-// server does: then this screen says "Unlocking your Glimpse+…" instead of asking you to buy it again.
+// server does: then this screen says "Unlocking your Peekaboo+…" instead of asking you to buy it again.
 export default function PostScreenshotsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const ofProfile = id === 'profile';
@@ -106,7 +106,7 @@ export default function PostScreenshotsScreen() {
         )}
       />
     ) : (
-      // Free: the faces stay hidden. (The server doesn't send names without Glimpse+.)
+      // Free: the faces stay hidden. (The server doesn't send names without Peekaboo+.)
       // Just bought it: they stay hidden until the server knows, with "Unlocking…" instead of the buy button.
       <FlatList
         data={Array.from({ length: Math.min(shots.people, 8) }, (_, index) => index)}
@@ -119,12 +119,12 @@ export default function PostScreenshotsScreen() {
         ListFooterComponent={
           storePlus ? (
             <View style={styles.upsell}>
-              <Text style={styles.unlockingTitle}>⏳ Unlocking your Glimpse+…</Text>
+              <Text style={styles.unlockingTitle}>⏳ Unlocking your Peekaboo+…</Text>
               <Text style={styles.private}>This takes a few seconds. Pull down to refresh.</Text>
             </View>
           ) : (
             <View style={styles.upsell}>
-              <Button title="See who with Glimpse+ ⭐" onPress={() => router.push('/plus')} />
+              <Button title="See who with Peekaboo+ ⭐" onPress={() => router.push('/plus')} />
             </View>
           )
         }

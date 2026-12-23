@@ -18,7 +18,7 @@ export const PLACE_MOST = 80;
 
 export type PlaceSearch =
   | { kind: 'ready'; places: string[]; adult: boolean; near: Near }
-  // Glimpse may not use the location (the phone said no).
+  // Peekaboo may not use the location (the phone said no).
   | { kind: 'no-permission' }
   // The phone couldn't say where it is, or knows no name for it.
   | { kind: 'not-found'; near?: Near };
@@ -54,7 +54,7 @@ export function placeChoices(words: string[], adult: boolean): string[] {
 // The words shown when no place could be found.
 export function placeProblem(search: Exclude<PlaceSearch, { kind: 'ready' }>): string {
   return search.kind === 'no-permission'
-    ? 'Glimpse can’t see where you are. You can allow it in your phone’s Settings → Glimpse → Location.'
+    ? 'Peekaboo can’t see where you are. You can allow it in your phone’s Settings → Peekaboo → Location.'
     : 'Couldn’t find a place name here. Try again in a moment.';
 }
 

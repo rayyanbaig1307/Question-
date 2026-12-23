@@ -13,7 +13,7 @@ import { thinIcon } from '@/lib/thinIcon';
 // The bar at the top of a screen: a round back button, a title, and an optional button on the right.
 // It is drawn by the app itself (not the phone), so it always matches the app's colors.
 // `background`: the bar's colour, when it isn't the usual one (the Me tab passes theme.ts pageBackground, so a
-// Glimpse+ theme's moving picture shows through like on the other tabs).
+// Peekaboo+ theme's moving picture shows through like on the other tabs).
 export function ScreenHeader({ title, titleContent, right, onBack, showBack = true, background }: {
   title?: string;
   // Something richer than plain text in the middle (e.g. a picture + name).

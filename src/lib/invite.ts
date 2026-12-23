@@ -7,10 +7,10 @@ import { supabase } from './supabase';
 
 export { formatInviteCode, INVITE_SITE, inviteLink, normalizeInviteCode } from './inviteCode';
 
-// Where friends get Glimpse.
+// Where friends get Peekaboo.
 // Every invite the app sends is just your username and the App Store link (the owner, 22 Nov: "just send your
 // username, and that's it"). The App Store link is always the LAST line, on its own, so Messages shows the App
-// Store card with the Glimpse icon. There is no TestFlight link and no Android download link in any message.
+// Store card with the Peekaboo icon. There is no TestFlight link and no Android download link in any message.
 // Your friend gets the app, searches your username and adds you.
 // The website's invite page (scripts/build-website.mjs) still reads ANDROID_LINK and APP_STORE_LINK from these
 // lines, for invite links people already sent. When there's a newer Android download, change ANDROID_LINK.
@@ -29,11 +29,11 @@ function cleanUsername(username?: string | null): string | null {
 }
 
 // The invite message: your username, then the App Store link.
-//   Add me on Glimpse 👀 My username is @alice
+//   Add me on Peekaboo 👀 My username is @alice
 //   https://apps.apple.com/app/id6829561855
 export function inviteMessage(username?: string | null): string {
   const name = cleanUsername(username);
-  return withAppLink(name ? `Add me on Glimpse 👀 My username is @${name}` : 'Come hang out with me on Glimpse 👀');
+  return withAppLink(name ? `Add me on Peekaboo 👀 My username is @${name}` : 'Come hang out with me on Peekaboo 👀');
 }
 
 // ---------------------------------------------------------------------------

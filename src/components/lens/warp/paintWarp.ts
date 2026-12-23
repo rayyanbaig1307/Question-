@@ -10,7 +10,7 @@ import { MAX_SLICES } from './shaders';
 import type { Disposable, WarpSource } from './warpEffects';
 
 // ---------------------------------------------------------------------------
-// The 4 stretchy Glimpse+ filters (from the web version, branch claude/wonderful-planck-oe81zm). Unlike the
+// The 4 stretchy Peekaboo+ filters (from the web version, branch claude/wonderful-planck-oe81zm). Unlike the
 // other filters, these change the camera picture itself: they draw the camera's own pixels moved around
 // (with the GPU programs in shaders.ts), on top of the camera picture.
 //

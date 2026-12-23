@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadLibrary } from './libHarness.mjs';
 
-// The only way pictures leave Glimpse (src/lib/shareOut.ts):
+// The only way pictures leave Peekaboo (src/lib/shareOut.ts):
 // - shareOut: the phone's share sheet with the wordmarked photo, the file only (no text), one at a time,
 //   iPhone only; it never throws, and a failed share sheet leaves the button working;
 // - saveOut: the wordmarked photo into Photos, the clean one if the wordmark can't be added; videos as they are.

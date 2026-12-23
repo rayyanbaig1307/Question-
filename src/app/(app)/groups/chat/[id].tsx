@@ -151,7 +151,7 @@ export default function GroupChat() {
   const { userId } = useMe();
   const { showOptions, showToast } = useOverlays();
   const { report } = useSafetyActions();
-  // Your moving background for this group chat (Glimpse+ ⭐). Only you see it.
+  // Your moving background for this group chat (Peekaboo+ ⭐). Only you see it.
   const background = useChatBackground(groupChatKey(groupId));
   const [backgroundOpen, setBackgroundOpen] = useState(false);
   const ink = chatInk(background.shown);
@@ -481,7 +481,7 @@ export default function GroupChat() {
 
   const people = new Map<string, Profile>();
   for (const member of group?.members ?? []) if (member.profile) people.set(member.userId, member.profile);
-  // ⭐ Who has Glimpse+ in this group: one question for everyone in it (lib/plus.ts).
+  // ⭐ Who has Peekaboo+ in this group: one question for everyone in it (lib/plus.ts).
   usePlusFor((group?.members ?? []).map((member) => member.userId));
   const nameOf = (id: string) => {
     const person = people.get(id);
@@ -542,7 +542,7 @@ export default function GroupChat() {
     });
   }
 
-  // 🏷️ Stickers. Glimpse+ ones are locked in the picker without Glimpse+ (and the server says no too).
+  // 🏷️ Stickers. Peekaboo+ ones are locked in the picker without Peekaboo+ (and the server says no too).
   const plus = usePlus();
   const [stickersOpen, setStickersOpen] = useState(false);
   function sendStickerMessage(sticker: string) {

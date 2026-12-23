@@ -22,14 +22,14 @@ const READ_AGAIN_MS = 2000;
 // Only QR codes are looked for.
 const QR_ONLY: BarcodeSettings = { barcodeTypes: ['qr'] };
 
-// Scan a code 📷 – point the camera at a friend's Glimpse code (the one on their invite card) and their
+// Scan a code 📷 – point the camera at a friend's Peekaboo code (the one on their invite card) and their
 // profile opens.
 //
 // What the camera reads can be anything, so the app is careful with it:
-// - a Glimpse code → the username inside is looked up, and that person's profile opens;
+// - a Peekaboo code → the username inside is looked up, and that person's profile opens;
 // - your own code → "That's your own code 🙂";
 // - an invite link from before (the kind people sent until 22 Nov) → that invite opens;
-// - anything else → "That's not a Glimpse code", and it keeps scanning.
+// - anything else → "That's not a Peekaboo code", and it keeps scanning.
 // A link that was scanned is NEVER opened.
 export default function ScanCode() {
   const { userId, profile } = useMe();
@@ -107,7 +107,7 @@ export default function ScanCode() {
       return;
     }
 
-    sayAndWait("That's not a Glimpse code");
+    sayAndWait("That's not a Peekaboo code");
   }
 
   const closeButton = (
@@ -119,7 +119,7 @@ export default function ScanCode() {
   // In a web browser there is no scanner: a friendly line instead.
   if (Platform.OS === 'web') {
     return (
-      <Notice emoji="📱" title="Scan on your phone" words="Scanning a code works in the Glimpse app on a phone.">
+      <Notice emoji="📱" title="Scan on your phone" words="Scanning a code works in the Peekaboo app on a phone.">
         {closeButton}
       </Notice>
     );
@@ -135,7 +135,7 @@ export default function ScanCode() {
   if (!permission) return <View style={styles.dark}>{closeButton}</View>;
   if (!permission.granted) {
     return (
-      <Notice emoji="📸" title="Scan a friend's code" words="Glimpse needs your camera to read a code.">
+      <Notice emoji="📸" title="Scan a friend's code" words="Peekaboo needs your camera to read a code.">
         {permission.canAskAgain ? (
           <PillButton title="Allow camera" icon="camera" onPress={() => void requestPermission()} />
         ) : (
@@ -172,7 +172,7 @@ export default function ScanCode() {
         </View>
         <View style={styles.hint}>
           <Text style={styles.hintText} accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.5}>
-            {lookingFor ? `Looking for @${lookingFor}…` : "Point at a friend's Glimpse code"}
+            {lookingFor ? `Looking for @${lookingFor}…` : "Point at a friend's Peekaboo code"}
           </Text>
         </View>
       </View>

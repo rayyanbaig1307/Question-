@@ -15,7 +15,7 @@ const { React, renderer, loadScreen, loadPure, act, textOf, unmount, host, readS
 // list (back on purpose: the owner's 18 Dec list asks for the friends list here; still no "Besties" row), Import
 // contacts and the invite card, then "Quick Add" (called "People you may know" until 8 Dec 2026): the server's
 // suggestions (Follow / ✕ to hide one on this phone): friends of your friends, then everyone your age you don't
-// follow yet ("On Glimpse"). All 50 the server gives are shown. The follows library (lib/follows.ts) is the real
+// follow yet ("On Peekaboo"). All 50 the server gives are shown. The follows library (lib/follows.ts) is the real
 // one, on a server without follows yet, so it runs on the old friend functions below.
 // The page and its parts are the real files; the server, the phone's memory and the shared buttons are stand-ins.
 
@@ -232,12 +232,12 @@ test('Friends: title and Scan, the search box, follow requests first, then My fr
       'tap:My friends',
       'tap:Invite friends',
       // …then the server's suggestions under Quick Add, in the server's order, with the server's reason. Someone your age you
-      // haven't added yet (Quick Add's 'new') is "On Glimpse".
+      // haven't added yet (Quick Add's 'new') is "On Peekaboo".
       'label:Quick Add',
       'tap:Open @bob. 3 friends in common', 'pill:Follow', 'tap:Hide @bob',
       'tap:Open @cara. From an invite link', 'pill:Follow', 'tap:Hide @cara',
       'tap:Open @finn. You may know them', 'pill:Follow', 'tap:Hide @finn',
-      'tap:Open @gus. On Glimpse', 'pill:Follow', 'tap:Hide @gus',
+      'tap:Open @gus. On Peekaboo', 'pill:Follow', 'tap:Hide @gus',
     ]);
     // Two sections: Follow requests, then Quick Add – the old name is gone from the page.
     assert.equal(tree.root.findAllByType('SectionLabel').map((node) => node.props.title).join(), 'Follow requests,Quick Add');
@@ -246,7 +246,7 @@ test('Friends: title and Scan, the search box, follow requests first, then My fr
     assert.equal(outline(tree).some((line) => line.includes('wes')), false);
     // The words a person sees.
     const words = said(tree);
-    for (const line of ['My friends', 'Invite friends to Glimpse', '@alice', 'Dan', 'Wants to follow you', 'Bob', '3 friends in common', 'Gus', 'On Glimpse']) {
+    for (const line of ['My friends', 'Invite friends to Peekaboo', '@alice', 'Dan', 'Wants to follow you', 'Bob', '3 friends in common', 'Gus', 'On Peekaboo']) {
       assert.ok(words.includes(line), `"${line}" is on the page`);
     }
     // "My friends" is back (the owner, 18 Dec: the friends list belongs on this tab) – once. The Besties row the
@@ -258,7 +258,7 @@ test('Friends: title and Scan, the search box, follow requests first, then My fr
     assert.deepEqual(pills(tree).map((node) => [node.props.title, node.props.tone ?? 'solid', node.props.small]), [
       ['Accept', 'pink', true], ['Accept', 'pink', true], ['Follow', 'solid', true], ['Follow', 'solid', true], ['Follow', 'solid', true], ['Follow', 'solid', true],
     ]);
-    // ⭐ One question for everyone on the page about Glimpse+.
+    // ⭐ One question for everyone on the page about Peekaboo+.
     assert.deepEqual(page.calls.plus, ['dan', 'eve', 'bob', 'cara', 'finn', 'gus']);
     // The suggestions come from the server only (asked once, for this account).
     assert.deepEqual(page.calls.suggestionAsks, [[ALICE, 100]]);
@@ -333,7 +333,7 @@ test('Friends: the invite card opens the share sheet straight away with your use
     // Your own picture is on it.
     const picture = card.findByType('Avatar');
     assert.deepEqual([picture.props.path, picture.props.name], ['alice/me.jpg', 'Alice A']);
-    assert.deepEqual(card.findAllByType('Text').map(textOf), ['Invite friends to Glimpse', '@alice']);
+    assert.deepEqual(card.findAllByType('Text').map(textOf), ['Invite friends to Peekaboo', '@alice']);
     await act(() => card.props.onPress());
     assert.deepEqual(page.calls.invited, [ALICE]);
     // Nothing else opens: no other screen in between.
@@ -692,7 +692,7 @@ test('Friends: Quick Add asks the server for 100 people and shows 50, in the ser
     assert.deepEqual(shown().slice(0, 3), ['friend01', 'friend02', 'friend03']);
     assert.equal(shown()[49], 'friend50');
     assert.deepEqual(people(tree).slice(0, 4), ['label:Quick Add', 'tap:Open @friend01. 2 friends in common', 'pill:Follow', 'tap:Hide @friend01']);
-    assert.ok(tap(tree, 'Open @friend50. On Glimpse'), 'the new people say "On Glimpse"');
+    assert.ok(tap(tree, 'Open @friend50. On Peekaboo'), 'the new people say "On Peekaboo"');
     assert.equal(pills(tree).filter((node) => node.props.title === 'Follow').length, 50, 'each with its own Add button');
     // ✕ takes one off; the next one the server gave moves up, so there are still 50.
     await act(() => tap(tree, 'Hide @friend03').props.onPress());
@@ -715,7 +715,7 @@ test('Friends: Quick Add leaves out people asking to follow you (they are shown 
       'label:Follow requests',
       'tap:Open @dan. Wants to follow you', 'pill:Accept', "tap:Decline @dan's follow request",
       'label:Quick Add',
-      'tap:Open @gus. On Glimpse', 'pill:Follow', 'tap:Hide @gus',
+      'tap:Open @gus. On Peekaboo', 'pill:Follow', 'tap:Hide @gus',
     ]);
   } finally { await unmount(tree); }
 });
@@ -750,7 +750,7 @@ test('Friends: typing shows your own friends that match at once, then new people
       assert.equal(button.props.small, true);
       assert.deepEqual(button.props.person, row.props.person);
     }
-    // ⭐ The people found are part of the page's one Glimpse+ question.
+    // ⭐ The people found are part of the page's one Peekaboo+ question.
     for (const id of ['bonnie', 'bob', 'bodhi', 'boris']) assert.ok(page.calls.plus.includes(id), id);
 
     // A change made from a result (Follow, Accept…) loads your follows again.
@@ -813,7 +813,7 @@ test('Friends: nobody found – the friendly words and an Invite button; a searc
         assert.deepEqual(body(tree), ['empty:Nobody called @nobodyhere…', 'pill:Invite friends']);
         const empty = tree.root.findByType('EmptyState');
         assert.equal(empty.props.emoji, '🕵️');
-        assert.equal(empty.props.message, "Check the spelling – or maybe they're not on Glimpse yet. Send them an invite!");
+        assert.equal(empty.props.message, "Check the spelling – or maybe they're not on Peekaboo yet. Send them an invite!");
         await act(() => pill(tree, 'Invite friends').props.onPress());
         assert.deepEqual(page.calls.invited, [ALICE]);
       } finally { await unmount(tree); }
@@ -1041,7 +1041,7 @@ test('Friends: a screen reader hears what each thing is and who it is about', as
   } finally { await unmount(tree); }
 });
 
-test('Friends: every color comes from the theme, and the page is see-through on a Glimpse+ moving background', async () => {
+test('Friends: every color comes from the theme, and the page is see-through on a Peekaboo+ moving background', async () => {
   for (const file of FILES) {
     assert.doesNotMatch(readSource(file), /#[0-9a-fA-F]{3,8}\b|rgba?\(/, `${file} has no colors of its own`);
   }
