@@ -39,6 +39,13 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 24 Dec – Apple APPROVED 1.2.2 (build 19): Peekaboo is in the App Store again
+
+Checked 24 Dec 16:54 UTC: 1.2.2 is READY_FOR_SALE (name "Peekaboo: Friends & Moments", pink icon, Peekaboo start
+screen). The 4-hourly check is switched off. The "Update the app" card stays OFF (the owner does not want it).
+Apple is no longer reviewing, so `production` updates are allowed again – still only from a commit tried on `testing`,
+and never the coins/shop/film-camera code.
+
 ## 24 Dec – Coin shop 🛍️, hold-down boost buttons, Gold Eye badge removed – `testing` only
 
 The owner: "I can't even buy anything with the coins … create new animation, gifs … the icons for the map" /
