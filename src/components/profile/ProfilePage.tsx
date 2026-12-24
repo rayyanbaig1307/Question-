@@ -19,6 +19,7 @@ import { BrandIconButton, RoundIconButton, ScreenHeader } from '@/components/Scr
 import { SocialPills } from '@/components/SocialPills';
 import { SongCard } from '@/components/SongCard';
 import { SoundButton } from '@/components/SoundButton';
+import { ProfileEffect } from '@/components/shop/ProfileEffect';
 import { StoryAvatar } from '@/components/StoryAvatar';
 import { alwaysPrivate } from '@/lib/accountPrivacy';
 import { useMe } from '@/lib/auth';
@@ -40,6 +41,7 @@ import { useMyBirthday } from '@/lib/myBirthday';
 import { fetchUserPosts } from '@/lib/posts';
 import { useNewProfileScreenshots, useProfileScreenshots } from '@/lib/profileShots';
 import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
+import { fetchWornOf, useMyShop } from '@/lib/shop';
 import { fetchSocials, socialPills, type ProfileSocials } from '@/lib/socials';
 import { profileSong, songOf, SONGS_ON } from '@/lib/songs';
 import { pickSound, saveProfileSound, SOUND_PICKER_AVAILABLE, soundOf, soundProblem, uploadSound } from '@/lib/sounds';
@@ -97,6 +99,20 @@ export function ProfilePage({ id, active, tab }: {
 }) {
   const { userId, profile: myProfile } = useMe();
   const isMe = id === userId;
+  // 🛍️ The coin shop profile effect this person wears (your own comes from your own shop, so a change shows at once).
+  const myShop = useMyShop();
+  const [theirEffect, setTheirEffect] = useState<{ of: string; effect: string | null } | null>(null);
+  useEffect(() => {
+    if (isMe || !id) return;
+    let onScreen = true;
+    void fetchWornOf([id]).then((worn) => {
+      if (onScreen) setTheirEffect({ of: id, effect: worn.get(id)?.profileEffect ?? null });
+    });
+    return () => {
+      onScreen = false;
+    };
+  }, [id, isMe]);
+  const effect = isMe ? myShop.profileEffect : theirEffect?.of === id ? theirEffect.effect : null;
   // False when this server has no coins yet (then there is no coin chip in your top bar).
   const coinsHere = useCoinsHere();
   // 🔒 Your own profile: with no birthday saved, your account always counts as private (lib/accountPrivacy.ts).
@@ -385,14 +401,17 @@ export function ProfilePage({ id, active, tab }: {
         {/* A glowing ring = they have a story up: tap to watch it (on your own, you can delete from there).
             No story: tap the picture to see it big. Press and hold always shows it big. */}
         <View>
-          <StoryAvatar
-            person={profile}
-            size={92}
-            badge={locked ? null : data.story}
-            onPress={openPhoto}
-            onLongPress={openPhoto}
-            label={`See ${isMe ? 'your' : `${profile.username}'s`} profile picture`}
-          />
+          {/* 🛍️ Their coin shop profile effect moves round the picture (nothing extra for everyone else). */}
+          <ProfileEffect effect={effect} size={92}>
+            <StoryAvatar
+              person={profile}
+              size={92}
+              badge={locked ? null : data.story}
+              onPress={openPhoto}
+              onLongPress={openPhoto}
+              label={`See ${isMe ? 'your' : `${profile.username}'s`} profile picture`}
+            />
+          </ProfileEffect>
           {/* 👑 Last week's number 1 on the rich list wears the gold crown (it draws nothing for everyone else). */}
           <ProfileCrown userId={profile.id} avatarSize={92} />
         </View>

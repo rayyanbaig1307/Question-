@@ -2,21 +2,31 @@ import { router } from 'expo-router';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { SafeEdge } from '@/components/SafeEdge';
+import { CoinSticker } from '@/components/shop/CoinSticker';
 import { usePlus } from '@/lib/plus';
+import { COIN_STICKER_PACKS, useMyShop } from '@/lib/shop';
 import { colors, font, radius, space } from '@/theme';
 import { PLUS_PACKS, plusStickerLabel } from './PlusStickers';
 import { SPECIAL_STICKERS, SpecialSticker } from './SpecialSticker';
 import { EMOJI_STICKERS, WORD_STICKERS } from './stickers';
 
 // Bottom sheet full of stickers. Tap one to drop it on your photo.
-export function StickerPicker({ visible, onClose, onPickEmoji, onPickWord, onPickSpecial }: {
+// `coinStickers` (chats only) adds the coin shop's moving stickers 🛍️: they move, so they are for chats and not
+// for photos. Without the pack, a tap opens the shop.
+export function StickerPicker({ visible, onClose, onPickEmoji, onPickWord, onPickSpecial, coinStickers = false }: {
   visible: boolean;
   onClose: () => void;
   onPickEmoji: (emoji: string) => void;
   onPickWord: (word: string) => void;
   onPickSpecial: (id: string) => void;
+  coinStickers?: boolean;
 }) {
   const plus = usePlus();
+  const shop = useMyShop();
+  const openShop = () => {
+    onClose();
+    router.push('/coins/shop');
+  };
   // A locked Peekaboo+ sticker: close the stickers and show the Peekaboo+ screen.
   const openPlus = () => {
     onClose();
@@ -47,6 +57,31 @@ export function StickerPicker({ visible, onClose, onPickEmoji, onPickWord, onPic
                   </Pressable>
                 ))}
               </View>
+              {coinStickers
+                ? COIN_STICKER_PACKS.map((pack) => {
+                    const mine = shop.owned.has(pack.item);
+                    return (
+                      <View key={pack.item} style={styles.pack}>
+                        <View style={styles.packHead}>
+                          <Text style={styles.section}>Moving stickers</Text>
+                          {mine ? null : <Text style={styles.plusTag}>🪙 Coin shop</Text>}
+                        </View>
+                        <View style={[styles.specials, !mine && styles.locked]}>
+                          {pack.stickers.map((sticker) => (
+                            <Pressable
+                              key={sticker.id}
+                              onPress={() => (mine ? onPickSpecial(sticker.id) : openShop())}
+                              accessibilityLabel={`${sticker.name} moving sticker${mine ? '' : ', from the coin shop'}`}
+                              style={({ pressed }) => [styles.special, styles.plusCell, pressed && styles.pressed]}>
+                              {/* Only moving while the sheet is open. */}
+                              <CoinSticker id={sticker.id} small moving={visible} />
+                            </Pressable>
+                          ))}
+                        </View>
+                      </View>
+                    );
+                  })
+                : null}
               {PLUS_PACKS.map((pack) => (
                 <View key={pack.id} style={styles.pack}>
                   <View style={styles.packHead}>

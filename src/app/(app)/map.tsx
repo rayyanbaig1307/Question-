@@ -31,6 +31,7 @@ import { LocationIntro } from '@/components/map/LocationIntro';
 import { useOverlays } from '@/components/Overlays';
 import { openPlansTab } from '@/components/Plans';
 import { PlusStar } from '@/components/PlusStar';
+import { MapIcon } from '@/components/shop/MapIcon';
 import { PullUpMapRow } from '@/components/PullUp';
 import { SafeEdge } from '@/components/SafeEdge';
 import { useMe } from '@/lib/auth';
@@ -45,6 +46,7 @@ import { EARTH, spotWords } from '@/lib/placeNames';
 import { usePlans } from '@/lib/plans';
 import { usePlusFor } from '@/lib/plus';
 import { PULL_UP_MAX_FRIENDS, usePullUps } from '@/lib/pullUp';
+import { fetchWornOf, useMyShop } from '@/lib/shop';
 import { supabase } from '@/lib/supabase';
 import { timeAgo } from '@/lib/time';
 import { colors, font, radius, space } from '@/theme';
@@ -235,6 +237,23 @@ export function FriendMapView({ embedded = false, active = true, bottomSpace = 0
   // The last thing a tap did, and when (see SAME_TAP_MS).
   const lastTapped = useRef<{ what: string; way: TapWay; at: number } | null>(null);
   const [spots, setSpots] = useState<FriendLocation[] | null>(null);
+  // 🛍️ Coin shop map icons: who is wearing which (yours comes straight from your own shop, so a change shows at once).
+  const myShop = useMyShop();
+  const [mapIcons, setMapIcons] = useState<ReadonlyMap<string, string>>(new Map());
+  const spotPeople = useMemo(() => (spots ?? []).map((spot) => spot.user_id).sort().join(','), [spots]);
+  useEffect(() => {
+    if (!spotPeople) return;
+    let onScreen = true;
+    void fetchWornOf(spotPeople.split(',')).then((worn) => {
+      if (!onScreen) return;
+      const next = new Map<string, string>();
+      for (const [person, wearing] of worn) if (wearing.mapIcon) next.set(person, wearing.mapIcon);
+      setMapIcons(next);
+    });
+    return () => {
+      onScreen = false;
+    };
+  }, [spotPeople]);
   const [busy, setBusy] = useState(false);
   const sharing = profile?.location_sharing ?? false;
   // 🌍 The big title ("Earth" → country → city), the whole-world view, and check-ins 📍 (hidden until the server has
@@ -778,6 +797,12 @@ export function FriendMapView({ embedded = false, active = true, bottomSpace = 0
                     spot.rough ? styles.markerRingRough : null,
                   ]}>
                   <Avatar path={spot.profile?.avatar_path} name={name} size={44} />
+                  {/* 🛍️ Their coin shop map icon, on the corner of the bubble. */}
+                  {(isMe ? myShop.mapIcon : mapIcons.get(spot.user_id)) ? (
+                    <View style={styles.shopIcon} pointerEvents="none">
+                      <MapIcon id={isMe ? myShop.mapIcon : mapIcons.get(spot.user_id)} size={22} />
+                    </View>
+                  ) : null}
                   {isPicked ? (
                     <View style={styles.pickedBadge}>
                       <Ionicons name="checkmark" size={12} color={colors.white} />
@@ -1011,6 +1036,11 @@ const styles = StyleSheet.create({
   // Picked for a pull up 📍 (an orange ring and a ✓).
   markerRingPicked: {
     backgroundColor: colors.orange,
+  },
+  shopIcon: {
+    position: 'absolute',
+    left: -6,
+    bottom: -6,
   },
   pickedBadge: {
     position: 'absolute',

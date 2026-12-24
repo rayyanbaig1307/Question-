@@ -1,13 +1,22 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SpecialSticker } from '@/components/editor/SpecialSticker';
-import { isKnownSticker, stickerName, wordOfSticker } from '@/lib/chatStickers';
+import { CoinSticker } from '@/components/shop/CoinSticker';
+import { isCoinSticker, isKnownSticker, stickerName, wordOfSticker } from '@/lib/chatStickers';
 import { colors, radius, space } from '@/theme';
 
 // A sticker sent in a chat 🏷️, drawn big with no bubble around it. Returns null for a sticker this version
 // of the app doesn't know (the chat then shows its text version instead).
 export function ChatSticker({ id }: { id: string }) {
   if (!isKnownSticker(id)) return null;
+  // 🛍️ A moving sticker from the coin shop (it says its own name to screen readers).
+  if (isCoinSticker(id)) {
+    return (
+      <View style={styles.wrap}>
+        <CoinSticker id={id} />
+      </View>
+    );
+  }
   const word = wordOfSticker(id);
   return (
     <View style={styles.wrap} accessible accessibilityLabel={`${stickerName(id)} sticker`}>

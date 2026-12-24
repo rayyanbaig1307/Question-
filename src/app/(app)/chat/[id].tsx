@@ -779,6 +779,7 @@ export default function ChatScreen() {
         onPickEmoji={sendEmoji}
         onPickWord={(word) => sendStickerMessage(wordStickerId(word))}
         onPickSpecial={sendStickerMessage}
+        coinStickers
       />
       <MessageActions
         visible={menuFor !== null}

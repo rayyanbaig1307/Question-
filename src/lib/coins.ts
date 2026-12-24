@@ -334,6 +334,7 @@ export function coinHistoryText(row: Pick<CoinHistoryRow, 'kind' | 'reason' | 'a
       if (row.reason === 'who_viewed') return 'Saw who viewed you';
       if (row.reason === 'boost') return 'Boosted a post';
       if (row.reason === 'badge') return 'Bought a badge';
+      if (row.reason === 'shop') return 'Bought in the shop';
       return 'Spent coins';
     default:
       return 'Coins';

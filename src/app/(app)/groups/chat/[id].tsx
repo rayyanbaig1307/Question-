@@ -1431,6 +1431,7 @@ export default function GroupChat() {
         onPickEmoji={sendEmoji}
         onPickWord={(word) => sendStickerMessage(wordStickerId(word))}
         onPickSpecial={sendStickerMessage}
+        coinStickers
       />
       <PollComposer visible={pollOpen} onClose={() => setPollOpen(false)} onSend={sendPoll} />
       <MessageActions
