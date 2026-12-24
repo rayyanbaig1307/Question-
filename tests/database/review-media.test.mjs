@@ -600,6 +600,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.block_user(target uuid, expected_user_id uuid)',
   'public.boost_post(post uuid, people integer, boost_id uuid, expected_user_id uuid, expected_coins integer)',
   'public.buy_badge(drop_id text, expected_user_id uuid)',
+  'public.buy_shop_item(item_id text, expected_user_id uuid, expected_price integer)',
   'public.can_cleanup_snap(object_name text)',
   'public.cancel_cohost_invite(live uuid)',
   'public.cancel_pull_up(invite_id uuid, expected_user_id uuid)',
@@ -679,6 +680,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.my_location_settings()',
   'public.my_map_stats()',
   'public.my_profile_views()',
+  'public.my_shop()',
   'public.my_show_online()',
   'public.mystery_feed()',
   'public.mystery_hint(post uuid)',
@@ -756,6 +758,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.set_show_online(show boolean, expected_user_id uuid)',
   'public.set_snap_saved(message_id uuid, save boolean)',
   'public.set_socials_shown(shown boolean, expected_user_id uuid)',
+  'public.shop_worn_of(people uuid[])',
   'public.socials_of(person uuid)',
   'public.start_live(expected_user_id uuid)',
   'public.story_insights(story uuid)',
@@ -768,6 +771,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.vote_dare(post uuid, legit boolean)',
   'public.vote_group_poll(poll uuid, pick integer, expected_user_id uuid)',
   'public.vote_group_proof(proof uuid, legit boolean, expected_user_id uuid)',
+  'public.wear_shop_item(kind text, item_id text)',
 ];
 // Someone who isn't logged in can run nothing (the username check is for logged-in people since 6 Dec 2026).
 const ANON_ALLOWED = [];
