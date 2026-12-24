@@ -39,6 +39,33 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 24 Dec – Coin shop 🛍️, hold-down boost buttons, Gold Eye badge removed – `testing` only
+
+The owner: "I can't even buy anything with the coins … create new animation, gifs … the icons for the map" /
+"Build all three" / "The golden eye of number one of 100 … Just delete that whole thing" / "hold down on the plus and minus".
+
+- **Coin shop** (`/coins/shop`, the first row under the coin packs on the coin store). Three kinds of things, all
+  drawn in code (emoji, Views, Reanimated – no picture files, nothing copied):
+  - 12 **map icons**, 50 coins each – on the corner of your bubble on the friend map (`components/shop/MapIcon.tsx`,
+    wired in `app/(app)/map.tsx`; the web map doesn't show them).
+  - the **Googly moods** pack of 12 moving stickers, 150 coins – only in chats (`components/shop/CoinSticker.tsx`,
+    `ChatSticker.tsx`, the "Moving stickers" part of `editor/StickerPicker.tsx` with `coinStickers`; not on photos,
+    where they would stand still). Without the pack a tap opens the shop; the server refuses them too.
+  - 4 **profile effects**, 200 coins each – move round the profile picture (`components/shop/ProfileEffect.tsx`
+    in `ProfilePage.tsx`).
+  You keep what you buy; you wear one map icon and one effect at a time. Buying asks "Are you sure?" first.
+- Code: `lib/shopCatalog.ts` (what the app can draw – plain lists; keep the ids the same as the database file;
+  `tests/unit/shop-catalog.test.mjs` compares them), `lib/shop.ts` (server calls, `useMyShop`, `fetchWornOf`),
+  `app/(app)/coins/shop.tsx`. A new item = a row in `public.shop_items` AND a drawing in the app; an item the app
+  can't draw is not shown.
+- Database: `supabase/migrations/20270225000000_coin_shop.sql` – `shop_items`, `shop_owned`, `shop_worn`,
+  `buy_shop_item`, `wear_shop_item`, `my_shop`, `shop_worn_of`, and the chat sticker rule (`coin-<pack>-<name>` needs
+  `stickers-<pack>`). Prices can be changed in `shop_items` without an app update. **LIVE STATE: see the line below.**
+- **Hold − or + on Custom boost** (`boost/[postId].tsx`): steps of 100, then 500, 1,000, 5,000 the longer you hold.
+- **Gold Eye "1 of 100" badge**: gone from the coin store and from profiles. The badge tables and functions on the
+  server and the badge code in `lib/coins.ts` are left alone (unused).
+- None of this is on `production` (coins are `testing` only; Apple is reviewing 1.2.2 – no `production` publish).
+
 ## 23 Dec – Peekaboo again (the owner: "we're gonna be switching everything back to Peekaboo … Everything's just Peekaboo from now on") – LIVE on the App Store app (`production`) and on `testing`
 
 - Branch `claude/vibrant-cerf-kwc5oe` (= `claude/gold-coins` + two commits: `1c587c6` the name and icon, `3f3ade7`
