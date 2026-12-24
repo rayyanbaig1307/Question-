@@ -1,7 +1,7 @@
 import { PLUS_PACKS, RETIRED_PACKS, isPlusSticker, plusStickerLabel } from '@/components/editor/PlusStickers';
 import { SPECIAL_STICKERS } from '@/components/editor/SpecialSticker';
 import { WORD_STICKERS } from '@/components/editor/stickers';
-import { coinStickerName, isCoinSticker } from '@/lib/shopCatalog';
+import { coinStickerName, isCoinSticker } from './shopCatalog';
 
 // ---------------------------------------------------------------------------
 // Stickers in chat 🏷️. A sticker message saves the sticker's name (like 'googly-eyes', 'word-slay' or

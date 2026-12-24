@@ -890,6 +890,13 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // No sponsored post is ever given; where sponsored posts would go is the real helper (plain code).
     '@/lib/coins': { gold: {}, COINS_SMALL_PRINT: 'Coins are only for use inside Peekaboo.', useCoinsHere: () => false, useCoins: () => null, refreshCoins: async () => {}, fetchNextSponsored: async () => null },
     '@/lib/sponsoredSlots': loadPure('src/lib/sponsoredSlots.ts'),
+    // 🛍️ The coin shop: you own and wear nothing and nobody else does either, unless a test says so. What the app can
+    // draw is the real list (plain code); the drawn parts are stand-ins that keep what they were given.
+    '@/lib/shopCatalog': loadPure('src/lib/shopCatalog.ts'),
+    '@/lib/shop': { ...loadPure('src/lib/shopCatalog.ts'), useMyShop: () => ({ owned: new Set(), mapIcon: null, profileEffect: null }), fetchWornOf: async () => new Map(), fetchShop: async () => null },
+    '@/components/shop/MapIcon': { MapIcon: host('MapIcon') },
+    '@/components/shop/CoinSticker': { CoinSticker: host('CoinSticker') },
+    '@/components/shop/ProfileEffect': { ProfileEffect: (props) => React.createElement('ProfileEffect', { effect: props.effect, size: props.size }, props.children) },
     '@/components/coins/CoinChip': { CoinChip: host('CoinChip') },
     // The top bar of every coin screen: keeps what it was given and shows what a screen put at its right end.
     // (Its own test is in coin-store.test.cjs; send-coins.test.cjs loads the real one.)

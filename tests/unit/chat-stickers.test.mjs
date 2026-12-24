@@ -49,3 +49,15 @@ it('names every object has ("constructor", "toString"…) are not stickers, so a
   expect(lib.isKnownSticker('plus-dare-done')).toBe(true);
   expect(lib.stickerName('caught')).toBe('Caught');
 });
+
+// 🛍️ The coin shop's moving stickers.
+it('coin shop stickers are known, named, and never count as Peekaboo+ stickers', () => {
+  expect(lib.isKnownSticker('coin-googly-laugh')).toBe(true);
+  expect(lib.isCoinSticker('coin-googly-laugh')).toBe(true);
+  expect(lib.stickerText('coin-googly-love')).toBe('Sticker: In love googly eyes');
+  // A made-up one is not known (the chat shows its text version instead).
+  expect(lib.isKnownSticker('coin-googly-nope')).toBe(false);
+  expect(lib.isKnownSticker('coin-other-laugh')).toBe(false);
+  // The picker and the server decide who owns the pack; having Peekaboo+ or not changes nothing.
+  expect(lib.canSendSticker('coin-googly-laugh', false)).toBe(true);
+});
