@@ -228,6 +228,50 @@ test('after any problem (also a lost answer) the balance is asked for again, so 
   } finally { await unmount(tree); }
 });
 
+// (The harness only records timers: the test runs the "wait" and each tick itself.)
+test('Custom: holding plus or minus keeps going, faster the longer you hold, and stops at the ends', async () => {
+  const setup = boostScreen({ prices: { per100: 10, min: 100, max: 100000 } });
+  const tree = await openBoost(setup);
+  const calls = setup.screen.calls;
+  const number = () => Number(words(tree).findLast((word) => /^[0-9,]+ people$/.test(word)).replace(/[^0-9]/g, ''));
+  // Finger down on a button; `ticks` = how many 80 ms ticks pass before the finger lifts (null = lifted before the wait ended).
+  const hold = async (label, ticks) => {
+    await act(async () => { pressable(tree, label).props.onPressIn(); });
+    if (ticks !== null) {
+      await act(async () => { calls.timers.at(-1)(); });
+      assert.deepEqual([...calls.intervalMs.values()], [80]);
+      for (let i = 0; i < ticks; i++) await act(async () => { for (const tick of [...calls.intervals.values()]) tick(); });
+    }
+    const node = pressable(tree, label);
+    await act(async () => { node.props.onPressOut(); if (!node.props.disabled) node.props.onPress(); });
+    assert.equal(calls.intervals.size, 0, 'letting go stops the repeating');
+  };
+  try {
+    await press(tree, 'Custom: pick your own number of people');
+    const start = number();
+    // A quick tap (let go before the wait is over) is still one step.
+    await hold('100 more people', null);
+    assert.equal(number(), start + 100);
+    // A short hold goes up in hundreds, and letting go adds nothing more.
+    await hold('100 more people', 5);
+    assert.equal(number(), start + 600);
+    // A long hold (4 seconds) goes much faster: hundreds, then 500s, then 1,000s.
+    await hold('100 more people', 50);
+    const afterLong = number();
+    assert.ok(afterLong - (start + 600) > 20000, `long hold: ${afterLong - (start + 600)}`);
+    assert.equal(afterLong % 100, 0);
+    // Holding on stops at the most; holding minus stops at the least.
+    await hold('100 more people', 300);
+    assert.equal(number(), 100000);
+    assert.equal(pressable(tree, '100 more people').props.disabled, true);
+    await hold('100 fewer people', 400);
+    assert.equal(number(), 100);
+    // The next quick tap still works (the hold left nothing behind).
+    await hold('100 more people', null);
+    assert.equal(number(), 200);
+  } finally { await unmount(tree); }
+});
+
 test('Custom: your own number in steps of 100, never below the least or above the most', async () => {
   const setup = boostScreen({ prices: { per100: 10, min: 300, max: 700 } });
   const tree = await openBoost(setup);

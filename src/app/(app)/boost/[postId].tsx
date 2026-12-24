@@ -41,6 +41,16 @@ import { radius, space } from '@/theme';
 const CHOICES = [500, 2000, 10000] as const;
 // The "Custom" stepper goes up and down by this many people (the server only takes whole hundreds).
 const STEP = 100;
+// Holding − or + down: after a short wait it keeps going by itself, and the longer you hold the bigger the jumps.
+const HOLD_WAIT_MS = 350;
+const HOLD_TICK_MS = 80;
+// How big one jump is after holding for this long (milliseconds since the repeating started).
+function holdStep(heldMs: number): number {
+  if (heldMs < 1000) return STEP;
+  if (heldMs < 2500) return STEP * 5;
+  if (heldMs < 4500) return STEP * 10;
+  return STEP * 50;
+}
 
 // "500", "2,000", "10,000"
 const peopleText = (people: number) => coinText(people);
@@ -97,6 +107,19 @@ export default function BoostPostScreen() {
   // is used for every try of that same boost – so a second try can never take coins twice.
   const [asking, setAsking] = useState<{ people: number; price: number; boostId: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // For holding − or + down on Custom (the timers, and the newest number). Kept up here with the other hooks.
+  const pickedNow = useRef(0);
+  const hold = useRef<{ wait?: ReturnType<typeof setTimeout>; tick?: ReturnType<typeof setInterval>; ran: boolean }>({ ran: false });
+  function stopHold() {
+    clearTimeout(hold.current.wait);
+    clearInterval(hold.current.tick);
+    hold.current.wait = undefined;
+    hold.current.tick = undefined;
+  }
+  useEffect(() => stopHold, []);
+  useEffect(() => {
+    if (busy) stopHold();
+  }, [busy]);
   const sending = useRef(false);
   // newPrice: the price changed while you were deciding – the question now shows the new price.
   const [problem, setProblem] = useState<{ text: string; needsCoins: boolean; newPrice?: boolean } | null>(null);
@@ -186,6 +209,31 @@ export default function BoostPostScreen() {
     setProblem(null);
   }
 
+  // Holding − or + down. `pickedNow` carries the number along while the timer runs, so it never works from an old one.
+  function startHold(direction: 1 | -1) {
+    stopHold();
+    pickedNow.current = picked;
+    hold.current.ran = false;
+    hold.current.wait = setTimeout(() => {
+      let ticks = 0;
+      hold.current.ran = true;
+      hold.current.tick = setInterval(() => {
+        // How long the finger has been down is counted in ticks (not read from the clock), so it can't jump.
+        const next = Math.min(most, Math.max(least, pickedNow.current + direction * holdStep(ticks++ * HOLD_TICK_MS)));
+        if (next === pickedNow.current) return stopHold();
+        pickedNow.current = next;
+        pick(next, true);
+      }, HOLD_TICK_MS);
+    }, HOLD_WAIT_MS);
+  }
+  // A short tap moves one step. After a hold, letting go must not add one more step.
+  function tapStep(direction: 1 | -1) {
+    if (hold.current.ran) {
+      hold.current.ran = false;
+      return;
+    }
+    pick(picked + direction * STEP, true);
+  }
   // Step 1: open the "Are you sure?" step (nothing is paid yet).
   function ask() {
     if (busy || cantBoost) return;
@@ -317,11 +365,14 @@ export default function BoostPostScreen() {
               {custom ? (
                 <View style={styles.stepper}>
                   <Pressable
-                    onPress={() => pick(picked - STEP, true)}
+                    onPress={() => tapStep(-1)}
+                    onPressIn={() => startHold(-1)}
+                    onPressOut={stopHold}
                     disabled={busy || picked <= least}
                     hitSlop={6}
                     accessibilityRole="button"
                     accessibilityLabel={`${STEP} fewer people`}
+                    accessibilityHint="Hold to go faster"
                     accessibilityState={{ disabled: busy || picked <= least }}
                     style={[styles.stepButton, picked <= least && styles.stepOff]}>
                     <Text style={styles.stepSign}>−</Text>
@@ -330,11 +381,14 @@ export default function BoostPostScreen() {
                     {peopleText(picked)} people
                   </Text>
                   <Pressable
-                    onPress={() => pick(picked + STEP, true)}
+                    onPress={() => tapStep(1)}
+                    onPressIn={() => startHold(1)}
+                    onPressOut={stopHold}
                     disabled={busy || picked >= most}
                     hitSlop={6}
                     accessibilityRole="button"
                     accessibilityLabel={`${STEP} more people`}
+                    accessibilityHint="Hold to go faster"
                     accessibilityState={{ disabled: busy || picked >= most }}
                     style={[styles.stepButton, picked >= most && styles.stepOff]}>
                     <Text style={styles.stepSign}>+</Text>
