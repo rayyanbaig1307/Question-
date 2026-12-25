@@ -179,7 +179,7 @@ export default function Editor() {
   // straight to a chat. With a shape (3:4, 1:1, …) the picture that is sent stays the shape of the screen, so the
   // full-screen viewers (stories, peeks) show all of it: the shaped photo sits in its middle, as wide as the screen,
   // black around it. Exactly what was in the camera's frame guide fills that shaped box (filmPlacement).
-  // A Glimpse+ look is checked again here (route params can say anything): when we're sure you don't have Glimpse+,
+  // A Peekaboo+ look is checked again here (route params can say anything): when we're sure you don't have Peekaboo+,
   // the photo is plain; while we can't tell yet, sending and saving wait until we can (or you remove the look).
   const takenFilm = useMemo(() => parseFilm(isVideo ? null : filmParam), [filmParam, isVideo]);
   const filmShown = !isVideo && !!filmParam;
@@ -200,18 +200,18 @@ export default function Editor() {
   }, [filmShown, film.shape, straightToGroupGuess, filmBox, width, height]);
   useEffect(() => {
     if (!lookRefused) return;
-    Alert.alert('Glimpse+ camera ⭐', `${takenLook.name} comes with Glimpse+, so this photo is without its look.`, [
+    Alert.alert('Peekaboo+ camera ⭐', `${takenLook.name} comes with Peekaboo+, so this photo is without its look.`, [
       { text: 'OK', style: 'cancel' },
-      { text: 'See Glimpse+ ⭐', onPress: () => router.push('/plus') },
+      { text: 'See Peekaboo+ ⭐', onPress: () => router.push('/plus') },
     ]);
   }, [lookRefused, takenLook.name]);
-  // Before anything is sent or saved: a Glimpse+ look needs Glimpse+ confirmed.
+  // Before anything is sent or saved: a Peekaboo+ look needs Peekaboo+ confirmed.
   function filmLookAllowed(): boolean {
     const shown = filmLook(film.look);
     if (!filmShown || !shown.plus || plusAnswer === 'yes') return true;
     Alert.alert(
-      'Glimpse+ camera ⭐',
-      `${shown.name} comes with Glimpse+, and we couldn't check yours just now. Try again in a moment, or send it without this look.`,
+      'Peekaboo+ camera ⭐',
+      `${shown.name} comes with Peekaboo+, and we couldn't check yours just now. Try again in a moment, or send it without this look.`,
       [
         { text: 'Wait', style: 'cancel' },
         { text: 'Remove the look', onPress: () => setLookOff(true) },

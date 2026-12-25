@@ -39,8 +39,8 @@ import {
   zoomForFactor,
 } from '@/lib/filmCameras';
 
-// 🎞️ The film cameras on the Glimpse camera (src/lib/filmCameras.ts; the owner, 21 Dec 2026: "different filters
-// and angles – free for all users, but some of the best ones need Glimpse+").
+// 🎞️ The film cameras on the Peekaboo camera (src/lib/filmCameras.ts; the owner, 21 Dec 2026: "different filters
+// and angles – free for all users, but some of the best ones need Peekaboo+").
 
 const BLENDS = new Set([
   'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light',
@@ -77,7 +77,7 @@ describe('the cameras', () => {
     }
   });
 
-  it('the Glimpse+ cameras are exactly the ones in the brief, and they come after the free ones', () => {
+  it('the Peekaboo+ cameras are exactly the ones in the brief, and they come after the free ones', () => {
     expect(PLUS_LOOK_IDS).toEqual([
       'cinematic', 'studio67', 'dusk125', 'sunfade', 'infra', 'webcam03', 'oldfilm', 'vivid', 'throwaway', 'pixelo', 'playtime',
     ]);

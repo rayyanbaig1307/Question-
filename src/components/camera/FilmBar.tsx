@@ -39,9 +39,9 @@ type Panel = 'shape' | 'exposure' | 'lens' | 'colour' | 'flash' | 'timer' | 'mor
 // 🎞️ The film camera controls above the shutter (plain photo mode only):
 // - a row of round buttons: Shape · Exposure (±) · Lens (mm) · Colour (thermometer) · Flash · Timer · ⋯
 // - under it, the row of film cameras (a little drawn camera and its name; the picked one has a white outline,
-//   the Glimpse+ ones a small ⭐ Plus pill while you don't have Glimpse+).
+//   the Peekaboo+ ones a small ⭐ Plus pill while you don't have Peekaboo+).
 // Tapping a round button opens its own small panel in the place of the camera row; tapping it again (it shows ⌄
-// then) closes it. Everything here is free except the Glimpse+ cameras – the camera page decides what happens when
+// then) closes it. Everything here is free except the Peekaboo+ cameras – the camera page decides what happens when
 // you pick one (`onPickLook`).
 export function FilmBar({
   settings,
@@ -62,7 +62,7 @@ export function FilmBar({
   settings: FilmSettings;
   onSettings: (next: FilmSettings) => void;
   onPickLook: (id: string) => void;
-  // Show the ⭐ on the Glimpse+ cameras (you don't have Glimpse+, or we're not sure yet).
+  // Show the ⭐ on the Peekaboo+ cameras (you don't have Peekaboo+, or we're not sure yet).
   plusLocked: boolean;
   lenses: LensInfo[];
   // The lens button that's on (null after a pinch moved the zoom).
@@ -248,7 +248,7 @@ function LooksRow({ picked, plusLocked, onPick }: { picked: string; plusLocked: 
             }}
             style={[styles.look, on && styles.lookOn]}
             accessibilityRole="button"
-            accessibilityLabel={`${entry.name} camera${entry.plus ? ', Glimpse+' : ''}`}
+            accessibilityLabel={`${entry.name} camera${entry.plus ? ', Peekaboo+' : ''}`}
             accessibilityState={{ selected: on }}>
             <Image source={CAMERA_ICONS[entry.icon]} style={styles.icon} resizeMode="contain" />
             {entry.plus && plusLocked ? (

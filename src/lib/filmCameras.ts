@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
-// 🎞️ Film cameras on the Glimpse camera (the owner, 21 Dec 2026: "different filters and angles – free for all
-// users, but some of the best ones need Glimpse+").
+// 🎞️ Film cameras on the Peekaboo camera (the owner, 21 Dec 2026: "different filters and angles – free for all
+// users, but some of the best ones need Peekaboo+").
 //
 // This file is plain data and small sums only: no React, no camera, no imports at all, so the tests can load it
 // as it is (tests/unit/film-cameras.test.mjs, tests/frontend/harness.cjs).
@@ -44,7 +44,7 @@ export type FilmLayer = { color: string; blend: FilmBlend; opacity: number };
 // holes. 'thin': a thin white edge.
 export type FilmBorder = 'none' | 'instant' | 'strip' | 'thin';
 
-// The shape of the photo. 'full' is the whole screen (how Glimpse photos always were).
+// The shape of the photo. 'full' is the whole screen (how Peekaboo photos always were).
 export type FilmShape = 'full' | '3:4' | '9:16' | '1:1' | '4:3';
 
 // Where the glow of a light leak comes in from.
@@ -53,7 +53,7 @@ export type LeakCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-righ
 export type FilmLook = {
   id: string;
   name: string;
-  // A Glimpse+ camera.
+  // A Peekaboo+ camera.
   plus: boolean;
   layers: FilmLayer[];
   // 0 = none, 1 = a lot.
@@ -95,7 +95,7 @@ function look(input: LookInput): FilmLook {
   };
 }
 
-// The camera row, in order. "Natural" (no look) comes first and is picked at the start. The Glimpse+ ones are last,
+// The camera row, in order. "Natural" (no look) comes first and is picked at the start. The Peekaboo+ ones are last,
 // so they never sit between you and the free ones (like the mode dial's Plus filters).
 export const FILM_LOOKS: FilmLook[] = [
   look({ id: 'natural', name: 'Natural' }),
@@ -214,7 +214,7 @@ export const FILM_LOOKS: FilmLook[] = [
     dateStamp: true,
   }),
 
-  // ⭐ Glimpse+ (the best ones).
+  // ⭐ Peekaboo+ (the best ones).
   // Teal and orange, with thin black bars.
   look({
     id: 'cinematic',
@@ -362,7 +362,7 @@ export const FILM_LOOKS: FilmLook[] = [
 
 export const NATURAL = 'natural';
 
-// The Glimpse+ cameras' ids.
+// The Peekaboo+ cameras' ids.
 export const PLUS_LOOK_IDS: string[] = FILM_LOOKS.filter((entry) => entry.plus).map((entry) => entry.id);
 
 // A camera by its id. Anything unknown is Natural (route params and saved settings can hold anything).

@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, renderer, loadScreen, renderScreen, act, unmount, host, textOf } = require('./harness.cjs');
 
-// 🎞️ Film cameras on the Glimpse camera (the owner, 21 Dec 2026: "different filters and angles – free for all
-// users, but some of the best ones need Glimpse+"). The real controls (components/camera/FilmBar.tsx), the real
+// 🎞️ Film cameras on the Peekaboo camera (the owner, 21 Dec 2026: "different filters and angles – free for all
+// users, but some of the best ones need Peekaboo+"). The real controls (components/camera/FilmBar.tsx), the real
 // preview and countdown, on the real camera page (components/home/CameraPage.tsx) and the real editor
 // (app/(app)/editor.tsx). The looks and sums themselves: tests/unit/film-cameras.test.mjs.
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -98,7 +98,7 @@ async function renderCamera(answer = 'no', props = {}) {
   return { tree, calls, screen, all, pressable, press, bar, preview, shutter, countdown, tickOnce, editorParams, setAnswer: next => act(() => setAnswer(next)) };
 }
 
-test('the home camera shows the film camera row and its controls, Natural picked, with Glimpse+ stars', async () => {
+test('the home camera shows the film camera row and its controls, Natural picked, with Peekaboo+ stars', async () => {
   const camera = await renderCamera('no');
   try {
     assert.ok(camera.bar(), 'the controls are there');
@@ -106,9 +106,9 @@ test('the home camera shows the film camera row and its controls, Natural picked
     const natural = camera.pressable('Natural camera');
     assert.equal(natural.props.accessibilityState.selected, true);
     assert.ok(camera.pressable('Mono camera'));
-    const cinematic = camera.pressable('Big Screen camera, Glimpse+');
+    const cinematic = camera.pressable('Big Screen camera, Peekaboo+');
     assert.ok(cinematic);
-    assert.equal(cinematic.findAll(node => node.type === 'PlusPill').length, 1, 'the ⭐ on a Glimpse+ camera');
+    assert.equal(cinematic.findAll(node => node.type === 'PlusPill').length, 1, 'the ⭐ on a Peekaboo+ camera');
     assert.equal(camera.pressable('Mono camera').findAll(node => node.type === 'PlusPill').length, 0);
     // The preview and the lens label.
     assert.ok(camera.preview());
@@ -131,7 +131,7 @@ test('picking a free camera: the preview shows it, it is remembered, and the pho
     assert.ok(layers.length >= 2);
     assert.ok(layers.every(layer => layer.props.style[1].opacity <= 0.35 + 1e-9), 'the preview is never hidden');
     assert.equal(camera.calls.saved.at(-1).film.look, 'noir');
-    assert.deepEqual(camera.calls.pushed, [], 'no Glimpse+ screen for a free camera');
+    assert.deepEqual(camera.calls.pushed, [], 'no Peekaboo+ screen for a free camera');
     await act(() => camera.shutter().props.onPress());
     const [params] = camera.editorParams();
     assert.equal(params.uri, 'file:///qa-shot.jpg');
@@ -139,18 +139,18 @@ test('picking a free camera: the preview shows it, it is remembered, and the pho
   } finally { await unmount(camera.tree); }
 });
 
-test('a Glimpse+ camera: refused (Glimpse+ screen) when sure you have no Plus, fine with Plus, and a short wait while checking', async () => {
+test('a Peekaboo+ camera: refused (Peekaboo+ screen) when sure you have no Plus, fine with Plus, and a short wait while checking', async () => {
   const no = await renderCamera('no');
   try {
-    await no.press('Big Screen camera, Glimpse+');
+    await no.press('Big Screen camera, Peekaboo+');
     assert.deepEqual(no.calls.pushed, ['/plus']);
     assert.equal(no.bar().props.settings.look, 'natural');
   } finally { await unmount(no.tree); }
 
   const yes = await renderCamera('yes');
   try {
-    assert.equal(yes.pressable('Big Screen camera, Glimpse+').findAll(node => node.type === 'PlusPill').length, 0, 'no ⭐ for Plus members');
-    await yes.press('Big Screen camera, Glimpse+');
+    assert.equal(yes.pressable('Big Screen camera, Peekaboo+').findAll(node => node.type === 'PlusPill').length, 0, 'no ⭐ for Plus members');
+    await yes.press('Big Screen camera, Peekaboo+');
     assert.equal(yes.bar().props.settings.look, 'cinematic');
     assert.deepEqual(yes.calls.pushed, []);
     await act(() => yes.shutter().props.onPress());
@@ -159,22 +159,22 @@ test('a Glimpse+ camera: refused (Glimpse+ screen) when sure you have no Plus, f
 
   const checking = await renderCamera('checking');
   try {
-    await checking.press('Twin Lens camera, Glimpse+');
+    await checking.press('Twin Lens camera, Peekaboo+');
     assert.equal(checking.bar().props.settings.look, 'studio67');
     assert.equal(checking.bar().props.settings.shape, '1:1', 'its square shape comes with it');
-    // Plus never got confirmed: back to Natural and the Glimpse+ screen.
+    // Plus never got confirmed: back to Natural and the Peekaboo+ screen.
     await checking.tickOnce();
     assert.equal(checking.bar().props.settings.look, 'natural');
     assert.deepEqual(checking.calls.pushed, ['/plus']);
     // The wait is used up: the next pick is refused straight away.
-    await checking.press('Punchy camera, Glimpse+');
+    await checking.press('Punchy camera, Peekaboo+');
     assert.equal(checking.bar().props.settings.look, 'natural');
     assert.deepEqual(checking.calls.pushed, ['/plus', '/plus']);
   } finally { await unmount(checking.tree); }
 
   const confirmed = await renderCamera('checking');
   try {
-    await confirmed.press('Sundown camera, Glimpse+');
+    await confirmed.press('Sundown camera, Peekaboo+');
     await confirmed.setAnswer('yes');
     await confirmed.tickOnce();
     assert.equal(confirmed.bar().props.settings.look, 'dusk125', 'confirmed in time: it stays');
@@ -421,7 +421,7 @@ test('with big phone text, the words in the film bar only grow a little (they si
   } finally { await unmount(bar.tree); }
 });
 
-test('picked and "on" things are white, never yellow (the Glimpse look)', async () => {
+test('picked and "on" things are white, never yellow (the Peekaboo look)', async () => {
   const bar = await renderBar();
   try {
     const colours = () => JSON.stringify(bar.tree.toJSON()).toUpperCase();
@@ -553,7 +553,7 @@ test('without a film look the editor is just as before', async () => {
   } finally { await unmount(tree); }
 });
 
-test('the editor refuses a Glimpse+ look without Glimpse+: plain photo when sure, nothing sent while still checking', async () => {
+test('the editor refuses a Peekaboo+ look without Peekaboo+: plain photo when sure, nothing sent while still checking', async () => {
   // Sure you don't have Plus: the photo is plain (the free extras stay), and you're told why.
   const no = editorFixture({ film: { look: 'cinematic', shape: '3:4' }, answer: 'no' });
   let tree = await renderScreen(no.screen);
@@ -564,9 +564,9 @@ test('the editor refuses a Glimpse+ look without Glimpse+: plain photo when sure
     assert.equal(filmNode.props.settings.look, 'natural');
     assert.equal(filmNode.props.settings.shape, '3:4', 'the shape is free');
     assert.equal(no.screen.calls.alerts.length, 1);
-    assert.match(no.screen.calls.alerts[0][1], /Big Screen comes with Glimpse\+/);
+    assert.match(no.screen.calls.alerts[0][1], /Big Screen comes with Peekaboo\+/);
     await act(() => sendButton(tree).props.onPress());
-    assert.equal(no.screen.calls.outbox.sendLater.length, 1, 'sent – without the Glimpse+ look');
+    assert.equal(no.screen.calls.outbox.sendLater.length, 1, 'sent – without the Peekaboo+ look');
   } finally { await unmount(tree); }
 
   // Still checking: Send waits (nothing goes out) until you remove the look.
@@ -578,7 +578,7 @@ test('the editor refuses a Glimpse+ look without Glimpse+: plain photo when sure
     await act(() => sendButton(tree).props.onPress());
     assert.equal(checking.screen.calls.outbox.sendLater.length, 0, 'nothing sent');
     const [title, , buttons] = checking.screen.calls.alerts.at(-1);
-    assert.match(title, /Glimpse\+ camera/);
+    assert.match(title, /Peekaboo\+ camera/);
     // Save is held back the same way.
     const saveButton = tree.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === 'Save to Photos and Keeps');
     const before = checking.screen.calls.alerts.length;

@@ -354,10 +354,10 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     lensesHere && homeMode === 'photo' && !dropOn && !guessOn && !groupGuessOn && !checkIn && !cameraHeld && !!permission?.granted;
   const filmOn = filmHere && !recording;
 
-  // A Glimpse+ camera look: the same rules as the Glimpse+ face filters above. Sure you don't have Plus (or the wait
-  // is used up): the Glimpse+ screen opens and the look isn't picked. Not sure yet: it goes on, and goes back to
+  // A Peekaboo+ camera look: the same rules as the Peekaboo+ face filters above. Sure you don't have Plus (or the wait
+  // is used up): the Peekaboo+ screen opens and the look isn't picked. Not sure yet: it goes on, and goes back to
   // Natural after PLUS_CHECK_MS if Plus still isn't confirmed. (The editor checks again before anything is sent.)
-  // `plusLookPicked`: you picked one just now – only then does the Glimpse+ screen open by itself. A Glimpse+ look
+  // `plusLookPicked`: you picked one just now – only then does the Peekaboo+ screen open by itself. A Peekaboo+ look
   // remembered from before just quietly goes back to Natural.
   const plusLookPicked = useRef(false);
   function pickFilmLook(id: string) {
@@ -474,7 +474,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         ...(fromRoll ? { roll: '1' } : {}),
         // Face lens: where the drawings were, so they're on the photo as stickers you can still move.
         ...(lens.length > 0 ? { lens: JSON.stringify(lens) } : {}),
-        // 🎞️ The film camera look: the editor lays it on the photo (and checks Glimpse+ again). With a shape, also
+        // 🎞️ The film camera look: the editor lays it on the photo (and checks Peekaboo+ again). With a shape, also
         // where its frame guide was on the screen (the editor cuts the photo to exactly that).
         ...(look && !filmIsPlain(look) ? { film: JSON.stringify(look) } : {}),
         ...(look && look.shape !== 'full' && box ? { filmBox: JSON.stringify(box) } : {}),
