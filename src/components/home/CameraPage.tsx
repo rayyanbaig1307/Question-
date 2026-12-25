@@ -993,7 +993,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
             <View style={styles.shutterSpacer} />
           ) : (
             // 🖼️ Your phone's Photos (the camera roll).
-            <IconButton emoji="🖼️" label="Pick from gallery" onPress={pickFromGallery} />
+            <IconButton icon="images-outline" label="Pick from gallery" onPress={pickFromGallery} />
           )}
           {/* The big shutter button: tap for a photo, hold for a video. It squishes when you press it. */}
           <Bouncy

@@ -578,7 +578,7 @@ export default function Editor() {
                   setComposer({ editingId: null, draft: { content: '', color: TEXT_COLORS[0], look: 'shadow' } })
                 }
               />
-              <IconButton icon="happy-outline" label="Add sticker" onPress={() => setStickersOpen(true)} />
+              <IconButton glyph="sticker" label="Add sticker" onPress={() => setStickersOpen(true)} />
               {/* 📍 A location sticker: the area (or, for adults, the place) where you are – lib/geotag.ts. */}
               <IconButton icon="location-outline" label="Add location sticker" onPress={() => router.push({ pathname: '/add-place', params: { for: 'sticker' } })} />
               {/* 🎵 Hidden while music is switched off (lib/songs.ts). */}
