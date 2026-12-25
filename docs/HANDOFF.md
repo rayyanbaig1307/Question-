@@ -39,6 +39,15 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 25 Dec – Coin shop sent to TestFlight, normal camera roll and sticker icons – `testing` only
+
+- `testing` update group `277c8890-c99c-4c89-a6ed-bfc1cd04a507` (commit `57e5e38`, branch `claude/jolly-gates-d0qzxx`,
+  built on `claude/vibrant-cerf-kwc5oe`): the coin shop, hold − / + on Custom boost, and the icons below. Nothing on `production`.
+- The owner: "no emoji … just a normal camera roll button". The camera roll button (camera page, 1-on-1 chat) is
+  Ionicons `images-outline`; the sticker button (both chats, editor) is `glyph="sticker"` on `IconButton`
+  (MaterialCommunityIcons `sticker-outline`), grey in chats.
+- The 4 "Safe on its own" database tests still fail as before.
+
 ## 24 Dec – Apple APPROVED 1.2.2 (build 19): Peekaboo is in the App Store again
 
 Checked 24 Dec 16:54 UTC: 1.2.2 is READY_FOR_SALE (name "Peekaboo: Friends & Moments", pink icon, Peekaboo start
@@ -67,7 +76,8 @@ The owner: "I can't even buy anything with the coins … create new animation, g
   can't draw is not shown.
 - Database: `supabase/migrations/20270225000000_coin_shop.sql` – `shop_items`, `shop_owned`, `shop_worn`,
   `buy_shop_item`, `wear_shop_item`, `my_shop`, `shop_worn_of`, and the chat sticker rule (`coin-<pack>-<name>` needs
-  `stickers-<pack>`). Prices can be changed in `shop_items` without an app update. **LIVE STATE: see the line below.**
+  `stickers-<pack>`). Prices can be changed in `shop_items` without an app update. **The database
+  part IS LIVE (25 Dec, recorded as `coin_shop`).**
 - **Hold − or + on Custom boost** (`boost/[postId].tsx`): steps of 100, then 500, 1,000, 5,000 the longer you hold.
 - **Gold Eye "1 of 100" badge**: gone from the coin store and from profiles. The badge tables and functions on the
   server and the badge code in `lib/coins.ts` are left alone (unused).
