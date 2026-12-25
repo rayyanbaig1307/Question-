@@ -39,10 +39,14 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
-## 25 Dec – Coin shop sent to TestFlight, normal camera roll and sticker icons – `testing` only
+## 25 Dec – Coin shop on `testing` only; normal camera roll and sticker icons on `testing` AND `production`
 
+- **The icons are on the App Store app** (the owner: "Push the new icons to the live app"): `production` update group
+  `7f59fb96-089f-456e-a962-6230ca095da1`, commit `356c902` = the live commit `cb062e4` + the icon commit, no coins, shop or
+  film cameras. It is merged into this branch (a merge that keeps this branch's files). To take it back: republish
+  `b3d089b7-68a1-4b38-be46-ffcdebdd61c2`.
 - `testing` update group `277c8890-c99c-4c89-a6ed-bfc1cd04a507` (commit `57e5e38`, branch `claude/jolly-gates-d0qzxx`,
-  built on `claude/vibrant-cerf-kwc5oe`): the coin shop, hold − / + on Custom boost, and the icons below. Nothing on `production`.
+  built on `claude/vibrant-cerf-kwc5oe`): the coin shop, hold − / + on Custom boost, and the icons below.
 - The owner: "no emoji … just a normal camera roll button". The camera roll button (camera page, 1-on-1 chat) is
   Ionicons `images-outline`; the sticker button (both chats, editor) is `glyph="sticker"` on `IconButton`
   (MaterialCommunityIcons `sticker-outline`), grey in chats.
