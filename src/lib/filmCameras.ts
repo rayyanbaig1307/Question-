@@ -509,10 +509,26 @@ export function dateStampOn(settings: FilmSettings): boolean {
   return settings.date ?? filmLook(settings.look).dateStamp;
 }
 
-// Picking a camera: its own shape comes with it (if it has one), and the date goes back to the camera's default.
+// Picking a camera: its own shape comes with it (if it has one) and goes away again with it – a shape you picked
+// yourself stays. The date goes back to the camera's default.
 export function pickLook(settings: FilmSettings, id: string): FilmSettings {
   const next = filmLook(id);
-  return { ...settings, look: next.id, date: null, shape: next.shape ?? settings.shape };
+  const own = filmLook(settings.look).shape;
+  const kept = own && settings.shape === own ? 'full' : settings.shape;
+  return { ...settings, look: next.id, date: null, shape: next.shape ?? kept };
+}
+
+// Is any control moved (not counting the look and the shape it brings)? The camera then shows a small dot on its
+// controls button, because the controls themselves are hidden until you open them.
+export function controlsMoved(settings: FilmSettings, timer: TimerSeconds): boolean {
+  return (
+    settings.shape !== (filmLook(settings.look).shape ?? 'full') ||
+    settings.exposure !== 0 ||
+    settings.wb.preset !== 'auto' ||
+    settings.date !== null ||
+    !settings.grain ||
+    timer !== 0
+  );
 }
 
 // ---------------------------------------------------------------------------

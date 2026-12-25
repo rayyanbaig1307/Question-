@@ -555,3 +555,68 @@ test('the 🌆 card says what it is, and a tap on it opens the Main Character sc
     }
   } finally { await unmount(dial.tree); }
 });
+
+// ---------------------------------------------------------------------------
+// 🎞️ The film looks are round bubbles on the same row, on the other side of the plain camera (the owner, 25 Dec).
+// ---------------------------------------------------------------------------
+async function renderFilmDial(props) {
+  const { ModeDial } = loadDial(false);
+  const calls = { modes: [], films: [] };
+  let tree;
+  await act(async () => {
+    tree = renderer.create(React.createElement(ModeDial, {
+      mode: 'photo', film: 'natural',
+      onChange: (mode) => { calls.modes.push(mode); },
+      onFilm: (id) => { calls.films.push(id); return props?.refuse ? false : undefined; },
+      ...props,
+    }));
+  });
+  const labels = () => tree.root.findAll((n) => n.type === 'Pressable').map((n) => n.props.accessibilityLabel);
+  const bubble = (label) => tree.root.findAll((n) => n.type === 'Pressable' && n.props.accessibilityLabel === label)[0];
+  const row = () => tree.root.findAll((n) => n.type === 'ScrollView')[0];
+  const settle = (slot) => act(() => row().props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { x: slot * 76, y: 0 } } }));
+  return { tree, calls, labels, bubble, row, settle };
+}
+
+test('film looks sit left of the plain camera: the first free one next to it, the Peekaboo+ ones furthest away', async () => {
+  const dial = await renderFilmDial({ locked: true });
+  try {
+    const labels = dial.labels();
+    const plainAt = labels.indexOf('Plain camera');
+    assert.equal(plainAt, 21, '21 looks before it');
+    assert.equal(labels[plainAt - 1], 'Everyday camera');
+    assert.equal(labels[plainAt + 1], 'Guess Who mode');
+    assert.ok(labels.slice(0, 11).every((label) => label.endsWith(', needs Peekaboo+')));
+    assert.ok(labels.slice(11).every((label) => !label.endsWith(', needs Peekaboo+')));
+    // The row starts on the plain camera, in the middle.
+    assert.equal(dial.row().props.contentOffset.x, 21 * 76);
+  } finally { await act(() => dial.tree.unmount()); }
+});
+
+test('a tap or a swipe picks a film look; the plain spot goes back to the plain camera; only the picked look is named', async () => {
+  const dial = await renderFilmDial();
+  try {
+    await act(() => dial.bubble('Mono camera').props.onPress());
+    assert.deepEqual(dial.calls.films, ['noir']);
+    await dial.settle(20);
+    assert.deepEqual(dial.calls.films, ['noir', 'daily35']);
+    assert.deepEqual(dial.calls.modes, []);
+  } finally { await act(() => dial.tree.unmount()); }
+
+  const on = await renderFilmDial({ film: 'noir' });
+  try {
+    assert.equal(on.bubble('Mono camera').props.accessibilityState.selected, true);
+    const words = on.tree.root.findAll((n) => n.type === 'Text').map((n) => n.props.children);
+    assert.ok(words.includes('Mono'));
+    assert.ok(!words.includes('Everyday'));
+    await on.settle(21);
+    assert.deepEqual(on.calls.modes, ['photo']);
+  } finally { await act(() => on.tree.unmount()); }
+});
+
+test('without `film` (a live drop, Guess Who, check-ins) there are no film looks on the row', async () => {
+  const dial = await renderFilmDial({ film: undefined });
+  try {
+    assert.equal(dial.labels()[0], 'Plain camera');
+  } finally { await act(() => dial.tree.unmount()); }
+});

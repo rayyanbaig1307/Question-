@@ -29,6 +29,7 @@ import { GoLiveSheet } from '@/components/live/GoLiveSheet';
 import { useMe } from '@/lib/auth';
 import { useDropDone, useDropStatus } from '@/lib/drop';
 import {
+  controlsMoved,
   DEFAULT_FILM,
   filmIsPlain,
   filmLook,
@@ -269,7 +270,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     // The same once the wait for an answer is used up. (While we're still checking, the filter goes on – see
     // just below.)
     const waitUsedUp =
-      plusWaitOver.current || (plusWaitStart.current !== null && Date.now() - plusWaitStart.current >= PLUS_CHECK_MS);
+      plusWaitOver.current || (plusWaitStart.current !== null && nowMs() - plusWaitStart.current >= PLUS_CHECK_MS);
     if (isPlusMode(next) && (plusAnswer === 'no' || (plusAnswer === 'checking' && waitUsedUp))) {
       router.push('/plus');
       return false;
@@ -281,6 +282,8 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       return false;
     }
     setHomeMode(next);
+    // One thing at a time on the row: the plain camera (or another mode) takes the film look off.
+    if (film.look !== NATURAL) changeFilm(pickLook(film, NATURAL));
     // Lenses are for faces, and you go live facing yourself first (you can flip during the live).
     if ((next === 'googly' || next === 'live' || isLensLook(next)) && facing === 'back') {
       setFacing('front');
@@ -321,9 +324,9 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     return () => clearTimeout(timer);
   }, [plusLookOn, plusAnswer, active]);
 
-  // 🎞️ Film cameras (lib/filmCameras.ts): the row of camera looks and the round controls above the shutter (Shape,
-  // Exposure, Lens, Colour, Flash, Timer, ⋯). Only on the plain photo camera – the home camera and a chat's camera
-  // with nothing else picked; never for a drop, a Guess Who or a check-in, and hidden while recording (videos are
+  // 🎞️ Film cameras (lib/filmCameras.ts): the looks are round bubbles on the mode row, and the controls (Shape,
+  // Exposure, Lens, Colour, Flash, Timer, ⋯) open with the small button right of the shutter – closed, the screen
+  // stays clear. Only on the plain photo camera – the home camera and a chat's camera; never for a drop, a Guess Who or a check-in, and hidden while recording (videos are
   // plain). The look goes to the editor with the photo (route param `film`), and the editor puts it on for real.
   const [film, setFilm] = useState<FilmSettings>(DEFAULT_FILM);
   const [timer, setTimer] = useState<TimerSeconds>(0);
@@ -353,6 +356,14 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   const filmHere =
     lensesHere && homeMode === 'photo' && !dropOn && !guessOn && !groupGuessOn && !checkIn && !cameraHeld && !!permission?.granted;
   const filmOn = filmHere && !recording;
+  // The film looks are on the mode row in every mode, so you can go straight from Googly to one. Not while today's
+  // drop is live and not posted yet (that photo is always plain), so the row doesn't jump while you pick.
+  const dropLiveNow = isHome && dropStatus.kind === 'live' && dropDone !== true && !dropSending;
+  const filmRowHere = lensesHere && !checkIn && !dropLiveNow;
+  // The controls are open (they take the mode row's place). They close when you leave the camera.
+  const [controlsOpen, setControlsOpen] = useState(false);
+  if (controlsOpen && !active) setControlsOpen(false);
+  const controlsShown = controlsOpen && filmOn;
 
   // A Peekaboo+ camera look: the same rules as the Peekaboo+ face filters above. Sure you don't have Plus (or the wait
   // is used up): the Peekaboo+ screen opens and the look isn't picked. Not sure yet: it goes on, and goes back to
@@ -360,18 +371,21 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   // `plusLookPicked`: you picked one just now – only then does the Peekaboo+ screen open by itself. A Peekaboo+ look
   // remembered from before just quietly goes back to Natural.
   const plusLookPicked = useRef(false);
-  function pickFilmLook(id: string) {
+  // Returns false when the look isn't allowed (the row then glides back).
+  function pickFilmLook(id: string): boolean {
     const next = filmLook(id);
     if (next.plus) {
       const waitUsedUp =
-        plusWaitOver.current || (plusWaitStart.current !== null && Date.now() - plusWaitStart.current >= PLUS_CHECK_MS);
+        plusWaitOver.current || (plusWaitStart.current !== null && nowMs() - plusWaitStart.current >= PLUS_CHECK_MS);
       if (plusAnswer === 'no' || (plusAnswer === 'checking' && waitUsedUp)) {
         router.push('/plus');
-        return;
+        return false;
       }
       plusLookPicked.current = true;
     }
+    setHomeMode('photo');
     changeFilm(pickLook(film, id));
+    return true;
   }
   const filmPlusOn = filmHere && filmLook(film.look).plus;
   useEffect(() => {
@@ -383,7 +397,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
     }
     const backToNatural = setTimeout(() => {
       if (plusAnswer === 'checking') plusWaitOver.current = true;
-      setFilm((now) => (filmLook(now.look).plus ? { ...now, look: NATURAL } : now));
+      setFilm((now) => (filmLook(now.look).plus ? pickLook(now, NATURAL) : now));
       if (active && plusLookPicked.current) router.push('/plus');
       plusLookPicked.current = false;
     }, wait);
@@ -400,6 +414,8 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
   // Which camera is on matters: on the selfie camera the zoom can't be worked out (lib/filmCameras.ts).
   const phone = { os: Platform.OS, ultraWide, facing: facing === 'front' ? ('front' as const) : ('back' as const) };
   const lensText = lensLabel(lensId, camZoom, phone, selectedLens === ULTRA_WIDE_LENS);
+  // The small "35mm" at the top: only when it isn't the normal lens, or while the controls are open.
+  const lensNote = controlsShown || lensId !== '24' ? lensText : null;
   function pickLens(id: LensId) {
     const setting = lensSetting(id, phone);
     setLensId(id);
@@ -888,7 +904,7 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
       )}
 
       {/* 🎞️ The film look over the live picture, the shape's frame and the lens label (a hint – the photo is exact). */}
-      {filmOn && meshLook === null && !lensOn ? <FilmPreview settings={film} lens={lensText} box={guideBox} /> : null}
+      {filmOn && meshLook === null && !lensOn ? <FilmPreview settings={film} lens={lensNote} box={guideBox} /> : null}
       {permission?.granted ? (
         <GestureDetector gesture={cameraGestures}>
           <View style={StyleSheet.absoluteFill} accessible={false} />
@@ -950,13 +966,11 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
         {/* Home camera: what you're posting (Googly · Guess Who · filters). Swipe the bubbles or tap one – no words on screen. */}
         {/* …except 🌆 Main Character: a card says what it is, and a tap on it opens the screen. */}
         {mainCharacterOn ? <MainCharacterCaption /> : null}
-        {/* 🎞️ Plain photo camera: the round controls and the row of film cameras. */}
-        {filmOn ? (
+        {/* 🎞️ The camera controls, in the place of the mode row while they're open. */}
+        {controlsShown ? (
           <FilmBar
             settings={film}
             onSettings={changeFilm}
-            onPickLook={pickFilmLook}
-            plusLocked={plusAnswer !== 'yes'}
             lenses={filmLenses(phone, facing === 'front' ? 'front' : 'back')}
             lens={lensId}
             lensText={lensText}
@@ -968,19 +982,28 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
             onTimer={changeTimer}
             onReset={resetFilm}
           />
-        ) : null}
-        {isHome ? (
+        ) : isHome ? (
           <ModeDial
             mode={homeMode}
             onChange={changeMode}
             locked={plusAnswer === 'no'}
             live={liveBubble}
+            film={filmRowHere ? film.look : undefined}
+            onFilm={pickFilmLook}
           />
         ) : lensesHere ? (
           // In a chat: just the lenses. In a group chat, Guess Who too.
           <>
             {groupGuessOn ? <GroupGuessCaption /> : null}
-            <ModeDial mode={homeMode} onChange={changeMode} lensesOnly withGuess={groupGuessHere} locked={plusAnswer === 'no'} />
+            <ModeDial
+              mode={homeMode}
+              onChange={changeMode}
+              lensesOnly
+              withGuess={groupGuessHere}
+              locked={plusAnswer === 'no'}
+              film={filmRowHere ? film.look : undefined}
+              onFilm={pickFilmLook}
+            />
           </>
         ) : null}
         {recording ? (
@@ -1025,8 +1048,20 @@ export function CameraPage({ active, warm = false, sendTo, sendToGroup, groupGue
             ]}>
             <View style={[styles.shutterInner, recording && styles.shutterInnerRecording]} />
           </Bouncy>
-          {/* (The 🌍 friend map moved to Home's Pull up tab – the owner, 19 Dec.) */}
-          <View style={styles.shutterSpacer} />
+          {/* The camera controls: shape, brightness, lens, colour, flash, timer, … hidden until you tap this. */}
+          {filmOn ? (
+            <View>
+              <IconButton
+                icon={controlsShown ? 'close' : 'options-outline'}
+                label={controlsShown ? 'Close camera controls' : 'Camera controls'}
+                onPress={() => setControlsOpen(!controlsOpen)}
+              />
+              {/* Something in there is changed: a small dot, so a hidden setting never surprises you. */}
+              {!controlsShown && controlsMoved(film, timer) ? <View style={styles.controlsDot} pointerEvents="none" testID="controls-moved" /> : null}
+            </View>
+          ) : (
+            <View style={styles.shutterSpacer} />
+          )}
         </View>
         {/* 📍 Under the shutter: your spot, picked from where you are, with "Change spot". */}
         {checkIn ? <CheckInSpotBar dark /> : null}
@@ -1212,5 +1247,14 @@ const styles = StyleSheet.create({
   },
   shutterSpacer: {
     width: 44,
+  },
+  controlsDot: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.white,
   },
 });

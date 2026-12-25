@@ -110,8 +110,8 @@ async function renderCamera(options, props = {}) {
 test('🌆 sits after Googly on the home camera; parking on it changes the ring and shows the card, and opens nothing', async () => {
   const camera = await renderCamera();
   try {
-    // (The face filters follow it; this camera page itself is told there is no face tracking.)
-    assert.deepEqual(camera.bubbles().slice(0, 5), ['Plain camera', 'Guess Who mode', 'Googly mode', 'Main Character mode', 'Soft Glow mode']);
+    // (The film looks come before the plain camera. The face filters follow 🌆; this camera page itself is told there is no face tracking.)
+    assert.deepEqual(camera.bubbles().slice(camera.bubbles().indexOf('Plain camera')).slice(0, 5), ['Plain camera', 'Guess Who mode', 'Googly mode', 'Main Character mode', 'Soft Glow mode']);
     assert.equal(camera.card(), null, 'no card on the plain camera');
     await camera.settleOn('Main Character mode');
     assert.deepEqual(camera.calls.routes, [], 'settling never opens a page');
@@ -172,7 +172,7 @@ test('leaving 🌆 for the plain camera: the shutter takes photos again and the 
   const camera = await renderCamera();
   try {
     await camera.settleOn('Main Character mode');
-    await act(() => camera.dial().props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { x: 0, y: 0 } } }));
+    await camera.settleOn('Plain camera');
     assert.equal(camera.card(), null);
     assert.ok(camera.icons().includes('Pick from gallery'));
     assert.equal(camera.shutter().props.accessibilityLabel, 'Take photo, or hold to record a video');
