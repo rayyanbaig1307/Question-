@@ -2,17 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { PlusPill } from '@/components/PlusBadge';
 import {
   EXPOSURE_MAX,
   EXPOSURE_MIN,
   EXPOSURE_STEP,
   exposureLabel,
-  FILM_LOOKS,
   dateStampOn,
-  filmLook,
   SHAPES,
   shapeLabel,
   snapExposure,
@@ -27,8 +24,6 @@ import {
   type WbPreset,
 } from '@/lib/filmCameras';
 
-import { CAMERA_ICONS } from './filmPictures';
-
 export type FlashSetting = 'off' | 'on' | 'auto';
 // With the phone's text made bigger, the words here grow only this much: the buttons have fixed sizes.
 const BIG_TEXT_LIMIT = 1.2;
@@ -36,18 +31,14 @@ const BIG_TEXT_LIMIT = 1.2;
 const NARROW_PHONE = 340;
 type Panel = 'shape' | 'exposure' | 'lens' | 'colour' | 'flash' | 'timer' | 'more';
 
-// 🎞️ The film camera controls above the shutter (plain photo mode only):
-// - a row of round buttons: Shape · Exposure (±) · Lens (mm) · Colour (thermometer) · Flash · Timer · ⋯
-// - under it, the row of film cameras (a little drawn camera and its name; the picked one has a white outline,
-//   the Peekaboo+ ones a small ⭐ Plus pill while you don't have Peekaboo+).
-// Tapping a round button opens its own small panel in the place of the camera row; tapping it again (it shows ⌄
-// then) closes it. Everything here is free except the Peekaboo+ cameras – the camera page decides what happens when
-// you pick one (`onPickLook`).
+// 🎞️ The camera controls, shown only after you tap the controls button next to the shutter (the owner, 25 Dec 2026:
+// "it covers too much of the screen … hide options"): a row of round buttons, Shape · Exposure (±) · Lens (mm) ·
+// Colour (thermometer) · Flash · Timer · ⋯. Tapping one opens its own small panel under the row; tapping it again (it
+// shows ⌄ then) closes it. All of it is free. The film looks themselves are round bubbles on the row above the
+// shutter (components/home/ModeDial.tsx).
 export function FilmBar({
   settings,
   onSettings,
-  onPickLook,
-  plusLocked,
   lenses,
   lens,
   lensText,
@@ -61,9 +52,6 @@ export function FilmBar({
 }: {
   settings: FilmSettings;
   onSettings: (next: FilmSettings) => void;
-  onPickLook: (id: string) => void;
-  // Show the ⭐ on the Peekaboo+ cameras (you don't have Peekaboo+, or we're not sure yet).
-  plusLocked: boolean;
   lenses: LensInfo[];
   // The lens button that's on (null after a pinch moved the zoom).
   lens: LensId | null;
@@ -170,99 +158,66 @@ export function FilmBar({
         {bubble('more', 'More camera settings', <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />)}
       </ScrollView>
 
-      <View style={styles.panelArea}>
-        {panel === null ? (
-          <LooksRow picked={settings.look} plusLocked={plusLocked} onPick={onPickLook} />
-        ) : panel === 'shape' ? (
-          <Choices
-            label="Shape"
-            items={SHAPES.map((shape) => ({ key: shape, text: shapeLabel(shape) }))}
-            picked={settings.shape}
-            onPick={(shape) => change({ shape: shape as FilmSettings['shape'] })}
-          />
-        ) : panel === 'exposure' ? (
-          <ExposureRuler value={settings.exposure} onChange={(exposure) => change({ exposure })} />
-        ) : panel === 'lens' ? (
-          <Choices
-            label="Lens"
-            items={lenses.map((info) => ({ key: info.id, text: `${info.mm}mm`, small: info.label }))}
-            picked={lens ?? ''}
-            onPick={(id) => onLens(id as LensId)}
-          />
-        ) : panel === 'colour' ? (
-          <ColourPad settings={settings} onChange={(wb) => change({ wb })} />
-        ) : panel === 'flash' ? (
-          <Choices
-            label="Flash"
-            items={flashModes.map((mode) => ({ key: mode, text: mode === 'off' ? 'Off' : mode === 'on' ? 'On' : 'Auto' }))}
-            picked={flash}
-            onPick={(mode) => onFlash(mode as FlashSetting)}
-          />
-        ) : panel === 'timer' ? (
-          <Choices
-            label="Timer"
-            items={[
-              { key: '0', text: 'Off' },
-              { key: '3', text: '3s' },
-              { key: '10', text: '10s' },
-            ]}
-            picked={String(timer)}
-            onPick={(seconds) => onTimer(Number(seconds) as TimerSeconds)}
-          />
-        ) : (
-          <Choices
-            label="More"
-            items={[
-              { key: 'grain', text: `Grain ${settings.grain ? 'on' : 'off'}`, on: settings.grain },
-              { key: 'date', text: `Date ${dateStampOn(settings) ? 'on' : 'off'}`, on: dateStampOn(settings) },
-              { key: 'reset', text: 'Reset all' },
-            ]}
-            picked=""
-            onPick={(key) => {
-              if (key === 'grain') change({ grain: !settings.grain });
-              else if (key === 'date') change({ date: !dateStampOn(settings) });
-              else {
-                onReset();
-                setPanel(null);
-              }
-            }}
-          />
-        )}
-      </View>
+      {panel === null ? null : (
+        <View style={styles.panelArea}>
+          {panel === 'shape' ? (
+            <Choices
+              label="Shape"
+              items={SHAPES.map((shape) => ({ key: shape, text: shapeLabel(shape) }))}
+              picked={settings.shape}
+              onPick={(shape) => change({ shape: shape as FilmSettings['shape'] })}
+            />
+          ) : panel === 'exposure' ? (
+            <ExposureRuler value={settings.exposure} onChange={(exposure) => change({ exposure })} />
+          ) : panel === 'lens' ? (
+            <Choices
+              label="Lens"
+              items={lenses.map((info) => ({ key: info.id, text: `${info.mm}mm`, small: info.label }))}
+              picked={lens ?? ''}
+              onPick={(id) => onLens(id as LensId)}
+            />
+          ) : panel === 'colour' ? (
+            <ColourPad settings={settings} onChange={(wb) => change({ wb })} />
+          ) : panel === 'flash' ? (
+            <Choices
+              label="Flash"
+              items={flashModes.map((mode) => ({ key: mode, text: mode === 'off' ? 'Off' : mode === 'on' ? 'On' : 'Auto' }))}
+              picked={flash}
+              onPick={(mode) => onFlash(mode as FlashSetting)}
+            />
+          ) : panel === 'timer' ? (
+            <Choices
+              label="Timer"
+              items={[
+                { key: '0', text: 'Off' },
+                { key: '3', text: '3s' },
+                { key: '10', text: '10s' },
+              ]}
+              picked={String(timer)}
+              onPick={(seconds) => onTimer(Number(seconds) as TimerSeconds)}
+            />
+          ) : (
+            <Choices
+              label="More"
+              items={[
+                { key: 'grain', text: `Grain ${settings.grain ? 'on' : 'off'}`, on: settings.grain },
+                { key: 'date', text: `Date ${dateStampOn(settings) ? 'on' : 'off'}`, on: dateStampOn(settings) },
+                { key: 'reset', text: 'Reset all' },
+              ]}
+              picked=""
+              onPick={(key) => {
+                if (key === 'grain') change({ grain: !settings.grain });
+                else if (key === 'date') change({ date: !dateStampOn(settings) });
+                else {
+                  onReset();
+                  setPanel(null);
+                }
+              }}
+            />
+          )}
+        </View>
+      )}
     </View>
-  );
-}
-
-// The sideways row of film cameras.
-function LooksRow({ picked, plusLocked, onPick }: { picked: string; plusLocked: boolean; onPick: (id: string) => void }) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.looks}>
-      {FILM_LOOKS.map((entry) => {
-        const on = entry.id === filmLook(picked).id;
-        return (
-          <Pressable
-            key={entry.id}
-            onPress={() => {
-              Haptics.selectionAsync();
-              onPick(entry.id);
-            }}
-            style={[styles.look, on && styles.lookOn]}
-            accessibilityRole="button"
-            accessibilityLabel={`${entry.name} camera${entry.plus ? ', Peekaboo+' : ''}`}
-            accessibilityState={{ selected: on }}>
-            <Image source={CAMERA_ICONS[entry.icon]} style={styles.icon} resizeMode="contain" />
-            {entry.plus && plusLocked ? (
-              <View style={styles.star} pointerEvents="none">
-                <PlusPill size="tiny" />
-              </View>
-            ) : null}
-            <Text style={[styles.lookName, on && styles.lookNameOn]} numberOfLines={1} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>
-              {entry.name}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
   );
 }
 
@@ -588,40 +543,6 @@ const styles = StyleSheet.create({
   panelArea: {
     minHeight: 76,
     justifyContent: 'center',
-  },
-  looks: {
-    gap: 4,
-    paddingHorizontal: 4,
-  },
-  look: {
-    width: 70,
-    alignItems: 'center',
-    paddingVertical: 4,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-  },
-  lookOn: {
-    borderColor: '#FFFFFF',
-  },
-  icon: {
-    width: 46,
-    height: 40,
-  },
-  star: {
-    position: 'absolute',
-    top: 0,
-    right: 2,
-  },
-  lookName: {
-    marginTop: 3,
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  lookNameOn: {
-    color: '#FFFFFF',
-    fontWeight: '800',
   },
   choices: {
     flexGrow: 1,

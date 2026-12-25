@@ -766,6 +766,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/lib/filmCameras': loadPure('src/lib/filmCameras.ts'),
     '@/lib/filmSettings': { loadCameraSettings: () => new Promise(() => {}), saveCameraSettings() {} },
     '@/components/camera/FilmBar': { FilmBar: host('FilmBar') },
+    '@/components/camera/filmPictures': { CAMERA_ICONS: new Proxy({}, { get: (_target, id) => `icon:${String(id)}` }) },
     '@/components/camera/FilmPreview': { FilmPreview: host('FilmPreview') },
     '@/components/camera/Countdown': { Countdown: host('Countdown') },
     '@/components/camera/FilmLayers': { FilmLayers: host('FilmLayers') },

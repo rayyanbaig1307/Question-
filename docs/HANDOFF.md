@@ -39,6 +39,17 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 25 Dec – Clear camera screen: film looks as circles, controls behind one button – `testing` first
+
+- The owner (screenshot of the camera): "it covers too much of the screen … hide options … make the filters like the
+  rest of the filters already circle style".
+- The film looks are round bubbles on the mode row (`ModeDial`, props `film` / `onFilm`), left of the plain camera, the
+  first free one next to it and the Peekaboo+ ones furthest away; Guess Who, Googly and the face filters stay on the
+  right. Only the picked look shows its name. One thing at a time: another mode or the plain camera takes the look off,
+  and a shape that came with a look goes with it (`pickLook`).
+- The controls (`FilmBar`) open with the small button right of the shutter and take the row's place while open; a white
+  dot on that button says a control is changed (`controlsMoved`). "24mm" shows only with another lens or the controls open.
+
 ## 25 Dec – Film cameras are on the App Store app (`production`)
 
 - The owner: "push the film cameras and its controls to the live app". `production` update group

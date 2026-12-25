@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -17,9 +18,11 @@ import {
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { Bouncy } from '@/components/Bouncy';
+import { CAMERA_ICONS } from '@/components/camera/filmPictures';
 import { formatClock, lateLabel, type DropStatus } from '@/lib/drop';
 import { FACE_LENS_AVAILABLE } from '@/lib/faceLens';
 import { FACE_MESH_AVAILABLE } from '@/lib/faceMesh';
+import { FILM_LOOKS, NATURAL } from '@/lib/filmCameras';
 import { FRAME_ACCESS_AVAILABLE, framesBroken, useWarpLooksOn } from '@/lib/frameAccess';
 import { updateChannel } from '@/lib/lensDiagnostics';
 import { isLensLook, isWarpLook, LENS_LOOKS, type LensLook, type LensLookInfo } from '@/lib/lensLooks';
@@ -91,7 +94,12 @@ export function homeModes(
   return list;
 }
 
-// Everything on the row, including the empty spot for the plain camera at the start.
+// 🎞️ The film looks (lib/filmCameras.ts) are round bubbles on this same row, on the other side of the plain camera
+// (the owner, 25 Dec 2026: "make the filters like the rest … circle style"): swipe one way for the film looks, the
+// other way for Guess Who, Googly and the face filters. The first free look is right next to the plain camera and
+// the Peekaboo+ ones are the furthest away, so they never sit between you and the free ones.
+const FILM_BUBBLES = FILM_LOOKS.filter((look) => look.id !== NATURAL).reverse();
+const filmSlot = (id: string) => `film:${id}`;
 
 // Every spot on the row is this wide, so the row snaps one spot at a time and the chosen one lands dead centre.
 const SLOT_WIDTH = 76;
@@ -108,7 +116,7 @@ export const LENS_MODES: CameraMode[] = [
   ...LENS_LOOKS.filter((look) => lookHere(look, FRAME_ACCESS_AVAILABLE && !framesBroken())).map((look) => look.key),
 ];
 
-export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess = false, locked = false, live = false }: {
+export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess = false, locked = false, live = false, film, onFilm }: {
   mode: CameraMode;
   // Return false to say "not allowed" (e.g. a Peekaboo+ filter without Plus): the row then glides back to the
   // mode you're still in, so it never stays parked on a bubble that isn't on.
@@ -122,6 +130,10 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
   locked?: boolean;
   // Show the 🔴 Go live bubble (home camera only; never in a chat's camera).
   live?: boolean;
+  // The picked film look's id (Natural = the plain camera). Left out = no film looks on this row (e.g. while today's
+  // drop is live). `onFilm` returns false to say "not allowed", like `onChange`.
+  film?: string;
+  onFilm?: (id: string) => boolean | void;
 }) {
   // False once the stretchy filters broke on this phone: their bubbles go away at once.
   const warpsOn = useWarpLooksOn();
@@ -132,11 +144,14 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
       ? CAMERA_MODES.filter((item) => LENS_MODES.includes(item.key) || (withGuess && item.key === 'guess'))
       : list
   ).filter((item) => warpsOn || !isWarpLook(item.key));
-  const SLOTS: CameraMode[] = ['photo', ...modes.map((item) => item.key)];
+  const looks = film !== undefined ? FILM_BUBBLES : [];
+  const SLOTS: string[] = [...looks.map((look) => filmSlot(look.id)), 'photo', ...modes.map((item) => item.key)];
+  // Where the row is now: a film look is the plain photo camera with that look on.
+  const current = mode === 'photo' && film !== undefined && film !== NATURAL ? filmSlot(film) : mode;
   // The row stretches across the whole screen, so "the middle" is the middle of the screen – right over the shutter.
   const { width } = useWindowDimensions();
   const scroll = useRef<ScrollViewInstance>(null);
-  const index = SLOTS.indexOf(mode);
+  const index = Math.max(0, SLOTS.indexOf(current));
   const sidePadding = (width - SLOT_WIDTH) / 2;
 
   // Picked from somewhere else (e.g. a tap on a bubble): glide the row so it's in the middle.
@@ -149,8 +164,14 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
     scroll.current?.scrollTo({ x: index * SLOT_WIDTH, animated: true });
   }
 
-  function pick(next: CameraMode) {
-    if (next === mode) {
+  // Switch to a spot on the row. False = not allowed.
+  function choose(next: string): boolean {
+    const look = looks.find((entry) => filmSlot(entry.id) === next);
+    return (look ? onFilm?.(look.id) : onChange(next as CameraMode)) !== false;
+  }
+
+  function pick(next: string) {
+    if (next === current) {
       // No words on the camera: tap the chosen bubble again to see what it's about.
       if (next === 'guess' && !withGuess) router.push('/guess');
       // 🌆 Tapped again: open the Main Character screen again.
@@ -158,7 +179,7 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
       return;
     }
     Haptics.selectionAsync();
-    if (onChange(next) === false) {
+    if (!choose(next)) {
       recentre();
       return;
     }
@@ -174,9 +195,9 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
   function settled(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const at = Math.round(event.nativeEvent.contentOffset.x / SLOT_WIDTH);
     const next = SLOTS[Math.max(0, Math.min(SLOTS.length - 1, at))];
-    if (next === mode) return;
+    if (next === current) return;
     Haptics.selectionAsync();
-    if (onChange(next) === false) recentre();
+    if (!choose(next)) recentre();
   }
 
   return (
@@ -193,6 +214,34 @@ export function ModeDial({ mode, onChange, dots, lensesOnly = false, withGuess =
       contentContainerStyle={{ paddingHorizontal: sidePadding }}
       onMomentumScrollEnd={settled}
       style={[styles.dial, { width }]}>
+      {looks.map((look) => {
+        const active = filmSlot(look.id) === current;
+        const needsPlus = locked && look.plus;
+        return (
+          <Pressable
+            key={look.id}
+            style={styles.slot}
+            onPress={() => pick(filmSlot(look.id))}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={`${look.name} camera${needsPlus ? ', needs Peekaboo+' : ''}`}>
+            <View style={[styles.bubble, active && styles.bubbleActive]}>
+              <Image source={CAMERA_ICONS[look.icon]} style={active ? styles.filmIconActive : styles.filmIcon} resizeMode="contain" />
+              {needsPlus ? (
+                <View style={styles.plusBadge} testID="plus-badge">
+                  <Text style={styles.plusBadgeStar}>⭐</Text>
+                </View>
+              ) : null}
+            </View>
+            {/* Only the picked look says its name. */}
+            {active ? (
+              <Text style={styles.filmName} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
+                {look.name}
+              </Text>
+            ) : null}
+          </Pressable>
+        );
+      })}
       {/* The empty spot: plain camera, nothing to see */}
       <Pressable style={styles.slot} onPress={() => pick('photo')} accessibilityRole="tab" accessibilityLabel="Plain camera" />
       {modes.map((item) => {
@@ -371,15 +420,20 @@ const styles = StyleSheet.create({
   bubbleEmojiActive: {
     fontSize: 25,
   },
-  label: {
-    color: 'transparent',
-    fontSize: 12,
-    fontWeight: '900',
+  filmIcon: {
+    width: 30,
+    height: 28,
+  },
+  filmIconActive: {
+    width: 36,
+    height: 33,
+  },
+  filmName: {
+    color: colors.white,
+    fontSize: 11,
+    fontWeight: '700',
     textShadowColor: 'rgba(0,0,0,0.7)',
     textShadowRadius: 4,
-  },
-  labelActive: {
-    color: colors.white,
   },
   dot: {
     position: 'absolute',

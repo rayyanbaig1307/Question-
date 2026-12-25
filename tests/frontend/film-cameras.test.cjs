@@ -36,7 +36,6 @@ function loadCamera(firstAnswer) {
   const preview = loadScreen('src/components/camera/FilmPreview.tsx', { './FilmLayers': film }).exports;
   const bar = loadScreen('src/components/camera/FilmBar.tsx', {
     './filmPictures': pictures,
-    '@/components/PlusBadge': { PlusPill: host('PlusPill') },
   }).exports;
   const countdown = loadScreen('src/components/camera/Countdown.tsx').exports;
   const screen = loadScreen('src/components/home/CameraPage.tsx', {
@@ -81,6 +80,14 @@ async function renderCamera(answer = 'no', props = {}) {
     await act(() => node.props.onPress());
   };
   const bar = () => all(parts.FilmBar)[0] ?? null;
+  // The film looks are bubbles on the mode row (its own test: mode-dial.test.cjs); this is a pick there.
+  const dial = () => all('ModeDial')[0] ?? null;
+  const film = async id => { let answer; await act(() => { answer = dial().props.onFilm(id); }); return answer; };
+  const look = () => dial().props.film;
+  const iconButton = label => all('IconButton').find(node => node.props.label === label) ?? null;
+  // The controls are hidden until you tap their button next to the shutter.
+  const controls = async () => { await act(() => iconButton('Camera controls').props.onPress()); };
+  const closeControls = async () => { await act(() => iconButton('Close camera controls').props.onPress()); };
   const preview = () => all(parts.FilmPreview)[0] ?? null;
   const shutter = () => tree.root.findByType('Bouncy');
   const countdown = () => all(parts.Countdown)[0] ?? null;
@@ -95,36 +102,68 @@ async function renderCamera(answer = 'no', props = {}) {
     }
   };
   const editorParams = () => calls.pushed.filter(to => to && to.pathname === '/editor').map(to => plain(to.params));
-  return { tree, calls, screen, all, pressable, press, bar, preview, shutter, countdown, tickOnce, editorParams, setAnswer: next => act(() => setAnswer(next)) };
+  return { tree, calls, screen, all, pressable, press, bar, dial, film, look, iconButton, controls, closeControls, preview, shutter, countdown, tickOnce, editorParams, setAnswer: next => act(() => setAnswer(next)) };
 }
 
-test('the home camera shows the film camera row and its controls, Natural picked, with Peekaboo+ stars', async () => {
+test('the camera opens clear: film looks on the mode row, controls hidden behind one button, no lens label', async () => {
   const camera = await renderCamera('no');
   try {
-    assert.ok(camera.bar(), 'the controls are there');
-    for (const label of ['Shape', 'Exposure', 'Lens', 'Colour', 'Flash', 'Timer', 'More camera settings']) assert.ok(camera.pressable(label), label);
-    const natural = camera.pressable('Natural camera');
-    assert.equal(natural.props.accessibilityState.selected, true);
-    assert.ok(camera.pressable('Mono camera'));
-    const cinematic = camera.pressable('Big Screen camera, Peekaboo+');
-    assert.ok(cinematic);
-    assert.equal(cinematic.findAll(node => node.type === 'PlusPill').length, 1, 'the ⭐ on a Peekaboo+ camera');
-    assert.equal(camera.pressable('Mono camera').findAll(node => node.type === 'PlusPill').length, 0);
-    // The preview and the lens label.
-    assert.ok(camera.preview());
-    assert.equal(camera.preview().props.lens, '24mm');
+    assert.equal(camera.bar(), null, 'no controls until you ask');
+    assert.equal(camera.look(), 'natural');
+    assert.equal(camera.preview().props.lens, null, 'no "24mm" on the normal lens');
     // Nothing picked: the photo goes to the editor exactly as before.
     await act(() => camera.shutter().props.onPress());
     assert.deepEqual(camera.editorParams(), [{ uri: 'file:///qa-shot.jpg', fit: 'cover' }]);
+
+    await camera.controls();
+    for (const label of ['Shape', 'Exposure', 'Lens', 'Colour', 'Flash', 'Timer', 'More camera settings']) assert.ok(camera.pressable(label), label);
+    assert.equal(camera.dial(), null, 'the controls take the row\'s place, so the screen never gets fuller');
+    assert.equal(camera.preview().props.lens, '24mm');
+    await camera.closeControls();
+    assert.equal(camera.bar(), null);
+    assert.ok(camera.dial());
+  } finally { await unmount(camera.tree); }
+});
+
+test('a changed control leaves a small dot on the controls button; a look alone does not', async () => {
+  const camera = await renderCamera('no');
+  const dot = () => camera.tree.root.findAll(node => node.props.testID === 'controls-moved').length > 0;
+  try {
+    assert.equal(dot(), false);
+    await camera.film('snapsquare');
+    assert.equal(dot(), false, 'its square shape came with the look');
+    await camera.controls();
+    await camera.press('Timer');
+    await camera.press('Timer: 3s');
+    await camera.closeControls();
+    assert.equal(dot(), true);
+  } finally { await unmount(camera.tree); }
+});
+
+test('one thing at a time: another mode or the plain camera takes the look (and the shape it brought) off', async () => {
+  const camera = await renderCamera('no');
+  try {
+    await camera.film('snapsquare');
+    assert.equal(camera.preview().props.settings.shape, '1:1');
+    await act(() => camera.dial().props.onChange('photo'));
+    assert.equal(camera.look(), 'natural');
+    assert.equal(camera.preview().props.settings.shape, 'full');
+    // From Googly straight to a film look: back on the photo camera with that look.
+    await act(() => camera.dial().props.onChange('googly'));
+    assert.equal(camera.preview(), null);
+    await camera.film('noir');
+    assert.equal(camera.dial().props.mode, 'photo');
+    assert.equal(camera.preview().props.settings.look, 'noir');
+    await act(() => camera.dial().props.onChange('googly'));
+    assert.equal(camera.look(), 'natural');
   } finally { await unmount(camera.tree); }
 });
 
 test('picking a free camera: the preview shows it, it is remembered, and the photo takes it to the editor', async () => {
   const camera = await renderCamera('no');
   try {
-    await camera.press('Mono camera');
-    assert.equal(camera.pressable('Mono camera').props.accessibilityState.selected, true);
-    assert.equal(camera.bar().props.settings.look, 'noir');
+    await camera.film('noir');
+    assert.equal(camera.look(), 'noir');
     assert.equal(camera.preview().props.settings.look, 'noir');
     // The preview draws the softened colour layers with blend modes.
     const layers = camera.preview().findAll(node => node.type === 'View' && Array.isArray(node.props.style) && node.props.style[1] && node.props.style[1].mixBlendMode);
@@ -142,16 +181,15 @@ test('picking a free camera: the preview shows it, it is remembered, and the pho
 test('a Peekaboo+ camera: refused (Peekaboo+ screen) when sure you have no Plus, fine with Plus, and a short wait while checking', async () => {
   const no = await renderCamera('no');
   try {
-    await no.press('Big Screen camera, Peekaboo+');
+    assert.equal(await no.film('cinematic'), false, 'the row glides back');
     assert.deepEqual(no.calls.pushed, ['/plus']);
-    assert.equal(no.bar().props.settings.look, 'natural');
+    assert.equal(no.look(), 'natural');
   } finally { await unmount(no.tree); }
 
   const yes = await renderCamera('yes');
   try {
-    assert.equal(yes.pressable('Big Screen camera, Peekaboo+').findAll(node => node.type === 'PlusPill').length, 0, 'no ⭐ for Plus members');
-    await yes.press('Big Screen camera, Peekaboo+');
-    assert.equal(yes.bar().props.settings.look, 'cinematic');
+    await yes.film('cinematic');
+    assert.equal(yes.look(), 'cinematic');
     assert.deepEqual(yes.calls.pushed, []);
     await act(() => yes.shutter().props.onPress());
     assert.equal(JSON.parse(yes.editorParams()[0].film).look, 'cinematic');
@@ -159,39 +197,39 @@ test('a Peekaboo+ camera: refused (Peekaboo+ screen) when sure you have no Plus,
 
   const checking = await renderCamera('checking');
   try {
-    await checking.press('Twin Lens camera, Peekaboo+');
-    assert.equal(checking.bar().props.settings.look, 'studio67');
-    assert.equal(checking.bar().props.settings.shape, '1:1', 'its square shape comes with it');
+    await checking.film('studio67');
+    assert.equal(checking.look(), 'studio67');
+    assert.equal(checking.preview().props.settings.shape, '1:1', 'its square shape comes with it');
     // Plus never got confirmed: back to Natural and the Peekaboo+ screen.
     await checking.tickOnce();
-    assert.equal(checking.bar().props.settings.look, 'natural');
+    assert.equal(checking.look(), 'natural');
     assert.deepEqual(checking.calls.pushed, ['/plus']);
     // The wait is used up: the next pick is refused straight away.
-    await checking.press('Punchy camera, Peekaboo+');
-    assert.equal(checking.bar().props.settings.look, 'natural');
+    await checking.film('vivid');
+    assert.equal(checking.look(), 'natural');
     assert.deepEqual(checking.calls.pushed, ['/plus', '/plus']);
   } finally { await unmount(checking.tree); }
 
   const confirmed = await renderCamera('checking');
   try {
-    await confirmed.press('Sundown camera, Peekaboo+');
+    await confirmed.film('dusk125');
     await confirmed.setAnswer('yes');
     await confirmed.tickOnce();
-    assert.equal(confirmed.bar().props.settings.look, 'dusk125', 'confirmed in time: it stays');
+    assert.equal(confirmed.look(), 'dusk125', 'confirmed in time: it stays');
     assert.deepEqual(confirmed.calls.pushed, []);
   } finally { await unmount(confirmed.tree); }
 });
 
-test('the round controls open their panel in place of the camera row and close again', async () => {
+test('the round controls open their panel under the row and close again', async () => {
   const camera = await renderCamera('no');
   try {
+    await camera.controls();
     await camera.press('Shape');
-    assert.equal(camera.pressable('Natural camera'), null, 'the camera row makes room');
     await camera.press('Shape: 1:1');
     assert.equal(camera.bar().props.settings.shape, '1:1');
     assert.equal(camera.preview().props.settings.shape, '1:1');
     await camera.press('Close Shape');
-    assert.ok(camera.pressable('Natural camera'), 'the camera row is back');
+    assert.equal(camera.pressable('Shape: 1:1'), null, 'the panel is gone');
 
     await camera.press('Lens');
     // Android: the real zoom can't be worked out, so only 24mm (back to normal) – never a "50mm" that does nothing.
@@ -223,16 +261,17 @@ test('the round controls open their panel in place of the camera row and close a
     assert.equal(camera.bar().props.settings.date, null);
     assert.equal(camera.tree.root.findAll(node => node.type === 'CameraView')[0].props.flash, 'off');
     assert.equal(camera.preview().props.lens, '24mm');
-    assert.ok(camera.pressable('Natural camera'), 'reset closes the panel');
+    assert.equal(camera.pressable('More: Reset all'), null, 'reset closes the panel');
   } finally { await unmount(camera.tree); }
 });
 
 test('the timer counts down with big numbers, then takes the photo; a tap stops it', async () => {
   const camera = await renderCamera('no');
   try {
+    await camera.controls();
     await camera.press('Timer');
     await camera.press('Timer: 3s');
-    await camera.press('Close Timer');
+    await camera.closeControls();
     await act(() => camera.shutter().props.onPress());
     assert.equal(camera.calls.shots, 0, 'not yet');
     assert.equal(camera.countdown().props.left, 3);
@@ -267,8 +306,8 @@ test('the timer counts down with big numbers, then takes the photo; a tap stops 
 test("a chat's camera has the film cameras too, and its photo takes the look along", async () => {
   const camera = await renderCamera('no', { sendTo: 'bob' });
   try {
-    assert.ok(camera.bar());
-    await camera.press('Toffee camera');
+    assert.ok(camera.iconButton('Camera controls'));
+    await camera.film('sepia80');
     await act(() => camera.shutter().props.onPress());
     const [params] = camera.editorParams();
     assert.equal(params.to, 'bob');
@@ -279,13 +318,14 @@ test("a chat's camera has the film cameras too, and its photo takes the look alo
 test('hidden in other modes, for drops, Guess Who and check-ins, and while recording (videos are plain)', async () => {
   const camera = await renderCamera('no');
   try {
-    await camera.press('Mono camera');
+    await camera.film('noir');
     await act(() => camera.tree.root.findByType('ModeDial').props.onChange('guess'));
-    assert.equal(camera.bar(), null);
+    assert.equal(camera.iconButton('Camera controls'), null);
     assert.equal(camera.preview(), null);
     await act(() => camera.shutter().props.onPress());
     assert.equal(camera.editorParams()[0].film, undefined, 'a Guess Who photo has no look');
-    await act(() => camera.tree.root.findByType('ModeDial').props.onChange('photo'));
+    await camera.film('noir');
+    await camera.controls();
     assert.ok(camera.bar());
 
     // Hold for a video: the controls go while recording, and the video has no look.
@@ -305,7 +345,8 @@ test('hidden in other modes, for drops, Guess Who and check-ins, and while recor
   for (const props of [{ drop: true }, { guess: true }, { checkIn: true }]) {
     const other = await renderCamera('no', props);
     try {
-      assert.equal(other.bar(), null, JSON.stringify(props));
+      assert.equal(other.iconButton('Camera controls'), null, JSON.stringify(props));
+      assert.equal(other.dial()?.props.film, undefined);
       assert.equal(other.preview(), null);
     } finally { await unmount(other.tree); }
   }
@@ -314,6 +355,7 @@ test('hidden in other modes, for drops, Guess Who and check-ins, and while recor
 test('the shape guide sits in the free space above the controls, and the editor gets that same box', async () => {
   const camera = await renderCamera('no');
   try {
+    await camera.controls();
     // Before anything is measured: the middle of the screen.
     await camera.press('Shape');
     await camera.press('Shape: 1:1');
@@ -335,7 +377,7 @@ test('the shape guide sits in the free space above the controls, and the editor 
   // Full screen: no box is sent.
   const full = await renderCamera('no');
   try {
-    await full.press('Mono camera');
+    await full.film('noir');
     await act(() => full.shutter().props.onPress());
     assert.equal(full.editorParams()[0].filmBox, undefined);
   } finally { await unmount(full.tree); }
@@ -344,14 +386,16 @@ test('the shape guide sits in the free space above the controls, and the editor 
 test('a face mode turning to the selfie camera starts it fresh: normal lens, and no auto flash', async () => {
   const camera = await renderCamera('yes');
   try {
+    await camera.controls();
     await camera.press('Flash');
     await camera.press('Flash: Auto');
-    await camera.press('Close Flash');
+    await camera.closeControls();
     const cameraView = () => camera.tree.root.findAll(node => node.type === 'CameraView')[0];
     assert.equal(cameraView().props.flash, 'auto');
     await act(() => camera.tree.root.findByType('ModeDial').props.onChange('googly'));
     await act(() => camera.tree.root.findByType('ModeDial').props.onChange('photo'));
     assert.equal(cameraView().props.facing, 'front');
+    await camera.controls();
     assert.equal(camera.bar().props.flash, 'off', 'auto is for the back camera only');
     assert.deepEqual(plain(camera.bar().props.flashModes), ['off', 'on']);
     assert.equal(camera.bar().props.lens, '24');
@@ -369,7 +413,7 @@ async function renderBar(overrides = {}) {
   const Bar = () => {
     const [now, setNow] = React.useState(settings);
     return React.createElement(parts.FilmBar, {
-      settings: now, onSettings: next => { calls.settings.push(next); setNow(next); }, onPickLook() {}, plusLocked: true,
+      settings: now, onSettings: next => { calls.settings.push(next); setNow(next); },
       lenses: [{ id: '24', mm: 24, factor: 1, label: '1x', ultraWide: false }], lens: '24', lensText: '24mm', onLens() {},
       flash: 'off', flashModes: ['off', 'on'], onFlash() {}, timer: 0, onTimer() {}, onReset() {}, ...overrides,
     });

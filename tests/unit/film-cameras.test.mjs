@@ -24,6 +24,7 @@ import {
   lensSetting,
   nudgeWhiteBalance,
   parseFilm,
+  controlsMoved,
   pickLook,
   PLUS_LOOK_IDS,
   PREVIEW_LAYER_MOST,
@@ -154,7 +155,18 @@ describe('settings', () => {
   it('picking a camera brings its shape and its own date setting', () => {
     const picked = pickLook({ ...DEFAULT_FILM, shape: '3:4', date: false }, 'snapsquare');
     expect(picked).toMatchObject({ look: 'snapsquare', shape: '1:1', date: null });
-    expect(pickLook(picked, 'noir').shape).toBe('1:1');
+    // A shape that came with the look goes away with it; one you picked yourself stays.
+    expect(pickLook(picked, 'noir').shape).toBe('full');
+    expect(pickLook(picked, 'natural').shape).toBe('full');
+    expect(pickLook({ ...DEFAULT_FILM, look: 'noir', shape: '3:4' }, 'natural').shape).toBe('3:4');
+    expect(pickLook({ ...picked, shape: '4:3' }, 'noir').shape).toBe('4:3');
+    // The dot on the controls button: only for controls you moved yourself.
+    expect(controlsMoved(DEFAULT_FILM, 0)).toBe(false);
+    expect(controlsMoved(picked, 0)).toBe(false);
+    expect(controlsMoved({ ...DEFAULT_FILM, shape: '1:1' }, 0)).toBe(true);
+    expect(controlsMoved({ ...DEFAULT_FILM, exposure: 1 }, 0)).toBe(true);
+    expect(controlsMoved({ ...DEFAULT_FILM, grain: false }, 0)).toBe(true);
+    expect(controlsMoved(DEFAULT_FILM, 3)).toBe(true);
     expect(dateStampOn(pickLook(DEFAULT_FILM, 'digi05'))).toBe(true);
     expect(dateStampOn({ ...pickLook(DEFAULT_FILM, 'digi05'), date: false })).toBe(false);
     expect(dateStampOn({ ...DEFAULT_FILM, date: true })).toBe(true);
