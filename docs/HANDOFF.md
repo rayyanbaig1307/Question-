@@ -39,6 +39,17 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 25 Dec – Film cameras are on the App Store app (`production`)
+
+- The owner: "push the film cameras and its controls to the live app". `production` update group
+  `238a0540-38ba-49af-839f-ef03eb8396ca`, commit `687550e` = the live commit `356c902` + the film camera commits, the same
+  film files as on `testing`; no coins, shop or boosts. Merged into this branch (a merge that keeps this branch's files).
+  To take it back: republish `7f59fb96-089f-456e-a962-6230ca095da1`.
+- Still `testing` only: everything with gold coins (store, shop, sending, boosts, rich list, paying for profile views)
+  and lives (`LIVE_FOR_EVERYONE = false`).
+- `plans-page-make.test.cjs` "Pick a time" fails when run after 22:00 local time (the test's "2 hours from now" crosses
+  midnight); it passes at other hours. Not an app problem.
+
 ## 25 Dec – Coin shop on `testing` only; normal camera roll and sticker icons on `testing` AND `production`
 
 - **The icons are on the App Store app** (the owner: "Push the new icons to the live app"): `production` update group
@@ -57,7 +68,7 @@ and the owner's standing preferences.
 Checked 24 Dec 16:54 UTC: 1.2.2 is READY_FOR_SALE (name "Peekaboo: Friends & Moments", pink icon, Peekaboo start
 screen). The 4-hourly check is switched off. The "Update the app" card stays OFF (the owner does not want it).
 Apple is no longer reviewing, so `production` updates are allowed again – still only from a commit tried on `testing`,
-and never the coins/shop/film-camera code.
+and never the coins/shop code (film cameras are live since 25 Dec).
 
 ## 24 Dec – Coin shop 🛍️, hold-down boost buttons, Gold Eye badge removed – `testing` only
 
