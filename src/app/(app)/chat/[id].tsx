@@ -743,7 +743,7 @@ export default function ChatScreen() {
                   />
                   {/* While you type they step aside, so the words have the whole box. */}
                   {text.trim() ? null : (
-                    <IconButton icon="happy" label="Send a sticker" size={34} background="transparent" color={colors.yellow} onPress={() => setStickersOpen(true)} style={styles.fieldButton} />
+                    <IconButton glyph="sticker" label="Send a sticker" size={34} background="transparent" color={colors.textMuted} onPress={() => setStickersOpen(true)} style={styles.fieldButton} />
                   )}
                 </View>
                 {/* 🖼️ Photos from your camera roll, right next to the message box. (It steps aside while you type.) */}

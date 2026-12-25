@@ -1405,7 +1405,7 @@ export default function GroupChat() {
                     {pollsReady ? (
                       <IconButton icon="stats-chart" label="Make a poll" size={compact ? 30 : 34} background="transparent" color={colors.purple} onPress={() => setPollOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
                     ) : null}
-                    <IconButton icon="happy" label="Send a sticker" size={compact ? 30 : 34} background="transparent" color={colors.yellow} onPress={() => setStickersOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
+                    <IconButton glyph="sticker" label="Send a sticker" size={compact ? 30 : 34} background="transparent" color={colors.textMuted} onPress={() => setStickersOpen(true)} style={[styles.fieldButton, compact && styles.fieldButtonCompact]} />
                   </>
                 )}
               </View>

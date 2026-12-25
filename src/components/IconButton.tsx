@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
@@ -7,7 +8,8 @@ import { Bouncy } from '@/components/Bouncy';
 import { colors } from '@/theme';
 
 type Props = {
-  // The picture on the button: an icon, or an emoji (🌍, 🖼️). Give one of the two.
+  // The picture on the button: an icon, the sticker picture (glyph), or an emoji. Give one of them.
+  glyph?: Glyph;
   icon?: keyof typeof Ionicons.glyphMap;
   emoji?: string;
   onPress: () => void;
@@ -21,6 +23,10 @@ type Props = {
   repeat?: boolean;
 };
 
+// A line picture Ionicons doesn't have: a square sticker with its corner peeling up (the owner, 25 Dec 2026:
+// "no emoji … just normal icons").
+export type Glyph = 'sticker';
+
 // How often a held-down button presses again.
 export const REPEAT_MS = 120;
 
@@ -33,6 +39,7 @@ function stopHolding(holding: Holding) {
 // A round button with just an icon or an emoji (used over the camera and photos).
 export function IconButton({
   icon,
+  glyph,
   emoji,
   onPress,
   size = 44,
@@ -88,7 +95,9 @@ export function IconButton({
       }
       onPressOut={repeat ? () => stopHolding(holding) : undefined}
       style={[styles.base, { width: size, height: size, borderRadius: size / 2, backgroundColor: background }, style]}>
-      {emoji ? (
+      {glyph === 'sticker' ? (
+        <MaterialCommunityIcons name="sticker-outline" size={size * 0.52} color={iconColor} />
+      ) : emoji ? (
         // The emoji keeps its size with big text (the button stays the same size too).
         <Text style={{ fontSize: size * 0.55 }} allowFontScaling={false}>
           {emoji}

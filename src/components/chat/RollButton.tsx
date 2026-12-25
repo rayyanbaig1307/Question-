@@ -95,5 +95,5 @@ export function RollButton({ me, friendId, plus }: { me: string; friendId: strin
     });
   }
 
-  return <IconButton emoji="🖼️" label="Send photos from your camera roll" background={colors.card} onPress={() => void pick()} />;
+  return <IconButton icon="images-outline" label="Send photos from your camera roll" background={colors.card} onPress={() => void pick()} />;
 }
