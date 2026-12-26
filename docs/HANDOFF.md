@@ -39,7 +39,7 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
-## 26 Dec – Mono and Toffee hid the photo (grey / brown wall) – `testing` first
+## 26 Dec – Mono and Toffee hid the photo (grey / brown wall) – LIVE
 
 - The owner (two screenshots of the editor): "The toffee and mono filter show this every time I take a picture".
 - Cause: an iPhone doesn't mix the blend modes `saturation`, `color`, `hue`, `luminosity` – it paints the layer as a plain
@@ -51,6 +51,10 @@ and the owner's standing preferences.
   No Skia or an error: the photo stays in colour, never hidden. The live camera can only hint (a thin grey sheet).
 - **Never lay one of those four blend modes over a photo on a phone** (`changesPhoto` / `sheetLayers` in
   `lib/filmCameras.ts`). `tests/frontend/photo-colour.test.cjs` checks every look and filter with real Skia pixels.
+- `testing`: group 9cdaee84-ffec-4da6-88ba-0bc4965ae708 (5326c13). `production` (the owner: "Yes push it live",
+  26 Dec 19:16 UTC): group b8aecb89-2ede-4eee-832b-2d6d565277d7 (44c99a4 = the live commit + only this fix, no coins).
+  Rollback: republish f9e473a0-997f-45a9-bf06-fe73884e0d72 (that one has the grey wall).
+- Checked first: Apple reviewing nothing (1.2.2 Ready for Sale), publish check OK, typecheck, lint and all tests pass.
 
 ## 25 Dec – Clear camera screen: film looks as circles, controls behind one button – LIVE
 
