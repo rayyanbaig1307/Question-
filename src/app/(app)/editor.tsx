@@ -23,7 +23,7 @@ import { SafeEdge } from '@/components/SafeEdge';
 import { VideoClip } from '@/components/VideoClipSafe';
 import { useNoRestartWhileOpen } from '@/lib/appUpdates';
 import { useMe } from '@/lib/auth';
-import { cleanBox, filmLook, filmPlacement, NATURAL, parseFilm } from '@/lib/filmCameras';
+import { cleanBox, filmLayers, filmLook, filmPlacement, NATURAL, parseFilm } from '@/lib/filmCameras';
 import { GROUP_GUESS_PHOTOS_ONLY } from '@/lib/groupGuess';
 import { friendlyError } from '@/lib/errors';
 import { takeHandBack } from '@/lib/handBack';
@@ -33,6 +33,7 @@ import { giveEditedPostItem } from '@/lib/newPost';
 import { PHOTO_WIDTH, resizePhoto, videoTooBig, type Capture } from '@/lib/media';
 import { sendLater } from '@/lib/outbox';
 import { TOO_BIG_VIDEO } from '@/lib/videoLimits';
+import { colourRecipe, useColouredPhoto } from '@/lib/photoColour';
 import { usePlusAnswer } from '@/lib/plus';
 import { saveOut } from '@/lib/shareOut';
 import { SONGS_ON, type Song } from '@/lib/songs';
@@ -123,19 +124,6 @@ export default function Editor() {
     }
   }
 
-  // Takes the "screenshot" of the photo and everything on it. Moving text is stopped first (`still` is on while
-  // busy), so the picture shows it at rest.
-  async function snapshot(options: Parameters<typeof captureRef>[1]): Promise<string> {
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    return captureRef(canvasRef, options);
-  }
-
-  // A video's text and stickers as a see-through picture (with the moving eyes' track tucked inside).
-  async function videoLayer(): Promise<string | null> {
-    if (items.length === 0 && !track) return null;
-    const png = await snapshot({ format: 'png', result: 'tmpfile' });
-    return track ? addTrackToPng(png, track) : png;
-  }
   const [dragging, setDragging] = useState(false);
   const [composer, setComposer] = useState<{ editingId: string | null; draft: TextDraft } | null>(null);
   const [stickersOpen, setStickersOpen] = useState(false);
@@ -230,6 +218,23 @@ export default function Editor() {
   const [filterIndex, setFilterIndex] = useState(() => Math.max(0, FILTERS.findIndex((f) => f.name === startFilter)));
   const [filterFlash, setFilterFlash] = useState(0);
   const filter = FILTERS[filterIndex];
+  // 🎨 Black and white, faded or tinted: the photo's own colours are changed (lib/photoColour.ts).
+  const coloured = useColouredPhoto(photoUri, colourRecipe([...filter.layers, ...(filmShown ? filmLayers(film) : [])]));
+
+  // Takes the "screenshot" of the photo and everything on it. Moving text is stopped first (`still` is on while
+  // busy), so the picture shows it at rest.
+  async function snapshot(options: Parameters<typeof captureRef>[1]): Promise<string> {
+    await coloured.settled();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    return captureRef(canvasRef, options);
+  }
+
+  // A video's text and stickers as a see-through picture (with the moving eyes' track tucked inside).
+  async function videoLayer(): Promise<string | null> {
+    if (items.length === 0 && !track) return null;
+    const png = await snapshot({ format: 'png', result: 'tmpfile' });
+    return track ? addTrackToPng(png, track) : png;
+  }
 
   function changeFilter(step: number) {
     Haptics.selectionAsync();
@@ -506,13 +511,14 @@ export default function Editor() {
         <>
           {/* Photos from the camera roll keep their shape. Instead of black bars around them,
               a blurry, zoomed-in copy of the same photo fills the empty space. */}
-          <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={40} />
+          <Image source={{ uri: coloured.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={40} />
           <View style={styles.dim} />
-          <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
+          <Image source={{ uri: coloured.uri }} onLoad={coloured.onShown} style={StyleSheet.absoluteFill} resizeMode="contain" />
         </>
       ) : (
         <Image
-          source={{ uri: photoUri }}
+          source={{ uri: coloured.uri }}
+          onLoad={coloured.onShown}
           // A film shape: the photo made bigger so the part that was in the camera's frame guide fills the box.
           style={filmFrame ? { position: 'absolute', ...filmFrame.photo } : StyleSheet.absoluteFill}
           resizeMode="cover"

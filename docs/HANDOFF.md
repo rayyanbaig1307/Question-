@@ -39,6 +39,19 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 26 Dec – Mono and Toffee hid the photo (grey / brown wall) – `testing` first
+
+- The owner (two screenshots of the editor): "The toffee and mono filter show this every time I take a picture".
+- Cause: an iPhone doesn't mix the blend modes `saturation`, `color`, `hue`, `luminosity` – it paints the layer as a plain
+  sheet. Mono and Toffee use `saturation` at full strength, so the photo was covered; other looks and the older editor
+  filters Noir, Vintage and Grape had the same fault (Noir fully, the rest partly). `multiply`, `screen`, `soft-light`
+  and `overlay` are fine (Toffee's exact brown in the screenshot adds up only that way).
+- Fix (JS only): on phones those layers are never drawn on top. `lib/photoColour.ts` mixes them into a copy of the photo
+  with Skia (`mixIntoPhoto`), the editor shows that copy (`useColouredPhoto`) and sending waits until it is on screen.
+  No Skia or an error: the photo stays in colour, never hidden. The live camera can only hint (a thin grey sheet).
+- **Never lay one of those four blend modes over a photo on a phone** (`changesPhoto` / `sheetLayers` in
+  `lib/filmCameras.ts`). `tests/frontend/photo-colour.test.cjs` checks every look and filter with real Skia pixels.
+
 ## 25 Dec – Clear camera screen: film looks as circles, controls behind one button – LIVE
 
 - The owner (screenshot of the camera): "it covers too much of the screen … hide options … make the filters like the

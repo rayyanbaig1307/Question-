@@ -21,7 +21,7 @@ function loadEditor(os) {
     'react-native-reanimated': { __esModule: true, default: { View: host('AnimatedView') }, useSharedValue: shared, useAnimatedStyle: callback => callback(), withTiming: value => value },
     'react-native-view-shot': { captureRef: async (...args) => { captures.push(args); return 'file:///qa-finished.jpg'; } },
     'react-native-worklets': { scheduleOnRN() {} },
-    '@/components/editor/filters': { FILTERS: [{ name: 'No filter' }], FilterLayers: host('FilterLayers') },
+    '@/components/editor/filters': { FILTERS: [{ name: 'No filter', layers: [] }], FilterLayers: host('FilterLayers') },
     '@/components/editor/stickers': { TEXT_COLORS: ['white'], randomOffset: () => 0 },
     '@/components/IconButton': { IconButton: host('IconButton') },
     '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },

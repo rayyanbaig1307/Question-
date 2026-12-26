@@ -764,6 +764,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // your last camera never answers (so nothing changes by itself), and stand-ins for the camera's controls, its
     // preview, the timer's countdown and the look on the editor's photo. Their own test is film-cameras.test.cjs.
     '@/lib/filmCameras': loadPure('src/lib/filmCameras.ts'),
+    // Changing the photo's own colours (black and white, …): the photo as it is. Its own test: photo-colour.test.cjs.
+    '@/lib/photoColour': { colourRecipe: () => '', useColouredPhoto: uri => ({ uri, onShown() {}, settled: async () => {} }) },
     '@/lib/filmSettings': { loadCameraSettings: () => new Promise(() => {}), saveCameraSettings() {} },
     '@/components/camera/FilmBar': { FilmBar: host('FilmBar') },
     '@/components/camera/filmPictures': { CAMERA_ICONS: new Proxy({}, { get: (_target, id) => `icon:${String(id)}` }) },

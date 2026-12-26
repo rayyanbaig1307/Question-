@@ -38,6 +38,22 @@ export type FilmBlend =
   | 'color'
   | 'luminosity';
 
+// These four look at the photo's own colours (black and white, faded, …). Phones can't lay them over a photo: an
+// iPhone paints them as a plain sheet that hides it. So on a phone they are never drawn as a layer – they are mixed
+// into the photo itself (lib/photoColour.ts).
+export function changesPhoto(blend: string): boolean {
+  return blend === 'saturation' || blend === 'color' || blend === 'hue' || blend === 'luminosity';
+}
+// The layers a phone can lay on top of the photo.
+export function sheetLayers<T extends { blend: string }>(layers: T[]): T[] {
+  return layers.filter((layer) => !changesPhoto(layer.blend));
+}
+// The same for the live camera, which can't change its picture's colours: only a thin grey sheet stays, as a hint of
+// "less colour" (a red or pink sheet would just turn everything red).
+export function liveLayers(layers: FilmLayer[]): FilmLayer[] {
+  return layers.filter((layer) => !changesPhoto(layer.blend) || layer.color === '#808080');
+}
+
 export type FilmLayer = { color: string; blend: FilmBlend; opacity: number };
 
 // 'instant': a thick white edge, thicker at the bottom (like an instant photo). 'strip': black film-strip edges with
