@@ -39,7 +39,7 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
-## 25 Dec – Clear camera screen: film looks as circles, controls behind one button – `testing` first
+## 25 Dec – Clear camera screen: film looks as circles, controls behind one button – LIVE
 
 - The owner (screenshot of the camera): "it covers too much of the screen … hide options … make the filters like the
   rest of the filters already circle style".
@@ -49,6 +49,11 @@ and the owner's standing preferences.
   and a shape that came with a look goes with it (`pickLook`).
 - The controls (`FilmBar`) open with the small button right of the shutter and take the row's place while open; a white
   dot on that button says a control is changed (`controlsMoved`). "24mm" shows only with another lens or the controls open.
+- `testing`: group 486d1fab-20ad-4ad2-92d0-cc8ef8de8bd7 (89b3900). `production` (the owner: "Push it to the live app",
+  published 26 Dec 01:43 UTC): group f9e473a0-997f-45a9-bf06-fe73884e0d72 (b983211 = the live film camera commit + only
+  this change, no coins). Rollback: republish 238a0540-38ba-49af-839f-ef03eb8396ca.
+- Checked first: Apple reviewing nothing (1.2.2 Ready for Sale), `check-before-publish.mjs production` OK, typecheck, lint
+  and all tests on that commit pass. Not seen on a real phone by Claude.
 
 ## 25 Dec – Film cameras are on the App Store app (`production`)
 
