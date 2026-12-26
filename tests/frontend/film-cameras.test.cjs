@@ -518,7 +518,7 @@ function editorFixture({ film, answer = 'no', params = {} } = {}) {
     'react-native-reanimated': { __esModule: true, default: { View: host('AnimatedView') }, useSharedValue: useShared, useAnimatedStyle: callback => callback(), withTiming: value => value },
     'react-native-view-shot': { captureRef: async () => 'file:///qa-finished.jpg' },
     'react-native-worklets': { scheduleOnRN() {} },
-    '@/components/editor/filters': { FILTERS: [{ name: 'No filter' }], FilterLayers: host('FilterLayers') },
+    '@/components/editor/filters': { FILTERS: [{ name: 'No filter', layers: [] }], FilterLayers: host('FilterLayers') },
     '@/components/editor/stickers': { TEXT_COLORS: ['white'], randomOffset: () => 0 },
     '@/components/IconButton': { IconButton: host('IconButton') },
     '@/components/SafeEdge': { SafeEdge: host('SafeEdge') },
@@ -554,8 +554,8 @@ test('the editor lays the look on the photo in a shaped box inside a screen-shap
     const layers = box.findAll(node => node.type === 'View' && node.props.testID === 'film-layers');
     assert.equal(layers.length, 1);
     const blends = layers[0].findAll(node => node.type === 'View' && Array.isArray(node.props.style) && node.props.style[1] && node.props.style[1].mixBlendMode);
-    // 3 of the camera, 1 colour (warmer), 2 exposure (lighter).
-    assert.equal(blends.length, 6);
+    // 2 of the camera (its third, "less colour", is mixed into the photo itself), 1 colour (warmer), 2 exposure (lighter).
+    assert.equal(blends.length, 5);
     assert.equal(blends[0].props.style[1].opacity, 0.35, 'the full strength on the photo (not the preview)');
     assert.ok(layers[0].findAll(node => node.type === 'Text').some(node => /^'\d\d \d\d \d\d$/.test(textOf(node))), 'the date stamp');
     assert.ok(layers[0].findAll(node => node.type === 'Image' && node.props.source === 'grain').length === 1, 'grain');

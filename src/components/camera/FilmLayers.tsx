@@ -7,7 +7,9 @@ import {
   dateStampText,
   filmLayers,
   filmLook,
+  liveLayers,
   previewLayers,
+  sheetLayers,
   type FilmSettings,
   type LeakCorner,
 } from '@/lib/filmCameras';
@@ -32,7 +34,10 @@ export function FilmLayers({ settings, width, height, preview = false, date }: {
 }) {
   const look = filmLook(settings.look);
   const all = filmLayers(settings);
-  const layers = preview ? previewLayers(all) : all;
+  // On a phone, the layers that change the photo's own colours are not drawn here: they are already in the photo
+  // (lib/photoColour.ts).
+  const phone = Platform.OS !== 'web';
+  const layers = preview ? previewLayers(phone ? liveLayers(all) : all) : phone ? sheetLayers(all) : all;
   const side = Math.max(1, Math.min(width, height));
   // Black bars (Cinematic): 8% of the height each.
   const bar = look.letterbox ? Math.round(height * 0.08) : 0;

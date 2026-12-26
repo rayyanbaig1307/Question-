@@ -1,4 +1,6 @@
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+
+import { sheetLayers } from '@/lib/filmCameras';
 
 type Blend = NonNullable<ViewStyle['mixBlendMode']>;
 
@@ -53,11 +55,13 @@ export const FILTERS: PhotoFilter[] = [
   },
 ];
 
-// The color layers of one filter, filling whatever they're placed in (on top of the photo).
+// The color layers of one filter, filling whatever they're placed in (on top of the photo). On a phone, the ones that
+// change the photo's own colors (Noir, Vintage, Grape) are already in the photo (lib/photoColour.ts).
 export function FilterLayers({ filter }: { filter: PhotoFilter }) {
+  const layers = Platform.OS === 'web' ? filter.layers : sheetLayers(filter.layers);
   return (
     <>
-      {filter.layers.map((layer, index) => (
+      {layers.map((layer, index) => (
         <View
           key={index}
           pointerEvents="none"
