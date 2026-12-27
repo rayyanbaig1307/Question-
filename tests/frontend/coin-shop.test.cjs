@@ -33,14 +33,15 @@ function realShopWords() {
 const ITEMS = [
   { id: 'map-crown', kind: 'map_icon', name: 'Crown', price: 50, active: true },
   { id: 'map-flame', kind: 'map_icon', name: 'Flame', price: 50, active: true },
-  { id: 'stickers-googly', kind: 'sticker_pack', name: 'Googly moods', price: 150, active: true },
+  { id: 'rage-ur-trash', kind: 'sticker', name: 'Ur trash', price: 25, active: true },
+  { id: 'avatar-king-frog', kind: 'avatar', name: 'King frog', price: 250, active: true },
   { id: 'effect-hearts', kind: 'profile_effect', name: 'Floating hearts', price: 200, active: true },
 ];
 
-function shopScreen({ balance = 500, owned = [], mapIcon = null, profileEffect = null, here = true, buy = async () => {} } = {}) {
+function shopScreen({ balance = 500, owned = [], mapIcon = null, profileEffect = null, avatar = null, here = true, buy = async () => {} } = {}) {
   const real = realShopWords();
-  const state = { balance, owned: new Set(owned), mapIcon, profileEffect, here, buys: [], wears: [], loads: 0 };
-  const mine = () => ({ owned: new Set(state.owned), mapIcon: state.mapIcon, profileEffect: state.profileEffect });
+  const state = { balance, owned: new Set(owned), mapIcon, profileEffect, avatar, here, buys: [], wears: [], loads: 0 };
+  const mine = () => ({ owned: new Set(state.owned), mapIcon: state.mapIcon, profileEffect: state.profileEffect, avatar: state.avatar });
   const coins = realCoins();
   const screen = loadScreen('src/app/(app)/coins/shop.tsx', {
     '@/components/boost/BoostBits': loadScreen('src/components/boost/BoostBits.tsx', { '@/lib/coins': coins }).exports,
@@ -50,24 +51,29 @@ function shopScreen({ balance = 500, owned = [], mapIcon = null, profileEffect =
       ...real,
       fetchShop: async () => { state.loads += 1; return state.here ? { items: ITEMS, mine: mine() } : null; },
       buyShopItem: async (me, item) => { state.buys.push([me, item.id, item.price]); await buy(item); state.owned.add(item.id); state.balance -= item.price; },
-      wearShopItem: async (me, kind, id) => { state.wears.push([me, kind, id]); if (kind === 'map_icon') state.mapIcon = id; else state.profileEffect = id; },
+      wearShopItem: async (me, kind, id) => { state.wears.push([me, kind, id]); if (kind === 'map_icon') state.mapIcon = id; else if (kind === 'avatar') state.avatar = id; else state.profileEffect = id; },
     },
   });
   return { screen, state };
 }
 const open = async (setup) => { const tree = await renderScreen(setup.screen); await flush(); return tree; };
 
-test('the shop: three parts with their things and prices, your coins, and nothing to buy until you pick something', async () => {
+test('the shop: four parts with their things and prices, your coins, and nothing to buy until you pick something', async () => {
   const setup = shopScreen();
   const tree = await open(setup);
   try {
     const text = all(tree);
-    for (const part of ['Map icons', 'Moving stickers', 'Profile effects', 'Crown', 'Flame', 'Googly moods', 'Floating hearts', '500']) assert.ok(text.includes(part), part);
+    for (const part of ['Map icons', 'Ragebait stickers', 'Avatars', 'Profile effects', 'Crown', 'Flame', 'Ur trash', 'King frog', 'Floating hearts', '500']) assert.ok(text.includes(part), part);
+    // The Googly moods pack is gone: there is no pack part any more.
+    assert.ok(!words(tree).includes('Moving stickers'));
     assert.ok(pressable(tree, 'Crown, 50 coins'));
-    assert.ok(pressable(tree, 'Googly moods, 150 coins'));
+    assert.ok(pressable(tree, 'Ur trash, 25 coins'));
+    assert.ok(pressable(tree, 'King frog, 250 coins'));
     assert.ok(pressable(tree, 'Floating hearts, 200 coins'));
-    // Every sticker of the pack is shown before you buy.
-    assert.equal(tree.root.findAllByType('CoinSticker').length, 1 + 12);
+    // Each sticker and avatar is drawn on its own card; the map icons move in the shop.
+    assert.deepEqual(tree.root.findAllByType('MemeSticker').map((node) => node.props.id), ['rage-ur-trash']);
+    assert.deepEqual(tree.root.findAllByType('ShopAvatar').map((node) => node.props.id), ['avatar-king-frog']);
+    assert.ok(tree.root.findAllByType('MapIcon').every((node) => node.props.moving === true));
     assert.equal(tree.root.findAllByType('MapIcon').length, 2);
     assert.equal(pressable(tree, /^Buy /), undefined);
     assert.match(text, /no cash value/);
@@ -138,15 +144,22 @@ test('the server says no (the price changed): plain words, nothing is yours, and
   } finally { await unmount(tree); }
 });
 
-test('things you own: a sticker pack says where to use it; an effect you wear can be taken off', async () => {
-  const setup = shopScreen({ owned: ['stickers-googly', 'effect-hearts'], profileEffect: 'effect-hearts' });
+test('things you own: a sticker says where to use it; an effect you wear can be taken off; an avatar can be worn', async () => {
+  const setup = shopScreen({ owned: ['rage-ur-trash', 'effect-hearts', 'avatar-king-frog'], profileEffect: 'effect-hearts' });
   const tree = await open(setup);
   try {
-    await press(tree, 'Googly moods, yours');
-    assert.match(all(tree), /Googly moods is yours\. Open a chat and tap the sticker button to send one\./);
+    await press(tree, 'Ur trash, yours');
+    assert.match(all(tree), /Ur trash is yours\. Open a chat and tap the sticker button to send it\./);
+    assert.equal(pressable(tree, /^Wear /), undefined);
     await press(tree, 'Floating hearts, you are wearing it');
     await press(tree, 'Take off Floating hearts');
     assert.deepEqual(setup.state.wears, [[ME, 'profile_effect', null]]);
+    await press(tree, 'King frog, yours');
+    await press(tree, 'Wear King frog');
+    assert.deepEqual(setup.state.wears.at(-1), [ME, 'avatar', 'avatar-king-frog']);
+    assert.ok(pressable(tree, 'King frog, you are wearing it'));
+    await press(tree, 'Take off King frog');
+    assert.deepEqual(setup.state.wears.at(-1), [ME, 'avatar', null]);
   } finally { await unmount(tree); }
 });
 
@@ -166,7 +179,7 @@ test("a server without the shop: it says it couldn't be loaded and sells nothing
 // ---------------------------------------------------------------------------
 function picker({ owned = [] } = {}) {
   return loadScreen('src/components/editor/StickerPicker.tsx', {
-    '@/lib/shop': { ...catalog(), useMyShop: () => ({ owned: new Set(owned), mapIcon: null, profileEffect: null }) },
+    '@/lib/shop': { ...catalog(), useMyShop: () => ({ owned: new Set(owned), mapIcon: null, profileEffect: null, avatar: null }) },
     '@/lib/plus': { usePlus: () => false },
     '@/components/SafeEdge': { SafeEdge: (props) => React.createElement('SafeEdge', props, props.children) },
     './PlusStickers': { PLUS_PACKS: [], plusStickerLabel: (id) => id },
@@ -181,26 +194,44 @@ const drawPicker = async (screen, props) => {
   return { tree, picked, closed: () => closed };
 };
 
-test('sticker picker in a chat: without the pack, a moving sticker opens the shop; with it, it is sent', async () => {
-  const without = picker();
-  const first = await drawPicker(without, { coinStickers: true });
+const shownStickers = (tree) => tree.root.findAllByType('MemeSticker').map((node) => node.props.id);
+
+test('sticker picker in a chat: the meme stickers are free for everyone, one pack of 12 at a time, and no googly pack', async () => {
+  const { tree, picked } = await drawPicker(picker(), { coinStickers: true });
   try {
-    assert.equal(first.tree.root.findAllByType('CoinSticker').length, 12);
-    await press(first.tree, 'Laughing moving sticker, from the coin shop');
-    assert.deepEqual(first.picked, []);
-    assert.equal(first.closed(), 1);
-    assert.deepEqual(without.calls.routes.at(-1), ['push', '/coins/shop']);
-  } finally { await unmount(first.tree); }
-  const second = await drawPicker(picker({ owned: ['stickers-googly'] }), { coinStickers: true });
+    assert.equal(tree.root.findAllByType('CoinSticker').length, 0);
+    assert.equal(shownStickers(tree).length, 12);
+    assert.ok(shownStickers(tree).every((id) => id.startsWith('meme-')));
+    await press(tree, 'Sus moving sticker');
+    assert.deepEqual(picked, ['meme-sus']);
+    // Another pack: its twelve take the place of the first.
+    await press(tree, 'Chaos stickers');
+    assert.equal(shownStickers(tree).length, 12);
+    await press(tree, 'Ghosted moving sticker');
+    assert.deepEqual(picked, ['meme-sus', 'meme-ghosted']);
+  } finally { await unmount(tree); }
+});
+
+test('sticker picker in a chat: a ragebait sticker you have not bought opens the shop; one you own is sent', async () => {
+  const mine = picker({ owned: ['rage-ur-trash'] });
+  const { tree, picked, closed } = await drawPicker(mine, { coinStickers: true });
   try {
-    await press(second.tree, 'Laughing moving sticker');
-    assert.deepEqual(second.picked, ['coin-googly-laugh']);
-  } finally { await unmount(second.tree); }
+    await press(tree, 'Ragebait 😈 stickers');
+    assert.equal(shownStickers(tree).length, 23);
+    assert.ok(all(tree).includes('You buy these one at a time in the coin shop 🪙'));
+    await press(tree, 'Ur trash moving sticker');
+    assert.deepEqual(picked, ['rage-ur-trash']);
+    await press(tree, 'Cope moving sticker, from the coin shop');
+    assert.deepEqual(picked, ['rage-ur-trash']);
+    assert.equal(closed(), 1);
+    assert.deepEqual(mine.calls.routes.at(-1), ['push', '/coins/shop']);
+  } finally { await unmount(tree); }
 });
 
 test('sticker picker on a photo (the editor): no moving stickers – they are for chats', async () => {
-  const { tree } = await drawPicker(picker({ owned: ['stickers-googly'] }), {});
+  const { tree } = await drawPicker(picker({ owned: ['rage-ur-trash'] }), {});
   try {
     assert.equal(tree.root.findAllByType('CoinSticker').length, 0);
+    assert.equal(tree.root.findAllByType('MemeSticker').length, 0);
   } finally { await unmount(tree); }
 });

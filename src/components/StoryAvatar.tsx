@@ -13,7 +13,9 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/Avatar';
+import { ShopAvatar } from '@/components/shop/ShopAvatar';
 import { useMe } from '@/lib/auth';
+import { canDrawItem } from '@/lib/shopCatalog';
 import { useStoryBadge, type StoryBadge } from '@/lib/storyRings';
 import { colors, gradients } from '@/theme';
 
@@ -29,19 +31,21 @@ type Props = {
   label?: string;
   // The screen already knows about their story (the profile page loads it itself).
   badge?: StoryBadge | null;
+  // 🛍️ A coin shop avatar this person wears: it is drawn in place of their photo (the profile page gives it).
+  shopAvatar?: string | null;
 };
 
 // A profile picture that shows when someone has a story you can watch, like Instagram:
 // a glowing pink-purple ring = a new story (green = a close-friends story), a grey ring = you've watched it.
 // Tapping the picture then opens their story.
-export function StoryAvatar({ person, size = 40, onPress, onLongPress, label, badge: given }: Props) {
+export function StoryAvatar({ person, size = 40, onPress, onLongPress, label, badge: given, shopAvatar }: Props) {
   const { userId } = useMe();
   const fromStore = useStoryBadge(userId, given === undefined ? person?.id : null);
   const badge = given === undefined ? fromStore : given;
   const name = person?.display_name || person?.username;
 
   if (!person || !badge) {
-    const plain = <Avatar path={person?.avatar_path} name={name} size={size} />;
+    const plain = shopAvatar && canDrawItem({ id: shopAvatar, kind: 'avatar' }) ? <ShopAvatar id={shopAvatar} size={size} /> : <Avatar path={person?.avatar_path} name={name} size={size} />;
     return onPress || onLongPress ? (
       <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityLabel={label} hitSlop={4}>
         {plain}
@@ -69,7 +73,11 @@ export function StoryAvatar({ person, size = 40, onPress, onLongPress, label, ba
           end={{ x: 1, y: 1 }}
           style={[styles.center, { width: size, height: size, borderRadius: size / 2, padding: ring }]}>
           <View style={[styles.center, styles.gap, { borderRadius: size / 2, padding: gap }]}>
-            <Avatar path={person.avatar_path} name={name} size={size - 2 * (ring + gap)} />
+            {shopAvatar && canDrawItem({ id: shopAvatar, kind: 'avatar' }) ? (
+              <ShopAvatar id={shopAvatar} size={size - 2 * (ring + gap)} />
+            ) : (
+              <Avatar path={person.avatar_path} name={name} size={size - 2 * (ring + gap)} />
+            )}
           </View>
         </LinearGradient>
       </View>

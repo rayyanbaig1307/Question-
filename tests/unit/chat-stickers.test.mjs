@@ -61,3 +61,19 @@ it('coin shop stickers are known, named, and never count as Peekaboo+ stickers',
   // The picker and the server decide who owns the pack; having Peekaboo+ or not changes nothing.
   expect(lib.canSendSticker('coin-googly-laugh', false)).toBe(true);
 });
+
+it('meme stickers: the free ones and the ragebait ones are known, with their meme words as the text version', () => {
+  expect(lib.isKnownSticker('meme-sus')).toBe(true);
+  expect(lib.isMemeSticker('meme-sus')).toBe(true);
+  expect(lib.isRageSticker('meme-sus')).toBe(false);
+  expect(lib.stickerText('meme-sus')).toBe('Sticker: SUS');
+  expect(lib.isKnownSticker('rage-ur-trash')).toBe(true);
+  expect(lib.isRageSticker('rage-ur-trash')).toBe(true);
+  expect(lib.stickerText('rage-ur-trash')).toBe('Sticker: UR TRASH');
+  expect(lib.isKnownSticker('meme-nope')).toBe(false);
+  expect(lib.isKnownSticker('rage-nope')).toBe(false);
+  // Free for everyone, Peekaboo+ or not (the server checks who owns a ragebait one).
+  expect(lib.canSendSticker('meme-sus', false)).toBe(true);
+  // A googly sticker already sent in a chat is still drawn, though the pack is gone from the shop.
+  expect(lib.isKnownSticker('coin-googly-laugh')).toBe(true);
+});

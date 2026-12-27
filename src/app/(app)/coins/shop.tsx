@@ -10,14 +10,17 @@ import { GoldHeader } from '@/components/coins/GoldHeader';
 import { useOverlays } from '@/components/Overlays';
 import { CoinSticker } from '@/components/shop/CoinSticker';
 import { MapIcon } from '@/components/shop/MapIcon';
+import { MemeSticker } from '@/components/shop/MemeSticker';
 import { ProfileEffect } from '@/components/shop/ProfileEffect';
+import { ShopAvatar } from '@/components/shop/ShopAvatar';
 import { useMe } from '@/lib/auth';
 import { coinText, coinsWord, COINS_SMALL_PRINT, gold, useCoins } from '@/lib/coins';
-import { buyShopItem, COIN_STICKER_PACKS, fetchShop, shopErrorText, shopErrorWord, wearShopItem, type MyShop, type ShopItem, type ShopKind } from '@/lib/shop';
+import { buyShopItem, COIN_STICKER_PACKS, fetchShop, shopErrorText, shopErrorWord, wearShopItem, type MyShop, type ShopItem, type ShopKind, type WornKind } from '@/lib/shop';
 import { radius, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// The coin shop 🛍️ (24 Dec 2026): things to buy with gold coins – map icons, moving stickers and profile effects.
+// The coin shop 🛍️ (24 Dec 2026): things to buy with gold coins – map icons, ragebait stickers (one at a time),
+// avatars and profile effects (27 Dec 2026: the Googly moods pack is gone; the meme stickers in chats are free).
 // Tap a thing to pick it; the bar at the bottom then says what happens: "Buy for 50 coins" (asked once more
 // before any coins leave), "Wear" / "Take off" for things you own, or "Get coins" when you don't have enough.
 // The prices and what you own come from the server (lib/shop.ts); nothing is bought on the phone alone.
@@ -25,13 +28,17 @@ import { radius, space } from '@/theme';
 
 const SECTIONS: { kind: ShopKind; title: string; about: string }[] = [
   { kind: 'map_icon', title: 'Map icons', about: 'A little icon on your bubble on the friend map. Your friends see it.' },
+  { kind: 'sticker', title: 'Ragebait stickers', about: 'Moving stickers for winding your friends up in chats. You buy them one at a time.' },
   { kind: 'sticker_pack', title: 'Moving stickers', about: 'Stickers that move, for your chats.' },
+  { kind: 'avatar', title: 'Avatars', about: 'A character to wear as your profile picture in place of your photo. Everyone who opens your profile sees it.' },
   { kind: 'profile_effect', title: 'Profile effects', about: 'Something moving round your profile picture. Everyone who opens your profile sees it.' },
 ];
 
 // How one thing looks in the shop.
 function ItemArt({ item, me }: { item: ShopItem; me: { name: string } }) {
-  if (item.kind === 'map_icon') return <MapIcon id={item.id} size={52} />;
+  if (item.kind === 'map_icon') return <MapIcon id={item.id} size={52} moving />;
+  if (item.kind === 'sticker') return <MemeSticker id={item.id} small />;
+  if (item.kind === 'avatar') return <ShopAvatar id={item.id} size={60} />;
   if (item.kind === 'profile_effect') {
     return (
       <ProfileEffect effect={item.id} size={52}>
@@ -81,7 +88,7 @@ export default function CoinShopScreen() {
   const mine = shop?.mine;
   const item = items.find((one) => one.id === picked) ?? null;
   const owned = !!item && !!mine?.owned.has(item.id);
-  const wearing = !!item && (mine?.mapIcon === item.id || mine?.profileEffect === item.id);
+  const wearing = !!item && (mine?.mapIcon === item.id || mine?.profileEffect === item.id || mine?.avatar === item.id);
   const short = item && !owned && balance !== null && balance < item.price ? item.price - balance : 0;
 
   function pick(id: string) {
@@ -116,7 +123,7 @@ export default function CoinShopScreen() {
 
   const buy = (one: ShopItem) => run(() => buyShopItem(userId, one), `${one.name} is yours!`);
   const wear = (one: ShopItem, on: boolean) =>
-    run(() => wearShopItem(userId, one.kind as 'map_icon' | 'profile_effect', on ? one.id : null), on ? `You're wearing ${one.name}` : `${one.name} is off`);
+    run(() => wearShopItem(userId, one.kind as WornKind, on ? one.id : null), on ? `You're wearing ${one.name}` : `${one.name} is off`);
 
   if (shop === undefined) {
     return (
@@ -168,7 +175,7 @@ export default function CoinShopScreen() {
               <View style={styles.grid}>
                 {list.map((one) => {
                   const has = !!mine?.owned.has(one.id);
-                  const on = mine?.mapIcon === one.id || mine?.profileEffect === one.id;
+                  const on = mine?.mapIcon === one.id || mine?.profileEffect === one.id || mine?.avatar === one.id;
                   return (
                     <Pressable
                       key={one.id}
@@ -227,9 +234,9 @@ export default function CoinShopScreen() {
             </Text>
           ) : null}
           {owned ? (
-            item.kind === 'sticker_pack' ? (
+            item.kind === 'sticker_pack' || item.kind === 'sticker' ? (
               <Text style={styles.ownedWords} maxFontSizeMultiplier={BOOST_MAX_GROW}>
-                {item.name} is yours. Open a chat and tap the sticker button to send one.
+                {item.name} is yours. Open a chat and tap the sticker button to send {item.kind === 'sticker' ? 'it' : 'one'}.
               </Text>
             ) : (
               <GoldButton title={wearing ? `Take off ${item.name}` : `Wear ${item.name}`} quiet={wearing} busy={busy} onPress={() => wear(item, !wearing)} />
@@ -308,7 +315,7 @@ const styles = StyleSheet.create({
   },
   cardWide: { width: '100%' },
   cardPicked: { borderColor: gold.gold, backgroundColor: gold.cardGold },
-  art: { height: 72, alignItems: 'center', justifyContent: 'center' },
+  art: { height: 80, alignItems: 'center', justifyContent: 'center' },
   face: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#9B5CFF', alignItems: 'center', justifyContent: 'center' },
   faceLetter: { color: '#FFFFFF', fontSize: 22, fontWeight: '900' },
   name: { color: gold.text, fontSize: 13, fontWeight: '700' },

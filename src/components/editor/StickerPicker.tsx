@@ -1,18 +1,24 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { SafeEdge } from '@/components/SafeEdge';
-import { CoinSticker } from '@/components/shop/CoinSticker';
+import { MemeSticker } from '@/components/shop/MemeSticker';
+import { MEME_PACKS, RAGE_STICKERS } from '@/lib/memeStickers';
 import { usePlus } from '@/lib/plus';
-import { COIN_STICKER_PACKS, useMyShop } from '@/lib/shop';
+import { useMyShop } from '@/lib/shop';
 import { colors, font, radius, space } from '@/theme';
 import { PLUS_PACKS, plusStickerLabel } from './PlusStickers';
 import { SPECIAL_STICKERS, SpecialSticker } from './SpecialSticker';
 import { EMOJI_STICKERS, WORD_STICKERS } from './stickers';
 
 // Bottom sheet full of stickers. Tap one to drop it on your photo.
-// `coinStickers` (chats only) adds the coin shop's moving stickers 🛍️: they move, so they are for chats and not
-// for photos. Without the pack, a tap opens the shop.
+// `coinStickers` (chats only) adds the moving meme stickers 😂: they move, so they are for chats and not for photos.
+// Five free packs for everyone, one pack shown at a time (so only a dozen move at once), and the ragebait ones,
+// which are bought one at a time in the coin shop 🛍️ – a tap on one you don't own opens the shop.
+// The meme packs as tabs: the five free ones, then the ragebait ones (paid).
+const memeTabs = [...MEME_PACKS.map((pack) => ({ name: pack.name, paid: false, stickers: pack.stickers })), { name: 'Ragebait 😈', paid: true, stickers: RAGE_STICKERS }];
+
 export function StickerPicker({ visible, onClose, onPickEmoji, onPickWord, onPickSpecial, coinStickers = false }: {
   visible: boolean;
   onClose: () => void;
@@ -23,6 +29,7 @@ export function StickerPicker({ visible, onClose, onPickEmoji, onPickWord, onPic
 }) {
   const plus = usePlus();
   const shop = useMyShop();
+  const [memeTab, setMemeTab] = useState(0);
   const openShop = () => {
     onClose();
     router.push('/coins/shop');
@@ -57,31 +64,41 @@ export function StickerPicker({ visible, onClose, onPickEmoji, onPickWord, onPic
                   </Pressable>
                 ))}
               </View>
-              {coinStickers
-                ? COIN_STICKER_PACKS.map((pack) => {
-                    const mine = shop.owned.has(pack.item);
-                    return (
-                      <View key={pack.item} style={styles.pack}>
-                        <View style={styles.packHead}>
-                          <Text style={styles.section}>Moving stickers</Text>
-                          {mine ? null : <Text style={styles.plusTag}>🪙 Coin shop</Text>}
-                        </View>
-                        <View style={[styles.specials, !mine && styles.locked]}>
-                          {pack.stickers.map((sticker) => (
-                            <Pressable
-                              key={sticker.id}
-                              onPress={() => (mine ? onPickSpecial(sticker.id) : openShop())}
-                              accessibilityLabel={`${sticker.name} moving sticker${mine ? '' : ', from the coin shop'}`}
-                              style={({ pressed }) => [styles.special, styles.plusCell, pressed && styles.pressed]}>
-                              {/* Only moving while the sheet is open. */}
-                              <CoinSticker id={sticker.id} small moving={visible} />
-                            </Pressable>
-                          ))}
-                        </View>
-                      </View>
-                    );
-                  })
-                : null}
+              {coinStickers ? (
+                <View style={styles.pack}>
+                  <Text style={styles.section}>Memes that move 😂</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+                    {memeTabs.map((tab, index) => (
+                      <Pressable
+                        key={tab.name}
+                        onPress={() => setMemeTab(index)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: index === memeTab }}
+                        accessibilityLabel={`${tab.name} stickers`}
+                        style={[styles.tab, index === memeTab && styles.tabOn]}>
+                        <Text style={[styles.tabText, index === memeTab && styles.tabTextOn]}>{tab.name}</Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                  {memeTabs[memeTab].paid ? <Text style={styles.hint}>You buy these one at a time in the coin shop 🪙</Text> : null}
+                  <View style={styles.specials}>
+                    {memeTabs[memeTab].stickers.map((sticker) => {
+                      // A ragebait sticker you haven't bought yet: a tap opens the shop.
+                      const locked = memeTabs[memeTab].paid && !shop.owned.has(sticker.id);
+                      return (
+                        <Pressable
+                          key={sticker.id}
+                          onPress={() => (locked ? openShop() : onPickSpecial(sticker.id))}
+                          accessibilityLabel={`${sticker.name} moving sticker${locked ? ', from the coin shop' : ''}`}
+                          style={({ pressed }) => [styles.special, styles.plusCell, locked && styles.locked, pressed && styles.pressed]}>
+                          {/* Only moving while the sheet is open. */}
+                          <MemeSticker id={sticker.id} small moving={visible} />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
               {PLUS_PACKS.map((pack) => (
                 <View key={pack.id} style={styles.pack}>
                   <View style={styles.packHead}>
@@ -165,6 +182,32 @@ const styles = StyleSheet.create({
   section: {
     ...font.label,
     textAlign: 'center',
+  },
+  tabs: {
+    gap: space.xs,
+    paddingHorizontal: space.xs,
+  },
+  tab: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+  },
+  tabOn: {
+    backgroundColor: colors.purple,
+  },
+  tabText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  tabTextOn: {
+    color: colors.white,
+  },
+  hint: {
+    fontSize: 12,
+    textAlign: 'center',
+    color: colors.textMuted,
   },
   specials: {
     flexDirection: 'row',

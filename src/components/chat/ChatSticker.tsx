@@ -2,7 +2,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { SpecialSticker } from '@/components/editor/SpecialSticker';
 import { CoinSticker } from '@/components/shop/CoinSticker';
-import { isCoinSticker, isKnownSticker, stickerName, wordOfSticker } from '@/lib/chatStickers';
+import { MemeSticker } from '@/components/shop/MemeSticker';
+import { isCoinSticker, isKnownSticker, isMemeSticker, stickerName, wordOfSticker } from '@/lib/chatStickers';
 import { colors, radius, space } from '@/theme';
 
 // A sticker sent in a chat 🏷️, drawn big with no bubble around it. Returns null for a sticker this version
@@ -14,6 +15,14 @@ export function ChatSticker({ id }: { id: string }) {
     return (
       <View style={styles.wrap}>
         <CoinSticker id={id} />
+      </View>
+    );
+  }
+  // 😂 A moving meme sticker (free or ragebait).
+  if (isMemeSticker(id)) {
+    return (
+      <View style={styles.wrap}>
+        <MemeSticker id={id} />
       </View>
     );
   }

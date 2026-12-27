@@ -99,20 +99,21 @@ export function ProfilePage({ id, active, tab }: {
 }) {
   const { userId, profile: myProfile } = useMe();
   const isMe = id === userId;
-  // 🛍️ The coin shop profile effect this person wears (your own comes from your own shop, so a change shows at once).
+  // 🛍️ The coin shop profile effect and avatar this person wears (your own come from your own shop, so a change shows at once).
   const myShop = useMyShop();
-  const [theirEffect, setTheirEffect] = useState<{ of: string; effect: string | null } | null>(null);
+  const [theirEffect, setTheirEffect] = useState<{ of: string; effect: string | null; avatar: string | null } | null>(null);
   useEffect(() => {
     if (isMe || !id) return;
     let onScreen = true;
     void fetchWornOf([id]).then((worn) => {
-      if (onScreen) setTheirEffect({ of: id, effect: worn.get(id)?.profileEffect ?? null });
+      if (onScreen) setTheirEffect({ of: id, effect: worn.get(id)?.profileEffect ?? null, avatar: worn.get(id)?.avatar ?? null });
     });
     return () => {
       onScreen = false;
     };
   }, [id, isMe]);
   const effect = isMe ? myShop.profileEffect : theirEffect?.of === id ? theirEffect.effect : null;
+  const shopAvatar = isMe ? myShop.avatar : theirEffect?.of === id ? theirEffect.avatar : null;
   // False when this server has no coins yet (then there is no coin chip in your top bar).
   const coinsHere = useCoinsHere();
   // 🔒 Your own profile: with no birthday saved, your account always counts as private (lib/accountPrivacy.ts).
@@ -407,6 +408,7 @@ export function ProfilePage({ id, active, tab }: {
               person={profile}
               size={92}
               badge={locked ? null : data.story}
+              shopAvatar={shopAvatar}
               onPress={openPhoto}
               onLongPress={openPhoto}
               label={`See ${isMe ? 'your' : `${profile.username}'s`} profile picture`}

@@ -897,8 +897,11 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // 🛍️ The coin shop: you own and wear nothing and nobody else does either, unless a test says so. What the app can
     // draw is the real list (plain code); the drawn parts are stand-ins that keep what they were given.
     '@/lib/shopCatalog': loadPure('src/lib/shopCatalog.ts'),
-    '@/lib/shop': { ...loadPure('src/lib/shopCatalog.ts'), useMyShop: () => ({ owned: new Set(), mapIcon: null, profileEffect: null }), fetchWornOf: async () => new Map(), fetchShop: async () => null },
+    '@/lib/memeStickers': loadPure('src/lib/memeStickers.ts'),
+    '@/lib/shop': { ...loadPure('src/lib/shopCatalog.ts'), useMyShop: () => ({ owned: new Set(), mapIcon: null, profileEffect: null, avatar: null }), fetchWornOf: async () => new Map(), fetchShop: async () => null },
     '@/components/shop/MapIcon': { MapIcon: host('MapIcon') },
+    '@/components/shop/MemeSticker': { MemeSticker: host('MemeSticker') },
+    '@/components/shop/ShopAvatar': { ShopAvatar: host('ShopAvatar') },
     '@/components/shop/CoinSticker': { CoinSticker: host('CoinSticker') },
     '@/components/shop/ProfileEffect': { ProfileEffect: (props) => React.createElement('ProfileEffect', { effect: props.effect, size: props.size }, props.children) },
     '@/components/coins/CoinChip': { CoinChip: host('CoinChip') },

@@ -1,6 +1,7 @@
 import { PLUS_PACKS, RETIRED_PACKS, isPlusSticker, plusStickerLabel } from '@/components/editor/PlusStickers';
 import { SPECIAL_STICKERS } from '@/components/editor/SpecialSticker';
 import { WORD_STICKERS } from '@/components/editor/stickers';
+import { isMemeSticker, isRageSticker, memeSticker } from './memeStickers';
 import { coinStickerName, isCoinSticker } from './shopCatalog';
 
 // ---------------------------------------------------------------------------
@@ -10,6 +11,8 @@ import { coinStickerName, isCoinSticker } from './shopCatalog';
 // server refuses them too (supabase/migrations/20261221000000_chat_stickers.sql).
 // Coin shop stickers ('coin-…', the moving ones) can only be sent by people who bought the pack: the picker
 // sends everyone else to the shop, and the server refuses them too (20270225000000_coin_shop.sql).
+// Meme stickers ('meme-…', moving, lib/memeStickers.ts) are free for everyone. The ragebait ones ('rage-…') are
+// bought one at a time in the coin shop: only the owner can send one (20270226000000_shop_memes.sql).
 // ---------------------------------------------------------------------------
 
 // The word stickers ("LOL", "NO WAY") as sticker names: 'word-lol', 'word-no-way'.
@@ -40,6 +43,7 @@ export function isKnownSticker(id: string): boolean {
     isOriginal(id) ||
     WORDS.has(id) ||
     isCoinSticker(id) ||
+    isMemeSticker(id) ||
     [...PLUS_PACKS, ...RETIRED_PACKS].some((pack) => pack.stickers.some((s) => s.id === id))
   );
 }
@@ -48,6 +52,8 @@ export function isKnownSticker(id: string): boolean {
 export function stickerName(id: string): string {
   if (isPlusSticker(id)) return plusStickerLabel(id);
   if (isCoinSticker(id)) return `${coinStickerName(id)} googly eyes`;
+  const meme = memeSticker(id);
+  if (meme) return meme.cap;
   return wordOfSticker(id) ?? (isOriginal(id) ? ORIGINAL_NAMES[id] : 'Sticker');
 }
 
@@ -64,4 +70,4 @@ export function canSendSticker(id: string, plus: boolean): boolean {
 // Everything in the chat sticker picker, in order. The free ones come first.
 export const FREE_CHAT_STICKERS: string[] = [...SPECIAL_STICKERS, ...WORD_STICKERS.map(wordStickerId)];
 
-export { isCoinSticker, isPlusSticker };
+export { isCoinSticker, isMemeSticker, isPlusSticker, isRageSticker };
