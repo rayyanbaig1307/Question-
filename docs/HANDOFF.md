@@ -39,6 +39,47 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 27 Dec – Meme stickers free for everyone, ragebait stickers, meme map icons, avatars; Googly moods gone – `testing` only
+
+The owner: "add more GIFS and memes people can buy … show me them … more cooler looking icons … meme like … cool avatars
+that people can get with coins and add it to the profile" / "make at least 50" / "make the gifs free for everyone … 20
+paid for realistic gifs … more ragebait … individual buys 25 coins per gif" / "make ur trash gifs with garbage can moving
+and trash falling out" / "build them all and send it to TestFlight and remove the googly eyes stickers".
+
+- **60 moving meme stickers, free for everyone** (`meme-…`, five packs of 12: Brainrot, Big reactions, Vibes, Chaos,
+  Everyday). In the chat sticker picker ("Memes that move 😂"), one pack at a time behind tabs so only a dozen move at once.
+- **23 ragebait stickers, 25 coins each, bought one at a time** (`rage-…`, the last tab "Ragebait 😈" and the shop part
+  "Ragebait stickers"). Three are bins with rubbish falling out (Ur trash, Trash take, Take yourself out). The shop item
+  has the SAME id as the sticker; the server lets only its owner send it. They tease – none is about looks or who
+  someone is (under-18s use the app). Keep it that way.
+- **12 meme map icons, 50 coins** (they move in the shop; on the map they stand still on purpose – a pin that redraws
+  itself all the time makes the map slow; not tried on a phone).
+- **12 avatars, 250 coins** (`avatar-…`): worn in place of your photo **on your profile only** (`StoryAvatar` got
+  `shopAvatar`; `ProfilePage` gives it). Feeds, chats and the map still show the photo. Tapping the picture still opens
+  the real photo big.
+- **Googly moods is gone**: off sale in the database, not in the shop or the picker for anyone (also not for the one
+  person who bought it – the owner, 150 coins, not given back; nobody ever sent one). The drawing code stays so an old
+  googly sticker in a chat would still show. The "Peekaboo originals" googly eyes stickers are untouched.
+- **Nothing was taken from the internet**: the owner asked for memes and GIFs "from the internet and social media";
+  those belong to other people and can't be sold. All of these are drawn in code from meme sayings and emoji
+  (`lib/memeStickers.ts`, `components/shop/MemeSticker.tsx`, `moves.ts`, `ShopAvatar.tsx`). Don't add copied pictures.
+- **NOT made: the 20 "realistic" GIFs.** They need real clips (about 28 Higgsfield credits each; the owner had about 44,
+  and 25 on vidIQ). The owner was asked about one sample clip and has not answered. The 20 ideas (animals, so no real
+  person) are on the preview page the owner saw. They would be picture files – a new kind of shop item to build.
+- Code: `lib/memeStickers.ts` (the plain list), `lib/shopCatalog.ts` (`RAGE_STICKER_IDS`, `AVATARS`, the new map icons,
+  `retired` on the googly pack; it must stay free of imports – the tests load it on its own), `lib/shop.ts` (`avatar`,
+  `WornKind`), `coins/shop.tsx`, `editor/StickerPicker.tsx`, `chat/ChatSticker.tsx`.
+- Database: `20270226000000_shop_memes.sql` is **LIVE** (27 Dec, recorded as `shop_memes`): kinds `sticker` and `avatar`,
+  `shop_worn.avatar`, new `wear_shop_item` / `my_shop` / `shop_worn_of`, and the `rage-` rule in
+  `private.check_plus_sticker`. Re-running `20261221000000_chat_stickers.sql` or `20270225000000_coin_shop.sql` puts
+  older rules back – run this file again right after.
+- `testing`: update group `0daa950a-e9d8-46a6-9c3a-9433bb087623` (commit `ef16ac5`, branch
+  `claude/inspiring-dijkstra-d6ev9x` = `claude/jolly-gates-d0qzxx` + this work). **Not on `production`** (the shop is part
+  of coins). An App Store app that gets a meme sticker shows its words ("Sticker: UR TRASH") until it has this code.
+- Checked: typecheck, lint, all tests (the 4 "Safe on its own" ones and one date test in `profile-views-coins` fail as
+  before), `check-before-publish.mjs testing`, the bundle has the real project address, and every sticker, icon and
+  avatar was looked at once in a browser build. Not seen on a real phone by Claude.
+
 ## 26 Dec – Mono and Toffee hid the photo (grey / brown wall) – LIVE
 
 - The owner (two screenshots of the editor): "The toffee and mono filter show this every time I take a picture".
