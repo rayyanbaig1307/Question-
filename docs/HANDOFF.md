@@ -87,6 +87,15 @@ coins at most (`sandbox_coins_cap`). The owner's account was at 2,950 (1,200 + 1
 (`sandbox_cap`) – the app says nothing when that happens. Fix: `coin_settings.sandbox_coins_cap` is now 50,000 on the
 live database (one row changed, no code). Real App Store buys never had this limit. Worth doing later: tell the
 person in the app when a test buy is refused.
+- Later the same day the owner: "don't make any coin limit … you can buy as many as you want" – the limit is now
+  2,000,000,000 (as good as none). Don't put a limit back without asking.
+- One more ragebait sticker, `rage-nobody-cares` (24 now, fills the last row): `20270227000000_shop_more.sql`, the row
+  is LIVE; `testing` update group `4ee0da5f-9f9b-44d8-bfe0-a6630ab7c166` (commit `3f7acec`).
+- **Asked for, NOT built yet: profile backgrounds** – a realistic graffiti-wall picture behind the WHOLE profile (the
+  owner sent a screenshot of another app's profile as the idea), 500 coins each, shop only. Plan: a new shop kind
+  `background`, `shop_worn.background`, picture files in the app (made for us, never the owner's screenshot or
+  pictures from the internet), a dark layer over the picture so the words stay readable. The pictures cost about
+  0.75 Higgsfield credits each. The owner also said: no new profile effects until they send pictures.
 
 ## 26 Dec – Mono and Toffee hid the photo (grey / brown wall) – LIVE
 
