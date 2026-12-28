@@ -10,6 +10,7 @@ import { supabase } from './supabase';
 //   map icons        a small icon on your bubble on the friend map
 //   stickers         moving stickers for chats, bought one at a time (the ragebait ones, 27 Dec 2026)
 //   avatars          a character worn as your profile picture in place of your photo (27 Dec 2026)
+//   backgrounds      a graffiti wall behind your whole profile (28 Dec 2026)
 //   profile effects  a moving effect round your profile picture
 //
 // The server owns everything (supabase/migrations/20270225000000_coin_shop.sql): what is for sale and for how
@@ -66,9 +67,9 @@ function noShopHere(error: { code?: string; message?: string } | null, status?: 
 // don't each ask the server.
 // ---------------------------------------------------------------------------
 
-export type MyShop = { owned: ReadonlySet<string>; mapIcon: string | null; profileEffect: string | null; avatar: string | null };
+export type MyShop = { owned: ReadonlySet<string>; mapIcon: string | null; profileEffect: string | null; avatar: string | null; background: string | null };
 
-const NOTHING: MyShop = { owned: new Set(), mapIcon: null, profileEffect: null, avatar: null };
+const NOTHING: MyShop = { owned: new Set(), mapIcon: null, profileEffect: null, avatar: null, background: null };
 
 const mine: { userId: string | null; shop: MyShop; asked: boolean; listeners: Set<() => void> } = {
   userId: null,
@@ -95,8 +96,8 @@ export async function refreshMyShop(me: string | null | undefined): Promise<MySh
   try {
     const { data, error } = await supabase.rpc('my_shop');
     if (error || !data) return mine.userId === me ? mine.shop : NOTHING;
-    const raw = data as { owned?: string[]; map_icon?: string | null; profile_effect?: string | null; avatar?: string | null };
-    const shop: MyShop = { owned: new Set(raw.owned ?? []), mapIcon: raw.map_icon ?? null, profileEffect: raw.profile_effect ?? null, avatar: raw.avatar ?? null };
+    const raw = data as { owned?: string[]; map_icon?: string | null; profile_effect?: string | null; avatar?: string | null; background?: string | null };
+    const shop: MyShop = { owned: new Set(raw.owned ?? []), mapIcon: raw.map_icon ?? null, profileEffect: raw.profile_effect ?? null, avatar: raw.avatar ?? null, background: raw.background ?? null };
     setMine(me, shop);
     return shop;
   } catch {
@@ -160,7 +161,7 @@ export async function buyShopItem(me: string, item: Pick<ShopItem, 'id' | 'price
 }
 
 // The kinds of thing you wear (one of each at a time). Stickers are sent, not worn.
-export type WornKind = 'map_icon' | 'profile_effect' | 'avatar';
+export type WornKind = 'map_icon' | 'profile_effect' | 'avatar' | 'background';
 
 // Puts an item on (or, with null, takes that kind off).
 export async function wearShopItem(me: string, kind: WornKind, itemId: string | null): Promise<void> {
@@ -174,9 +175,9 @@ export async function wearShopItem(me: string, kind: WornKind, itemId: string | 
 // What other people are wearing (the map and profiles).
 // ---------------------------------------------------------------------------
 
-export type Worn = { mapIcon: string | null; profileEffect: string | null; avatar: string | null };
+export type Worn = { mapIcon: string | null; profileEffect: string | null; avatar: string | null; background: string | null };
 
-const NOT_WEARING: Worn = { mapIcon: null, profileEffect: null, avatar: null };
+const NOT_WEARING: Worn = { mapIcon: null, profileEffect: null, avatar: null, background: null };
 // Remembered for a few minutes, so opening the same profile or map again doesn't ask again.
 const WORN_FOR_MS = 3 * 60 * 1000;
 const worn = new Map<string, { at: number; value: Worn }>();
@@ -195,7 +196,7 @@ export async function fetchWornOf(people: readonly string[], now: number = Date.
   try {
     const { data, error } = await supabase.rpc('shop_worn_of', { people: ask.slice(0, 200) });
     if (error) return answer;
-    const rows = new Map(((data ?? []) as { user_id: string; map_icon: string | null; profile_effect: string | null; avatar?: string | null }[]).map((row) => [row.user_id, row]));
+    const rows = new Map(((data ?? []) as { user_id: string; map_icon: string | null; profile_effect: string | null; avatar?: string | null; background?: string | null }[]).map((row) => [row.user_id, row]));
     for (const person of ask.slice(0, 200)) {
       const row = rows.get(person);
       const value: Worn = row
@@ -203,6 +204,7 @@ export async function fetchWornOf(people: readonly string[], now: number = Date.
             mapIcon: row.map_icon && canDrawItem({ id: row.map_icon, kind: 'map_icon' }) ? row.map_icon : null,
             profileEffect: row.profile_effect && canDrawItem({ id: row.profile_effect, kind: 'profile_effect' }) ? row.profile_effect : null,
             avatar: row.avatar && canDrawItem({ id: row.avatar, kind: 'avatar' }) ? row.avatar : null,
+            background: row.background && canDrawItem({ id: row.background, kind: 'background' }) ? row.background : null,
           }
         : NOT_WEARING;
       worn.set(person, { at: now, value });
@@ -217,7 +219,7 @@ export async function fetchWornOf(people: readonly string[], now: number = Date.
 // What one person is wearing right now, for a screen about them. You yourself: straight from what you own
 // and wear (so a change shows at once).
 export function wornNow(person: string, me: string | null, shop: MyShop): Worn | null {
-  if (me && person === me) return { mapIcon: shop.mapIcon, profileEffect: shop.profileEffect, avatar: shop.avatar };
+  if (me && person === me) return { mapIcon: shop.mapIcon, profileEffect: shop.profileEffect, avatar: shop.avatar, background: shop.background };
   const known = worn.get(person);
   return known ? known.value : null;
 }

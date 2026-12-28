@@ -7,12 +7,12 @@ const lib = loadLibrary('shopCatalog');
 const memes = loadLibrary('memeStickers');
 const read = (file) => readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8');
 // The first shop file and the meme update (27 Dec 2026), which also took the Googly moods pack off sale.
-const sql = read('20270225000000_coin_shop.sql') + read('20270226000000_shop_memes.sql') + read('20270227000000_shop_more.sql');
-const listed = [...sql.matchAll(/\('([a-z0-9-]+)', '(map_icon|sticker_pack|profile_effect|sticker|avatar)', '((?:[^']|'')+)', (\d+), \d+\)/g)].map((m) => ({ id: m[1], kind: m[2], name: m[3].replaceAll("''", "'"), price: Number(m[4]) }));
+const sql = read('20270225000000_coin_shop.sql') + read('20270226000000_shop_memes.sql') + read('20270227000000_shop_more.sql') + read('20270228000000_shop_backgrounds.sql');
+const listed = [...sql.matchAll(/\('([a-z0-9-]+)', '(map_icon|sticker_pack|profile_effect|sticker|avatar|background)', '((?:[^']|'')+)', (\d+), \d+\)/g)].map((m) => ({ id: m[1], kind: m[2], name: m[3].replaceAll("''", "'"), price: Number(m[4]) }));
 const sold = listed.filter((item) => item.id !== 'stickers-googly');
 
 it('every item the database sells can be drawn by the app, and the app draws nothing the database does not sell', () => {
-  expect(listed.length).toBe(17 + 12 + 23 + 12 + 1);
+  expect(listed.length).toBe(17 + 12 + 23 + 12 + 1 + 6);
   expect(sql).toContain("update public.shop_items set active = false where id = 'stickers-googly';");
   expect(lib.canDrawItem({ id: 'stickers-googly', kind: 'sticker_pack' })).toBe(false);
   for (const item of sold) expect(lib.canDrawItem(item), item.id).toBe(true);
@@ -54,6 +54,20 @@ it('the free meme stickers: 60 in five packs of 12, none with a name the server 
   }
   expect(memes.isMemeSticker('meme-nope')).toBe(false);
   expect(memes.isMemeSticker('constructor')).toBe(false);
+});
+
+it('the profile backgrounds: six at 500 coins, each with a picture in the app under the same name', () => {
+  const backgrounds = sold.filter((item) => item.kind === 'background');
+  expect(backgrounds.length).toBe(6);
+  const pictures = readFileSync(new URL('../../src/components/shop/ProfileBackground.tsx', import.meta.url), 'utf8');
+  for (const item of backgrounds) {
+    expect(item.price).toBe(500);
+    expect(lib.BACKGROUNDS[item.id].name).toBe(item.name);
+    expect(pictures).toContain(`'${item.id}': require(`);
+    expect(lib.canDrawItem(item)).toBe(true);
+  }
+  expect(Object.keys(lib.BACKGROUNDS).length).toBe(6);
+  expect(lib.canDrawItem({ id: 'constructor', kind: 'background' })).toBe(false);
 });
 
 it('the avatars and the meme map icons: 12 each, at 250 and 50 coins', () => {

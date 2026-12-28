@@ -41,6 +41,7 @@ import { useMyBirthday } from '@/lib/myBirthday';
 import { fetchUserPosts } from '@/lib/posts';
 import { useNewProfileScreenshots, useProfileScreenshots } from '@/lib/profileShots';
 import { fetchProfile, fetchProfileStats, type ProfileStats } from '@/lib/profiles';
+import { ProfileBackground, hasBackground } from '@/components/shop/ProfileBackground';
 import { fetchWornOf, useMyShop } from '@/lib/shop';
 import { fetchSocials, socialPills, type ProfileSocials } from '@/lib/socials';
 import { profileSong, songOf, SONGS_ON } from '@/lib/songs';
@@ -101,12 +102,12 @@ export function ProfilePage({ id, active, tab }: {
   const isMe = id === userId;
   // 🛍️ The coin shop profile effect and avatar this person wears (your own come from your own shop, so a change shows at once).
   const myShop = useMyShop();
-  const [theirEffect, setTheirEffect] = useState<{ of: string; effect: string | null; avatar: string | null } | null>(null);
+  const [theirEffect, setTheirEffect] = useState<{ of: string; effect: string | null; avatar: string | null; background: string | null } | null>(null);
   useEffect(() => {
     if (isMe || !id) return;
     let onScreen = true;
     void fetchWornOf([id]).then((worn) => {
-      if (onScreen) setTheirEffect({ of: id, effect: worn.get(id)?.profileEffect ?? null, avatar: worn.get(id)?.avatar ?? null });
+      if (onScreen) setTheirEffect({ of: id, effect: worn.get(id)?.profileEffect ?? null, avatar: worn.get(id)?.avatar ?? null, background: worn.get(id)?.background ?? null });
     });
     return () => {
       onScreen = false;
@@ -114,6 +115,9 @@ export function ProfilePage({ id, active, tab }: {
   }, [id, isMe]);
   const effect = isMe ? myShop.profileEffect : theirEffect?.of === id ? theirEffect.effect : null;
   const shopAvatar = isMe ? myShop.avatar : theirEffect?.of === id ? theirEffect.avatar : null;
+  // 🛍️ The graffiti wall behind the whole profile, if they wear one this app has the picture for.
+  const wornBackground = isMe ? myShop.background : theirEffect?.of === id ? theirEffect.background : null;
+  const background = hasBackground(wornBackground) ? wornBackground : null;
   // False when this server has no coins yet (then there is no coin chip in your top bar).
   const coinsHere = useCoinsHere();
   // 🔒 Your own profile: with no birthday saved, your account always counts as private (lib/accountPrivacy.ts).
@@ -344,7 +348,7 @@ export function ProfilePage({ id, active, tab }: {
     <ScreenHeader
       title={username ? `@${username}` : ''}
       showBack={!tab}
-      background={tab ? pageBackground : undefined}
+      background={background ? 'transparent' : tab ? pageBackground : undefined}
       rightWide={isMe && coinsHere}
       right={
         isMe && coinsHere ? (
@@ -613,6 +617,7 @@ export function ProfilePage({ id, active, tab }: {
 
   return (
     <View style={[styles.fill, tab ? styles.tabFill : null]}>
+      <ProfileBackground id={background} />
       {header}
       <PostGrid
         posts={locked ? [] : data.posts}

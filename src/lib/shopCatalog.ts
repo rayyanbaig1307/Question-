@@ -8,7 +8,7 @@
 import type { MemeMove } from './memeStickers';
 
 // 'sticker' = one moving sticker bought on its own (the ragebait ones); 'avatar' = a character worn as your profile picture.
-export type ShopKind = 'map_icon' | 'sticker_pack' | 'profile_effect' | 'sticker' | 'avatar';
+export type ShopKind = 'map_icon' | 'sticker_pack' | 'profile_effect' | 'sticker' | 'avatar' | 'background';
 
 export type ShopItem = { id: string; kind: ShopKind; name: string; price: number; active: boolean };
 
@@ -105,11 +105,23 @@ export function packOfCoinSticker(id: string): string | null {
   return COIN_STICKER_PACKS.find((pack) => pack.stickers.some((s) => s.id === id))?.item ?? null;
 }
 
+// The profile backgrounds this app has a picture for: a graffiti wall behind your whole profile. The pictures
+// themselves are in components/shop/ProfileBackground.tsx (this file stays free of imports).
+export const BACKGROUNDS: Record<string, { name: string }> = {
+  'bg-red-wall': { name: 'Red wall' },
+  'bg-neon': { name: 'Neon wildstyle' },
+  'bg-subway': { name: 'Subway chrome' },
+  'bg-posters': { name: 'Torn posters' },
+  'bg-gold': { name: 'Black and gold' },
+  'bg-shutter': { name: 'Blue shutter' },
+};
+
 // Can this app draw the item?
 export function canDrawItem(item: Pick<ShopItem, 'id' | 'kind'>): boolean {
   if (item.kind === 'map_icon') return Object.prototype.hasOwnProperty.call(MAP_ICONS, item.id);
   if (item.kind === 'profile_effect') return PROFILE_EFFECTS.includes(item.id);
   if (item.kind === 'avatar') return Object.prototype.hasOwnProperty.call(AVATARS, item.id);
+  if (item.kind === 'background') return Object.prototype.hasOwnProperty.call(BACKGROUNDS, item.id);
   // One sticker bought on its own: the shop item has the same id as the sticker.
   if (item.kind === 'sticker') return RAGE_STICKER_IDS.includes(item.id);
   return COIN_STICKER_PACKS.some((pack) => pack.item === item.id && !pack.retired);

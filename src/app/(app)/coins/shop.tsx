@@ -12,6 +12,7 @@ import { CoinSticker } from '@/components/shop/CoinSticker';
 import { MapIcon } from '@/components/shop/MapIcon';
 import { MemeSticker } from '@/components/shop/MemeSticker';
 import { ProfileEffect } from '@/components/shop/ProfileEffect';
+import { BackgroundTile } from '@/components/shop/ProfileBackground';
 import { ShopAvatar } from '@/components/shop/ShopAvatar';
 import { useMe } from '@/lib/auth';
 import { coinText, coinsWord, COINS_SMALL_PRINT, gold, useCoins } from '@/lib/coins';
@@ -32,6 +33,7 @@ const SECTIONS: { kind: ShopKind; title: string; about: string }[] = [
   { kind: 'sticker_pack', title: 'Moving stickers', about: 'Stickers that move, for your chats.' },
   { kind: 'avatar', title: 'Avatars', about: 'A character to wear as your profile picture in place of your photo. Everyone who opens your profile sees it.' },
   { kind: 'profile_effect', title: 'Profile effects', about: 'Something moving round your profile picture. Everyone who opens your profile sees it.' },
+  { kind: 'background', title: 'Profile backgrounds', about: 'A graffiti wall behind your whole profile. Everyone who opens your profile sees it.' },
 ];
 
 // How one thing looks in the shop.
@@ -39,6 +41,7 @@ function ItemArt({ item, me }: { item: ShopItem; me: { name: string } }) {
   if (item.kind === 'map_icon') return <MapIcon id={item.id} size={52} moving />;
   if (item.kind === 'sticker') return <MemeSticker id={item.id} small />;
   if (item.kind === 'avatar') return <ShopAvatar id={item.id} size={60} />;
+  if (item.kind === 'background') return <BackgroundTile id={item.id} width={54} height={76} />;
   if (item.kind === 'profile_effect') {
     return (
       <ProfileEffect effect={item.id} size={52}>
@@ -88,7 +91,7 @@ export default function CoinShopScreen() {
   const mine = shop?.mine;
   const item = items.find((one) => one.id === picked) ?? null;
   const owned = !!item && !!mine?.owned.has(item.id);
-  const wearing = !!item && (mine?.mapIcon === item.id || mine?.profileEffect === item.id || mine?.avatar === item.id);
+  const wearing = !!item && (mine?.mapIcon === item.id || mine?.profileEffect === item.id || mine?.avatar === item.id || mine?.background === item.id);
   const short = item && !owned && balance !== null && balance < item.price ? item.price - balance : 0;
 
   function pick(id: string) {
@@ -175,7 +178,7 @@ export default function CoinShopScreen() {
               <View style={styles.grid}>
                 {list.map((one) => {
                   const has = !!mine?.owned.has(one.id);
-                  const on = mine?.mapIcon === one.id || mine?.profileEffect === one.id || mine?.avatar === one.id;
+                  const on = mine?.mapIcon === one.id || mine?.profileEffect === one.id || mine?.avatar === one.id || mine?.background === one.id;
                   return (
                     <Pressable
                       key={one.id}

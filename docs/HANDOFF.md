@@ -91,11 +91,15 @@ person in the app when a test buy is refused.
   2,000,000,000 (as good as none). Don't put a limit back without asking.
 - One more ragebait sticker, `rage-nobody-cares` (24 now, fills the last row): `20270227000000_shop_more.sql`, the row
   is LIVE; `testing` update group `4ee0da5f-9f9b-44d8-bfe0-a6630ab7c166` (commit `3f7acec`).
-- **Asked for, NOT built yet: profile backgrounds** – a realistic graffiti-wall picture behind the WHOLE profile (the
-  owner sent a screenshot of another app's profile as the idea), 500 coins each, shop only. Plan: a new shop kind
-  `background`, `shop_worn.background`, picture files in the app (made for us, never the owner's screenshot or
-  pictures from the internet), a dark layer over the picture so the words stay readable. The pictures cost about
-  0.75 Higgsfield credits each. The owner also said: no new profile effects until they send pictures.
+- **Profile backgrounds 🛍️ – on `testing`, database LIVE**: a realistic graffiti wall behind the WHOLE profile (the
+  owner sent a screenshot of another app's profile as the idea), 500 coins each, six of them (`bg-…`, kind
+  `background`, `shop_worn.background`). Pictures: `assets/shop/backgrounds/*.jpg`, made for us with the owner's
+  Higgsfield credits (0.75 each) – never the owner's screenshot or pictures from the internet. Code:
+  `components/shop/ProfileBackground.tsx` (the pictures + the page colour laid thinly over them so words stay
+  readable), `BACKGROUNDS` in `lib/shopCatalog.ts`, `ProfilePage.tsx`, the shop part "Profile backgrounds".
+  Database: `20270228000000_shop_backgrounds.sql` (run it again after re-running the coin shop or shop memes files).
+  Looked at in a browser build only; the post grid on top of the picture was not seen on a phone.
+  The owner also said: no new profile effects until they send pictures.
 
 ## 26 Dec – Mono and Toffee hid the photo (grey / brown wall) – LIVE
 
