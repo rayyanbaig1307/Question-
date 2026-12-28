@@ -217,7 +217,7 @@ test('sticker picker in a chat: a ragebait sticker you have not bought opens the
   const { tree, picked, closed } = await drawPicker(mine, { coinStickers: true });
   try {
     await press(tree, 'Ragebait 😈 stickers');
-    assert.equal(shownStickers(tree).length, 23);
+    assert.equal(shownStickers(tree).length, 24);
     assert.ok(all(tree).includes('You buy these one at a time in the coin shop 🪙'));
     await press(tree, 'Ur trash moving sticker');
     assert.deepEqual(picked, ['rage-ur-trash']);

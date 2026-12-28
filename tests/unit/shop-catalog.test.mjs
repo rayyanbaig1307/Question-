@@ -7,12 +7,12 @@ const lib = loadLibrary('shopCatalog');
 const memes = loadLibrary('memeStickers');
 const read = (file) => readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8');
 // The first shop file and the meme update (27 Dec 2026), which also took the Googly moods pack off sale.
-const sql = read('20270225000000_coin_shop.sql') + read('20270226000000_shop_memes.sql');
+const sql = read('20270225000000_coin_shop.sql') + read('20270226000000_shop_memes.sql') + read('20270227000000_shop_more.sql');
 const listed = [...sql.matchAll(/\('([a-z0-9-]+)', '(map_icon|sticker_pack|profile_effect|sticker|avatar)', '((?:[^']|'')+)', (\d+), \d+\)/g)].map((m) => ({ id: m[1], kind: m[2], name: m[3].replaceAll("''", "'"), price: Number(m[4]) }));
 const sold = listed.filter((item) => item.id !== 'stickers-googly');
 
 it('every item the database sells can be drawn by the app, and the app draws nothing the database does not sell', () => {
-  expect(listed.length).toBe(17 + 12 + 23 + 12);
+  expect(listed.length).toBe(17 + 12 + 23 + 12 + 1);
   expect(sql).toContain("update public.shop_items set active = false where id = 'stickers-googly';");
   expect(lib.canDrawItem({ id: 'stickers-googly', kind: 'sticker_pack' })).toBe(false);
   for (const item of sold) expect(lib.canDrawItem(item), item.id).toBe(true);
@@ -23,9 +23,9 @@ it('every item the database sells can be drawn by the app, and the app draws not
   for (const id of lib.RAGE_STICKER_IDS) expect(ids.has(id), id).toBe(true);
 });
 
-it('the ragebait stickers: 23, each its own shop item with the same id for 25 coins, and each one can be drawn', () => {
+it('the ragebait stickers: 24, each its own shop item with the same id for 25 coins, and each one can be drawn', () => {
   const rage = sold.filter((item) => item.kind === 'sticker');
-  expect(rage.length).toBe(23);
+  expect(rage.length).toBe(24);
   expect(rage.map((item) => item.id).sort()).toEqual([...lib.RAGE_STICKER_IDS].sort());
   expect(memes.RAGE_STICKERS.map((sticker) => sticker.id).sort()).toEqual([...lib.RAGE_STICKER_IDS].sort());
   for (const item of rage) {
@@ -40,7 +40,7 @@ it('the free meme stickers: 60 in five packs of 12, none with a name the server 
   const free = memes.MEME_PACKS.flatMap((pack) => pack.stickers);
   expect(memes.MEME_PACKS.map((pack) => pack.stickers.length)).toEqual([12, 12, 12, 12, 12]);
   const everyone = [...free, ...memes.RAGE_STICKERS];
-  expect(new Set(everyone.map((sticker) => sticker.id)).size).toBe(83);
+  expect(new Set(everyone.map((sticker) => sticker.id)).size).toBe(84);
   for (const sticker of free) {
     // The chat tables allow only short plain names; 'plus-', 'coin-' and 'rage-' are the names with a price.
     expect(sticker.id).toMatch(/^meme-[a-z0-9-]{1,35}$/);

@@ -63,7 +63,7 @@ export const AVATARS: Record<string, { name: string; face: string; hat?: string;
 export const RAGE_STICKER_IDS: readonly string[] = [
   'rage-ur-trash', 'rage-trash-take', 'rage-take-yourself-out', 'rage-didnt-ask', 'rage-who-asked', 'rage-skill-issue', 'rage-cope', 'rage-cry-about-it',
   'rage-stay-mad', 'rage-mid', 'rage-k', 'rage-erm-actually', 'rage-typing', 'rage-ok-and', 'rage-l-take', 'rage-ratio', 'rage-fell-off', 'rage-didnt-read',
-  'rage-boring', 'rage-wrong', 'rage-sure-buddy', 'rage-seen', 'rage-loud-wrong',
+  'rage-boring', 'rage-wrong', 'rage-sure-buddy', 'rage-seen', 'rage-loud-wrong', 'rage-nobody-cares',
 ];
 
 // The profile effects this app can draw (components/shop/ProfileEffect.tsx).

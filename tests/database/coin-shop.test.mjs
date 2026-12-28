@@ -27,13 +27,13 @@ const mine = async (i) => (await as(i, 'select my_shop() as r')).rows[0].r;
 const wornOf = async (i, people) => (await as(i, 'select shop_worn_of($1::uuid[]) as r', [people])).rows[0].r;
 const refuses = (promise, pattern) => assert.rejects(promise, pattern);
 
-test('The shop is there: 24 map icons at 50, 4 profile effects at 200, 23 stickers at 25, 12 avatars at 250 – and Googly moods is off sale', async () => {
+test('The shop is there: 24 map icons at 50, 4 profile effects at 200, 24 stickers at 25, 12 avatars at 250 – and Googly moods is off sale', async () => {
   const { rows } = await as(0, 'select kind, count(*)::int as n, min(price_coins) as low, max(price_coins) as high from shop_items where active group by kind order by kind');
   assert.deepEqual(rows, [
     { kind: 'avatar', n: 12, low: 250, high: 250 },
     { kind: 'map_icon', n: 24, low: 50, high: 50 },
     { kind: 'profile_effect', n: 4, low: 200, high: 200 },
-    { kind: 'sticker', n: 23, low: 25, high: 25 },
+    { kind: 'sticker', n: 24, low: 25, high: 25 },
   ]);
   assert.deepEqual((await as(0, 'select id from shop_items where not active')).rows, [{ id: 'stickers-googly' }]);
   await give(0, 500);
