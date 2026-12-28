@@ -80,6 +80,14 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   before), `check-before-publish.mjs testing`, the bundle has the real project address, and every sticker, icon and
   avatar was looked at once in a browser build. Not seen on a real phone by Claude.
 
+## 28 Dec – Coin packs "not giving coins" on TestFlight: the test limit was reached (fixed in the database)
+
+The owner: only the 550 pack gave coins. Cause: TestFlight buys are pretend, and one account could get 3,000 pretend
+coins at most (`sandbox_coins_cap`). The owner's account was at 2,950 (1,200 + 1,200 + 550), so every pack was refused
+(`sandbox_cap`) – the app says nothing when that happens. Fix: `coin_settings.sandbox_coins_cap` is now 50,000 on the
+live database (one row changed, no code). Real App Store buys never had this limit. Worth doing later: tell the
+person in the app when a test buy is refused.
+
 ## 26 Dec – Mono and Toffee hid the photo (grey / brown wall) – LIVE
 
 - The owner (two screenshots of the editor): "The toffee and mono filter show this every time I take a picture".
