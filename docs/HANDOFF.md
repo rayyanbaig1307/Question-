@@ -99,6 +99,7 @@ person in the app when a test buy is refused.
   readable), `BACKGROUNDS` in `lib/shopCatalog.ts`, `ProfilePage.tsx`, the shop part "Profile backgrounds".
   Database: `20270228000000_shop_backgrounds.sql` (run it again after re-running the coin shop or shop memes files).
   Looked at in a browser build only; the post grid on top of the picture was not seen on a phone.
+  `testing` update group `5d1fb7c7-292e-460b-87f7-54c4a90b0197` (commit `89e2d49`). Not on `production`.
   The owner also said: no new profile effects until they send pictures.
 
 ## 26 Dec – Mono and Toffee hid the photo (grey / brown wall) – LIVE
