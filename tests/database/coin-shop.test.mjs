@@ -31,7 +31,7 @@ test('The shop is there: 24 map icons at 50, 4 profile effects at 200, 24 sticke
   const { rows } = await as(0, 'select kind, count(*)::int as n, min(price_coins) as low, max(price_coins) as high from shop_items where active group by kind order by kind');
   assert.deepEqual(rows, [
     { kind: 'avatar', n: 12, low: 250, high: 250 },
-    { kind: 'background', n: 6, low: 500, high: 500 },
+    { kind: 'background', n: 8, low: 500, high: 500 },
     { kind: 'map_icon', n: 24, low: 50, high: 50 },
     { kind: 'profile_effect', n: 4, low: 200, high: 200 },
     { kind: 'sticker', n: 24, low: 25, high: 25 },

@@ -33,7 +33,7 @@ const SECTIONS: { kind: ShopKind; title: string; about: string }[] = [
   { kind: 'sticker_pack', title: 'Moving stickers', about: 'Stickers that move, for your chats.' },
   { kind: 'avatar', title: 'Avatars', about: 'A character to wear as your profile picture in place of your photo. Everyone who opens your profile sees it.' },
   { kind: 'profile_effect', title: 'Profile effects', about: 'Something moving round your profile picture. Everyone who opens your profile sees it.' },
-  { kind: 'background', title: 'Profile backgrounds', about: 'A graffiti wall behind your whole profile. Everyone who opens your profile sees it.' },
+  { kind: 'background', title: 'Profile backgrounds', about: 'A picture behind your whole profile. Everyone who opens your profile sees it.' },
 ];
 
 // How one thing looks in the shop.

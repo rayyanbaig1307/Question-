@@ -894,6 +894,9 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // No sponsored post is ever given; where sponsored posts would go is the real helper (plain code).
     '@/lib/coins': { gold: {}, COINS_SMALL_PRINT: 'Coins are only for use inside Peekaboo.', useCoinsHere: () => false, useCoins: () => null, refreshCoins: async () => {}, fetchNextSponsored: async () => null },
     '@/lib/sponsoredSlots': loadPure('src/lib/sponsoredSlots.ts'),
+    // 👑 The rich list is switched off in the app (lib/richList.ts). Screens are loaded with it ON, like the Plans
+    // tab, so its own tests keep checking the code behind the switch; rich-list-off.test.cjs checks it off.
+    '@/lib/richList': { RICH_LIST_SHOWN: true },
     // 🛍️ The coin shop: you own and wear nothing and nobody else does either, unless a test says so. What the app can
     // draw is the real list (plain code); the drawn parts are stand-ins that keep what they were given.
     '@/lib/shopCatalog': loadPure('src/lib/shopCatalog.ts'),

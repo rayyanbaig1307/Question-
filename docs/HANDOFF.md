@@ -80,6 +80,15 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   before), `check-before-publish.mjs testing`, the bundle has the real project address, and every sticker, icon and
   avatar was looked at once in a browser build. Not seen on a real phone by Claude.
 
+## 29 Dec – Rich list switched off; firewood and space profile backgrounds – `testing` only
+
+- The owner: "Remove the rich list leaderboards". `RICH_LIST_SHOWN = false` in `lib/richList.ts` hides every way in
+  (coin store row, community row, the crown and "Top 10" pill on profiles) and empties the screen. Server untouched;
+  set it to true to bring it back. Coins are `testing` only, so the App Store app never showed it.
+- The owner: "a new firewood style and space style profile backgrounds": `bg-firewood` and `bg-space` (500 coins,
+  eight backgrounds now), pictures made for us (1.5 Higgsfield credits). `20270301000000_shop_backgrounds_more.sql`,
+  rows LIVE.
+
 ## 29 Dec – Home opens on the feed again; Pull up is the second tab – `testing` only
 
 The owner: "the app opens up on the feed" and (after a first try with it third) "I meant pull up tab second". Home's
