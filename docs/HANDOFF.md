@@ -87,7 +87,8 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   set it to true to bring it back. Coins are `testing` only, so the App Store app never showed it.
 - The owner: "2 direwolf style background photos and 2 space interstellar type" (a first try heard "firewood" –
   those two were taken out again, nobody had bought them): `bg-wolf-forest`, `bg-wolf-moon`, `bg-black-hole`,
-  `bg-wormhole` (500 coins, ten backgrounds now). Pictures made for us (4.5 Higgsfield credits with the two dropped
+  `bg-nebula` (500 coins, ten backgrounds now; a ringed-planet "wormhole" one was made and taken out again –
+  the owner: "remove the Saturn's image", "add the other nebula one"). Pictures made for us (4.5 Higgsfield credits with the two dropped
   ones) – plain wolves and space, nothing from a TV show or film. `20270301000000_shop_backgrounds_more.sql`, rows LIVE.
 - The owner: "remove my peekaboo plus": the `gift` row of `@coolname` (df5aae76-…, expires 2099-12-31) was deleted
   from `plus_members` on the live database. To give it back: insert the same row again.

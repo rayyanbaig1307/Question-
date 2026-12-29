@@ -117,7 +117,7 @@ export const BACKGROUNDS: Record<string, { name: string }> = {
   'bg-wolf-forest': { name: 'Direwolf' },
   'bg-wolf-moon': { name: 'Moon howl' },
   'bg-black-hole': { name: 'Black hole' },
-  'bg-wormhole': { name: 'Wormhole' },
+  'bg-nebula': { name: 'Nebula' },
 };
 
 // Can this app draw the item?

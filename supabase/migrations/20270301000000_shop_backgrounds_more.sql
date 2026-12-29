@@ -4,5 +4,5 @@ insert into public.shop_items (id, kind, name, price_coins, sort) values
   ('bg-wolf-forest', 'background', 'Direwolf', 500, 7),
   ('bg-wolf-moon', 'background', 'Moon howl', 500, 8),
   ('bg-black-hole', 'background', 'Black hole', 500, 9),
-  ('bg-wormhole', 'background', 'Wormhole', 500, 10)
+  ('bg-nebula', 'background', 'Nebula', 500, 10)
 on conflict (id) do nothing;

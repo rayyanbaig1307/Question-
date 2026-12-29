@@ -20,7 +20,7 @@ const PICTURES: Record<string, number> = {
   'bg-wolf-forest': require('../../../assets/shop/backgrounds/wolf-forest.jpg'),
   'bg-wolf-moon': require('../../../assets/shop/backgrounds/wolf-moon.jpg'),
   'bg-black-hole': require('../../../assets/shop/backgrounds/black-hole.jpg'),
-  'bg-wormhole': require('../../../assets/shop/backgrounds/wormhole.jpg'),
+  'bg-nebula': require('../../../assets/shop/backgrounds/nebula.jpg'),
 };
 
 // Can this app show the background?
