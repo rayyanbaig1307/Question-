@@ -100,8 +100,8 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   const [next, setNext] = useState<DiscoverCursor | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  // 👥 The top switch: Friends (the feed – what Home opens on, the owner 29 Dec), Communities, then Pull up (the friend
-  // map, the third page). The three sit side by side: tap a word or swipe sideways (on the map a sideways swipe moves the map,
+  // 👥 The top switch: Friends (the feed – what Home opens on, the owner 29 Dec), Pull up (the friend
+  // map, the second page), then Communities. The three sit side by side: tap a word or swipe sideways (on the map a sideways swipe moves the map,
   // so from there you tap). Communities is only built once it is first opened; the feed stays loaded, so switching
   // back keeps your place.
   const [view, setView] = useState<HomeView>('friends');
@@ -769,15 +769,15 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
             )}
           />
         </View>
+        {/* 📍 Pull up (the friend map) is the middle page: on it a sideways swipe moves the map, so you tap a word to leave. */}
+        <View style={[styles.fill, { width: pageWidth }]}>
+          <FriendMapView embedded active={visible && view === 'pullup'} bottomSpace={tabSpace} />
+        </View>
         {COMMUNITIES_SHOWN ? (
           <View style={[styles.fill, { width: pageWidth }]}>
             {communitiesOpened ? <CommunitiesPage me={userId} visible={visible && view === 'communities'} /> : null}
           </View>
         ) : null}
-        {/* 📍 Pull up (the friend map) is the last page: from here a sideways swipe moves the map. */}
-        <View style={[styles.fill, { width: pageWidth }]}>
-          <FriendMapView embedded active={visible && view === 'pullup'} bottomSpace={tabSpace} />
-        </View>
       </ScrollView>
     </View>
   );

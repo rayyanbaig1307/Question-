@@ -80,11 +80,11 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   before), `check-before-publish.mjs testing`, the bundle has the real project address, and every sticker, icon and
   avatar was looked at once in a browser build. Not seen on a real phone by Claude.
 
-## 29 Dec – Home opens on the feed again; Pull up is the third tab – `testing` only
+## 29 Dec – Home opens on the feed again; Pull up is the second tab – `testing` only
 
-The owner: "Make it so the pull up tab is third, the app opens up on the feed". Home's switch is now
-Friends | Communities | Pull up and opens on Friends (`VIEWS` in `HomeSwitch.tsx`, the start view and page order in
-`HomePage.tsx`). The map is last on purpose: on it a sideways swipe moves the map. Only on `testing` so far – the App
+The owner: "the app opens up on the feed" and (after a first try with it third) "I meant pull up tab second". Home's
+switch is now Friends | Pull up | Communities and opens on Friends (`VIEWS` in `HomeSwitch.tsx`, the start view and
+page order in `HomePage.tsx`). On the map a sideways swipe moves the map, so you leave it by tapping a word. Only on `testing` so far – the App
 Store app still opens on the map; ask the owner before sending it to `production` (and never from this branch, which
 has the coin shop).
 
