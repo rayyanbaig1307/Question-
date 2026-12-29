@@ -5,7 +5,7 @@ import { BACKGROUNDS } from '@/lib/shopCatalog';
 import { colors } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// A coin shop profile background 🛍️ (28 Dec 2026): a picture behind a whole profile (graffiti walls, firewood, space). The pictures were
+// A coin shop profile background 🛍️ (28 Dec 2026): a picture behind a whole profile (graffiti walls, wolves, space). The pictures were
 // made for Peekaboo (none is a photo from the internet) and live in assets/shop/backgrounds. Which ones there
 // are, and their names, is in lib/shopCatalog.ts (BACKGROUNDS) – keep the two lists the same.
 // ---------------------------------------------------------------------------
@@ -17,8 +17,10 @@ const PICTURES: Record<string, number> = {
   'bg-posters': require('../../../assets/shop/backgrounds/posters.jpg'),
   'bg-gold': require('../../../assets/shop/backgrounds/gold.jpg'),
   'bg-shutter': require('../../../assets/shop/backgrounds/shutter.jpg'),
-  'bg-firewood': require('../../../assets/shop/backgrounds/firewood.jpg'),
-  'bg-space': require('../../../assets/shop/backgrounds/space.jpg'),
+  'bg-wolf-forest': require('../../../assets/shop/backgrounds/wolf-forest.jpg'),
+  'bg-wolf-moon': require('../../../assets/shop/backgrounds/wolf-moon.jpg'),
+  'bg-black-hole': require('../../../assets/shop/backgrounds/black-hole.jpg'),
+  'bg-wormhole': require('../../../assets/shop/backgrounds/wormhole.jpg'),
 };
 
 // Can this app show the background?

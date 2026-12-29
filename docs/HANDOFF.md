@@ -80,14 +80,17 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   before), `check-before-publish.mjs testing`, the bundle has the real project address, and every sticker, icon and
   avatar was looked at once in a browser build. Not seen on a real phone by Claude.
 
-## 29 Dec – Rich list switched off; firewood and space profile backgrounds – `testing` only
+## 29 Dec – Rich list switched off; wolf and space profile backgrounds; the owner's Peekaboo+ removed – `testing` only
 
 - The owner: "Remove the rich list leaderboards". `RICH_LIST_SHOWN = false` in `lib/richList.ts` hides every way in
   (coin store row, community row, the crown and "Top 10" pill on profiles) and empties the screen. Server untouched;
   set it to true to bring it back. Coins are `testing` only, so the App Store app never showed it.
-- The owner: "a new firewood style and space style profile backgrounds": `bg-firewood` and `bg-space` (500 coins,
-  eight backgrounds now), pictures made for us (1.5 Higgsfield credits). `20270301000000_shop_backgrounds_more.sql`,
-  rows LIVE.
+- The owner: "2 direwolf style background photos and 2 space interstellar type" (a first try heard "firewood" –
+  those two were taken out again, nobody had bought them): `bg-wolf-forest`, `bg-wolf-moon`, `bg-black-hole`,
+  `bg-wormhole` (500 coins, ten backgrounds now). Pictures made for us (4.5 Higgsfield credits with the two dropped
+  ones) – plain wolves and space, nothing from a TV show or film. `20270301000000_shop_backgrounds_more.sql`, rows LIVE.
+- The owner: "remove my peekaboo plus": the `gift` row of `@coolname` (df5aae76-…, expires 2099-12-31) was deleted
+  from `plus_members` on the live database. To give it back: insert the same row again.
 
 ## 29 Dec – Home opens on the feed again; Pull up is the second tab – `testing` only
 

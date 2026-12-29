@@ -105,7 +105,7 @@ export function packOfCoinSticker(id: string): string | null {
   return COIN_STICKER_PACKS.find((pack) => pack.stickers.some((s) => s.id === id))?.item ?? null;
 }
 
-// The profile backgrounds this app has a picture for: a picture (graffiti walls, firewood, space) behind your whole profile. The pictures
+// The profile backgrounds this app has a picture for: a picture (graffiti walls, wolves, space) behind your whole profile. The pictures
 // themselves are in components/shop/ProfileBackground.tsx (this file stays free of imports).
 export const BACKGROUNDS: Record<string, { name: string }> = {
   'bg-red-wall': { name: 'Red wall' },
@@ -114,8 +114,10 @@ export const BACKGROUNDS: Record<string, { name: string }> = {
   'bg-posters': { name: 'Torn posters' },
   'bg-gold': { name: 'Black and gold' },
   'bg-shutter': { name: 'Blue shutter' },
-  'bg-firewood': { name: 'Firewood' },
-  'bg-space': { name: 'Deep space' },
+  'bg-wolf-forest': { name: 'Direwolf' },
+  'bg-wolf-moon': { name: 'Moon howl' },
+  'bg-black-hole': { name: 'Black hole' },
+  'bg-wormhole': { name: 'Wormhole' },
 };
 
 // Can this app draw the item?
