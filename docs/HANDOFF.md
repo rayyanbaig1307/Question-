@@ -92,6 +92,7 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   ones) – plain wolves and space, nothing from a TV show or film. `20270301000000_shop_backgrounds_more.sql`, rows LIVE.
 - The owner: "remove my peekaboo plus": the `gift` row of `@coolname` (df5aae76-…, expires 2099-12-31) was deleted
   from `plus_members` on the live database. To give it back: insert the same row again.
+- `testing` update group `31971721-775d-46a2-b2e0-092732fda4d0` (commit `94c01a4`) has all of this and the tab order.
 
 ## 29 Dec – Home opens on the feed again; Pull up is the second tab – `testing` only
 
