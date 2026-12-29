@@ -80,6 +80,14 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   before), `check-before-publish.mjs testing`, the bundle has the real project address, and every sticker, icon and
   avatar was looked at once in a browser build. Not seen on a real phone by Claude.
 
+## 29 Dec – Home opens on the feed again; Pull up is the third tab – `testing` only
+
+The owner: "Make it so the pull up tab is third, the app opens up on the feed". Home's switch is now
+Friends | Communities | Pull up and opens on Friends (`VIEWS` in `HomeSwitch.tsx`, the start view and page order in
+`HomePage.tsx`). The map is last on purpose: on it a sideways swipe moves the map. Only on `testing` so far – the App
+Store app still opens on the map; ask the owner before sending it to `production` (and never from this branch, which
+has the coin shop).
+
 ## 28 Dec – Coin packs "not giving coins" on TestFlight: the test limit was reached (fixed in the database)
 
 The owner: only the 550 pack gave coins. Cause: TestFlight buys are pretend, and one account could get 3,000 pretend

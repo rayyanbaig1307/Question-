@@ -494,7 +494,7 @@ async function renderHome(setup) {
   await act(async () => { tree = renderer.create(React.createElement(setup.screen.exports.HomePage, { visible: true, onCamera() {} })); });
   await flush();
   await flush();
-  // Home opens on the Pull up map: go to the Friends feed (sponsored posts are only asked for while it is showing).
+  // Make sure the Friends feed is showing (sponsored posts are only asked for while it is).
   await act(async () => { tree.root.findByType('HomeSwitch').props.onChange('friends'); });
   await flush();
   return tree;

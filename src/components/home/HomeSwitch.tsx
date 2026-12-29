@@ -5,20 +5,20 @@ import { COMMUNITIES_SHOWN } from '@/lib/communities';
 import { colors, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
-// The words at the top of Home: Pull up | Friends | Communities (the owner, 12 Dec 2026; Pull up – the friend map – came
-// first on 19 Dec). Like X: plain words, the one
+// The words at the top of Home: Friends | Communities | Pull up (the owner, 12 Dec 2026; Pull up – the friend map – came
+// first on 19 Dec and went third on 29 Dec, when Home went back to opening on the feed). Like X: plain words, the one
 // you're on is bold with a short line under it, the other is grey. A thin line runs under both.
 // A screen reader reads them as tabs and says which one is selected.
 // Communities is only there while COMMUNITIES_SHOWN in lib/communities.ts is true (hidden 18 Dec, back 19 Dec 2026);
-// when it is off the switch is Pull up | Friends.
+// when it is off the switch is Friends | Pull up.
 // ---------------------------------------------------------------------------
 
 export type HomeView = 'pullup' | 'friends' | 'communities';
 
 export const VIEWS: { key: HomeView; label: string }[] = [
-  { key: 'pullup', label: 'Pull up' },
   { key: 'friends', label: 'Friends' },
   ...(COMMUNITIES_SHOWN ? [{ key: 'communities' as const, label: 'Communities' }] : []),
+  { key: 'pullup', label: 'Pull up' },
 ];
 
 export function HomeSwitch({ value, onChange }: { value: HomeView; onChange: (view: HomeView) => void }) {
