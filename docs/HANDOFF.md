@@ -80,14 +80,16 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   before), `check-before-publish.mjs testing`, the bundle has the real project address, and every sticker, icon and
   avatar was looked at once in a browser build. Not seen on a real phone by Claude.
 
-## 30 Dec – Weekly and yearly Peekaboo+: app side written, NOT at Apple yet (waiting for the owner's yes on prices)
+## 30 Dec – Weekly and yearly Peekaboo+: made at Apple (not sent to review), app side written, RevenueCat still to do
 
 - The owner: "Create two new subscription models … a yearly and then create a weekly. Tell me the pricing in Canadian
   dollars." Apple today (read only): group "Peekaboo+" `22547761`, one plan `peekaboo_plus_monthly` (`6830983771`,
   APPROVED), CA$9.99 / US$6.99.
-- Offered to the owner, not created: `peekaboo_plus_weekly` CA$3.99 (US$2.99) and `peekaboo_plus_yearly` CA$69.99
-  (US$49.99). Still to do after the yes: make both in App Store Connect in the same group (names, all territories,
-  review screenshot), add them to RevenueCat's `default` offering as the Weekly and Annual packages with entitlement
+- The owner said yes (30 Dec). Made in App Store Connect, same group, level 1, 175 countries like the monthly one,
+  name/description copied (en-CA): `peekaboo_plus_weekly` (`6854391139`, CA$3.99 / US$2.99) and
+  `peekaboo_plus_yearly` (`6854391431`, CA$69.99 / US$49.99); other countries = Apple's matching price for the US
+  one. State MISSING_METADATA: each still needs a review screenshot (1290x2796, the Plus screen with the picker).
+  Still to do: that screenshot, add them to RevenueCat's `default` offering as the Weekly and Annual packages with entitlement
   `plus` (RevenueCat dashboard – no key for it here), then send them to Apple with the next app version.
 - App (this branch, not published): `getPlusPlans()` / `buyPlus(plan)` in `lib/plus.ts`, a Weekly | Monthly | Yearly
   picker on `plus.tsx` that only shows when more than one plan is for sale – so nothing changes on phones until the
