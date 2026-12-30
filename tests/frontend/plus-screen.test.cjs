@@ -8,7 +8,7 @@ const { loadScreen, renderScreen, act, textOf, unmount, host, frameAccessMock } 
 const WAITING = "Waiting for a parent to approve. You'll get Peekaboo+ as soon as it's approved.";
 
 // `frames`: a stand-in for lib/frameAccess.ts (left out: an older download without the 4 stretchy filters).
-function plusScreen({ buy = async () => 'bought', restore = async () => 'restored', price = async () => '$6.99', plus = false, store = false, server = false, frames } = {}) {
+function plusScreen({ buy = async () => 'bought', restore = async () => 'restored', price = async () => '$6.99', plans = [], plus = false, store = false, server = false, frames } = {}) {
   const state = { plus, store, server, priceCalls: 0, opened: [], managed: 0 };
   const screen = loadScreen('src/app/(app)/plus.tsx', {
     ...(frames ? { '@/lib/frameAccess': frames } : {}),
@@ -33,6 +33,7 @@ function plusScreen({ buy = async () => 'bought', restore = async () => 'restore
       buyPlus: buy,
       restorePurchases: restore,
       getPlusPrice: async () => { state.priceCalls++; return price(); },
+      getPlusPlans: async () => plans,
       usePlus: () => state.plus,
       useStorePlus: () => state.store,
       useServerPlus: () => state.server,
@@ -180,5 +181,35 @@ test('the face filters line: 5 on older downloads, 9 on the new one, and 5 again
   tree = await renderScreen(broken.screen);
   try {
     assert.ok(texts(tree).includes(OLD));
+  } finally { await unmount(tree); }
+});
+
+test('with weekly, monthly and yearly for sale you pick one, and that plan is the one bought', async () => {
+  const bought = [];
+  const plans = [{ plan: 'weekly', price: '$3.99' }, { plan: 'monthly', price: '$9.99' }, { plan: 'yearly', price: '$69.99' }];
+  const { screen } = plusScreen({ plans, price: async () => '$9.99', buy: async (plan) => { bought.push(plan); return 'cancelled'; } });
+  const tree = await renderScreen(screen);
+  try {
+    const pick = (name) => tree.root.findAllByType('Pressable').find((node) => String(node.props.accessibilityLabel).startsWith(name));
+    // Monthly is picked at first.
+    assert.equal(bigButton(tree).props.accessibilityLabel, 'Subscribe · $9.99/month');
+    assert.equal(pick('Monthly').props.accessibilityState.selected, true);
+    await act(() => pick('Yearly').props.onPress());
+    assert.equal(bigButton(tree).props.accessibilityLabel, 'Subscribe · $69.99/year');
+    assert.ok(texts(tree).some((text) => text.includes('$69.99 per year') && text.includes('every year')));
+    await act(() => bigButton(tree).props.onPress());
+    await act(() => pick('Weekly').props.onPress());
+    assert.equal(bigButton(tree).props.accessibilityLabel, 'Subscribe · $3.99/week');
+    await act(() => bigButton(tree).props.onPress());
+    assert.deepEqual(bought, ['yearly', 'weekly']);
+  } finally { await unmount(tree); }
+});
+
+test('with only the monthly plan for sale there is no picker', async () => {
+  const { screen } = plusScreen({ plans: [{ plan: 'monthly', price: '$6.99' }] });
+  const tree = await renderScreen(screen);
+  try {
+    assert.equal(tree.root.findAllByType('Pressable').filter((node) => node.props.accessibilityRole === 'radio').length, 0);
+    assert.equal(bigButton(tree).props.accessibilityLabel, 'Subscribe · $6.99/month');
   } finally { await unmount(tree); }
 });

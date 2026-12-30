@@ -712,7 +712,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       usePlusFor() {}, primePlus() {},
       useStorePlus: () => false, useServerPlus: () => false, refreshServerPlus: async () => {},
       configurePurchases: async () => {}, logOutPurchases: async () => {},
-      getPlusPrice: async () => null, buyPlus: async () => 'cancelled', restorePurchases: async () => 'not-found',
+      getPlusPrice: async () => null, getPlusPlans: async () => [], buyPlus: async () => 'cancelled', restorePurchases: async () => 'not-found',
       openManageSubscription: async () => {},
       MANAGE_SUBSCRIPTION_URL: 'https://apps.apple.com/account/subscriptions',
       WAITING_FOR_PARENT: "Waiting for a parent to approve. You'll get Peekaboo+ as soon as it's approved.",

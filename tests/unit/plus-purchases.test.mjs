@@ -307,6 +307,24 @@ it('without a monthly package there is no price and nothing to buy (never anothe
   await expect(missing.lib.getPlusPrice()).resolves.toBeNull();
 });
 
+it('the plans are the weekly, monthly and yearly packages Apple has, and the picked one is bought', async () => {
+  const WEEKLY = { identifier: '$rc_weekly', packageType: 'WEEKLY', product: { identifier: 'peekaboo_plus_weekly', priceString: '$2.99' } };
+  const all = fakeRevenueCat({ offerings: offeringsWith({ identifier: 'default', weekly: WEEKLY, monthly: MONTHLY, annual: ANNUAL, availablePackages: [WEEKLY, MONTHLY, ANNUAL] }) });
+  const { lib } = loadPlus({ revenueCat: all });
+  await lib.configurePurchases('alice');
+  await expect(lib.getPlusPlans()).resolves.toEqual([
+    { plan: 'weekly', price: '$2.99' }, { plan: 'monthly', price: '$6.99' }, { plan: 'yearly', price: '$59.99' },
+  ]);
+  await lib.buyPlus('yearly');
+  await lib.buyPlus('weekly');
+  expect(all.store.boughtBy).toEqual([['alice', '$rc_annual'], ['alice', '$rc_weekly']]);
+
+  // Only the monthly one at Apple: that is the whole list.
+  const one = loadPlus();
+  await one.lib.configurePurchases('alice');
+  await expect(one.lib.getPlusPlans()).resolves.toEqual([{ plan: 'monthly', price: '$6.99' }]);
+});
+
 it('the price is the monthly package\'s own App Store price', async () => {
   const { lib } = loadPlus();
   await lib.configurePurchases('alice');

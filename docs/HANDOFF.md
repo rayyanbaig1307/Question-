@@ -80,6 +80,21 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   before), `check-before-publish.mjs testing`, the bundle has the real project address, and every sticker, icon and
   avatar was looked at once in a browser build. Not seen on a real phone by Claude.
 
+## 30 Dec – Weekly and yearly Peekaboo+: app side written, NOT at Apple yet (waiting for the owner's yes on prices)
+
+- The owner: "Create two new subscription models … a yearly and then create a weekly. Tell me the pricing in Canadian
+  dollars." Apple today (read only): group "Peekaboo+" `22547761`, one plan `peekaboo_plus_monthly` (`6830983771`,
+  APPROVED), CA$9.99 / US$6.99.
+- Offered to the owner, not created: `peekaboo_plus_weekly` CA$3.99 (US$2.99) and `peekaboo_plus_yearly` CA$69.99
+  (US$49.99). Still to do after the yes: make both in App Store Connect in the same group (names, all territories,
+  review screenshot), add them to RevenueCat's `default` offering as the Weekly and Annual packages with entitlement
+  `plus` (RevenueCat dashboard – no key for it here), then send them to Apple with the next app version.
+- App (this branch, not published): `getPlusPlans()` / `buyPlus(plan)` in `lib/plus.ts`, a Weekly | Monthly | Yearly
+  picker on `plus.tsx` that only shows when more than one plan is for sale – so nothing changes on phones until the
+  plans exist. The webhook needs nothing (it takes any product of the `plus` entitlement).
+- The owner also said "add like coins to it … eventually": coins that come with a plan are not built. Asked how many.
+- Free Peekaboo+ for `@razaabbas` (732673d9-…): a `gift` row until 2099 in `plus_members` (the owner's ask).
+
 ## 29 Dec – Rich list switched off; wolf and space profile backgrounds; the owner's Peekaboo+ removed – `testing` only
 
 - The owner: "Remove the rich list leaderboards". `RICH_LIST_SHOWN = false` in `lib/richList.ts` hides every way in

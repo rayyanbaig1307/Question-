@@ -24,6 +24,9 @@ import type { LegalPage } from '@/lib/legal';
 import { LENS_LOOKS } from '@/lib/lensLooks';
 import {
   buyPlus,
+  getPlusPlans,
+  type PlusPlan,
+  type PlusPlanPrice,
   CAN_BUY_PLUS,
   getPlusPrice,
   openManageSubscription,
@@ -36,6 +39,13 @@ import {
 import { radius, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
+// How each plan is named on the picker, and the word after the price ("$9.99/month").
+const PLAN_WORDS: Record<PlusPlan, { name: string; one: string }> = {
+  weekly: { name: 'Weekly', one: 'week' },
+  monthly: { name: 'Monthly', one: 'month' },
+  yearly: { name: 'Yearly', one: 'year' },
+};
+
 // The Peekaboo+ ⭐ screen: what you get, the price, and the button to subscribe (iPhone only for now).
 // Opened from Settings and from anything locked (themes, chat backgrounds, stickers).
 // The header and what you get scroll; the Subscribe button, the price and the small print stay pinned to the
@@ -90,16 +100,26 @@ export default function PlusScreen() {
   // undefined = still loading; null = couldn't get it.
   const [price, setPrice] = useState<string | null | undefined>(CAN_BUY_PLUS ? undefined : null);
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
+  // Weekly, monthly and yearly, as far as the App Store sells them here. With only one, no picker is shown.
+  const [plans, setPlans] = useState<PlusPlanPrice[]>([]);
+  const [picked, setPicked] = useState<PlusPlan>('monthly');
+  const pickedPlan = plans.find((p) => p.plan === picked);
+  // What the button and the small print say: the picked plan, or the monthly one when there is no picker.
+  const shownPrice = pickedPlan?.price ?? price;
+  const per = PLAN_WORDS[pickedPlan?.plan ?? 'monthly'];
   // A line that stays above the button (waiting for a parent, or Plus didn't switch on).
   const [note, setNote] = useState<string | null>(null);
 
   // Ask the App Store for the price (in the person's own money) when the screen opens.
   useEffect(() => {
-    if (CAN_BUY_PLUS) getPlusPrice().then(setPrice);
+    if (!CAN_BUY_PLUS) return;
+    getPlusPrice().then(setPrice);
+    getPlusPlans().then(setPlans);
   }, []);
   const retryPrice = () => {
     setPrice(undefined);
     getPlusPrice().then(setPrice);
+    getPlusPlans().then(setPlans);
   };
 
   // The eyes bob up and down, like on the welcome screen.
@@ -115,7 +135,7 @@ export default function PlusScreen() {
     if (busy) return;
     setBusy('buy');
     try {
-      const result = await buyPlus();
+      const result = await buyPlus(pickedPlan?.plan ?? 'monthly');
       if (result === 'bought') {
         // Only said when the App Store says Plus is really switched on.
         setNote(null);
@@ -214,21 +234,48 @@ export default function PlusScreen() {
                 : "It's coming to Android a bit later. Hang tight!"}
             </Text>
           </View>
-        ) : price === null ? (
+        ) : shownPrice === null ? (
           <BigButton title="Couldn't load the price · Retry" onPress={retryPrice} />
         ) : (
-          <BigButton
-            title={price ? `Subscribe · ${price}/month` : 'Subscribe'}
-            loading={price === undefined || busy === 'buy'}
-            onPress={buy}
-          />
+          <>
+            {plans.length > 1 ? (
+              <View style={styles.plans}>
+                {plans.map((p) => {
+                  const on = p.plan === (pickedPlan?.plan ?? 'monthly');
+                  return (
+                    <Pressable
+                      key={p.plan}
+                      onPress={() => setPicked(p.plan)}
+                      disabled={!!busy}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      accessibilityLabel={`${PLAN_WORDS[p.plan].name}, ${p.price} per ${PLAN_WORDS[p.plan].one}`}
+                      style={[styles.plan, on && styles.planOn]}
+                    >
+                      <Text style={[styles.planName, on && styles.planTextOn]} maxFontSizeMultiplier={MAX_GROW}>
+                        {PLAN_WORDS[p.plan].name}
+                      </Text>
+                      <Text style={[styles.planPrice, on && styles.planTextOn]} maxFontSizeMultiplier={MAX_GROW}>
+                        {p.price}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+            <BigButton
+              title={shownPrice ? `Subscribe · ${shownPrice}/${per.one}` : 'Subscribe'}
+              loading={shownPrice === undefined || busy === 'buy'}
+              onPress={buy}
+            />
+          </>
         )}
 
         {/* The small print Apple asks for. */}
         {CAN_BUY_PLUS && !plus ? (
           <Text style={styles.smallPrint} maxFontSizeMultiplier={MAX_GROW}>
-            Peekaboo+ is {price ?? 'charged'} per month, and payment is charged to your Apple Account. It renews automatically every
-            month until you cancel. Cancel anytime in Settings → your name → Subscriptions, at least 24 hours before it renews.
+            Peekaboo+ is {shownPrice ?? 'charged'} per {per.one}, and payment is charged to your Apple Account. It renews automatically every
+            {' '}{per.one} until you cancel. Cancel anytime in Settings → your name → Subscriptions, at least 24 hours before it renews.
           </Text>
         ) : null}
 
@@ -430,6 +477,36 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     textAlign: 'center',
+  },
+  plans: {
+    flexDirection: 'row',
+    gap: space.sm,
+  },
+  plan: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
+  planOn: {
+    backgroundColor: '#fff',
+    borderColor: '#fff',
+  },
+  planName: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  planPrice: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  planTextOn: {
+    color: '#2A1458',
   },
   footer: {
     gap: space.sm,
