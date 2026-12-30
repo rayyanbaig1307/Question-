@@ -18,6 +18,7 @@ import logoEyes from '../../../assets/images/logo-eyes.png';
 import { Bouncy } from '@/components/Bouncy';
 import { useOverlays } from '@/components/Overlays';
 import { Wordmark } from '@/components/Wordmark';
+import { useCoinsHere } from '@/lib/coins';
 import { friendlyError } from '@/lib/errors';
 import { useWarpLooksOn } from '@/lib/frameAccess';
 import type { LegalPage } from '@/lib/legal';
@@ -40,10 +41,12 @@ import { radius, space } from '@/theme';
 
 // ---------------------------------------------------------------------------
 // How each plan is named on the picker, and the word after the price ("$9.99/month").
-const PLAN_WORDS: Record<PlusPlan, { name: string; one: string }> = {
-  weekly: { name: 'Weekly', one: 'week' },
-  monthly: { name: 'Monthly', one: 'month' },
-  yearly: { name: 'Yearly', one: 'year' },
+// `coins` = the coins that come with each payment; the server gives them (public.plus_coin_plans in
+// 20270302000000_plus_coins.sql – keep the numbers the same).
+const PLAN_WORDS: Record<PlusPlan, { name: string; one: string; coins: number }> = {
+  weekly: { name: 'Weekly', one: 'week', coins: 100 },
+  monthly: { name: 'Monthly', one: 'month', coins: 500 },
+  yearly: { name: 'Yearly', one: 'year', coins: 6000 },
 };
 
 // The Peekaboo+ ⭐ screen: what you get, the price, and the button to subscribe (iPhone only for now).
@@ -103,6 +106,8 @@ export default function PlusScreen() {
   // Weekly, monthly and yearly, as far as the App Store sells them here. With only one, no picker is shown.
   const [plans, setPlans] = useState<PlusPlanPrice[]>([]);
   const [picked, setPicked] = useState<PlusPlan>('monthly');
+  // Coins are only on the builds that have the coin store.
+  const coinsHere = useCoinsHere();
   const pickedPlan = plans.find((p) => p.plan === picked);
   // What the button and the small print say: the picked plan, or the monthly one when there is no picker.
   const shownPrice = pickedPlan?.price ?? price;
@@ -258,6 +263,11 @@ export default function PlusScreen() {
                       <Text style={[styles.planPrice, on && styles.planTextOn]} maxFontSizeMultiplier={MAX_GROW}>
                         {p.price}
                       </Text>
+                      {coinsHere ? (
+                        <Text style={[styles.planCoins, on && styles.planTextOn]} maxFontSizeMultiplier={MAX_GROW}>
+                          + 🪙 {PLAN_WORDS[p.plan].coins.toLocaleString('en-US')}
+                        </Text>
+                      ) : null}
                     </Pressable>
                   );
                 })}
@@ -504,6 +514,11 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 15,
     fontWeight: '900',
+  },
+  planCoins: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
   },
   planTextOn: {
     color: '#2A1458',

@@ -329,6 +329,7 @@ export function coinHistoryText(row: Pick<CoinHistoryRow, 'kind' | 'reason' | 'a
     case 'gift_undone':
       return 'A gift was undone because the purchase was refunded';
     case 'reward':
+      if (row.reason === 'peekaboo_plus') return 'Coins with Peekaboo+';
       return 'Free coins';
     case 'spend':
       if (row.reason === 'who_viewed') return 'Saw who viewed you';

@@ -8,9 +8,10 @@ const { loadScreen, renderScreen, act, textOf, unmount, host, frameAccessMock } 
 const WAITING = "Waiting for a parent to approve. You'll get Peekaboo+ as soon as it's approved.";
 
 // `frames`: a stand-in for lib/frameAccess.ts (left out: an older download without the 4 stretchy filters).
-function plusScreen({ buy = async () => 'bought', restore = async () => 'restored', price = async () => '$6.99', plans = [], plus = false, store = false, server = false, frames } = {}) {
+function plusScreen({ buy = async () => 'bought', restore = async () => 'restored', price = async () => '$6.99', plans = [], coins = false, plus = false, store = false, server = false, frames } = {}) {
   const state = { plus, store, server, priceCalls: 0, opened: [], managed: 0 };
   const screen = loadScreen('src/app/(app)/plus.tsx', {
+    '@/lib/coins': { useCoinsHere: () => coins },
     ...(frames ? { '@/lib/frameAccess': frames } : {}),
     'expo-image': { Image: host('Image') },
     'expo-linear-gradient': { LinearGradient: host('LinearGradient') },
@@ -211,5 +212,19 @@ test('with only the monthly plan for sale there is no picker', async () => {
   try {
     assert.equal(tree.root.findAllByType('Pressable').filter((node) => node.props.accessibilityRole === 'radio').length, 0);
     assert.equal(bigButton(tree).props.accessibilityLabel, 'Subscribe · $6.99/month');
+  } finally { await unmount(tree); }
+});
+
+test('where the coin store is, each plan shows the coins that come with it', async () => {
+  const plans = [{ plan: 'weekly', price: '$3.99' }, { plan: 'monthly', price: '$9.99' }, { plan: 'yearly', price: '$69.99' }];
+  const withCoins = plusScreen({ plans, coins: true });
+  let tree = await renderScreen(withCoins.screen);
+  try {
+    for (const line of ['+ 🪙 100', '+ 🪙 500', '+ 🪙 6,000']) assert.ok(texts(tree).includes(line), line);
+  } finally { await unmount(tree); }
+  const without = plusScreen({ plans });
+  tree = await renderScreen(without.screen);
+  try {
+    assert.ok(!texts(tree).some((text) => text.includes('🪙')));
   } finally { await unmount(tree); }
 });

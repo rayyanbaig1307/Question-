@@ -88,13 +88,21 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
 - The owner said yes (30 Dec). Made in App Store Connect, same group, level 1, 175 countries like the monthly one,
   name/description copied (en-CA): `peekaboo_plus_weekly` (`6854391139`, CA$3.99 / US$2.99) and
   `peekaboo_plus_yearly` (`6854391431`, CA$69.99 / US$49.99); other countries = Apple's matching price for the US
-  one. State MISSING_METADATA: each still needs a review screenshot (1290x2796, the Plus screen with the picker).
-  Still to do: that screenshot, add them to RevenueCat's `default` offering as the Weekly and Annual packages with entitlement
+  one. Review screenshot uploaded (the Plus screen with the picker, made from a web build with stand-in prices);
+  both are READY_TO_SUBMIT. Still to do: add them to RevenueCat's `default` offering as the Weekly and Annual packages with entitlement
   `plus` (RevenueCat dashboard – no key for it here), then send them to Apple with the next app version.
 - App (this branch, not published): `getPlusPlans()` / `buyPlus(plan)` in `lib/plus.ts`, a Weekly | Monthly | Yearly
   picker on `plus.tsx` that only shows when more than one plan is for sale – so nothing changes on phones until the
   plans exist. The webhook needs nothing (it takes any product of the `plus` entitlement).
-- The owner also said "add like coins to it … eventually": coins that come with a plan are not built. Asked how many.
+- Coins with a plan (the owner said yes, 30 Dec): weekly 100, monthly 500, yearly 6,000 on every payment (first
+  and each renewal). `20270302000000_plus_coins.sql`, LIVE: `public.plus_coin_plans` (change a number there),
+  `public.plus_coins` (server only, once per App Store payment) and a trigger on `private.plus_events` that gives
+  them when the webhook keeps the message – the webhook itself is unchanged. Real monthly subscribers on the App
+  Store app get 500 coins at each renewal too (they see them once coins go live). A subscription refund does not
+  take the coins back (first version). The picker shows "+ 🪙 N" only where the coin store is (`PLAN_WORDS` in
+  `plus.tsx` – same numbers as the table).
+- Apple's upload host `northamerica-1.object-storage.apple.com` is only allowed in the "Question- Peekaboo" cloud
+  environment (this session was moved onto it); node's own fetch can't reach it – upload with curl.
 - Free Peekaboo+ for `@razaabbas` (732673d9-…): a `gift` row until 2099 in `plus_members` (the owner's ask).
 
 ## 29 Dec – Rich list switched off; wolf and space profile backgrounds; the owner's Peekaboo+ removed – `testing` only
