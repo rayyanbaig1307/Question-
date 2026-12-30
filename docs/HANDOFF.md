@@ -103,6 +103,7 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   `plus.tsx` – same numbers as the table).
 - Apple's upload host `northamerica-1.object-storage.apple.com` is only allowed in the "Question- Peekaboo" cloud
   environment (this session was moved onto it); node's own fetch can't reach it – upload with curl.
+- `testing` update group `0f3710fb-4047-4385-927b-e1a508e6068e` (commit `86214ce`) has the picker.
 - Free Peekaboo+ for `@razaabbas` (732673d9-…): a `gift` row until 2099 in `plus_members` (the owner's ask).
 
 ## 29 Dec – Rich list switched off; wolf and space profile backgrounds; the owner's Peekaboo+ removed – `testing` only
