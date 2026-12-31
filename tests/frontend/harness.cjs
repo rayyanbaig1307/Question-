@@ -903,6 +903,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/shop/MemeSticker': { MemeSticker: host('MemeSticker') },
     '@/components/shop/ShopAvatar': { ShopAvatar: host('ShopAvatar') },
     '@/components/shop/CoinSticker': { CoinSticker: host('CoinSticker') },
+    '@/components/journal/JournalCard': { JournalCard: () => null },
     '@/components/shop/ProfileEffect': { ProfileEffect: (props) => React.createElement('ProfileEffect', { effect: props.effect, size: props.size }, props.children) },
     '@/components/coins/CoinChip': { CoinChip: host('CoinChip') },
     // The top bar of every coin screen: keeps what it was given and shows what a screen put at its right end.

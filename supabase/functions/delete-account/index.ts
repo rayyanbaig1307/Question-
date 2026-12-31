@@ -251,6 +251,18 @@ Deno.serve(async (req) => {
       console.warn('Sounds could not be removed now', error);
     }
 
+    // Their journal 📓 photos (their own store). Best effort: once the account is gone no page uses them, and nobody
+    // else can open them.
+    try {
+      const paths = await listAll('journal', userId);
+      for (let i = 0; i < paths.length; i += 100) {
+        const { error } = await admin.storage.from('journal').remove(paths.slice(i, i + 100));
+        if (error) throw error;
+      }
+    } catch (error) {
+      console.warn('Journal photos could not be removed now', error);
+    }
+
     // 2. Their login – and with it everything else.
     const { error } = await admin.auth.admin.deleteUser(userId);
     if (error) throw error;

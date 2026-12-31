@@ -11,6 +11,7 @@ import { ProfileCrown, ProfileRichPill } from '@/components/coins/ProfileRichBad
 import { ProfileSendCoins } from '@/components/coins/ProfileSendCoins';
 import { FollowButton } from '@/components/FollowButton';
 import { HitUpButton } from '@/components/HitUpButton';
+import { JournalCard } from '@/components/journal/JournalCard';
 import { useOverlays } from '@/components/Overlays';
 import { PlusBadge } from '@/components/PlusBadge';
 import { PostGrid } from '@/components/PostGrid';
@@ -582,6 +583,10 @@ export function ProfilePage({ id, active, tab }: {
           <FollowButton person={profile} relation={data.relation} onChanged={load} />
           {locked ? null : <HitUpButton person={profile} onConnected={load} />}
         </View>
+      )}
+      {/* 📓 Their journal: a little book to tap (someone else's only when they shared something with you). */}
+      {locked ? null : (
+        <JournalCard person={profile.id} name={profile.display_name || profile.username} isMe={isMe} active={active} />
       )}
     </View>
   );
