@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { RICH_LIST_SHOWN } from '@/lib/richList';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -270,7 +271,7 @@ function CommunityScreen() {
         </Pressable>
         {role ? null : <PillButton title="Join" onPress={join} loading={joining} style={styles.join} />}
         {/* 👑 Who gave away the most coins this week, among this community's members. */}
-        {coinsHere ? (
+        {coinsHere && RICH_LIST_SHOWN ? (
           <Pressable
             onPress={() => router.push({ pathname: '/rich-list', params: { community: community.id } })}
             style={({ pressed }) => [styles.richList, pressed && styles.composePressed]}

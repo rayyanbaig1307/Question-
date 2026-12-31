@@ -712,7 +712,7 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       usePlusFor() {}, primePlus() {},
       useStorePlus: () => false, useServerPlus: () => false, refreshServerPlus: async () => {},
       configurePurchases: async () => {}, logOutPurchases: async () => {},
-      getPlusPrice: async () => null, buyPlus: async () => 'cancelled', restorePurchases: async () => 'not-found',
+      getPlusPrice: async () => null, getPlusPlans: async () => [], buyPlus: async () => 'cancelled', restorePurchases: async () => 'not-found',
       openManageSubscription: async () => {},
       MANAGE_SUBSCRIPTION_URL: 'https://apps.apple.com/account/subscriptions',
       WAITING_FOR_PARENT: "Waiting for a parent to approve. You'll get Peekaboo+ as soon as it's approved.",
@@ -894,14 +894,18 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     // No sponsored post is ever given; where sponsored posts would go is the real helper (plain code).
     '@/lib/coins': { gold: {}, COINS_SMALL_PRINT: 'Coins are only for use inside Peekaboo.', useCoinsHere: () => false, useCoins: () => null, refreshCoins: async () => {}, fetchNextSponsored: async () => null },
     '@/lib/sponsoredSlots': loadPure('src/lib/sponsoredSlots.ts'),
+    // 👑 The rich list is switched off in the app (lib/richList.ts). Screens are loaded with it ON, like the Plans
+    // tab, so its own tests keep checking the code behind the switch; rich-list-off.test.cjs checks it off.
+    '@/lib/richList': { RICH_LIST_SHOWN: true },
     // 🛍️ The coin shop: you own and wear nothing and nobody else does either, unless a test says so. What the app can
     // draw is the real list (plain code); the drawn parts are stand-ins that keep what they were given.
     '@/lib/shopCatalog': loadPure('src/lib/shopCatalog.ts'),
     '@/lib/memeStickers': loadPure('src/lib/memeStickers.ts'),
-    '@/lib/shop': { ...loadPure('src/lib/shopCatalog.ts'), useMyShop: () => ({ owned: new Set(), mapIcon: null, profileEffect: null, avatar: null }), fetchWornOf: async () => new Map(), fetchShop: async () => null },
+    '@/lib/shop': { ...loadPure('src/lib/shopCatalog.ts'), useMyShop: () => ({ owned: new Set(), mapIcon: null, profileEffect: null, avatar: null, background: null }), fetchWornOf: async () => new Map(), fetchShop: async () => null },
     '@/components/shop/MapIcon': { MapIcon: host('MapIcon') },
     '@/components/shop/MemeSticker': { MemeSticker: host('MemeSticker') },
     '@/components/shop/ShopAvatar': { ShopAvatar: host('ShopAvatar') },
+    '@/components/shop/ProfileBackground': { ProfileBackground: host('ProfileBackground'), BackgroundTile: host('BackgroundTile'), hasBackground: (id) => typeof id === 'string' && id.startsWith('bg-') },
     '@/components/shop/CoinSticker': { CoinSticker: host('CoinSticker') },
     '@/components/journal/JournalCard': { JournalCard: () => null },
     '@/components/shop/ProfileEffect': { ProfileEffect: (props) => React.createElement('ProfileEffect', { effect: props.effect, size: props.size }, props.children) },

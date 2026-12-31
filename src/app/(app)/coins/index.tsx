@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { RICH_LIST_SHOWN } from '@/lib/richList';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -45,7 +46,8 @@ const COMING_SOON = 'Coins are coming soon to this phone.';
 // The rows under the packs. (The rich list and the boosts are their own screens.)
 const MORE: { title: string; open: () => void }[] = [
   { title: '🛍️ Shop: map icons, stickers, profile effects', open: () => router.push('/coins/shop') },
-  { title: '👑 Rich list', open: () => router.push('/rich-list') },
+  // 👑 Only while the rich list is switched on (lib/richList.ts).
+  ...(RICH_LIST_SHOWN ? [{ title: '👑 Rich list', open: () => router.push('/rich-list') }] : []),
   { title: '🚀 My boosts', open: () => router.push('/boosts') },
   { title: 'Coin history', open: () => router.push('/coins/history') },
 ];

@@ -35,13 +35,14 @@ const ITEMS = [
   { id: 'map-flame', kind: 'map_icon', name: 'Flame', price: 50, active: true },
   { id: 'rage-ur-trash', kind: 'sticker', name: 'Ur trash', price: 25, active: true },
   { id: 'avatar-king-frog', kind: 'avatar', name: 'King frog', price: 250, active: true },
+  { id: 'bg-neon', kind: 'background', name: 'Neon wildstyle', price: 500, active: true },
   { id: 'effect-hearts', kind: 'profile_effect', name: 'Floating hearts', price: 200, active: true },
 ];
 
 function shopScreen({ balance = 500, owned = [], mapIcon = null, profileEffect = null, avatar = null, here = true, buy = async () => {} } = {}) {
   const real = realShopWords();
   const state = { balance, owned: new Set(owned), mapIcon, profileEffect, avatar, here, buys: [], wears: [], loads: 0 };
-  const mine = () => ({ owned: new Set(state.owned), mapIcon: state.mapIcon, profileEffect: state.profileEffect, avatar: state.avatar });
+  const mine = () => ({ owned: new Set(state.owned), mapIcon: state.mapIcon, profileEffect: state.profileEffect, avatar: state.avatar, background: null });
   const coins = realCoins();
   const screen = loadScreen('src/app/(app)/coins/shop.tsx', {
     '@/components/boost/BoostBits': loadScreen('src/components/boost/BoostBits.tsx', { '@/lib/coins': coins }).exports,
@@ -58,17 +59,19 @@ function shopScreen({ balance = 500, owned = [], mapIcon = null, profileEffect =
 }
 const open = async (setup) => { const tree = await renderScreen(setup.screen); await flush(); return tree; };
 
-test('the shop: four parts with their things and prices, your coins, and nothing to buy until you pick something', async () => {
+test('the shop: five parts with their things and prices, your coins, and nothing to buy until you pick something', async () => {
   const setup = shopScreen();
   const tree = await open(setup);
   try {
     const text = all(tree);
-    for (const part of ['Map icons', 'Ragebait stickers', 'Avatars', 'Profile effects', 'Crown', 'Flame', 'Ur trash', 'King frog', 'Floating hearts', '500']) assert.ok(text.includes(part), part);
+    for (const part of ['Map icons', 'Ragebait stickers', 'Avatars', 'Profile effects', 'Profile backgrounds', 'Neon wildstyle', 'Crown', 'Flame', 'Ur trash', 'King frog', 'Floating hearts', '500']) assert.ok(text.includes(part), part);
     // The Googly moods pack is gone: there is no pack part any more.
     assert.ok(!words(tree).includes('Moving stickers'));
     assert.ok(pressable(tree, 'Crown, 50 coins'));
     assert.ok(pressable(tree, 'Ur trash, 25 coins'));
     assert.ok(pressable(tree, 'King frog, 250 coins'));
+    assert.ok(pressable(tree, 'Neon wildstyle, 500 coins'));
+    assert.deepEqual(tree.root.findAllByType('BackgroundTile').map((node) => node.props.id), ['bg-neon']);
     assert.ok(pressable(tree, 'Floating hearts, 200 coins'));
     // Each sticker and avatar is drawn on its own card; the map icons move in the shop.
     assert.deepEqual(tree.root.findAllByType('MemeSticker').map((node) => node.props.id), ['rage-ur-trash']);
@@ -217,7 +220,7 @@ test('sticker picker in a chat: a ragebait sticker you have not bought opens the
   const { tree, picked, closed } = await drawPicker(mine, { coinStickers: true });
   try {
     await press(tree, 'Ragebait 😈 stickers');
-    assert.equal(shownStickers(tree).length, 23);
+    assert.equal(shownStickers(tree).length, 24);
     assert.ok(all(tree).includes('You buy these one at a time in the coin shop 🪙'));
     await press(tree, 'Ur trash moving sticker');
     assert.deepEqual(picked, ['rage-ur-trash']);

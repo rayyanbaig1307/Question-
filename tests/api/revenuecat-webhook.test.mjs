@@ -850,3 +850,62 @@ describe('gold coin packs', () => {
     expect(await coins(users[0])).toBe(100);
   });
 });
+
+// =========================================================================================================
+// Coins that come with Peekaboo+ 🪙⭐: every paid period gives the plan's coins once. The database does it when
+// the message is kept (the trigger on private.plus_events in 20270302000000_plus_coins.sql).
+// =========================================================================================================
+describe('coins that come with Peekaboo+', () => {
+  const coins = async (who) => Number((await db.query('select private.coin_balance($1) as n', [who])).rows[0].n);
+  const ledger = async () => (await db.query('select amount, kind, reason, ref, sandbox from public.coin_ledger order by id')).rows;
+  const paid = (type, who, product, transaction, fields = {}) =>
+    message(type, who, { product_id: product, transaction_id: transaction, expiration_at_ms: at(7), environment: 'PRODUCTION', ...fields });
+
+  it.each([
+    ['peekaboo_plus_weekly', 100], ['peekaboo_plus_monthly', 500], ['peekaboo_plus_yearly', 6000],
+  ])('buying %s gives Plus and %i coins', async (product, amount) => {
+    const hook = webhook();
+    expect(await hook.send(paid('INITIAL_PURCHASE', users[0], product, 'sub-1'))).toEqual({ status: 200, body: { ok: true } });
+    expect(await hasPlus(users[0])).toBe(true);
+    expect(await ledger()).toEqual([{ amount, kind: 'reward', reason: 'peekaboo_plus', ref: 'sub-1', sandbox: false }]);
+  });
+
+  it('each renewal gives the coins again, and the same payment sent twice gives them once', async () => {
+    const hook = webhook();
+    const first = paid('INITIAL_PURCHASE', users[0], 'peekaboo_plus_weekly', 'sub-1');
+    await hook.send(first);
+    await hook.send(first);
+    await hook.send(paid('INITIAL_PURCHASE', users[0], 'peekaboo_plus_weekly', 'sub-1'));
+    expect(await coins(users[0])).toBe(100);
+    await hook.send(paid('RENEWAL', users[0], 'peekaboo_plus_weekly', 'sub-2', { expiration_at_ms: at(14) }));
+    expect(await coins(users[0])).toBe(200);
+  });
+
+  it('a test payment is marked as one', async () => {
+    const hook = webhook();
+    await hook.send(paid('INITIAL_PURCHASE', users[0], 'peekaboo_plus_monthly', 'sub-1', { environment: 'SANDBOX' }));
+    expect(await ledger()).toEqual([{ amount: 500, kind: 'reward', reason: 'peekaboo_plus', ref: 'sub-1', sandbox: true }]);
+  });
+
+  it('no coins for a free trial, for turning renewing back on, or without a payment id', async () => {
+    const hook = webhook();
+    await hook.send(paid('INITIAL_PURCHASE', users[0], 'peekaboo_plus_monthly', 'sub-1', { period_type: 'TRIAL' }));
+    await hook.send(paid('UNCANCELLATION', users[0], 'peekaboo_plus_monthly', 'sub-2'));
+    await hook.send(paid('RENEWAL', users[0], 'peekaboo_plus_monthly', null));
+    expect(await hasPlus(users[0])).toBe(true);
+    expect(await ledger()).toEqual([]);
+  });
+
+  it('a made-up plan or an account that is not here gives no coins, and Plus still works', async () => {
+    const hook = webhook();
+    expect(await hook.send(paid('INITIAL_PURCHASE', users[0], 'peekaboo_plus_lifetime', 'sub-1'))).toEqual({ status: 200, body: { ok: true } });
+    await hook.send(paid('INITIAL_PURCHASE', NO_PROFILE, 'peekaboo_plus_yearly', 'sub-2'));
+    await hook.send(paid('INITIAL_PURCHASE', ANONYMOUS, 'peekaboo_plus_yearly', 'sub-3'));
+    expect(await hasPlus(users[0])).toBe(true);
+    expect(await ledger()).toEqual([]);
+  });
+
+  it('the app cannot give itself these coins', async () => {
+    await expect(asUser(db, users[0], (tx) => tx.query("select public.plus_coins($1, 'peekaboo_plus_yearly', 'x')", [users[0]]))).rejects.toThrow(/permission denied/);
+  });
+});

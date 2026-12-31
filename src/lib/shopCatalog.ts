@@ -8,7 +8,7 @@
 import type { MemeMove } from './memeStickers';
 
 // 'sticker' = one moving sticker bought on its own (the ragebait ones); 'avatar' = a character worn as your profile picture.
-export type ShopKind = 'map_icon' | 'sticker_pack' | 'profile_effect' | 'sticker' | 'avatar';
+export type ShopKind = 'map_icon' | 'sticker_pack' | 'profile_effect' | 'sticker' | 'avatar' | 'background';
 
 export type ShopItem = { id: string; kind: ShopKind; name: string; price: number; active: boolean };
 
@@ -63,7 +63,7 @@ export const AVATARS: Record<string, { name: string; face: string; hat?: string;
 export const RAGE_STICKER_IDS: readonly string[] = [
   'rage-ur-trash', 'rage-trash-take', 'rage-take-yourself-out', 'rage-didnt-ask', 'rage-who-asked', 'rage-skill-issue', 'rage-cope', 'rage-cry-about-it',
   'rage-stay-mad', 'rage-mid', 'rage-k', 'rage-erm-actually', 'rage-typing', 'rage-ok-and', 'rage-l-take', 'rage-ratio', 'rage-fell-off', 'rage-didnt-read',
-  'rage-boring', 'rage-wrong', 'rage-sure-buddy', 'rage-seen', 'rage-loud-wrong',
+  'rage-boring', 'rage-wrong', 'rage-sure-buddy', 'rage-seen', 'rage-loud-wrong', 'rage-nobody-cares',
 ];
 
 // The profile effects this app can draw (components/shop/ProfileEffect.tsx).
@@ -105,11 +105,27 @@ export function packOfCoinSticker(id: string): string | null {
   return COIN_STICKER_PACKS.find((pack) => pack.stickers.some((s) => s.id === id))?.item ?? null;
 }
 
+// The profile backgrounds this app has a picture for: a picture (graffiti walls, wolves, space) behind your whole profile. The pictures
+// themselves are in components/shop/ProfileBackground.tsx (this file stays free of imports).
+export const BACKGROUNDS: Record<string, { name: string }> = {
+  'bg-red-wall': { name: 'Red wall' },
+  'bg-neon': { name: 'Neon wildstyle' },
+  'bg-subway': { name: 'Subway chrome' },
+  'bg-posters': { name: 'Torn posters' },
+  'bg-gold': { name: 'Black and gold' },
+  'bg-shutter': { name: 'Blue shutter' },
+  'bg-wolf-forest': { name: 'Direwolf' },
+  'bg-wolf-moon': { name: 'Moon howl' },
+  'bg-black-hole': { name: 'Black hole' },
+  'bg-nebula': { name: 'Nebula' },
+};
+
 // Can this app draw the item?
 export function canDrawItem(item: Pick<ShopItem, 'id' | 'kind'>): boolean {
   if (item.kind === 'map_icon') return Object.prototype.hasOwnProperty.call(MAP_ICONS, item.id);
   if (item.kind === 'profile_effect') return PROFILE_EFFECTS.includes(item.id);
   if (item.kind === 'avatar') return Object.prototype.hasOwnProperty.call(AVATARS, item.id);
+  if (item.kind === 'background') return Object.prototype.hasOwnProperty.call(BACKGROUNDS, item.id);
   // One sticker bought on its own: the shop item has the same id as the sticker.
   if (item.kind === 'sticker') return RAGE_STICKER_IDS.includes(item.id);
   return COIN_STICKER_PACKS.some((pack) => pack.item === item.id && !pack.retired);

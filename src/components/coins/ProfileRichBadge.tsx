@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CrownIcon } from '@/components/coins/CoinArt';
 import { fetchRichBadges, gold, useCoinsHere } from '@/lib/coins';
+import { RICH_LIST_SHOWN } from '@/lib/richList';
 
 // The rich list on a profile 👑: the gold crown above the photo of last week's number 1, and a small pill for
 // last week's top 10. Both pieces share ONE answer from the server per person, so a profile asks at most once.
@@ -41,9 +42,10 @@ export function forgetRichBadges() {
   saved.clear();
 }
 
-// null while loading, when they aren't in the top 10, and when this server has no coins.
+// null while loading, when they aren't in the top 10, when this server has no coins, and while the rich list
+// is switched off (lib/richList.ts – then the server isn't asked either).
 function useRichPlace(userId: string): Place {
-  const here = useCoinsHere();
+  const here = useCoinsHere() && RICH_LIST_SHOWN;
   const [found, setFound] = useState<{ userId: string; place: Place } | null>(null);
   useEffect(() => {
     if (!here || !userId) return;

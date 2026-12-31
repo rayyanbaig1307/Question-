@@ -338,6 +338,37 @@ async function monthlyPackage(): Promise<PurchasesPackage | null> {
   return offering?.monthly ?? null;
 }
 
+// The three ways to pay for Peekaboo+ (30 Dec 2026, the owner: "create a yearly and then create a weekly").
+// Each is one package of the same "default" offering in RevenueCat: Weekly, Monthly and Annual.
+export type PlusPlan = 'weekly' | 'monthly' | 'yearly';
+export type PlusPlanPrice = { plan: PlusPlan; price: string };
+
+async function planPackage(plan: PlusPlan): Promise<PurchasesPackage | null> {
+  if (plan === 'monthly') return monthlyPackage();
+  if (!Purchases) return null;
+  const offerings = await Purchases.getOfferings();
+  const offering = offerings.all[OFFERING] ?? offerings.current;
+  return (plan === 'weekly' ? offering?.weekly : offering?.annual) ?? null;
+}
+
+// The plans the App Store sells here, shortest first, each with its price in the person's own money.
+// Empty when nothing can be bought here. A plan Apple hasn't got yet is simply left out, so the screen
+// shows only the monthly one until the others exist.
+export async function getPlusPlans(): Promise<PlusPlanPrice[]> {
+  try {
+    await line;
+    const plans: PlusPlanPrice[] = [];
+    for (const plan of ['weekly', 'monthly', 'yearly'] as const) {
+      const price = (await planPackage(plan))?.product.priceString;
+      if (price) plans.push({ plan, price });
+    }
+    return plans;
+  } catch (error) {
+    console.warn('Could not load the Peekaboo+ plans', error);
+    return [];
+  }
+}
+
 // The price in the person's own money, e.g. "$6.99" or "CA$9.99". Null when it can't be bought here
 // (the Plus screen then shows "Couldn't load the price · Retry").
 export async function getPlusPrice(): Promise<string | null> {
@@ -405,8 +436,8 @@ function storeErrorText(error: unknown): string {
 // Any other problem throws an error with a plain message.
 export type BuyResult = 'bought' | 'cancelled' | 'pending' | 'not-active';
 
-// Opens Apple's "Subscribe" sheet.
-export async function buyPlus(): Promise<BuyResult> {
+// Opens Apple's "Subscribe" sheet for the picked plan (the monthly one when none is named).
+export async function buyPlus(plan: PlusPlan = 'monthly'): Promise<BuyResult> {
   const store = Purchases;
   if (!store) throw plainError('Peekaboo+ is coming soon.');
   const userId = mine.userId;
@@ -417,7 +448,7 @@ export async function buyPlus(): Promise<BuyResult> {
     result = await inLine(async () => {
       // Make sure the purchase goes to the account that is logged in.
       await switchStoreAccount(userId);
-      const pack = await monthlyPackage();
+      const pack = await planPackage(plan);
       if (!pack) throw plainError(NOT_FOR_SALE);
       const { customerInfo } = await store.purchasePackage(pack);
       showStoreInfo(customerInfo);

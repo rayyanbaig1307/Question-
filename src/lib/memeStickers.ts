@@ -166,6 +166,7 @@ export const RAGE_STICKERS: readonly MemeSticker[] = [
   { id: 'rage-sure-buddy', name: 'Sure, buddy', emoji: '👍', move: 'wobble', cap: 'SURE, BUDDY' },
   { id: 'rage-seen', name: 'Seen', emoji: '👁️', move: 'pulse', cap: 'SEEN ✓✓', capMove: 'flash' },
   { id: 'rage-loud-wrong', name: 'Loud and wrong', emoji: '📣', move: 'shake', cap: 'LOUD + WRONG' },
+  { id: 'rage-nobody-cares', name: 'Nobody cares', emoji: '🦗', move: 'bounce', cap: 'NOBODY CARES' },
 ];
 
 const ALL = new Map<string, MemeSticker>([...MEME_PACKS.flatMap((pack) => pack.stickers), ...RAGE_STICKERS].map((sticker) => [sticker.id, sticker]));

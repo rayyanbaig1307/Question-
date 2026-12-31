@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { RICH_LIST_SHOWN } from '@/lib/richList';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -159,8 +160,9 @@ export default function RichListScreen() {
     change();
   }
 
-  // This server has no coins: nothing to show (the ways in are hidden too).
-  if (!coinsHere) {
+  // This server has no coins, or the rich list is switched off (lib/richList.ts): nothing to show (the ways in
+  // are hidden too).
+  if (!coinsHere || !RICH_LIST_SHOWN) {
     return (
       <View style={styles.fill}>
         <GoldHeader />

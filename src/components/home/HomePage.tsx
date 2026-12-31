@@ -100,11 +100,11 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   const [next, setNext] = useState<DiscoverCursor | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  // 👥 The top switch: Pull up (the friend map – what Home opens on, the owner 19 Dec), Friends (the feed) or
-  // Communities. The three sit side by side: tap a word or swipe sideways (on the map a sideways swipe moves the map,
+  // 👥 The top switch: Friends (the feed – what Home opens on, the owner 29 Dec), Pull up (the friend
+  // map, the second page), then Communities. The three sit side by side: tap a word or swipe sideways (on the map a sideways swipe moves the map,
   // so from there you tap). Communities is only built once it is first opened; the feed stays loaded, so switching
   // back keeps your place.
-  const [view, setView] = useState<HomeView>('pullup');
+  const [view, setView] = useState<HomeView>('friends');
   const [communitiesOpened, setCommunitiesOpened] = useState(false);
   const pager = useRef<ScrollViewInstance>(null);
   const screenWidth = useWindowDimensions().width;
@@ -703,9 +703,6 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
           }
         }}>
         <View style={[styles.fill, { width: pageWidth }]}>
-          <FriendMapView embedded active={visible && view === 'pullup'} bottomSpace={tabSpace} />
-        </View>
-        <View style={[styles.fill, { width: pageWidth }]}>
           {/* Friends | Besties – only when this server has besties. */}
           {besties.available ? <FeedPills value={tab} onChange={pickTab} /> : null}
           <FlatList
@@ -771,6 +768,10 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
               </>
             )}
           />
+        </View>
+        {/* 📍 Pull up (the friend map) is the middle page: on it a sideways swipe moves the map, so you tap a word to leave. */}
+        <View style={[styles.fill, { width: pageWidth }]}>
+          <FriendMapView embedded active={visible && view === 'pullup'} bottomSpace={tabSpace} />
         </View>
         {COMMUNITIES_SHOWN ? (
           <View style={[styles.fill, { width: pageWidth }]}>

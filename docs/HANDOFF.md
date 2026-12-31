@@ -80,6 +80,54 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   before), `check-before-publish.mjs testing`, the bundle has the real project address, and every sticker, icon and
   avatar was looked at once in a browser build. Not seen on a real phone by Claude.
 
+## 30 Dec – Weekly and yearly Peekaboo+: made at Apple (not sent to review), app side written, RevenueCat still to do
+
+- The owner: "Create two new subscription models … a yearly and then create a weekly. Tell me the pricing in Canadian
+  dollars." Apple today (read only): group "Peekaboo+" `22547761`, one plan `peekaboo_plus_monthly` (`6830983771`,
+  APPROVED), CA$9.99 / US$6.99.
+- The owner said yes (30 Dec). Made in App Store Connect, same group, level 1, 175 countries like the monthly one,
+  name/description copied (en-CA): `peekaboo_plus_weekly` (`6854391139`, CA$3.99 / US$2.99) and
+  `peekaboo_plus_yearly` (`6854391431`, CA$69.99 / US$49.99); other countries = Apple's matching price for the US
+  one. Review screenshot uploaded (the Plus screen with the picker, made from a web build with stand-in prices);
+  both are READY_TO_SUBMIT. Still to do: add them to RevenueCat's `default` offering as the Weekly and Annual packages with entitlement
+  `plus` (RevenueCat dashboard – no key for it here), then send them to Apple with the next app version.
+- App (this branch, not published): `getPlusPlans()` / `buyPlus(plan)` in `lib/plus.ts`, a Weekly | Monthly | Yearly
+  picker on `plus.tsx` that only shows when more than one plan is for sale – so nothing changes on phones until the
+  plans exist. The webhook needs nothing (it takes any product of the `plus` entitlement).
+- Coins with a plan (the owner said yes, 30 Dec): weekly 100, monthly 500, yearly 6,000 on every payment (first
+  and each renewal). `20270302000000_plus_coins.sql`, LIVE: `public.plus_coin_plans` (change a number there),
+  `public.plus_coins` (server only, once per App Store payment) and a trigger on `private.plus_events` that gives
+  them when the webhook keeps the message – the webhook itself is unchanged. Real monthly subscribers on the App
+  Store app get 500 coins at each renewal too (they see them once coins go live). A subscription refund does not
+  take the coins back (first version). The picker shows "+ 🪙 N" only where the coin store is (`PLAN_WORDS` in
+  `plus.tsx` – same numbers as the table).
+- Apple's upload host `northamerica-1.object-storage.apple.com` is only allowed in the "Question- Peekaboo" cloud
+  environment (this session was moved onto it); node's own fetch can't reach it – upload with curl.
+- `testing` update group `0f3710fb-4047-4385-927b-e1a508e6068e` (commit `86214ce`) has the picker.
+- Free Peekaboo+ for `@razaabbas` (732673d9-…): a `gift` row until 2099 in `plus_members` (the owner's ask).
+
+## 29 Dec – Rich list switched off; wolf and space profile backgrounds; the owner's Peekaboo+ removed – `testing` only
+
+- The owner: "Remove the rich list leaderboards". `RICH_LIST_SHOWN = false` in `lib/richList.ts` hides every way in
+  (coin store row, community row, the crown and "Top 10" pill on profiles) and empties the screen. Server untouched;
+  set it to true to bring it back. Coins are `testing` only, so the App Store app never showed it.
+- The owner: "2 direwolf style background photos and 2 space interstellar type" (a first try heard "firewood" –
+  those two were taken out again, nobody had bought them): `bg-wolf-forest`, `bg-wolf-moon`, `bg-black-hole`,
+  `bg-nebula` (500 coins, ten backgrounds now; a ringed-planet "wormhole" one was made and taken out again –
+  the owner: "remove the Saturn's image", "add the other nebula one"). Pictures made for us (4.5 Higgsfield credits with the two dropped
+  ones) – plain wolves and space, nothing from a TV show or film. `20270301000000_shop_backgrounds_more.sql`, rows LIVE.
+- The owner: "remove my peekaboo plus": the `gift` row of `@coolname` (df5aae76-…, expires 2099-12-31) was deleted
+  from `plus_members` on the live database. To give it back: insert the same row again.
+- `testing` update group `31971721-775d-46a2-b2e0-092732fda4d0` (commit `94c01a4`) has all of this and the tab order.
+
+## 29 Dec – Home opens on the feed again; Pull up is the second tab – `testing` only
+
+The owner: "the app opens up on the feed" and (after a first try with it third) "I meant pull up tab second". Home's
+switch is now Friends | Pull up | Communities and opens on Friends (`VIEWS` in `HomeSwitch.tsx`, the start view and
+page order in `HomePage.tsx`). On the map a sideways swipe moves the map, so you leave it by tapping a word. Only on `testing` so far – the App
+Store app still opens on the map; ask the owner before sending it to `production` (and never from this branch, which
+has the coin shop).
+
 ## 28 Dec – Coin packs "not giving coins" on TestFlight: the test limit was reached (fixed in the database)
 
 The owner: only the 550 pack gave coins. Cause: TestFlight buys are pretend, and one account could get 3,000 pretend
@@ -87,6 +135,20 @@ coins at most (`sandbox_coins_cap`). The owner's account was at 2,950 (1,200 + 1
 (`sandbox_cap`) – the app says nothing when that happens. Fix: `coin_settings.sandbox_coins_cap` is now 50,000 on the
 live database (one row changed, no code). Real App Store buys never had this limit. Worth doing later: tell the
 person in the app when a test buy is refused.
+- Later the same day the owner: "don't make any coin limit … you can buy as many as you want" – the limit is now
+  2,000,000,000 (as good as none). Don't put a limit back without asking.
+- One more ragebait sticker, `rage-nobody-cares` (24 now, fills the last row): `20270227000000_shop_more.sql`, the row
+  is LIVE; `testing` update group `4ee0da5f-9f9b-44d8-bfe0-a6630ab7c166` (commit `3f7acec`).
+- **Profile backgrounds 🛍️ – on `testing`, database LIVE**: a realistic graffiti wall behind the WHOLE profile (the
+  owner sent a screenshot of another app's profile as the idea), 500 coins each, six of them (`bg-…`, kind
+  `background`, `shop_worn.background`). Pictures: `assets/shop/backgrounds/*.jpg`, made for us with the owner's
+  Higgsfield credits (0.75 each) – never the owner's screenshot or pictures from the internet. Code:
+  `components/shop/ProfileBackground.tsx` (the pictures + the page colour laid thinly over them so words stay
+  readable), `BACKGROUNDS` in `lib/shopCatalog.ts`, `ProfilePage.tsx`, the shop part "Profile backgrounds".
+  Database: `20270228000000_shop_backgrounds.sql` (run it again after re-running the coin shop or shop memes files).
+  Looked at in a browser build only; the post grid on top of the picture was not seen on a phone.
+  `testing` update group `5d1fb7c7-292e-460b-87f7-54c4a90b0197` (commit `89e2d49`). Not on `production`.
+  The owner also said: no new profile effects until they send pictures.
 
 ## 26 Dec – Mono and Toffee hid the photo (grey / brown wall) – LIVE
 

@@ -12,7 +12,7 @@ after(async () => { await db?.close(); });
 beforeEach(async () => {
   // Emptying the accounts also empties what they own and wear (and the coin history).
   await db.exec('truncate auth.users cascade;');
-  await db.exec("update shop_items set active = (id <> 'stickers-googly'), price_coins = case kind when 'map_icon' then 50 when 'sticker_pack' then 150 when 'sticker' then 25 when 'avatar' then 250 else 200 end;");
+  await db.exec("update shop_items set active = (id <> 'stickers-googly'), price_coins = case kind when 'map_icon' then 50 when 'sticker_pack' then 150 when 'sticker' then 25 when 'avatar' then 250 when 'background' then 500 else 200 end;");
   users = await seedUsers(db, 5);
 });
 
@@ -27,13 +27,14 @@ const mine = async (i) => (await as(i, 'select my_shop() as r')).rows[0].r;
 const wornOf = async (i, people) => (await as(i, 'select shop_worn_of($1::uuid[]) as r', [people])).rows[0].r;
 const refuses = (promise, pattern) => assert.rejects(promise, pattern);
 
-test('The shop is there: 24 map icons at 50, 4 profile effects at 200, 23 stickers at 25, 12 avatars at 250 – and Googly moods is off sale', async () => {
+test('The shop is there: 24 map icons at 50, 4 profile effects at 200, 24 stickers at 25, 12 avatars at 250 – and Googly moods is off sale', async () => {
   const { rows } = await as(0, 'select kind, count(*)::int as n, min(price_coins) as low, max(price_coins) as high from shop_items where active group by kind order by kind');
   assert.deepEqual(rows, [
     { kind: 'avatar', n: 12, low: 250, high: 250 },
+    { kind: 'background', n: 10, low: 500, high: 500 },
     { kind: 'map_icon', n: 24, low: 50, high: 50 },
     { kind: 'profile_effect', n: 4, low: 200, high: 200 },
-    { kind: 'sticker', n: 23, low: 25, high: 25 },
+    { kind: 'sticker', n: 24, low: 25, high: 25 },
   ]);
   assert.deepEqual((await as(0, 'select id from shop_items where not active')).rows, [{ id: 'stickers-googly' }]);
   await give(0, 500);
@@ -44,7 +45,7 @@ test('The shop is there: 24 map icons at 50, 4 profile effects at 200, 23 sticke
 test('Buying takes the coins once, gives the item, and writes it in the coin history', async () => {
   await give(0, 120);
   assert.deepEqual(await buy(0, 'map-crown', 50), { item_id: 'map-crown', balance: 70 });
-  assert.deepEqual(await mine(0), { owned: ['map-crown'], map_icon: null, profile_effect: null, avatar: null });
+  assert.deepEqual(await mine(0), { owned: ['map-crown'], map_icon: null, profile_effect: null, avatar: null, background: null });
   const spent = (await db.query("select user_id, amount, reason, ref from coin_ledger where kind = 'spend'")).rows;
   assert.deepEqual(spent, [{ user_id: users[0], amount: -50, reason: 'shop', ref: 'map-crown' }]);
   // A second buy of the same thing takes nothing.
@@ -89,7 +90,7 @@ test('You wear only what you own, one map icon and one profile effect at a time,
   await buy(0, 'effect-flames', 200);
   await wear(0, 'map_icon', 'map-crown');
   await wear(0, 'profile_effect', 'effect-flames');
-  assert.deepEqual(await mine(0), { owned: ['effect-flames', 'map-crown', 'map-star'].sort((a, b) => (a === 'effect-flames' ? 1 : b === 'effect-flames' ? -1 : a.localeCompare(b))), map_icon: 'map-crown', profile_effect: 'effect-flames', avatar: null });
+  assert.deepEqual(await mine(0), { owned: ['effect-flames', 'map-crown', 'map-star'].sort((a, b) => (a === 'effect-flames' ? 1 : b === 'effect-flames' ? -1 : a.localeCompare(b))), map_icon: 'map-crown', profile_effect: 'effect-flames', avatar: null, background: null });
   await wear(0, 'map_icon', 'map-star');
   assert.equal((await mine(0)).map_icon, 'map-star');
   // An effect is not a map icon, and the other way round.
@@ -104,12 +105,12 @@ test('Others see what you wear – but not people you blocked or who blocked you
   await give(0, 1000);
   await buy(0, 'map-rocket', 50);
   await wear(0, 'map_icon', 'map-rocket');
-  assert.deepEqual(await wornOf(1, [users[0], users[2]]), [{ user_id: users[0], map_icon: 'map-rocket', profile_effect: null, avatar: null }]);
+  assert.deepEqual(await wornOf(1, [users[0], users[2]]), [{ user_id: users[0], map_icon: 'map-rocket', profile_effect: null, avatar: null, background: null }]);
   await db.query('insert into blocks(blocker_id, blocked_id) values ($1, $2)', [users[0], users[1]]);
   await db.query('insert into blocks(blocker_id, blocked_id) values ($1, $2)', [users[2], users[0]]);
   assert.deepEqual(await wornOf(1, [users[0]]), []);
   assert.deepEqual(await wornOf(2, [users[0]]), []);
-  assert.deepEqual(await wornOf(3, [users[0]]), [{ user_id: users[0], map_icon: 'map-rocket', profile_effect: null, avatar: null }]);
+  assert.deepEqual(await wornOf(3, [users[0]]), [{ user_id: users[0], map_icon: 'map-rocket', profile_effect: null, avatar: null, background: null }]);
   await refuses(as(3, 'select * from shop_worn'), /permission denied/);
   // What someone owns is theirs alone to see.
   assert.deepEqual((await as(3, 'select * from shop_owned')).rows, []);
@@ -160,12 +161,25 @@ test('An avatar: you wear one you own, others see it, and you can take it off', 
   await refuses(wear(0, 'avatar', 'map-clown'), /not_owned/);
   await wear(0, 'avatar', 'avatar-king-frog');
   assert.equal((await mine(0)).avatar, 'avatar-king-frog');
-  assert.deepEqual(await wornOf(1, [users[0]]), [{ user_id: users[0], map_icon: null, profile_effect: null, avatar: 'avatar-king-frog' }]);
+  assert.deepEqual(await wornOf(1, [users[0]]), [{ user_id: users[0], map_icon: null, profile_effect: null, avatar: 'avatar-king-frog', background: null }]);
   await wear(0, 'avatar', 'avatar-robot');
   await wear(0, 'map_icon', 'map-clown');
-  assert.deepEqual(await wornOf(1, [users[0]]), [{ user_id: users[0], map_icon: 'map-clown', profile_effect: null, avatar: 'avatar-robot' }]);
+  assert.deepEqual(await wornOf(1, [users[0]]), [{ user_id: users[0], map_icon: 'map-clown', profile_effect: null, avatar: 'avatar-robot', background: null }]);
   await wear(0, 'avatar', null);
   await wear(0, 'map_icon', null);
+  assert.deepEqual(await wornOf(1, [users[0]]), []);
+});
+
+test('A profile background: 500 coins, worn only when owned, others see it, and it comes off', async () => {
+  await give(0, 600);
+  await refuses(wear(0, 'background', 'bg-neon'), /not_owned/);
+  assert.deepEqual(await buy(0, 'bg-neon', 500), { item_id: 'bg-neon', balance: 100 });
+  await wear(0, 'background', 'bg-neon');
+  assert.equal((await mine(0)).background, 'bg-neon');
+  assert.deepEqual(await wornOf(1, [users[0]]), [{ user_id: users[0], map_icon: null, profile_effect: null, avatar: null, background: 'bg-neon' }]);
+  // A background is not a profile effect.
+  await refuses(wear(0, 'profile_effect', 'bg-neon'), /not_owned/);
+  await wear(0, 'background', null);
   assert.deepEqual(await wornOf(1, [users[0]]), []);
 });
 
