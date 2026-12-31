@@ -3887,3 +3887,5 @@ stand-ins for Supabase's `auth`, `storage`, `realtime`, `vault`, `cron` and `net
 release against `tests/database/deployment-preflight.sql`. When a new migration adds a public function that
 app users may call, add it to the allow-list in `tests/database/review-media.test.mjs` on purpose (or revoke
 it). Never point the tests at the live project.
+
+- **31 Dec 2026 – the owner: "automatically push the test flight … Don't ask me"**: publish finished work to the `testing` channel (TestFlight) without asking first, and post the link. Still ask before `production` (the App Store app) and before changing the real database.

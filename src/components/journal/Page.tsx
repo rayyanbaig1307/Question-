@@ -85,15 +85,15 @@ export function PageView({ page, left, width, height, cover, hand, person, photo
               <EntryArt entry={entry} person={person} photo={entry.photo_path ? photos[entry.photo_path] : undefined} cover={cover} hand={hand} em={em} other={n % 2 === 1} lines={lines} maxText={maxText} />
             );
             const mark = marks?.[entry.id];
-            // The thin line under it: a small pencil heart ♡ (tap to leave yours) and how many comments.
+            // The thin line under it, on the left: a small pencil heart ♡ (tap to leave yours), then how many comments.
             const under = (
-              <View style={{ height: PAGE.heartTall * em, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 0.9 * em, paddingRight: 0.3 * em }}>
+              <View style={{ height: PAGE.heartTall * em, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-start', gap: 0.9 * em, paddingLeft: 0.3 * em }}>
+                {mark ? <PencilHeart on={mark.liked} count={mark.likes} size={1.15 * em} family={writing.family} onPress={onLike ? () => onLike(entry) : undefined} what={entry.body || 'this photo'} /> : null}
                 {mark && mark.comments > 0 ? (
                   <Text style={{ fontFamily: writing.family, fontSize: 0.95 * em, color: J.accent, opacity: 0.8 }} allowFontScaling={false}>
                     {mark.comments === 1 ? '1 comment' : `${mark.comments} comments`}
                   </Text>
                 ) : null}
-                {mark ? <PencilHeart on={mark.liked} count={mark.likes} size={1.15 * em} family={writing.family} onPress={onLike ? () => onLike(entry) : undefined} what={entry.body || 'this photo'} /> : null}
               </View>
             );
             return onOpen ? (
