@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import type { AddSpot } from '@/lib/journalAddSpot';
 import { PAGE } from '@/lib/journalPages';
 import { J } from './paper';
+import { usePan } from './usePan';
 
 type Props = {
   // The page it is on, and the size of everything (page width / 24).
@@ -41,16 +42,16 @@ export function AddBox({ pageWide, pageTall, em, family, size, maxText, spot, on
   // One hand for both: a touch that hardly moves is a tap (add something); one that moves drags the box. The
   // box keeps the touch, so the book under it doesn't turn its page meanwhile.
   const far = (g: { dx: number; dy: number }) => Math.abs(g.dx) + Math.abs(g.dy) > 8;
-  const moves = PanResponder.create({
-    onStartShouldSetPanResponder: () => !!onAdd,
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderMove: (_event, g) => {
+  const moves = usePan({
+    start: () => !!onAdd,
+    letGo: () => false,
+    onMove: (g) => {
       if (!at || !onMoved || !far(g)) return;
       if (!lifted) setLifted(true);
       drag.x.setValue(Math.min(most.x, Math.max(0, at.x + g.dx)) - at.x);
       drag.y.setValue(Math.min(most.y, Math.max(0, at.y + g.dy)) - at.y);
     },
-    onPanResponderRelease: (_event, g) => {
+    onEnd: (g) => {
       setLifted(false);
       rest();
       if (!far(g)) return onAdd?.();
@@ -59,7 +60,7 @@ export function AddBox({ pageWide, pageTall, em, family, size, maxText, spot, on
       const y = Math.min(most.y, Math.max(0, at.y + g.dy));
       onMoved({ x: most.x ? x / most.x : 0, y: most.y ? y / most.y : 0 });
     },
-    onPanResponderTerminate: () => {
+    onLost: () => {
       setLifted(false);
       rest();
     },
@@ -67,7 +68,7 @@ export function AddBox({ pageWide, pageTall, em, family, size, maxText, spot, on
 
   const box = (
     <Animated.View
-      {...moves.panHandlers}
+      {...moves}
       style={[styles.add, { width: wide, height: tall, borderRadius: 0.5 * em, borderWidth: Math.max(1.5, 0.15 * em) }, lifted ? styles.pressed : null]}
       accessible
       accessibilityRole="button"

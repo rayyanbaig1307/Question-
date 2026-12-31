@@ -495,3 +495,26 @@ test('The "+ add something" box says it can be dragged, and its saved place is u
     assert.ok(words(tree).includes('drag me anywhere'));
   } finally { await unmount(tree); }
 });
+
+test('A swipe on the page flips it over: the page follows the finger, and letting go early drops it back', async () => {
+  const { tree } = await openDesk({ state: { entries: [GYM, SNOW] } });
+  try {
+    await press(tree, /^Open the journal/);
+    const book = () => tree.root.findAll((node) => typeof node.props.onPanResponderMove === 'function' && typeof node.props.onMoveShouldSetPanResponder === 'function')[0];
+    const settle = () => act(() => new Promise((done) => setTimeout(done, 30)));
+    assert.equal(byLabel(tree, 'Next page').length, 1);
+    assert.ok(book().props.onMoveShouldSetPanResponder({}, { dx: -20, dy: 2, vx: 0 }));
+    // A small drag, then let go: nothing changes.
+    await act(() => book().props.onPanResponderMove({}, { dx: -30, dy: 0, vx: 0 }));
+    assert.equal(byLabel(tree, 'Next page').length, 0, 'no corners while a page is in the air');
+    await act(() => book().props.onPanResponderRelease({}, { dx: -30, dy: 0, vx: 0 }));
+    await settle();
+    assert.equal(byLabel(tree, 'Next page').length, 1, 'still on the same page');
+    // A real drag: on to the last page (nothing after it).
+    await act(() => book().props.onPanResponderMove({}, { dx: -200, dy: 0, vx: 0 }));
+    await act(() => book().props.onPanResponderRelease({}, { dx: -200, dy: 0, vx: 0 }));
+    await settle();
+    assert.equal(byLabel(tree, 'Next page').length, 0);
+    assert.equal(byLabel(tree, 'Page before').length, 1);
+  } finally { await unmount(tree); }
+});

@@ -82,6 +82,7 @@ function loadJournal({ me = 'maya', state: given = {}, still = false, width = 39
   };
   const paper = load('src/components/journal/paper.ts').exports;
   base['./paper'] = paper;
+  base['./usePan'] = load('src/components/journal/usePan.ts').exports;
   const Cover = load('src/components/journal/Cover.tsx').exports;
   base['./Cover'] = Cover;
   const PaperBits = load('src/components/journal/PaperBits.tsx').exports;
