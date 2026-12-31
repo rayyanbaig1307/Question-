@@ -38,6 +38,8 @@ export default function WriteInJournal() {
   const [text, setText] = useState('');
   const [audience, setAudience] = useState<JournalAudience>('friends');
   const [photo, setPhoto] = useState<string | null>(null);
+  // The picked photo's shape: how wide it is for its height (4:3 until it has loaded).
+  const [shape, setShape] = useState(4 / 3);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -129,7 +131,14 @@ export default function WriteInJournal() {
             {kind === 'note' ? null : photo ? (
               <View style={styles.photoRow}>
                 <View style={styles.print}>
-                  <Image source={photo} style={styles.photo} contentFit="cover" accessibilityLabel="Your photo" />
+                  {/* The whole photo in its own shape (tall or wide), never cut. */}
+                  <Image
+                    source={photo}
+                    style={shape >= 1 ? { width: 150, height: 150 / shape } : { width: 170 * shape, height: 170 }}
+                    contentFit="contain"
+                    onLoad={(e) => (e.source?.width && e.source?.height ? setShape(Math.min(2.5, Math.max(0.4, e.source.width / e.source.height))) : null)}
+                    accessibilityLabel="Your photo"
+                  />
                 </View>
                 <PaperButton hand={hand} title="take it off" onPress={() => setPhoto(null)} label="Remove the photo" />
               </View>
@@ -180,6 +189,5 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 6 },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 },
   print: { padding: 5, backgroundColor: '#ffffff', boxShadow: '0 3px 10px rgba(45,32,18,0.33)', transform: [{ rotate: '-1.2deg' }] },
-  photo: { width: 120, height: 90 },
   small: { opacity: 0.8 },
 });

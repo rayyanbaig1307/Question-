@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
@@ -26,6 +27,8 @@ type Props = {
   lines?: number;
   // The biggest the phone's "larger text" setting may make the letters here.
   maxText?: number;
+  // The big view: show the whole photo in its own shape. On the page a photo sits in a fixed frame.
+  whole?: boolean;
 };
 
 const SHADOW = '0 3px 10px rgba(45,32,18,0.33)';
@@ -35,7 +38,8 @@ const SHADOW = '0 3px 10px rgba(45,32,18,0.33)';
 //   and time, maybe a photo, and the day + a few handwritten words under it;
 // * writing – handwriting straight on the page, starting with the day;
 // * a photo – a white print held on with tape, with the day + a few words under it.
-export function EntryArt({ entry, person, photo, cover, hand, em, other = false, lines, maxText = 1.2 }: Props) {
+export function EntryArt({ entry, person, photo, cover, hand, em, other = false, lines, maxText = 1.2, whole = false }: Props) {
+  const [shape, setShape] = useState<number | null>(null);
   const writing = handOf(hand);
   const day = dayWords(entry.created_at);
   const handText = (size: number) => ({ fontFamily: writing.family, fontSize: size * em * writing.size, lineHeight: size * em * writing.size * 1.32, color: J.ink });
@@ -66,7 +70,16 @@ export function EntryArt({ entry, person, photo, cover, hand, em, other = false,
   );
   const picture = (ratio: number, label: string) =>
     photo ? (
-      <Image source={photo} style={{ width: '100%', aspectRatio: ratio }} contentFit="cover" transition={150} accessibilityLabel={label} />
+      <Image
+        source={photo}
+        style={{ width: '100%', aspectRatio: whole && shape ? shape : ratio }}
+        contentFit="cover"
+        // In the fixed frame a tall photo keeps its top (where a face usually is), not its middle.
+        contentPosition="top"
+        transition={150}
+        onLoad={whole ? (e) => (e.source?.width && e.source?.height ? setShape(Math.min(2.5, Math.max(0.5, e.source.width / e.source.height))) : null) : undefined}
+        accessibilityLabel={label}
+      />
     ) : (
       <View style={{ width: '100%', aspectRatio: ratio, backgroundColor: '#e7e2d6' }} accessibilityLabel="Photo" />
     );

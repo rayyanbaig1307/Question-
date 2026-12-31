@@ -89,7 +89,7 @@ export function CloseUp({ entry, person, photo, look, mine, me, width, onClose, 
           {/* A piece of the page with the thing on it. */}
           <View style={[styles.paper, { width: wide, paddingVertical: 2.2 * em, paddingHorizontal: 1.8 * em }]}>
             <Image source={PAPER_DOTS} resizeMode="repeat" style={styles.fill} />
-            <EntryArt entry={{ ...entry, body: mine ? body : entry.body, caption: mine ? caption : entry.caption }} person={person} photo={photo} cover={coverOf(look.cover)} hand={hand} em={em} maxText={2.5} />
+            <EntryArt entry={{ ...entry, body: mine ? body : entry.body, caption: mine ? caption : entry.caption }} person={person} photo={photo} cover={coverOf(look.cover)} hand={hand} em={em} maxText={2.5} whole />
           </View>
           <PaperCard flat style={{ width: wide, marginTop: 14 }}>
             {mine ? (
