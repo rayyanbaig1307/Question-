@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { JournalEntry } from '@/lib/journal';
+import type { JournalEntry, JournalMark } from '@/lib/journal';
 import { coverOf, handOf, type JournalLook } from '@/lib/journalLooks';
 import type { JournalPage } from '@/lib/journalPages';
 import { CoverFront, RibbonTail, Skin } from './Cover';
@@ -21,6 +21,8 @@ type Props = {
   pages: JournalPage<JournalEntry>[];
   person: JournalPerson;
   photos: Record<string, string>;
+  marks?: Record<string, JournalMark> | null;
+  onLike?: (entry: JournalEntry) => void;
   maxText: number;
   mine: boolean;
   // The welcome card lies on the desk too: the book sits higher up and smaller until it is opened.
@@ -72,7 +74,7 @@ export function Desk() {
 // How the move is made: `a` goes 0 → 1 while the book lifts and turns to face you, `b` goes 0 → 1 while the cover
 // swings (b starts just before a ends). Everything on screen is worked out from those two numbers.
 export const Book = forwardRef<BookHandle, Props>(function Book(
-  { width: W, height: H, look, pages, person, photos, maxText, mine, withCard, startOpen = false, showPage = null, onOpenEntry, onAdd, onLook, onStage },
+  { width: W, height: H, look, pages, person, photos, marks, onLike, maxText, mine, withCard, startOpen = false, showPage = null, onOpenEntry, onAdd, onLook, onStage },
   ref,
 ) {
   const cover = coverOf(look.cover);
@@ -251,6 +253,8 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
       hand={look.hand}
       person={person}
       photos={photos}
+      marks={marks}
+      onLike={live ? onLike : undefined}
       maxText={maxText}
       onOpen={live ? onOpenEntry : undefined}
       onAdd={live && mine ? onAdd : undefined}

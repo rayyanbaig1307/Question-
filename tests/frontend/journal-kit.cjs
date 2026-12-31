@@ -34,6 +34,22 @@ function journalLib(state) {
     editJournalEntry: async (...args) => { failing('editJournalEntry'); state.calls.push(['editJournalEntry', ...args]); },
     deleteJournalEntry: async (me, which) => { failing('deleteJournalEntry'); state.calls.push(['deleteJournalEntry', me, which.id]); },
     reportJournalEntry: async (...args) => { state.calls.push(['reportJournalEntry', ...args]); },
+    // state.marks: { entryId: { likes, liked, comments } }, or null = a server without hearts.
+    fetchJournalMarks: async () => (state.marks === undefined ? {} : state.marks),
+    setJournalLike: async (...args) => { failing('setJournalLike'); state.calls.push(['setJournalLike', ...args]); },
+    COMMENT_MAX: 300,
+    // state.comments: { entryId: [...] }, or null = a server without comments.
+    fetchJournalComments: async (entry) => (state.comments === null ? null : [...((state.comments ?? {})[entry] ?? [])]),
+    addJournalComment: async (me, entry, body) => {
+      state.calls.push(['addJournalComment', me, entry, body.trim()]);
+      state.comments = { ...(state.comments ?? {}), [entry]: [...((state.comments ?? {})[entry] ?? []), { id: 'new' + state.calls.length, user_id: me, username: me, display_name: null, avatar_path: null, body: body.trim(), created_at: '2026-12-29T10:00:00Z' }] };
+      return 'new';
+    },
+    deleteJournalComment: async (me, id) => {
+      state.calls.push(['deleteJournalComment', me, id]);
+      for (const key of Object.keys(state.comments ?? {})) state.comments[key] = state.comments[key].filter((one) => one.id !== id);
+    },
+    reportJournalComment: async (...args) => { state.calls.push(['reportJournalComment', ...args]); },
   };
 }
 
@@ -71,6 +87,7 @@ function loadJournal({ me = 'maya', state: given = {}, still = false, width = 39
   base['./PaperBits'] = PaperBits;
   const EntryArt = load('src/components/journal/EntryArt.tsx').exports;
   base['./EntryArt'] = EntryArt;
+  base['./PencilHeart'] = load('src/components/journal/PencilHeart.tsx').exports;
   const Page = load('src/components/journal/Page.tsx').exports;
   base['./Page'] = Page;
   const Book = load('src/components/journal/Book.tsx').exports;

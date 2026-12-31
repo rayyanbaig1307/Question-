@@ -1,11 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { JournalEntry } from '@/lib/journal';
+import type { JournalEntry, JournalMark } from '@/lib/journal';
 import { handOf, type Cover, type HandId } from '@/lib/journalLooks';
 import { PAGE, type JournalPage } from '@/lib/journalPages';
 import { EntryArt, type JournalPerson } from './EntryArt';
 import { fold, J, shine } from './paper';
+import { PencilHeart } from './PencilHeart';
 import { PAPER_DOTS } from './textures';
 
 type Props = {
@@ -18,6 +19,9 @@ type Props = {
   person: JournalPerson;
   photos: Record<string, string>;
   maxText: number;
+  // Hearts and comment counts for the things on it (left out or null = not shown).
+  marks?: Record<string, JournalMark> | null;
+  onLike?: (entry: JournalEntry) => void;
   // Tapping a thing (see it big) and the "+ add something" box. Left out = the page is only a picture.
   onOpen?: (entry: JournalEntry) => void;
   onAdd?: () => void;
@@ -26,7 +30,7 @@ type Props = {
 // One page of the open book: cream paper with dots, a shadow where it meets the middle, the month's name in big
 // handwriting on the page a month starts on, the things taped and written on it, and "+ add something" after the
 // last one.
-export function PageView({ page, left, width, height, cover, hand, person, photos, maxText, onOpen, onAdd }: Props) {
+export function PageView({ page, left, width, height, cover, hand, person, photos, maxText, marks, onLike, onOpen, onAdd }: Props) {
   const em = width / PAGE.wide;
   const writing = handOf(hand);
   const outer = 1.3 * em;
@@ -74,12 +78,30 @@ export function PageView({ page, left, width, height, cover, hand, person, photo
             const art = (
               <EntryArt entry={entry} person={person} photo={entry.photo_path ? photos[entry.photo_path] : undefined} cover={cover} hand={hand} em={em} other={n % 2 === 1} lines={lines} maxText={maxText} />
             );
+            const mark = marks?.[entry.id];
+            // The thin line under it: a small pencil heart ♡ (tap to leave yours) and how many comments.
+            const under = (
+              <View style={{ height: PAGE.heartTall * em, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 0.9 * em, paddingRight: 0.3 * em }}>
+                {mark && mark.comments > 0 ? (
+                  <Text style={{ fontFamily: writing.family, fontSize: 0.95 * em, color: J.accent, opacity: 0.8 }} allowFontScaling={false}>
+                    {mark.comments === 1 ? '1 comment' : `${mark.comments} comments`}
+                  </Text>
+                ) : null}
+                {mark ? <PencilHeart on={mark.liked} count={mark.likes} size={1.15 * em} family={writing.family} onPress={onLike ? () => onLike(entry) : undefined} what={entry.body || 'this photo'} /> : null}
+              </View>
+            );
             return onOpen ? (
-              <Pressable key={entry.id} onPress={() => onOpen(entry)} accessibilityRole="button" accessibilityLabel={`Look closer: ${entry.body || entry.caption || 'photo'}`}>
-                {art}
-              </Pressable>
+              <View key={entry.id}>
+                <Pressable onPress={() => onOpen(entry)} accessibilityRole="button" accessibilityLabel={`Look closer: ${entry.body || entry.caption || 'photo'}`}>
+                  {art}
+                </Pressable>
+                {under}
+              </View>
             ) : (
-              <View key={entry.id}>{art}</View>
+              <View key={entry.id}>
+                {art}
+                {under}
+              </View>
             );
           })}
           {page.add ? (

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import type { JournalEntry } from '@/lib/journal';
@@ -29,23 +29,54 @@ type Props = {
   maxText?: number;
   // The big view: show the whole photo in its own shape. On the page a photo sits in a fixed frame.
   whole?: boolean;
+  // The big view of your own thing: its words can be changed right where they are (in the window, on the page,
+  // under the photo), not in a box somewhere else.
+  edit?: { onChange: (words: string) => void; most: number; hint: string; label: string };
 };
 
 const SHADOW = '0 3px 10px rgba(45,32,18,0.33)';
 
 // One thing in a journal, drawn the way it sits on the paper:
 // * a post – a little old computer window ("Classic mail") taped on, with their picture, name, @username, the date
-//   and time, maybe a photo, and the day + a few handwritten words under it;
+//   and time, and maybe a photo (nothing is written under it);
 // * writing – handwriting straight on the page, starting with the day;
 // * a photo – a white print held on with tape, with the day + a few words under it.
-export function EntryArt({ entry, person, photo, cover, hand, em, other = false, lines, maxText = 1.2, whole = false }: Props) {
+export function EntryArt({ entry, person, photo, cover, hand, em, other = false, lines, maxText = 1.2, whole = false, edit }: Props) {
   const [shape, setShape] = useState<number | null>(null);
   const writing = handOf(hand);
   const day = dayWords(entry.created_at);
   const handText = (size: number) => ({ fontFamily: writing.family, fontSize: size * em * writing.size, lineHeight: size * em * writing.size * 1.32, color: J.ink });
 
+  const box = (style: object) =>
+    edit ? (
+      <TextInput
+        value={entry.body}
+        onChangeText={edit.onChange}
+        maxLength={edit.most}
+        multiline
+        scrollEnabled={false}
+        placeholder={edit.hint}
+        placeholderTextColor="rgba(60,60,60,0.45)"
+        selectionColor={J.accent}
+        keyboardAppearance="light"
+        maxFontSizeMultiplier={maxText}
+        style={[style, styles.box]}
+        accessibilityLabel={edit.label}
+      />
+    ) : null;
+
   if (entry.kind === 'note') {
     const long = entry.body.length > PAGE.longNote;
+    if (edit) {
+      return (
+        <View>
+          <Text style={[handText(1.38), { color: J.accent }]} maxFontSizeMultiplier={maxText}>
+            {day}
+          </Text>
+          {box(handText(long ? 1.1 : 1.38))}
+        </View>
+      );
+    }
     return (
       <Text style={handText(long ? 1.1 : 1.38)} numberOfLines={lines} maxFontSizeMultiplier={maxText}>
         <Text style={{ color: J.accent }}>{day}  </Text>
@@ -61,25 +92,36 @@ export function EntryArt({ entry, person, photo, cover, hand, em, other = false,
       <LinearGradient colors={[shine(0.2), shine(0), shine(0.13)]} locations={[0, 0.3, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
     </View>
   );
-  const under = entry.kind === 'photo' ? entry.body : entry.caption;
-  const caption = (
-    <Text style={[handText(1.32), { marginTop: 0.5 * em, lineHeight: 1.32 * em * writing.size * 1.28 }]} maxFontSizeMultiplier={maxText}>
+  const captionStyle = [handText(1.32), { marginTop: 0.5 * em, lineHeight: 1.32 * em * writing.size * 1.28 }];
+  const caption = edit ? (
+    <View>
+      <Text style={[captionStyle, { color: J.accent }]} maxFontSizeMultiplier={maxText}>
+        {day}
+      </Text>
+      {box(handText(1.32))}
+    </View>
+  ) : (
+    <Text style={captionStyle} maxFontSizeMultiplier={maxText}>
       <Text style={{ color: J.accent }}>{day}  </Text>
-      {under}
+      {entry.body}
     </Text>
   );
   const picture = (ratio: number, label: string) =>
     photo ? (
-      <Image
-        source={photo}
-        style={{ width: '100%', aspectRatio: whole && shape ? shape : ratio }}
-        contentFit="cover"
-        // In the fixed frame a tall photo keeps its top (where a face usually is), not its middle.
-        contentPosition="top"
-        transition={150}
-        onLoad={whole ? (e) => (e.source?.width && e.source?.height ? setShape(Math.min(2.5, Math.max(0.5, e.source.width / e.source.height))) : null) : undefined}
-        accessibilityLabel={label}
-      />
+      // The whole photo, never cut. On the page its frame has a fixed shape, so a photo of another shape sits in
+      // the middle with a soft blurred copy of itself filling the sides. The big view takes the photo's own shape.
+      <View style={{ width: '100%', aspectRatio: whole && shape ? shape : ratio, overflow: 'hidden', backgroundColor: '#e7e2d6' }}>
+        <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={18} accessible={false} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.18)' }]} />
+        <Image
+          source={photo}
+          style={StyleSheet.absoluteFill}
+          contentFit="contain"
+          transition={150}
+          onLoad={whole ? (e) => (e.source?.width && e.source?.height ? setShape(Math.min(2.5, Math.max(0.5, e.source.width / e.source.height))) : null) : undefined}
+          accessibilityLabel={label}
+        />
+      </View>
     ) : (
       <View style={{ width: '100%', aspectRatio: ratio, backgroundColor: '#e7e2d6' }} accessibilityLabel="Photo" />
     );
@@ -133,7 +175,9 @@ export function EntryArt({ entry, person, photo, cover, hand, em, other = false,
                 {stamp.time}
               </Text>
             </View>
-            {entry.body ? (
+            {edit ? (
+              box({ ...letters(1), marginTop: 0.65 * em, lineHeight: 1.4 * em })
+            ) : entry.body ? (
               <Text style={[letters(1), { marginTop: 0.65 * em, lineHeight: 1.4 * em }]} numberOfLines={lines} maxFontSizeMultiplier={maxText}>
                 {entry.body}
               </Text>
@@ -143,12 +187,13 @@ export function EntryArt({ entry, person, photo, cover, hand, em, other = false,
         </View>
         {tape}
       </View>
-      {caption}
+      {/* Nothing under a post: its window already has the day and the time. */}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   centre: { alignItems: 'center', justifyContent: 'center' },
+  box: { padding: 0, minHeight: 30, textAlignVertical: 'top' },
   names: { flex: 1, minWidth: 0 },
 });

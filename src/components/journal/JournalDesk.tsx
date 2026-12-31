@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Book, Desk, type BookHandle, type BookStage } from './Book';
@@ -12,7 +12,7 @@ import { Hand, PaperButton, PaperCard, PaperTitle } from './PaperBits';
 import { useOverlays } from '@/components/Overlays';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { fetchJournal, fetchJournalLook, journalPhotoLinks, journalTitleProblem, reportJournalEntry, saveJournalLook, type JournalEntry } from '@/lib/journal';
+import { fetchJournal, fetchJournalLook, fetchJournalMarks, setJournalLike, type JournalMark, journalPhotoLinks, journalTitleProblem, reportJournalComment, reportJournalEntry, saveJournalLook, type JournalComment, type JournalEntry } from '@/lib/journal';
 import { FIRST_LOOK, type JournalLook } from '@/lib/journalLooks';
 import { takeJustAdded } from '@/lib/journalJustAdded';
 import { pageOf, paginate } from '@/lib/journalPages';
@@ -59,6 +59,7 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
   const [show, setShow] = useState<string | null>(null);
   const fontsReady = useJournalFonts();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [marks, setMarks] = useState<Record<string, JournalMark> | null>(null);
   // A look being tried out on a card, not saved yet.
   const [trying, setTrying] = useState<JournalLook | null>(null);
   const [lookCard, setLookCard] = useState(false);
@@ -77,6 +78,10 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
       const [profile, entries, found] = await Promise.all([fetchProfile(id), fetchJournal(id), fetchJournalLook(id)]);
       const photos = await journalPhotoLinks((entries ?? []).flatMap((entry) => entry.photo_path ?? []));
       if (ticket === asked.current) setLoaded({ profile, entries, photos, look: found.look, picked: found.picked });
+      // Hearts and comment counts come after, so the book never waits for them (and a server without them is fine).
+      fetchJournalMarks(id)
+        .then((found) => (ticket === asked.current ? setMarks(found) : null))
+        .catch(() => undefined);
     } catch (error) {
       console.warn('Could not load the journal', error);
       if (ticket === asked.current) setLoaded((before) => before ?? { profile: null, entries: null, photos: {}, look: FIRST_LOOK, picked: true, failed: true });
@@ -173,6 +178,34 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
     });
   }
 
+  // A heart goes on (or comes off) at once; if the server says no, it is put back.
+  function like(entry: JournalEntry) {
+    const before = marks?.[entry.id] ?? { likes: 0, liked: false, comments: 0 };
+    const next = { ...before, liked: !before.liked, likes: Math.max(0, before.likes + (before.liked ? -1 : 1)) };
+    setMarks((now) => (now ? { ...now, [entry.id]: next } : now));
+    setJournalLike(userId, entry.id, next.liked).catch((error) => {
+      setMarks((now) => (now ? { ...now, [entry.id]: before } : now));
+      showToast(friendlyError(error));
+    });
+  }
+  const commentsCounted = (entry: string, count: number) =>
+    setMarks((now) => (now ? { ...now, [entry]: { ...(now[entry] ?? { likes: 0, liked: false }), comments: count } } : now));
+
+  function reportComment(comment: JournalComment) {
+    setBig(null);
+    showOptions({
+      title: 'Why are you reporting this comment?',
+      options: REPORT_REASONS.map((reason) => ({
+        label: reason.label,
+        onPress: () => {
+          reportJournalComment(userId, comment.id, reason.code)
+            .then(() => showToast('Thanks – we will look at it'))
+            .catch((error) => showToast(friendlyError(error)));
+        },
+      })),
+    });
+  }
+
   const bigEntry = big ? entries?.find((entry) => entry.id === big) : undefined;
   const cardWide = width >= 760;
   // The welcome card starts under the small book and ends above the bottom of the room it has.
@@ -195,6 +228,8 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
           pages={pages}
           person={profile}
           photos={photos}
+          marks={marks}
+          onLike={like}
           maxText={1.2}
           mine={mine}
           withCard={mine && !loaded.picked}
@@ -257,7 +292,21 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
       ) : null}
 
       {/* "Aa": make it yours. Tapping outside the card is the same as "done". */}
-      {ready && lookCard && stage === 'open' ? (
+      {/* On the shut book: a button everyone can find for the cover, the handwriting and the name. */}
+      {ready && mine && !hello && !lookCard && stage === 'shut' && loaded && !loaded.failed && entries ? (
+        <Pressable
+          onPress={() => setLookCard(true)}
+          style={({ pressed }) => [styles.lookButton, { top: height - (embedded ? 0 : insets.bottom) - 62, opacity: pressed ? 0.7 : 1 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Change the cover and handwriting">
+          <Ionicons name="color-palette-outline" size={18} color="#f7efdc" />
+          <Text style={styles.lookWords} maxFontSizeMultiplier={1.3}>
+            Change cover & writing
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {ready && lookCard && (stage === 'open' || stage === 'shut') ? (
         <View style={[styles.over, styles.centre, { height }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => void saveLook().then((saved) => saved && setLookCard(false))} accessibilityRole="button" accessibilityLabel="Done" />
           <LookCard
@@ -265,13 +314,17 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
             look={look}
             onChange={changeLook}
             onDone={() => void saveLook().then((saved) => saved && setLookCard(false))}
-            onCloseBook={() => {
-              void saveLook().then((saved) => {
-                if (!saved) return;
-                setLookCard(false);
-                book.current?.close();
-              });
-            }}
+            onCloseBook={
+              stage !== 'open'
+                ? undefined
+                : () => {
+                    void saveLook().then((saved) => {
+                      if (!saved) return;
+                      setLookCard(false);
+                      book.current?.close();
+                    });
+                  }
+            }
             busy={saving}
             problem={problem}
             style={{ width: Math.min(430, width - 28), maxHeight: height - (embedded ? 0 : insets.top + insets.bottom) - 28 }}
@@ -296,6 +349,10 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
           me={userId}
           width={width}
           onClose={() => setBig(null)}
+          onReportComment={reportComment}
+          mark={marks ? (marks[bigEntry.id] ?? { likes: 0, liked: false, comments: 0 }) : null}
+          onLike={() => like(bigEntry)}
+          onComments={(count) => commentsCounted(bigEntry.id, count)}
           onChanged={(changed) => {
             setLoaded((now) => (now ? { ...now, entries: now.entries?.map((entry) => (entry.id === changed.id ? changed : entry)) ?? null } : now));
             setBig(null);
@@ -318,5 +375,7 @@ const styles = StyleSheet.create({
   centre: { alignItems: 'center', justifyContent: 'center' },
   note: { maxWidth: 380, gap: 4 },
   over: { position: 'absolute', left: 0, right: 0, top: 0 },
+  lookButton: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: 'rgba(247,239,220,0.14)', borderWidth: 1, borderColor: 'rgba(247,239,220,0.3)' },
+  lookWords: { color: '#f7efdc', fontSize: 15, fontWeight: '600' },
   back: { position: 'absolute', left: 8, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

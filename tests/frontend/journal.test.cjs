@@ -36,9 +36,10 @@ test('Your journal lies shut on the desk; tapping it opens the book at the newes
     assert.ok(byLabel(tree, 'Close the journal').length >= 1);
     assert.equal(tree.root.findAll((node) => node.props.accessibilityElementsHidden === true).length, 0);
     const seen = words(tree);
-    for (const word of ['december', 'Maya', '@maya', 'gym at 6am', 'finally!!', 'snow all day', 'Aa']) assert.ok(seen.includes(word), `shows "${word}"`);
-    // The day in handwriting under each thing, like "mon 28".
-    assert.ok(seen.some((word) => word.startsWith('mon 28')) && seen.some((word) => word.startsWith('tue 29')));
+    for (const word of ['december', 'Maya', '@maya', 'gym at 6am', 'snow all day', 'Aa']) assert.ok(seen.includes(word), `shows "${word}"`);
+    // Writing starts with its day ("tue 29"); nothing is written under a post (its window has the date).
+    assert.ok(seen.some((word) => word.startsWith('tue 29')));
+    assert.ok(!seen.some((word) => word.startsWith('mon 28')), 'no day line under a post');
     // Your own journal ends in the dashed "+ add something" box.
     assert.equal(byLabel(tree, 'Add something').length, 1);
 
@@ -57,17 +58,19 @@ test('A post sits in its little window with the name, @username, date and time',
   } finally { await unmount(tree); }
 });
 
-test('Someone else’s journal: no add box, no "Aa", and the big view offers close and report only', async () => {
+test('Someone else’s journal: no add box, no "Aa", and the big view offers report, and Back leaves', async () => {
   const { tree, state } = await openDesk({ me: 'sam', state: { entries: [GYM] } });
   try {
     await press(tree, /^Open the journal/);
     assert.equal(byLabel(tree, 'Add something').length, 0);
     assert.equal(byLabel(tree, 'Change how it looks').length, 0);
     await press(tree, 'Look closer: gym at 6am');
-    assert.ok(paperButton(tree, 'close'));
+    assert.equal(paperButton(tree, 'close'), undefined);
+    assert.equal(byLabel(tree, 'Back').length >= 1, true);
     assert.ok(paperButton(tree, 'report'));
     assert.equal(paperButton(tree, 'tear it out'), undefined);
-    assert.equal(tree.root.findAll((node) => node.type === 'TextInput').length, 0);
+    // The only box is the one for a comment.
+    assert.deepEqual(tree.root.findAll((node) => node.type === 'TextInput').map((node) => node.props.accessibilityLabel), ['Write a comment']);
     await act(() => paperButton(tree, 'report').props.onPress());
     const asked = state.options.at(-1)[0];
     assert.equal(asked.title, 'Why are you reporting this?');
@@ -77,7 +80,7 @@ test('Someone else’s journal: no add box, no "Aa", and the big view offers clo
   } finally { await unmount(tree); }
 });
 
-test('The big view: change the words and who sees it, then "done" saves it', async () => {
+test('The big view: change the words and who sees it, then going back saves it', async () => {
   const { tree, state } = await openDesk({ state: { entries: [GYM] } });
   try {
     await press(tree, /^Open the journal/);
@@ -87,13 +90,12 @@ test('The big view: change the words and who sees it, then "done" saves it', asy
     const who = byLabel(tree, 'Who sees it')[0];
     const onlyMe = who.findAll((node) => node.type === 'Pressable' && textOf(node) === 'only me')[0];
     await act(() => onlyMe.props.onPress());
-    await act(() => paperButton(tree, 'done').props.onPress());
+    await act(() => byLabel(tree, 'Back').at(-1).props.onPress());
     const saved = did(state, 'editJournalEntry')[0];
     assert.equal(saved[1], 'maya');
     assert.equal(saved[2].id ?? saved[2], 'a');
     assert.equal(saved[3].body, 'gym at 7am');
     assert.equal(saved[3].audience, 'me');
-    assert.equal(saved[3].caption, 'finally!!');
   } finally { await unmount(tree); }
 });
 
@@ -102,7 +104,7 @@ test('The big view: nothing changed means nothing is sent', async () => {
   try {
     await press(tree, /^Open the journal/);
     await press(tree, 'Look closer: gym at 6am');
-    await act(() => paperButton(tree, 'done').props.onPress());
+    await act(() => byLabel(tree, 'Back').at(-1).props.onPress());
     assert.equal(did(state, 'editJournalEntry').length, 0);
     assert.equal(byLabel(tree, 'The post').length, 0, 'the big view is put away');
   } finally { await unmount(tree); }
@@ -128,8 +130,8 @@ test('A save that fails in the big view says so and keeps your words', async () 
     await press(tree, 'Look closer: gym at 6am');
     const box = byLabel(tree, 'The post').find((node) => node.type === 'TextInput');
     await act(() => box.props.onChangeText('gym at 7am'));
-    await act(() => paperButton(tree, 'done').props.onPress());
-    assert.ok(words(tree).includes('No connection.'));
+    await act(() => byLabel(tree, 'Back').at(-1).props.onPress());
+    assert.ok(words(tree).some((word) => word.startsWith('No connection.')));
     assert.equal(byLabel(tree, 'The post').find((node) => node.type === 'TextInput').props.value, 'gym at 7am');
   } finally { await unmount(tree); }
 });
@@ -385,7 +387,7 @@ test('"what’s new?": a save that fails says so and keeps the card; "not now" j
   try {
     await act(() => byLabel(tree, 'Your words').find((node) => node.type === 'TextInput').props.onChangeText('hello'));
     await act(() => paperButton(tree, 'tape it in').props.onPress());
-    assert.ok(words(tree).includes('No connection.'));
+    assert.ok(words(tree).some((word) => word.startsWith('No connection.')));
     assert.deepEqual(plain(calls.routes), []);
     await act(() => paperButton(tree, 'not now').props.onPress());
     assert.deepEqual(plain(calls.routes), [['back']]);
@@ -404,5 +406,64 @@ test('The little book on a profile wears that person’s cover and opens their j
     assert.equal(card.props.accessibilityLabel, 'Maya’s journal. 2 things inside');
     await act(() => card.props.onPress());
     assert.deepEqual(plain(journal.card.calls.routes), [['push', { pathname: '/journal/[id]', params: { id: 'maya' } }]]);
+  } finally { await unmount(tree); }
+});
+
+test('Comments: you can read them, write one, and delete your own; the owner can delete any', async () => {
+  const HI = { id: 'c1', user_id: 'sam', username: 'sam', display_name: 'Sam', avatar_path: null, body: 'nice one', created_at: '2026-12-28T15:00:00Z' };
+  const { tree, state } = await openDesk({ state: { entries: [GYM], comments: { a: [HI] } } });
+  try {
+    await press(tree, /^Open the journal/);
+    await press(tree, 'Look closer: gym at 6am');
+    assert.ok(words(tree).includes('1 comment') && words(tree).includes('nice one'));
+    // My page: I can delete Sam's comment, and report it.
+    assert.equal(byLabel(tree, 'Report the comment by Sam').length >= 1, true);
+    const box = byLabel(tree, 'Write a comment').find((node) => node.type === 'TextInput');
+    await act(() => box.props.onChangeText('  thanks!  '));
+    await act(() => byLabel(tree, 'Send the comment').at(-1).props.onPress());
+    assert.deepEqual(did(state, 'addJournalComment'), [['addJournalComment', 'maya', 'a', 'thanks!']]);
+    assert.ok(words(tree).includes('2 comments') && words(tree).includes('thanks!'));
+    await act(() => byLabel(tree, 'Delete the comment by Sam').at(-1).props.onPress());
+    assert.deepEqual(did(state, 'deleteJournalComment'), [['deleteJournalComment', 'maya', 'c1']]);
+    assert.ok(!words(tree).includes('nice one'));
+  } finally { await unmount(tree); }
+});
+
+test('Comments are hidden on a server that has none yet', async () => {
+  const { tree } = await openDesk({ state: { entries: [GYM], comments: null } });
+  try {
+    await press(tree, /^Open the journal/);
+    await press(tree, 'Look closer: gym at 6am');
+    assert.equal(byLabel(tree, 'Write a comment').length, 0);
+  } finally { await unmount(tree); }
+});
+
+test('A small pencil heart: tap it to leave yours, tap again to take it off', async () => {
+  const { tree, state } = await openDesk({ me: 'sam', state: { entries: [GYM], marks: { a: { likes: 2, liked: false, comments: 1 } } } });
+  try {
+    await press(tree, /^Open the journal/);
+    assert.ok(words(tree).includes('1 comment'));
+    await press(tree, /^Leave a heart on/);
+    assert.deepEqual(did(state, 'setJournalLike'), [['setJournalLike', 'sam', 'a', true]]);
+    assert.equal(byLabel(tree, /^Take your heart off/).at(-1).props.accessibilityValue.text, '3 hearts');
+    await press(tree, /^Take your heart off/);
+    assert.deepEqual(did(state, 'setJournalLike').at(-1), ['setJournalLike', 'sam', 'a', false]);
+  } finally { await unmount(tree); }
+});
+
+test('No hearts on a server that has none yet', async () => {
+  const { tree } = await openDesk({ state: { entries: [GYM], marks: null } });
+  try {
+    await press(tree, /^Open the journal/);
+    assert.equal(byLabel(tree, /heart/).length, 0);
+  } finally { await unmount(tree); }
+});
+
+test('The shut journal has a "Change cover & writing" button that opens "make it yours"', async () => {
+  const { tree } = await openDesk({ state: { entries: [GYM] } });
+  try {
+    await press(tree, 'Change the cover and handwriting');
+    assert.ok(words(tree).includes('make it yours'));
+    assert.equal(paperButton(tree, 'close the book'), undefined);
   } finally { await unmount(tree); }
 });

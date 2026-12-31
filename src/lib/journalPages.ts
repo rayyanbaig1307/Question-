@@ -70,6 +70,8 @@ export const PAGE = {
   monthTall: 3,
   monthGap: 1.4,
   addTall: 6,
+  // The thin line under each thing where its small pencil heart sits.
+  heartTall: 1.5,
   // A note this long is written smaller.
   longNote: 220,
 } as const;
@@ -91,19 +93,19 @@ function sizeOf(entry: PageEntry, big: number): Sized {
   if (entry.kind === 'note') {
     const long = entry.body.length > PAGE.longNote;
     const perLine = Math.floor((long ? 34 : 27) / big);
-    return { fixed: 0, lines: linesOf('mon 28  ' + entry.body, perLine), lineTall: (long ? 1.5 : 1.85) * big };
+    return { fixed: PAGE.heartTall, lines: linesOf('mon 28  ' + entry.body, perLine), lineTall: (long ? 1.5 : 1.85) * big };
   }
   const captionLines = (words: string) => linesOf('mon 28  ' + words, Math.floor(28 / big)) * 1.7 * big + 0.5;
   if (entry.kind === 'photo') {
     // The tape, the print with its picture (4:3), then the words under it.
-    return { fixed: 1 + 1 + (ROOM * 0.86 - 1) * 0.75 + captionLines(entry.body), lines: 0, lineTall: 0 };
+    return { fixed: 1 + 1 + (ROOM * 0.86 - 1) * 0.75 + captionLines(entry.body) + PAGE.heartTall, lines: 0, lineTall: 0 };
   }
-  // A post window: tape, bar, who, words, maybe a photo (3:2), then the day and the caption under it.
+  // A post window: tape, bar, who, words, maybe a photo (3:2). Nothing is written under it.
   const inside = ROOM - 0.8 - 1.9;
   const photo = entry.photo_path ? 0.6 + inside * (2 / 3) : 0;
   const words = entry.body.trim();
   return {
-    fixed: 1 + 0.8 + 1.9 + 1.7 + 2.4 * big + photo + (words ? 0.75 : 0) + captionLines(entry.caption ?? ''),
+    fixed: 1 + 0.8 + 1.9 + 1.7 + 2.4 * big + photo + (words ? 0.75 : 0) + PAGE.heartTall,
     lines: words ? linesOf(words, Math.floor(31 / big)) : 0,
     lineTall: 1.4 * big,
   };

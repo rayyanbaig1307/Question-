@@ -139,6 +139,70 @@ export async function reportJournalEntry(me: string, entry: string, reason: stri
   if (error) throw serverFailure(error, status);
 }
 
+// ---- Comments on a page 💬 ----
+
+export type JournalComment = {
+  id: string;
+  user_id: string;
+  username: string;
+  display_name: string | null;
+  avatar_path: string | null;
+  body: string;
+  created_at: string;
+};
+
+export const COMMENT_MAX = 300;
+
+// The comments on one page, oldest first. null = this server has no journal comments yet (the part is hidden).
+export async function fetchJournalComments(entry: string): Promise<JournalComment[] | null> {
+  const { data, error, status } = await supabase.rpc('journal_comments_of', { entry });
+  if (error) {
+    if (NOT_HERE.has(error.code ?? '')) return null;
+    throw serverFailure(error, status);
+  }
+  return (data ?? []) as JournalComment[];
+}
+
+export async function addJournalComment(me: string, entry: string, body: string): Promise<string> {
+  const { data, error, status } = await supabase.rpc('add_journal_comment', { entry, body: body.trim(), expected_user_id: me });
+  if (error) throw serverFailure(error, status);
+  return data as string;
+}
+
+// Your own comment, or any comment on your own page.
+export async function deleteJournalComment(me: string, comment: string): Promise<void> {
+  const { error, status } = await supabase.rpc('delete_journal_comment', { comment, expected_user_id: me });
+  if (error) throw serverFailure(error, status);
+}
+
+export async function reportJournalComment(me: string, comment: string, reason: string): Promise<void> {
+  const { error, status } = await supabase.rpc('report_journal_comment', { comment, reason, expected_user_id: me });
+  if (error) throw serverFailure(error, status);
+}
+
+// ---- Hearts ♡ and how many comments ----
+
+export type JournalMark = { likes: number; liked: boolean; comments: number };
+
+// For each page of someone's journal you can see. null = this server has no hearts yet (they stay hidden).
+export async function fetchJournalMarks(person: string): Promise<Record<string, JournalMark> | null> {
+  const { data, error, status } = await supabase.rpc('journal_marks', { person });
+  if (error) {
+    if (NOT_HERE.has(error.code ?? '')) return null;
+    throw serverFailure(error, status);
+  }
+  const marks: Record<string, JournalMark> = {};
+  for (const row of (data ?? []) as { entry_id: string; likes: number; liked: boolean; comments: number }[]) {
+    marks[row.entry_id] = { likes: row.likes, liked: row.liked, comments: row.comments };
+  }
+  return marks;
+}
+
+export async function setJournalLike(me: string, entry: string, liked: boolean): Promise<void> {
+  const { error, status } = await supabase.rpc('set_journal_like', { entry, liked, expected_user_id: me });
+  if (error) throw serverFailure(error, status);
+}
+
 // Best effort: a file that stays behind is only for you, and goes when you delete your account.
 async function removePhoto(path: string): Promise<void> {
   try {
