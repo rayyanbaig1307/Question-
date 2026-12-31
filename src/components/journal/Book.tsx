@@ -108,12 +108,15 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
 
   // ---- Which pages are showing ----
   const last = Math.max(0, pages.length / 2 - 1);
+  // After the last written pages there are always two empty ones, so the newest page can be turned over too
+  // (like a real notebook, which doesn't end where the writing ends).
+  const end = last + 1;
   const firstPlace = () => (showPage !== null && showPage >= 0 ? { spread: showPage >> 1, side: showPage % 2, shown: showPage } : { spread: last, side: 0, shown: showPage });
   const [place, setPlace] = useState(firstPlace);
   // hand: a finger is turning it (nothing moves by itself until the finger lets go).
   const [turning, setTurning] = useState<{ low: number; to: number; way: 1 | -1; hand?: boolean } | null>(null);
   const [sliding, setSliding] = useState(false);
-  const spread = Math.min(place.spread, last);
+  const spread = Math.min(place.spread, end);
   const side = two ? 0 : place.side;
 
   const [v] = useState(() => ({
@@ -180,7 +183,7 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
     }
     const to = spread + way;
     if (to < 0) return close();
-    if (to > last) return;
+    if (to > end) return;
     v.leaf.setValue(way > 0 ? 0 : 1);
     setTurning({ low: Math.min(spread, to), to, way });
   }
@@ -264,7 +267,7 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
           setSliding(true);
         } else {
           const to = spread + way;
-          if (to < 0 || to > last) {
+          if (to < 0 || to > end) {
             dragging.current = 'no';
             return;
           }
@@ -379,7 +382,7 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
       <LinearGradient colors={['#fffdf4', '#fffdf4', '#d8c9a4', 'rgba(92,74,44,0.4)', 'rgba(92,74,44,0)']} locations={[0, 0.2, 0.48, 0.5, 0.62]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
     </View>
   );
-  const showNext = isOpen && !busy && !(two || side === 1 ? spread >= last : false);
+  const showNext = isOpen && !busy && !(two || side === 1 ? spread >= end : false);
   const showBack = isOpen && !busy && !(two || side === 0 ? spread <= 0 : false);
 
   return (

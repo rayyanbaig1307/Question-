@@ -259,7 +259,7 @@ test('Turning pages: the folded corners go to the page before and back', async (
   try {
     await press(tree, /^Open the journal/);
     assert.ok(words(tree).includes('december'));
-    assert.equal(byLabel(tree, 'Next page').length, 0, 'already at the newest pages');
+    assert.equal(byLabel(tree, 'Next page').length, 1, 'two empty pages always follow the newest ones');
     await press(tree, 'Page before');
     assert.ok(words(tree).includes('november') && words(tree).includes('first frost'));
     await press(tree, 'Next page');
@@ -510,11 +510,21 @@ test('Swipes follow the finger: left page → across to the right page; letting 
     await act(() => book().props.onPanResponderRelease({}, { dx: -30, dy: 0, vx: 0 }));
     await settle();
     assert.equal(byLabel(tree, 'Next page').length, 1, 'still on the same page');
-    // A real drag: across to the right page of the same two (nothing after it, so no "next" corner).
+    // A real drag: across to the right page of the same two.
     await act(() => book().props.onPanResponderMove({}, { dx: -200, dy: 0, vx: 0 }));
     await act(() => book().props.onPanResponderRelease({}, { dx: -200, dy: 0, vx: 0 }));
     await settle();
-    assert.equal(byLabel(tree, 'Next page').length, 0);
     assert.equal(byLabel(tree, 'Page before').length, 1);
+    // On the right page a swipe from right to left turns the page over – also the newest one: empty pages follow.
+    assert.equal(byLabel(tree, 'Next page').length, 1);
+    await act(() => book().props.onPanResponderMove({}, { dx: -250, dy: 0, vx: 0 }));
+    await act(() => book().props.onPanResponderRelease({}, { dx: -250, dy: 0, vx: 0 }));
+    await settle();
+    assert.ok(!words(tree).join(' ').includes('gym at 6am'), 'the written pages are turned over');
+    // And back again.
+    await act(() => book().props.onPanResponderMove({}, { dx: 250, dy: 0, vx: 0 }));
+    await act(() => book().props.onPanResponderRelease({}, { dx: 250, dy: 0, vx: 0 }));
+    await settle();
+    assert.ok(words(tree).join(' ').includes('gym at 6am'));
   } finally { await unmount(tree); }
 });
