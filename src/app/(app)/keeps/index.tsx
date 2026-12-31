@@ -35,7 +35,7 @@ export default function Keeps() {
   const [keeps, setKeeps] = useState<Keep[] | null>(null);
   const [saved, setSaved] = useState<KeptPost[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const urls = useMediaUrls((keeps ?? []).map((keep) => keep.poster_path ?? keep.media_path));
+  const urls = useMediaUrls((keeps ?? []).map((keep) => keep.poster_path ?? keep.media_path), { small: true });
 
   const loadSaved = useCallback(
     () =>

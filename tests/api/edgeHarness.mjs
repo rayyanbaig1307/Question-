@@ -16,19 +16,39 @@ export function loadEdge(name, admin, login = async () => ({ data: { session: nu
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const env = { SUPABASE_URL: 'http://127.0.0.1:54321', SUPABASE_SERVICE_ROLE_KEY: 'test-admin', SUPABASE_ANON_KEY: 'test-anon', ...options.env };
+  // Files a function shares with others (supabase/functions/_shared/*.ts) are loaded for real, the same way.
+  const shared = new Map();
+  const loadShared = (id) => {
+    const file = resolve('supabase/functions', id.replace(/^\.\.\//, ''));
+    if (!shared.has(file)) {
+      const output = {};
+      shared.set(file, output);
+      const js = ts.transpileModule(readFileSync(file, 'utf8'), {
+        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+      }).outputText;
+      vm.runInNewContext(js, {
+        exports: output, TextEncoder, TextDecoder, URL, crypto: webcrypto, console, Date, Math, Number, String, Object, Uint8Array,
+        fetch: options.fetch ?? (() => { throw new Error('Network access forbidden in edge tests'); }),
+      }, { filename: id });
+    }
+    return shared.get(file);
+  };
   vm.runInNewContext(compiled, {
     exports: {},
     require: (id) => {
+      if (id.startsWith('../_shared/')) return loadShared(id);
       if (id.startsWith('npm:jose')) return options.jose ?? {
         importPKCS8: async () => 'test-key',
         SignJWT: class { setProtectedHeader() { return this; } setIssuer() { return this; } setSubject() { return this; } setAudience() { return this; } setIssuedAt() { return this; } setExpirationTime() { return this; } async sign() { return 'test-client-secret'; } },
         decodeJwt: (token) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()),
       };
       if (!id.startsWith('npm:@supabase/supabase-js')) throw new Error(`Unexpected import: ${id}`);
-      return { createClient: (_url, key) => key === 'test-admin' ? admin : { auth: { signInWithPassword: login } } };
+      // `options.person(headers)`: the client a function makes with the caller's own login (their rights, not the server's).
+      return { createClient: (_url, key, settings) => key === 'test-admin' ? admin
+        : options.person ? options.person(settings?.global?.headers ?? {}) : { auth: { signInWithPassword: login } } };
     },
     Deno: { env: { get: (key) => env[key] }, serve: (fn) => { handler = fn; } },
-    Response, Request, Headers, TextEncoder, TextDecoder, ReadableStream, AbortController, URLSearchParams,
+    Response, Request, Headers, TextEncoder, TextDecoder, ReadableStream, AbortController, URLSearchParams, URL, Map, Set, Blob, Number, Math,
     crypto: webcrypto, console, Date, setTimeout, clearTimeout,
     fetch: options.fetch ?? (() => { throw new Error('Network access forbidden in edge tests'); }),
   }, { filename: name });

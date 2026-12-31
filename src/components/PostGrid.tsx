@@ -28,8 +28,10 @@ export function PostGrid({ posts, header, empty, refreshing, onRefresh, bottomSp
   const { userId } = useMe();
   // Other people's drops stay blurry until you've posted your drop ("give a peek to get a peek").
   const myDrops = useMyDrops(userId, posts);
+  // The small copies (where a photo has one): a grid square is only a third of the screen wide.
   const urls = useMediaUrls(
     posts.map((post) => visiblePath(post, userId, myDrops)).filter((path): path is string => !!path),
+    { small: true },
   );
 
   return (
@@ -66,7 +68,9 @@ export function PostTile({ item, size, uri, locked }: {
       style={({ pressed }) => [{ width: size, height: size }, pressed && styles.pressed]}>
       {uri ? (
         <Image
-          source={{ uri, cacheKey: locked ? (item.blur_path ?? undefined) : item.media_path }}
+          // The grid's own remembered copy ("…?small"), so the full-size photo on the post screen is never swapped
+          // for the small one.
+          source={{ uri, cacheKey: locked ? (item.blur_path ?? undefined) : `${item.media_path}?small` }}
           blurRadius={locked ? 12 : 0}
           style={styles.image}
           contentFit="cover"

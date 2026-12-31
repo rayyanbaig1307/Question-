@@ -125,7 +125,7 @@ export default function BoostPostScreen() {
   const [problem, setProblem] = useState<{ text: string; needsCoins: boolean; newPrice?: boolean } | null>(null);
   const [done, setDone] = useState<{ people: number } | null>(null);
 
-  const thumb = useMediaUrl(post ? (post.media_type === 'video' ? (post.poster_path ?? null) : post.media_path) : null);
+  const thumb = useMediaUrl(post ? (post.media_type === 'video' ? (post.poster_path ?? null) : post.media_path) : null, { small: true });
 
   const getCoins = () => router.push('/coins');
 

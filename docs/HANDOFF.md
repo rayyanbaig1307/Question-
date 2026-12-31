@@ -3,6 +3,17 @@
 Read this first in a new session, together with `CLAUDE.md`. It says what's done, what's open, how we work,
 and the owner's standing preferences.
 
+## Newest: photos and videos on Cloudflare R2 (31 Dec 2026) – written, NOT live
+
+The owner asked to move photo/video storage to Cloudflare R2 to cut the bandwidth bill. Everything is written
+and tested on branch `claude/festive-brown-n48nok` (it starts from `claude/inspiring-dijkstra-d6ev9x`), and
+**nothing is switched on**: the database file `20270303000000_r2_media.sql` is not applied, `media-upload`,
+`media-links`, `media-move` and the new `cleanup-media` are not deployed, no secrets are set, no update is
+published, nothing exists in Cloudflare. `docs/R2.md` is the whole story: how it works, the owner's clicks, the
+privacy choice (everything stays private – the owner was away and has not confirmed it), rollback, and what has
+never been tried for real. Before publishing from this branch, merge the newest main line and run
+`check-before-publish` as always. The Supabase plan is Pro (not Free, as the table below still says).
+
 ## How to work with the owner
 
 - The owner is non-technical. Write plain, short English with no jargon. Give click-by-click steps for

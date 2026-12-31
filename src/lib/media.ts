@@ -5,6 +5,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { TurboModuleRegistry } from 'react-native';
 
+import { forgetR2Pause, r2Links, r2Ready, r2Send, standInNote, type SmallCopy } from './r2';
 import { supabase } from './supabase';
 import type { MediaFields } from './types';
 import { MAX_VIDEO_BYTES, TOO_BIG_VIDEO } from './videoLimits';
@@ -116,6 +117,50 @@ export const PHOTO_WIDTH = 1440;
 export const POSTER_WIDTH = 1080;
 // How good the saved JPEG is (0–1). 0.9 keeps fine detail; the file is about twice the size it was at 0.8.
 export const PHOTO_QUALITY = 0.9;
+
+// The small copy of a photo, for grids (three across the screen) and other little previews. It is only made for
+// files that go to Cloudflare R2 (lib/r2.ts) and sits next to the photo there. 400 wide covers a grid square on
+// every phone; WebP keeps it at about 15–30 KB (a plain JPEG where a phone can't make WebP).
+// The photo itself is NOT made smaller here: it stays at PHOTO_WIDTH and PHOTO_QUALITY (the owner's choice, above).
+export const SMALL_WIDTH = 400;
+export const SMALL_QUALITY = 0.7;
+
+// WebP instead of JPEG for the photo itself (about a third smaller for the same look) – SWITCHED OFF for now.
+// Why off: the owner found photos too soft once already (6 Dec 2026, above), a second squeeze of an already
+// squeezed photo is exactly that risk, and since R2 doesn't charge for sending files out it saves no money – only
+// some room on R2 and a little loading time. To try it: set this to true and check on the `testing` channel that
+// a post still looks sharp AND that saving a friend's photo to the camera roll still works (the file name still
+// ends in .jpg while the inside is WebP). Only photos that go to R2 are changed; Guess Who photos never are.
+export const WEBP_PHOTOS: boolean = false;
+export const WEBP_QUALITY = 0.8;
+
+async function asWebp(uri: string): Promise<ArrayBuffer | null> {
+  try {
+    if (typeof ImageManipulator?.manipulate !== 'function' || !SaveFormat?.WEBP) return null;
+    const rendered = await ImageManipulator.manipulate(uri).renderAsync();
+    const saved = await rendered.saveAsync({ compress: WEBP_QUALITY, format: SaveFormat.WEBP });
+    const bytes = await readBytes(saved.uri);
+    return bytes.byteLength > 0 ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function makeSmallCopy(uri: string): Promise<SmallCopy | null> {
+  try {
+    if (typeof ImageManipulator?.manipulate !== 'function' || !SaveFormat) return null;
+    const original = await ImageManipulator.manipulate(uri).renderAsync();
+    const rendered =
+      original.width > SMALL_WIDTH ? await ImageManipulator.manipulate(original).resize({ width: SMALL_WIDTH }).renderAsync() : original;
+    const webp = !!SaveFormat.WEBP;
+    const saved = await rendered.saveAsync({ compress: SMALL_QUALITY, format: webp ? SaveFormat.WEBP : SaveFormat.JPEG });
+    const bytes = await readBytes(saved.uri);
+    return bytes.byteLength > 0 ? { bytes, contentType: webp ? 'image/webp' : 'image/jpeg' } : null;
+  } catch {
+    // No small copy: grids simply show the photo itself.
+    return null;
+  }
+}
 
 // Gets a photo ready to upload: a fresh JPEG, at most `maxWidth` wide. A photo that is wider is shrunk (so uploads
 // stay quick); one that is already narrower keeps its own size – it is NEVER made bigger (stretching a small picture
@@ -233,8 +278,46 @@ export async function uploadMedia(
   const bytes = await readBytes(localUri);
   // The store takes files up to 30 MB. Say so kindly before uploading, instead of failing halfway.
   if (type === 'video' && bytes.byteLength > MAX_VIDEO_BYTES) throw new Error(TOO_BIG_VIDEO);
+  if (await sentToR2(folder, path, localUri, bytes, type, contentType)) return path;
   await uploadWithRetries('media', path, bytes, contentType, !!options.path);
   return path;
+}
+
+// ☁️ Cloudflare R2 (lib/r2.ts, docs/R2.md): the real file goes to R2, and the Supabase "media" store gets a file
+// under the SAME name – so every rule about who uploaded it and who may see it works exactly as before.
+// What Supabase gets: the whole file again while the owner's "keep a copy" switch is on; otherwise a photo's
+// small copy (an app from before R2 then still shows the picture, only less sharp), or a few bytes for a video,
+// voice note or see-through layer.
+// Answers false when the file is NOT on R2 (R2 is off, or something went wrong): then it is uploaded the old way.
+// Left alone on purpose: the tiny blurry drop previews ('blurs', about 1 KB), and Guess Who files get no small
+// copy (their bytes must not differ from phone to phone – see fixedSizePhoto).
+async function sentToR2(
+  folder: MediaFolder,
+  path: string,
+  localUri: string,
+  bytes: ArrayBuffer,
+  type: 'jpg' | 'png' | 'video' | 'audio',
+  contentType: string,
+): Promise<boolean> {
+  if (folder === 'blurs' || !r2Ready()) return false;
+  const small = type === 'jpg' && folder !== 'mystery' ? await makeSmallCopy(localUri) : null;
+  if (WEBP_PHOTOS && type === 'jpg' && folder !== 'mystery') {
+    const webp = await asWebp(localUri);
+    // Only when it really is smaller.
+    if (webp && webp.byteLength < bytes.byteLength) {
+      bytes = webp;
+      contentType = 'image/webp';
+    }
+  }
+  const sent = await r2Send(path, bytes, contentType, small);
+  if (!sent) return false;
+  if (sent.state === 'done') return true;
+  // "Already exists" counts as done here even on the first try: R2 only says "go" for a name that has no file
+  // in Supabase yet, so a file that is there now is from this same upload.
+  if (sent.keepCopy || (type === 'jpg' && !small)) await uploadWithRetries('media', path, bytes, contentType, true);
+  else if (type === 'jpg' && small) await uploadWithRetries('media', path, small.bytes, small.contentType, true);
+  else await uploadWithRetries('media', path, standInNote(), contentType, true);
+  return true;
 }
 
 // 🔊 Uploads a sound file you picked (lib/sounds.ts) to the private "sounds" store, under the name given.
@@ -349,9 +432,12 @@ export function avatarUrl(path: string | null | undefined): string | null {
 // ---------------------------------------------------------------------------
 // Private photos are opened with short-lived links ("signed URLs").
 // We remember links for a while so we don't ask for the same one twice.
+// Since Cloudflare R2 ☁️ (lib/r2.ts): the links come from our own server function, which asks the database the
+// same question Supabase Storage asks ("may this login see this file?") and then links to R2 – with a second
+// link to a photo's small copy, for grids. When R2 is off the links come from Supabase Storage as before.
 // ---------------------------------------------------------------------------
 const LINK_LIFETIME_SECONDS = 60 * 60;
-const cache = new Map<string, { url: string; expiresAt: number }>();
+const cache = new Map<string, { url: string; small?: string; expiresAt: number }>();
 const cacheListeners = new Set<() => void>();
 let cacheOwner: string | null = null;
 let cacheVersion = 0;
@@ -363,33 +449,54 @@ supabase.auth.onAuthStateChange((_event, session) => {
   cacheOwner = owner;
   cacheVersion += 1;
   cache.clear();
+  forgetR2Pause();
   cacheListeners.forEach((listener) => listener());
 });
 
-function cached(path: string): string | null {
+function cached(path: string): { url: string; small?: string } | null {
   const hit = cache.get(path);
   // Treat links as stale 5 minutes early so they never expire mid-scroll.
-  if (hit && hit.expiresAt - 5 * 60 * 1000 > Date.now()) return hit.url;
+  if (hit && hit.expiresAt - 5 * 60 * 1000 > Date.now()) return hit;
   return null;
 }
 
-export async function getMediaUrls(paths: string[]): Promise<Record<string, string>> {
+// `small`: give the link to a photo's small copy where there is one (grids and little previews). A file without
+// a small copy (a video, an older photo) gets its normal link.
+export type LinkOptions = { small?: boolean };
+
+export async function getMediaUrls(paths: string[], options: LinkOptions = {}): Promise<Record<string, string>> {
   const version = cacheVersion;
   const result: Record<string, string> = {};
+  const pick = (hit: { url: string; small?: string }) => (options.small && hit.small ? hit.small : hit.url);
   const missing: string[] = [];
   for (const path of new Set(paths)) {
-    const url = cached(path);
-    if (url) result[path] = url;
+    const hit = cached(path);
+    if (hit) result[path] = pick(hit);
     else missing.push(path);
   }
   if (missing.length > 0) {
+    const expiresAt = Date.now() + LINK_LIFETIME_SECONDS * 1000;
+    // (Not even a moment's wait when R2 isn't in use: the Supabase request starts at once, as it always did.)
+    const fromR2 = r2Ready() ? await r2Links(missing) : null;
+    // The request may have started for the person who just logged out.
+    if (version !== cacheVersion) return {};
+    if (fromR2) {
+      for (const path of missing) {
+        const url = fromR2.urls[path];
+        if (!url) continue;
+        const hit = { url, small: fromR2.small[path], expiresAt };
+        cache.set(path, hit);
+        result[path] = pick(hit);
+      }
+      return result;
+    }
     const { data, error } = await supabase.storage.from('media').createSignedUrls(missing, LINK_LIFETIME_SECONDS);
     // The request may have started for the person who just logged out.
     if (version !== cacheVersion) return {};
     if (error) throw error;
     for (const item of data ?? []) {
       if (item.path && item.signedUrl) {
-        cache.set(item.path, { url: item.signedUrl, expiresAt: Date.now() + LINK_LIFETIME_SECONDS * 1000 });
+        cache.set(item.path, { url: item.signedUrl, expiresAt });
         result[item.path] = item.signedUrl;
       }
     }
@@ -398,8 +505,10 @@ export async function getMediaUrls(paths: string[]): Promise<Record<string, stri
 }
 
 // React helper: gives you { [path]: url } for a list of photo paths.
-export function useMediaUrls(paths: string[]): Record<string, string> {
+// `options.small`: links to the small copies where there are any (see getMediaUrls).
+export function useMediaUrls(paths: string[], options: LinkOptions = {}): Record<string, string> {
   const key = paths.join('|');
+  const small = !!options.small;
   const [loaded, setLoaded] = useState<{ version: number; urls: Record<string, string> } | null>(null);
   const version = useSyncExternalStore(
     (listener) => { cacheListeners.add(listener); return () => { cacheListeners.delete(listener); }; },
@@ -410,7 +519,7 @@ export function useMediaUrls(paths: string[]): Record<string, string> {
     const list = key ? key.split('|') : [];
     if (list.length === 0) return;
     let cancelled = false;
-    getMediaUrls(list)
+    getMediaUrls(list, { small })
       .then((found) => {
         if (cancelled) return;
         // Keep the links we already have for photos still in the list, so photos on screen don't
@@ -428,13 +537,13 @@ export function useMediaUrls(paths: string[]): Record<string, string> {
     return () => {
       cancelled = true;
     };
-  }, [key, version]);
+  }, [key, version, small]);
 
   // While a changed list is still loading, keep showing the links we already have (same login only).
   return loaded && loaded.version === version ? loaded.urls : {};
 }
 
-export function useMediaUrl(path: string | null | undefined): string | null {
-  const urls = useMediaUrls(path ? [path] : []);
+export function useMediaUrl(path: string | null | undefined, options: LinkOptions = {}): string | null {
+  const urls = useMediaUrls(path ? [path] : [], options);
   return path ? (urls[path] ?? null) : null;
 }

@@ -5,8 +5,13 @@
 // storage – the database keeps that list (public.claim_avatar_cleanup in 20261229000000_group_snaps.sql).
 // And check-in 📍 photos no check-in uses any more (it ended after its 24 hours, was deleted, or was never posted)
 // from their own "check-ins" storage – public.check_in_cleanup_candidates in 20270113000000_check_ins.sql.
+// And, since photos and videos can live on Cloudflare R2 ☁️ (docs/R2.md): the R2 files whose stand-in in the
+// "media" store is gone – deleted just above, deleted with an account, or never finished uploading. The database
+// keeps that list (public.r2_claim_deletes in 20270303000000_r2_media.sql). Until R2 is set up this part does nothing.
 // Started once a day by a pg_cron job that sends the secret "x-cleanup-key" from the Vault.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+
+import { r2Config, signedRequest, smallKey } from '../_shared/r2.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -24,6 +29,7 @@ Deno.serve(async (req) => {
   let found = 0;
   let pictures = 0;
   let checkIns = 0;
+  let onR2 = 0;
   try {
     // Only the daily job (it knows the key) may start a cleanup.
     const { data: ok, error: keyError } = await admin.rpc('media_cleanup_key_ok', { given: req.headers.get('x-cleanup-key') ?? '' });
@@ -66,10 +72,37 @@ Deno.serve(async (req) => {
     } catch (error) {
       console.warn('Check-in photo cleanup could not finish', error);
     }
-    console.log(`Media cleanup: ${removed} of ${found} files removed, ${pictures} old group pictures removed, ${checkIns} check-in photos removed`);
-    return json({ removed, found, pictures, checkIns });
+
+    // Files on Cloudflare R2 whose stand-in here is gone. Each one is deleted (with its small copy) and only then
+    // taken off the list, so a file that could not be deleted is tried again tomorrow. Like the check-in photos,
+    // a problem here never stops the rest of the cleanup from counting as done.
+    try {
+      const config = r2Config((name) => Deno.env.get(name));
+      if (config) {
+        const { data: waiting, error: listError } = await admin.rpc('r2_claim_deletes', { max_files: 500 });
+        if (listError && !functionMissing(listError)) throw listError;
+        const done: number[] = [];
+        for (const row of (waiting ?? []) as { id: number; name: string; has_small: boolean }[]) {
+          // "Not there" (404) counts as deleted.
+          const gone = async (key: string) => {
+            const answer = await signedRequest(config, 'DELETE', key);
+            return answer.ok || answer.status === 404;
+          };
+          if ((await gone(row.name)) && (!row.has_small || (await gone(smallKey(row.name))))) done.push(row.id);
+        }
+        if (done.length > 0) {
+          const { error: doneError } = await admin.rpc('r2_deletes_done', { ids: done });
+          if (doneError) throw doneError;
+        }
+        onR2 = done.length;
+      }
+    } catch (error) {
+      console.warn('R2 cleanup could not finish', error instanceof Error ? error.message : 'unknown error');
+    }
+    console.log(`Media cleanup: ${removed} of ${found} files removed, ${pictures} old group pictures removed, ${checkIns} check-in photos removed, ${onR2} R2 files removed`);
+    return json({ removed, found, pictures, checkIns, onR2 });
   } catch (error) {
     console.warn('Media cleanup could not finish', error);
-    return json({ error: 'Could not finish media cleanup. Please retry.', removed, found, pictures, checkIns }, 503);
+    return json({ error: 'Could not finish media cleanup. Please retry.', removed, found, pictures, checkIns, onR2 }, 503);
   }
 });
