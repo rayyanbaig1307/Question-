@@ -80,6 +80,15 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   before), `check-before-publish.mjs testing`, the bundle has the real project address, and every sticker, icon and
   avatar was looked at once in a browser build. Not seen on a real phone by Claude.
 
+## 31 Dec – The owner's rule: coins and the new things to buy go to Apple at 800 users
+
+- The owner (31 Dec): "You can submit the coins and new buyable things once it reaches 800 users." Until
+  `select count(*) from public.profiles` is 800 or more, do NOT send to Apple review: the four coin packs, the
+  weekly and yearly Peekaboo+ plans, or an app version with coins / the coin shop. Nothing with coins goes to
+  `production` before that either. On 31 Dec there were 397 accounts (60 new in the last 7 days).
+- At 800: check Apple isn't reviewing something else, make sure RevenueCat has the Weekly and Annual packages,
+  then submit the plans, the coin packs and the app version together, and tell the owner.
+
 ## 30 Dec – Weekly and yearly Peekaboo+: made at Apple (not sent to review), app side written, RevenueCat still to do
 
 - The owner: "Create two new subscription models … a yearly and then create a weekly. Tell me the pricing in Canadian
