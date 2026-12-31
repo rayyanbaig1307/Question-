@@ -39,7 +39,9 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
-## 31 Dec – Journal 📓 (a notebook for every person) – NOT live anywhere yet: branch `claude/peekaboo-journal`
+## 31 Dec – Journal 📓 (a notebook for every person) – on `testing` (TestFlight) only; database file LIVE; branch `claude/peekaboo-journal`
+
+**31 Dec, later (the owner said yes to both):** published to `testing` (group `7a42000d-0775-4a1d-af2b-493b8765a39e`, commit af83383) and `20270303000000_journals.sql` was run on the live database. Still NOT done: the `delete-account` function is not deployed (the owner was asked, no answer yet), and nothing is on `production`. Steps 1 and 3 below are done.
 
 The owner's ask is `docs/journal/PROMPT.md`; the look is `docs/journal/journal-design.html` (rebuilt in React
 Native, the web page is not inside the app). Later the same day: "put this tab in between the friends tab and
