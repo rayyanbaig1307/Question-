@@ -469,20 +469,20 @@ test('The shut journal has a "Change cover & writing" button that opens "make it
   } finally { await unmount(tree); }
 });
 
-test('Find: show only one kind of thing, and jump to a month', async () => {
+test('Months are tabs on top of the open book; a tap flips through the pages to that month', async () => {
   const NOV = entry('n', 'note', 'first frost', { created_at: '2026-11-03T15:00:00Z' });
   const { tree } = await openDesk({ state: { entries: [NOV, GYM, SNOW] } });
   try {
     await press(tree, /^Open the journal/);
-    await press(tree, 'Find: months and kinds');
-    assert.ok(byLabel(tree, 'Jump to december 2026').length >= 1 && byLabel(tree, 'Jump to november 2026').length >= 1);
-    const show = byLabel(tree, 'Show')[0];
-    const posts = show.findAll((node) => node.type === 'Pressable' && textOf(node) === 'posts')[0];
-    await act(() => posts.props.onPress());
-    assert.equal(byLabel(tree, 'Jump to november 2026').length, 0, 'november has no posts');
-    await press(tree, 'Done');
-    const seen = words(tree).join(' ');
-    assert.ok(seen.includes('gym at 6am') && !seen.includes('snow all day') && !seen.includes('first frost'));
+    assert.equal(byLabel(tree, 'Find: months and kinds').length, 0, 'no search button');
+    const dec = byLabel(tree, 'Flip to december 2026')[0];
+    const nov = byLabel(tree, 'Flip to november 2026')[0];
+    assert.equal(textOf(nov), 'nov');
+    assert.ok(dec.props.accessibilityState.selected && !nov.props.accessibilityState.selected, 'it opens in december');
+    await press(tree, 'Flip to november 2026');
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    assert.ok(byLabel(tree, 'Flip to november 2026')[0].props.accessibilityState.selected, 'now in november');
+    assert.ok(words(tree).join(' ').includes('first frost'));
   } finally { await unmount(tree); }
 });
 

@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import type { JournalEntry, JournalMark } from '@/lib/journal';
 import { coverOf, handOf, type JournalLook } from '@/lib/journalLooks';
@@ -12,8 +12,8 @@ import { PageView } from './Page';
 import { J, shade, shine } from './paper';
 
 export type BookStage = 'shut' | 'moving' | 'open';
-// goTo: show this page (0, 1, 2 …) of the open book, without the turning move.
-export type BookHandle = { open: () => void; close: () => void; goTo: (page: number) => void };
+// flipTo: flip quickly through the pages of the open book until this page (0, 1, 2 …) shows.
+export type BookHandle = { open: () => void; close: () => void; flipTo: (page: number) => void };
 
 type Props = {
   // The size of the desk (the whole screen).
@@ -163,12 +163,6 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
       if (finished) setStage('shut');
     });
   }
-  const goTo = (to: number) => {
-    if (turning || sliding || to < 0 || to >= pages.length) return;
-    setPlace((now) => ({ ...now, spread: to >> 1, side: to % 2 }));
-  };
-  useImperativeHandle(ref, () => ({ open, close, goTo }));
-
   // ---- Turning pages ----
   function turn(way: 1 | -1) {
     if (stage !== 'open' || turning || sliding) return;
@@ -188,15 +182,44 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
     v.leaf.setValue(way > 0 ? 0 : 1);
     setTurning({ low: Math.min(spread, to), to, way });
   }
+  // Flipping through 📖: the pages turn over quickly, one after the other, until this page shows (a tap on a
+  // month's tab). Never more than MOST_FLIPS pages – from further away the book first skips ahead.
+  const rush = useRef<{ spread: number; side: number } | null>(null);
+  function flipTo(index: number) {
+    if (stage !== 'open' || turning || sliding || index < 0 || index >= pages.length) return;
+    const to = index >> 1;
+    const toSide = two ? 0 : index % 2;
+    if (to === spread) {
+      if (!two && side !== toSide) turn(toSide ? 1 : -1);
+      return;
+    }
+    const way = to > spread ? 1 : -1;
+    const start = Math.abs(to - spread) > MOST_FLIPS ? to - way * MOST_FLIPS : spread;
+    rush.current = { spread: to, side: toSide };
+    if (start !== spread) setPlace((now) => ({ ...now, spread: start }));
+    v.leaf.setValue(way > 0 ? 0 : 1);
+    setTurning({ low: Math.min(start, start + way), to: start + way, way });
+  }
+  useImperativeHandle(ref, () => ({ open, close, flipTo }));
   useEffect(() => {
     if (!turning) return;
     // The page really turns over; on a phone the book slides at the same time so you end up on the next page.
-    const moves = [timing(v.leaf, turning.way > 0 ? 1 : 0, 720)];
-    const sideAfter = turning.way > 0 ? 0 : 1;
-    if (!two) moves.push(timing(v.shift, openX(sideAfter) - W / 2, 720));
+    // While flipping through, each page goes over much quicker and the next one starts right after.
+    const fast = rush.current;
+    const there = !fast || turning.to === fast.spread;
+    const long = fast ? 210 : 720;
+    const moves = [timing(v.leaf, turning.way > 0 ? 1 : 0, long)];
+    const sideAfter = fast && there ? fast.side : turning.way > 0 ? 0 : 1;
+    if (!two) moves.push(timing(v.shift, openX(sideAfter) - W / 2, long));
     Animated.parallel(moves).start(() => {
       setPlace((now) => ({ ...now, spread: turning.to, side: sideAfter }));
-      setTurning(null);
+      if (there) {
+        rush.current = null;
+        setTurning(null);
+        return;
+      }
+      v.leaf.setValue(turning.way > 0 ? 0 : 1);
+      setTurning({ low: Math.min(turning.to, turning.to + turning.way), to: turning.to + turning.way, way: turning.way });
     });
     // Started once for each turn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -248,6 +271,20 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
   };
 
   const isOpen = stage === 'open';
+  // The months in the book (oldest first), each with the page it starts on; and the month you are looking at.
+  const months = useMemo(() => {
+    const all = pages.flatMap((one, index) => (one.month ? [{ index, month: one.month, year: one.year }] : []));
+    const years = new Set(all.map((one) => one.year)).size > 1;
+    return all.map((one) => ({
+      index: one.index,
+      name: one.year ? `${one.month} ${one.year}` : one.month,
+      short: one.month.slice(0, 3) + (years && one.year ? ` ’${String(one.year).slice(2)}` : ''),
+    }));
+  }, [pages]);
+  const lookingAt = (turning ? turning.to : spread) * 2 + (two ? 1 : side);
+  const monthNow = months.reduce((found, one) => (one.index <= lookingAt ? one.index : found), -1);
+  const tabTall = Math.max(30, 2.1 * em);
+  const tabs = useRef<ScrollViewInstance>(null);
   const busy = !!turning || sliding;
   const leftPage = turning ? turning.low * 2 : spread * 2;
   const rightPage = turning ? turning.low * 2 + 3 : spread * 2 + 1;
@@ -384,6 +421,36 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
         </Animated.View>
       </Animated.View>
 
+      {/* The months, as paper tabs sticking out of the top of the book. A tap flips through the pages to it. */}
+      {isOpen && months.length > 0 ? (
+        <View style={{ position: 'absolute', left: 56, right: 8, top: Math.max(4, cy - h / 2 - m - tabTall + 3), height: tabTall }}>
+          <ScrollView
+            ref={tabs}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tabs}
+            onContentSizeChange={() => tabs.current?.scrollToEnd({ animated: false })}
+            accessibilityLabel="Months">
+            {months.map((one) => {
+              const here = one.index === monthNow;
+              return (
+                <Pressable
+                  key={one.index}
+                  onPress={() => flipTo(one.index)}
+                  style={[styles.tab, { height: here ? tabTall : tabTall - 5, backgroundColor: here ? cover.ribbon : J.paper }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Flip to ${one.name}`}
+                  accessibilityState={{ selected: here }}>
+                  <Text style={{ fontFamily: handOf(look.hand).family, fontSize: 16, color: here ? '#fffdf4' : J.ink }} maxFontSizeMultiplier={1.2}>
+                    {one.short}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
       {stage === 'shut' ? (
         <Pressable
           onPress={open}
@@ -401,9 +468,13 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
 const FAR = 4.6;
 const LIFT = 0.62;
 const LIFTED = (FAR - LIFT) / FAR;
+// The most pages that turn over, one after the other, when you flip through to a month.
+const MOST_FLIPS = 7;
 
 const styles = StyleSheet.create({
   book: { position: 'absolute', left: 0, top: 0 },
   dark: { backgroundColor: '#1a1206' },
+  tabs: { flexGrow: 1, justifyContent: 'flex-end', alignItems: 'flex-end' },
+  tab: { minWidth: 46, paddingHorizontal: 10, marginLeft: 4, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 8, borderTopRightRadius: 8 },
   tool: { position: 'absolute', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });
