@@ -1,24 +1,35 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Book, Desk, type BookHandle, type BookStage } from './Book';
 import { CloseUp } from './CloseUp';
 import { useJournalFonts } from './fonts';
 import { LookCard } from './LookCard';
-import { Hand, PaperButton, PaperCard, PaperTitle } from './PaperBits';
+import { J } from './paper';
+import { Choices, Hand, PaperButton, PaperCard, PaperTitle } from './PaperBits';
 import { useOverlays } from '@/components/Overlays';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { fetchJournal, fetchJournalLook, fetchJournalMarks, setJournalLike, type JournalMark, journalPhotoLinks, journalTitleProblem, reportJournalComment, reportJournalEntry, saveJournalLook, type JournalComment, type JournalEntry } from '@/lib/journal';
 import { FIRST_LOOK, type JournalLook } from '@/lib/journalLooks';
+import { loadAddSpot, saveAddSpot, type AddSpot } from '@/lib/journalAddSpot';
 import { takeJustAdded } from '@/lib/journalJustAdded';
 import { pageOf, paginate } from '@/lib/journalPages';
 import { fetchProfile } from '@/lib/profiles';
 import { REPORT_REASONS } from '@/lib/safety';
 import type { Profile } from '@/lib/types';
+
+// What the book shows: everything, or only one kind of thing.
+type Only = 'all' | 'tweet' | 'photo' | 'note';
+const ONLY_CHOICES: { key: Only; label: string }[] = [
+  { key: 'all', label: 'everything' },
+  { key: 'tweet', label: 'posts' },
+  { key: 'photo', label: 'photos' },
+  { key: 'note', label: 'writing' },
+];
 
 type Loaded = {
   profile: Profile | null;
@@ -98,7 +109,26 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
 
   const { profile = null, entries = null, photos = {} } = loaded ?? {};
   const textSize = Math.min(1.2, Math.max(1, fontScale || 1));
-  const pages = useMemo(() => paginate(entries ?? [], { mine, textSize }), [entries, mine, textSize]);
+  // "Find": show only one kind of thing, and jump to a month.
+  const [only, setOnly] = useState<Only>('all');
+  const [findCard, setFindCard] = useState(false);
+  const pages = useMemo(() => paginate((entries ?? []).filter((entry) => only === 'all' || entry.kind === only), { mine, textSize }), [entries, mine, textSize, only]);
+  // The months in the book, newest first, each with the page it starts on.
+  const months = useMemo(() => pages.flatMap((page, index) => (page.month ? [{ index, name: page.year ? `${page.month} ${page.year}` : page.month }] : [])).reverse(), [pages]);
+  // Where you dragged the "+ add something" box (remembered on this phone).
+  const [addSpot, setAddSpot] = useState<AddSpot | null>(null);
+  useEffect(() => {
+    if (!mine) return;
+    let live = true;
+    void loadAddSpot(userId).then((spot) => (live && spot ? setAddSpot(spot) : null));
+    return () => {
+      live = false;
+    };
+  }, [mine, userId]);
+  const addMoved = (spot: AddSpot) => {
+    setAddSpot(spot);
+    void saveAddSpot(userId, spot);
+  };
   const shown = show ? pageOf(pages, show) : -1;
   const showPage = shown >= 0 ? shown : null;
   const look = trying ?? loaded?.look ?? FIRST_LOOK;
@@ -109,6 +139,10 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
   useEffect(() => {
     if (!active) return;
     const listening = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (findCard) {
+        setFindCard(false);
+        return true;
+      }
       if (lookCard) {
         setLookCard(false);
         setTrying(null);
@@ -121,7 +155,7 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
       return stage === 'moving';
     });
     return () => listening.remove();
-  }, [lookCard, stage, active]);
+  }, [lookCard, stage, active, findCard]);
 
   function back() {
     if (stage === 'open' && ready) book.current?.close();
@@ -230,6 +264,8 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
           photos={photos}
           marks={marks}
           onLike={like}
+          addSpot={addSpot}
+          onAddMoved={addMoved}
           maxText={1.2}
           mine={mine}
           withCard={mine && !loaded.picked}
@@ -332,6 +368,47 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
         </View>
       ) : null}
 
+      {/* "Find": only posts / photos / writing, and jump to a month. */}
+      {ready && findCard && stage === 'open' ? (
+        <View style={[styles.over, styles.centre, { height }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setFindCard(false)} accessibilityRole="button" accessibilityLabel="Done" />
+          <PaperCard style={{ width: Math.min(430, width - 28), maxHeight: height - (embedded ? 0 : insets.top + insets.bottom) - 28, paddingVertical: 0, paddingHorizontal: 0 }}>
+            <ScrollView contentContainerStyle={styles.find} showsVerticalScrollIndicator={false}>
+              <PaperTitle hand={look.hand} small>
+                find
+              </PaperTitle>
+              <Hand hand={look.hand} colour={J.cardHot}>
+                show
+              </Hand>
+              <Choices hand={look.hand} label="Show" options={ONLY_CHOICES} value={only} onPick={setOnly} />
+              <Hand hand={look.hand} colour={J.cardHot} style={styles.findGap}>
+                jump to
+              </Hand>
+              <View style={styles.findMonths}>
+                {months.map((month) => (
+                  <PaperButton
+                    key={month.index}
+                    hand={look.hand}
+                    title={month.name}
+                    label={`Jump to ${month.name}`}
+                    onPress={() => {
+                      book.current?.goTo(month.index);
+                      setFindCard(false);
+                    }}
+                  />
+                ))}
+              </View>
+              <PaperButton hand={look.hand} big title="done" onPress={() => setFindCard(false)} />
+            </ScrollView>
+          </PaperCard>
+        </View>
+      ) : null}
+      {ready && stage === 'open' && !findCard && !lookCard ? (
+        <Pressable onPress={() => setFindCard(true)} hitSlop={10} style={[styles.findButton, { top: (embedded ? 0 : insets.top) + 6 }]} accessibilityRole="button" accessibilityLabel="Find: months and kinds">
+          <Ionicons name={only === 'all' ? 'search' : 'funnel'} size={21} color="rgba(247,239,220,0.85)" />
+        </Pressable>
+      ) : null}
+
       {embedded && stage !== 'open' ? null : (
       <Pressable onPress={back} hitSlop={10} style={[styles.back, { top: (embedded ? 0 : insets.top) + 6 }]} accessibilityRole="button" accessibilityLabel={stage === 'open' && ready ? 'Close the journal' : 'Back'}>
         <Ionicons name="chevron-back" size={24} color="rgba(247,239,220,0.75)" />
@@ -377,5 +454,9 @@ const styles = StyleSheet.create({
   over: { position: 'absolute', left: 0, right: 0, top: 0 },
   lookButton: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: 'rgba(247,239,220,0.14)', borderWidth: 1, borderColor: 'rgba(247,239,220,0.3)' },
   lookWords: { color: '#f7efdc', fontSize: 15, fontWeight: '600' },
+  findButton: { position: 'absolute', right: 8, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  find: { paddingVertical: 16, paddingHorizontal: 22 },
+  findGap: { marginTop: 8 },
+  findMonths: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 },
   back: { position: 'absolute', left: 8, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

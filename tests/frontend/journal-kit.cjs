@@ -62,6 +62,7 @@ function loadJournal({ me = 'maya', state: given = {}, still = false, width = 39
     '@/lib/journalLooks': looks,
     '@/lib/journalPages': pagesLib,
     '@/lib/journalJustAdded': justAdded,
+    '@/lib/journalAddSpot': { loadAddSpot: async () => state.addSpot ?? null, saveAddSpot: async (...args) => { state.calls.push(['saveAddSpot', ...args]); } },
     '@/lib/journal': lib,
     '@/lib/auth': { useMe: () => ({ userId: me, profile: me === 'maya' ? MAYA : SAM }) },
     '@/lib/profiles': { fetchProfile: async (id) => (state.noProfile ? null : id === 'maya' ? MAYA : { ...SAM, id }) },
@@ -87,6 +88,7 @@ function loadJournal({ me = 'maya', state: given = {}, still = false, width = 39
   base['./PaperBits'] = PaperBits;
   const EntryArt = load('src/components/journal/EntryArt.tsx').exports;
   base['./EntryArt'] = EntryArt;
+  base['./AddBox'] = load('src/components/journal/AddBox.tsx').exports;
   base['./PencilHeart'] = load('src/components/journal/PencilHeart.tsx').exports;
   const Page = load('src/components/journal/Page.tsx').exports;
   base['./Page'] = Page;

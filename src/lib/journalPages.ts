@@ -31,6 +31,8 @@ export type PageItem<E extends PageEntry> = {
 export type JournalPage<E extends PageEntry> = {
   left: boolean;
   month?: string;
+  // The year of that month (for the list of months to jump to).
+  year?: number;
   items: PageItem<E>[];
   // The "+ add something" box goes here.
   add?: boolean;
@@ -137,6 +139,7 @@ export function paginate<E extends PageEntry>(
       if (pages.length % 2 === 1) turn();
       const first = turn();
       first.month = MONTHS[when.getMonth()];
+      first.year = when.getFullYear();
       used = PAGE.monthTall * big + PAGE.monthGap;
       monthKey = key;
     }

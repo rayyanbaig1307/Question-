@@ -16,7 +16,8 @@ async function openDesk(options = {}, props = {}) {
   await act(() => layOut(tree, options.width ?? 390, options.height ?? 800));
   return { journal, tree, state: journal.state, calls: journal.desk.calls };
 }
-const press = (tree, label) => act(() => byLabel(tree, label)[0].props.onPress());
+// A tap: a button's onPress, or (the add box, which is also dragged) a screen reader's double tap.
+const press = (tree, label) => act(() => { const node = byLabel(tree, label)[0]; return (node.props.onPress ?? node.props.onAccessibilityTap)(); });
 const paperButton = (tree, title) => byLabel(tree, title).find((node) => node.type === 'Pressable');
 // What was sent to the made-up server under one name (as plain data, so it can be compared).
 const did = (state, name) => JSON.parse(JSON.stringify(state.calls.filter((call) => call[0] === name)));
@@ -465,5 +466,32 @@ test('The shut journal has a "Change cover & writing" button that opens "make it
     await press(tree, 'Change the cover and handwriting');
     assert.ok(words(tree).includes('make it yours'));
     assert.equal(paperButton(tree, 'close the book'), undefined);
+  } finally { await unmount(tree); }
+});
+
+test('Find: show only one kind of thing, and jump to a month', async () => {
+  const NOV = entry('n', 'note', 'first frost', { created_at: '2026-11-03T15:00:00Z' });
+  const { tree } = await openDesk({ state: { entries: [NOV, GYM, SNOW] } });
+  try {
+    await press(tree, /^Open the journal/);
+    await press(tree, 'Find: months and kinds');
+    assert.ok(byLabel(tree, 'Jump to december 2026').length >= 1 && byLabel(tree, 'Jump to november 2026').length >= 1);
+    const show = byLabel(tree, 'Show')[0];
+    const posts = show.findAll((node) => node.type === 'Pressable' && textOf(node) === 'posts')[0];
+    await act(() => posts.props.onPress());
+    assert.equal(byLabel(tree, 'Jump to november 2026').length, 0, 'november has no posts');
+    await press(tree, 'Done');
+    const seen = words(tree).join(' ');
+    assert.ok(seen.includes('gym at 6am') && !seen.includes('snow all day') && !seen.includes('first frost'));
+  } finally { await unmount(tree); }
+});
+
+test('The "+ add something" box says it can be dragged, and its saved place is used', async () => {
+  const { tree } = await openDesk({ state: { entries: [GYM], addSpot: { x: 0.5, y: 0.5 } } });
+  try {
+    await press(tree, /^Open the journal/);
+    const box = byLabel(tree, 'Add something').at(-1);
+    assert.match(box.props.accessibilityHint, /drag/);
+    assert.ok(words(tree).includes('drag me anywhere'));
   } finally { await unmount(tree); }
 });

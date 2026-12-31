@@ -4,6 +4,7 @@ import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable,
 
 import type { JournalEntry, JournalMark } from '@/lib/journal';
 import { coverOf, handOf, type JournalLook } from '@/lib/journalLooks';
+import type { AddSpot } from '@/lib/journalAddSpot';
 import type { JournalPage } from '@/lib/journalPages';
 import { CoverFront, RibbonTail, Skin } from './Cover';
 import type { JournalPerson } from './EntryArt';
@@ -11,7 +12,8 @@ import { PageView } from './Page';
 import { J, shade, shine } from './paper';
 
 export type BookStage = 'shut' | 'moving' | 'open';
-export type BookHandle = { open: () => void; close: () => void };
+// goTo: show this page (0, 1, 2 …) of the open book, without the turning move.
+export type BookHandle = { open: () => void; close: () => void; goTo: (page: number) => void };
 
 type Props = {
   // The size of the desk (the whole screen).
@@ -23,6 +25,8 @@ type Props = {
   photos: Record<string, string>;
   marks?: Record<string, JournalMark> | null;
   onLike?: (entry: JournalEntry) => void;
+  addSpot?: AddSpot | null;
+  onAddMoved?: (spot: AddSpot) => void;
   maxText: number;
   mine: boolean;
   // The welcome card lies on the desk too: the book sits higher up and smaller until it is opened.
@@ -74,7 +78,7 @@ export function Desk() {
 // How the move is made: `a` goes 0 → 1 while the book lifts and turns to face you, `b` goes 0 → 1 while the cover
 // swings (b starts just before a ends). Everything on screen is worked out from those two numbers.
 export const Book = forwardRef<BookHandle, Props>(function Book(
-  { width: W, height: H, look, pages, person, photos, marks, onLike, maxText, mine, withCard, startOpen = false, showPage = null, onOpenEntry, onAdd, onLook, onStage },
+  { width: W, height: H, look, pages, person, photos, marks, onLike, addSpot, onAddMoved, maxText, mine, withCard, startOpen = false, showPage = null, onOpenEntry, onAdd, onLook, onStage },
   ref,
 ) {
   const cover = coverOf(look.cover);
@@ -159,7 +163,11 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
       if (finished) setStage('shut');
     });
   }
-  useImperativeHandle(ref, () => ({ open, close }));
+  const goTo = (to: number) => {
+    if (turning || sliding || to < 0 || to >= pages.length) return;
+    setPlace((now) => ({ ...now, spread: to >> 1, side: to % 2 }));
+  };
+  useImperativeHandle(ref, () => ({ open, close, goTo }));
 
   // ---- Turning pages ----
   function turn(way: 1 | -1) {
@@ -255,6 +263,8 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
       photos={photos}
       marks={marks}
       onLike={live ? onLike : undefined}
+      addSpot={addSpot}
+      onAddMoved={onAddMoved}
       maxText={maxText}
       onOpen={live ? onOpenEntry : undefined}
       onAdd={live && mine ? onAdd : undefined}

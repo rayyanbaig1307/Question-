@@ -2,8 +2,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { JournalEntry, JournalMark } from '@/lib/journal';
+import type { AddSpot } from '@/lib/journalAddSpot';
 import { handOf, type Cover, type HandId } from '@/lib/journalLooks';
 import { PAGE, type JournalPage } from '@/lib/journalPages';
+import { AddBox } from './AddBox';
 import { EntryArt, type JournalPerson } from './EntryArt';
 import { fold, J, shine } from './paper';
 import { PencilHeart } from './PencilHeart';
@@ -25,12 +27,15 @@ type Props = {
   // Tapping a thing (see it big) and the "+ add something" box. Left out = the page is only a picture.
   onOpen?: (entry: JournalEntry) => void;
   onAdd?: () => void;
+  // Where you dragged the "+ add something" box, and "it was dragged".
+  addSpot?: AddSpot | null;
+  onAddMoved?: (spot: AddSpot) => void;
 };
 
 // One page of the open book: cream paper with dots, a shadow where it meets the middle, the month's name in big
 // handwriting on the page a month starts on, the things taped and written on it, and "+ add something" after the
 // last one.
-export function PageView({ page, left, width, height, cover, hand, person, photos, maxText, marks, onLike, onOpen, onAdd }: Props) {
+export function PageView({ page, left, width, height, cover, hand, person, photos, maxText, marks, onLike, onOpen, onAdd, addSpot, onAddMoved }: Props) {
   const em = width / PAGE.wide;
   const writing = handOf(hand);
   const outer = 1.3 * em;
@@ -55,6 +60,7 @@ export function PageView({ page, left, width, height, cover, hand, person, photo
       {page ? (
         <View
           style={{
+            height,
             paddingTop: (PAGE.padTop + (left ? 0 : PAGE.rightTop)) * em,
             paddingHorizontal: PAGE.padSide * em,
             paddingBottom: PAGE.padBottom * em,
@@ -105,17 +111,7 @@ export function PageView({ page, left, width, height, cover, hand, person, photo
             );
           })}
           {page.add ? (
-            <Pressable
-              onPress={onAdd}
-              disabled={!onAdd}
-              style={({ pressed }) => [styles.add, { width: '74%', height: PAGE.addTall * em, borderRadius: 0.5 * em, borderWidth: Math.max(1.5, 0.15 * em) }, pressed ? styles.pressed : null]}
-              accessibilityRole="button"
-              accessibilityLabel="Add something">
-              <Text style={[hint, { fontSize: 1.3 * em * writing.size }]} maxFontSizeMultiplier={maxText}>
-                <Text style={{ color: J.accent, fontSize: 2.08 * em * writing.size }}>+ </Text>
-                add something
-              </Text>
-            </Pressable>
+            <AddBox pageWide={width} pageTall={height} em={em} family={writing.family} size={writing.size} maxText={maxText} spot={addSpot} onMoved={onAdd ? onAddMoved : undefined} onAdd={onAdd} />
           ) : null}
         </View>
       ) : null}
@@ -126,6 +122,4 @@ export function PageView({ page, left, width, height, cover, hand, person, photo
 const styles = StyleSheet.create({
   page: { backgroundColor: J.paper, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
-  add: { alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed', borderColor: 'rgba(38,48,79,0.5)', transform: [{ rotate: '-0.6deg' }] },
-  pressed: { opacity: 0.6 },
 });
