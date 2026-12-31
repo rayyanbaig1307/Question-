@@ -23,12 +23,13 @@ export function LookCard({ kind, look, onChange, onDone, onCloseBook, busy, prob
   const hand = look.hand;
   return (
     <PaperCard style={[styles.card, style]}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.inside}>
-        <PaperTitle hand={hand} small={kind === 'look'}>
+      {/* The choices scroll if the room is small; the button under them always stays in sight. */}
+      <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.inside}>
+        <PaperTitle hand={hand} small>
           {kind === 'hello' ? 'hey you.' : 'make it yours'}
         </PaperTitle>
         {kind === 'hello' ? (
-          <Hand hand={hand} style={styles.words}>
+          <Hand hand={hand} size={16} style={styles.words}>
             This is your journal on Peekaboo. Post what you are up to, write on the page, or tape in a photo. Your friends can flip through it.
           </Hand>
         ) : null}
@@ -55,18 +56,19 @@ export function LookCard({ kind, look, onChange, onDone, onCloseBook, busy, prob
             {problem}
           </Hand>
         ) : null}
-        <View style={styles.buttons}>
-          <PaperButton hand={hand} big title={kind === 'hello' ? 'open the journal' : 'done'} onPress={onDone} disabled={busy} />
-          {kind === 'look' && onCloseBook ? <PaperButton hand={hand} title="close the book" onPress={onCloseBook} disabled={busy} /> : null}
-        </View>
       </ScrollView>
+      <View style={styles.buttons}>
+        <PaperButton hand={hand} big title={kind === 'hello' ? 'open the journal' : 'done'} onPress={onDone} disabled={busy} />
+        {kind === 'look' && onCloseBook ? <PaperButton hand={hand} title="close the book" onPress={onCloseBook} disabled={busy} /> : null}
+      </View>
     </PaperCard>
   );
 }
 
 const styles = StyleSheet.create({
   card: { paddingVertical: 0, paddingHorizontal: 0 },
-  inside: { paddingVertical: 18, paddingHorizontal: 22 },
-  words: { marginBottom: 8 },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 8 },
+  scroll: { flexShrink: 1 },
+  inside: { paddingTop: 14, paddingHorizontal: 20 },
+  words: { marginBottom: 4, lineHeight: 23 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10 },
 });

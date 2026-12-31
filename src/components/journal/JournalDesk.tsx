@@ -175,7 +175,8 @@ export function JournalDesk({ person: id, embedded = false, active = true, botto
 
   const bigEntry = big ? entries?.find((entry) => entry.id === big) : undefined;
   const cardWide = width >= 760;
-  const helloTop = Math.max(height * 0.38, 205);
+  // The welcome card starts under the small book and ends above the bottom of the room it has.
+  const helloTop = Math.max(height * 0.29, 150);
 
   return (
     <View

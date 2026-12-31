@@ -91,7 +91,7 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
       ? { x: W * 0.52, y: H * 0.47, s: Math.min(H * 0.55, W * 0.92) / h }
       : W >= 760
         ? { x: W * 0.27, y: H * 0.48, s: Math.min(H * 0.6, W * 0.44) / h }
-        : { x: W * 0.5, y: Math.max(H * 0.19, 100), s: Math.max(H * 0.3, 130) / h };
+        : { x: W * 0.5, y: Math.max(H * 0.15, 78), s: Math.max(H * 0.23, 112) / h };
     return { two, w, h, em, m: 0.6 * em, rest, cy: H / 2 - (two ? 14 : 18) };
   }, [W, H, high]);
   const { two, w, h, em, m, rest, cy } = size;
@@ -223,8 +223,15 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
     transform: [
       { translateX: Animated.add(Animated.add(from(v.a, rest.x, W / 2), Animated.multiply(v.b, v.shift)), -(X0 + w / 2)) },
       { translateY: from(v.a, rest.y - Y0 - h / 2, cy - Y0 - h / 2) },
-      { scale: from(v.a, rest.s, 1) },
-      { perspective: w * 4.6 },
+      // (rest.s is made a little smaller by LIFTED, because a book lifted towards you looks bigger.)
+      { scale: from(v.a, rest.s * LIFTED, 1) },
+      { perspective: w * FAR },
+      // The tilted book is lifted towards you by a bit more than its far edge leans away. Without this the half
+      // that leans "into" the screen is hidden on an iPhone (it ends up behind the desk). There is no plain
+      // "move towards me", so it is made of three moves: turn a quarter, slide, turn back.
+      { rotateX: '90deg' },
+      { translateY: from(v.a, w * LIFT, 0) },
+      { rotateX: '-90deg' },
       { rotateX: turned(v.a, '38deg', '0deg') },
       { rotateZ: turned(v.a, '22deg', '0deg') },
     ],
@@ -374,6 +381,12 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
     </View>
   );
 });
+
+// How far away the eye is (in page widths), how far the shut book is lifted towards it, and how much bigger that
+// lift makes it look (undone in its size).
+const FAR = 4.6;
+const LIFT = 0.62;
+const LIFTED = (FAR - LIFT) / FAR;
 
 const styles = StyleSheet.create({
   book: { position: 'absolute', left: 0, top: 0 },
