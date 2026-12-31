@@ -86,6 +86,9 @@ and trash falling out" / "build them all and send it to TestFlight and remove th
   `select count(*) from public.profiles` is 800 or more, do NOT send to Apple review: the four coin packs, the
   weekly and yearly Peekaboo+ plans, or an app version with coins / the coin shop. Nothing with coins goes to
   `production` before that either. On 31 Dec there were 397 accounts (60 new in the last 7 days).
+- A scheduled task "Peekaboo 800 users check" (`trig_01JTQU3sbBE2JUEJmcCyt35z`, every day 19:17 UTC, wakes the
+  31 Dec session) counts the accounts; at 800 it does the submit below by itself and switches itself off (the owner:
+  "make sure that you auto deploy and send it to Apple").
 - At 800: check Apple isn't reviewing something else, make sure RevenueCat has the Weekly and Annual packages,
   then submit the plans, the coin packs and the app version together, and tell the owner.
 
