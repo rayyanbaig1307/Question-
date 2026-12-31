@@ -420,6 +420,30 @@ let pendingBubble = null;
 let swipeToReply = null;
 const SHARED_REAL = ['src/components/chat/PendingBubble.tsx', 'src/components/SwipeToReply.tsx'];
 
+// React Native's own "Animated" for tests: a value jumps straight to where it was sent and the "finished" call comes
+// at once. Reduce motion is off unless a test turns it on (movingStandIn({ still: true })).
+function movingStandIn({ still = false } = {}) {
+  class Value {
+    constructor(value) { this.value = value; }
+    setValue(value) { this.value = value; }
+    stopAnimation() {}
+    interpolate(how) { return { interpolated: how, of: this, interpolate: () => ({}) }; }
+  }
+  const move = (run) => ({ start(done) { run(); if (done) done({ finished: true }); }, stop() {} });
+  const sum = () => ({ interpolate: () => ({}) });
+  return {
+    Animated: {
+      Value,
+      View: host('Animated.View'),
+      timing: (value, to) => move(() => value.setValue(to.toValue)),
+      parallel: (moves) => move(() => moves.forEach((one) => one.start())),
+      add: sum,
+      multiply: sum,
+    },
+    Easing: { cubic: (t) => t, inOut: (ease) => ease },
+    AccessibilityInfo: { isReduceMotionEnabled: async () => still, addEventListener: () => ({ remove() {} }) },
+  };
+}
 function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
   const calls = { copied: [], alerts: [], toasts: [], routes: [], keyboardDismissed: 0, keyboardListeners: new Map(), timers: [], clearedTimers: new Set(), intervals: new Map(), intervalMs: new Map(), appState: new Set(), outbox: { sendLater: [], queueShare: [] }, preupload: { prepareUpload: [], discardUpload: [], markUsed: [], prepareAvatar: [], discardAvatar: [] } };
   const componentNames = ['Avatar', 'Button', 'PostPreview', 'StoryPreview', 'ScreenHeader', 'VideoClip', 'TextField', 'FormScreen', 'EmptyState', 'LegalText', 'KeyboardSafeView', 'StoryAvatar', 'OnlineDot'];
@@ -445,6 +469,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
       PanResponder: { create: (config) => ({ panHandlers: { ...config } }) },
       // Android's back button: nobody presses it here (the home screen's own test brings one that can be pressed).
       BackHandler: { addEventListener: () => ({ remove() {} }) },
+      // 📓 Moving things (the journal's book): every move is finished at once, so a test sees where things end up.
+      ...movingStandIn(),
     },
     'react-native-reanimated': reanimatedStandIn(),
     '@expo/vector-icons/Ionicons': host('Ionicons'),
@@ -908,6 +934,8 @@ function loadScreen(relative, overrides = {}, { timers = 'recorded' } = {}) {
     '@/components/shop/ProfileBackground': { ProfileBackground: host('ProfileBackground'), BackgroundTile: host('BackgroundTile'), hasBackground: (id) => typeof id === 'string' && id.startsWith('bg-') },
     '@/components/shop/CoinSticker': { CoinSticker: host('CoinSticker') },
     '@/components/journal/JournalCard': { JournalCard: () => null },
+    // 📓 Home's Journal tab: a stand-in that keeps what it was given (the journal's own tests are journal.test.cjs).
+    '@/components/journal/JournalDesk': { JournalDesk: host('JournalDesk') },
     '@/components/shop/ProfileEffect': { ProfileEffect: (props) => React.createElement('ProfileEffect', { effect: props.effect, size: props.size }, props.children) },
     '@/components/coins/CoinChip': { CoinChip: host('CoinChip') },
     // The top bar of every coin screen: keeps what it was given and shows what a screen put at its right end.
@@ -1035,5 +1063,5 @@ function button(tree, title) { return tree.root.findAllByType('Button').find(nod
 function option(tree, title) { return tree.root.findAllByType('Pressable').find(node => textOf(node).startsWith(title) || node.findAllByType('Text').some(child => textOf(child) === title)); }
 async function unmount(tree) { await act(() => tree.unmount()); }
 
-module.exports = { React, renderer, loadScreen, loadPure, cleanWordsOn, songsOn, plansTabOn, soundsStub, profileShotsStub, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
+module.exports = { React, renderer, movingStandIn, loadScreen, loadPure, cleanWordsOn, songsOn, plansTabOn, soundsStub, profileShotsStub, followsLib, followsServer, noFollowsServer, realProfileLink, renderScreen, act, textOf, button, option, unmount, readSource, host, frameAccessMock, liveAccessMock, livesMock, outboxStore, reanimatedStandIn, gestureStandIn, workletsStandIn, audienceMock, audienceListMock };
 

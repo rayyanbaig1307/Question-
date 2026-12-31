@@ -39,6 +39,40 @@ and the owner's standing preferences.
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 31 Dec – Journal 📓 (a notebook for every person) – NOT live anywhere yet: branch `claude/peekaboo-journal`
+
+The owner's ask is `docs/journal/PROMPT.md`; the look is `docs/journal/journal-design.html` (rebuilt in React
+Native, the web page is not inside the app). Later the same day: "put this tab in between the friends tab and
+pull up" – Home's words are now **Friends | Journal | Pull up | Communities**.
+
+**What is done (on the branch only):**
+- The book: closed and tilted on a dark desk, opens in one move (1.25 s; skipped with "reduce motion"), pages that
+  turn, months on a new left page, posts in a "Classic mail" window, handwriting notes, taped photos, the "+ add
+  something" box, "Aa" (name, 8 covers, 4 handwritings), the big view (change words / who sees it / tear it out;
+  report on someone else's), the first-time welcome card.
+- Home's Journal tab shows YOUR journal (`JournalDesk embedded`); the little book on a profile opens that
+  person's journal as its own screen (`/journal/[id]`).
+- Each person's cover, handwriting and journal name are saved in the database (`public.journal_looks`, only
+  changed through `set_journal_look`, only your own).
+- Tests: `tests/frontend/journal.test.cjs` (+ `journal-kit.cjs`), `tests/unit/journal-pages.test.mjs`,
+  `tests/unit/journal-photo.test.mjs`, `tests/database/journals.test.mjs`. Everything passes except the 4 old
+  "Safe on its own" database tests that fail on this line of branches without the journal too.
+
+**Still to do – each needs the owner's yes first:**
+1. Run `supabase/migrations/20270303000000_journals.sql` on the live database (nothing of it is there yet).
+2. Deploy the `delete-account` function (it now also removes the `journal` photo folder).
+3. Publish to `testing` first (never straight to `production`). Before the database file is run, an app with this
+   code shows a quiet "no journal here yet" card in the Journal tab – so do 1 before 3.
+
+**Not checked yet:** nothing has been seen on a real phone – only in a browser with made-up data (small phone,
+big phone, tablet, empty journal, very long note, no internet, big text). The opening move uses 3D turns, which
+phones draw a little differently from a browser: look at it on TestFlight before anyone else gets it.
+
+**Choices made without asking (easy to change):** a small faint back arrow on the desk; posts got a "few words
+under it" line (`caption`); the paper/leather/cloth textures are small pictures made by our own script
+(`scripts/make-journal-textures.py` → `assets/journal/`); fonts come from `@expo-google-fonts/*` (JS only, no new
+build); in the Journal tab a sideways swipe turns pages, so you leave the tab by tapping a word (like the map).
+
 ## 27 Dec – Meme stickers free for everyone, ragebait stickers, meme map icons, avatars; Googly moods gone – `testing` only
 
 The owner: "add more GIFS and memes people can buy … show me them … more cooler looking icons … meme like … cool avatars

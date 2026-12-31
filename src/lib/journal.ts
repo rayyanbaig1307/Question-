@@ -1,12 +1,13 @@
 import { checkCommunityText } from './communities';
 import { serverFailure } from './errors';
+import { FIRST_LOOK, lookFrom, TITLE_MAX, type JournalLook } from './journalLooks';
 import { PHOTO_WIDTH, resizePhoto, uploadJournalPhoto } from './media';
 import { supabase } from './supabase';
 
 // ---------------------------------------------------------------------------
 // Journals 📓 (the owner, 28 Dec 2026): a little book on your profile. You can post in it (a short post in a little
 // window), write straight on the page, or tape a photo in – and pick who sees each one.
-// The server keeps the rules (supabase/migrations/20270227000000_journals.sql).
+// The server keeps the rules (supabase/migrations/20270303000000_journals.sql).
 // ---------------------------------------------------------------------------
 
 export type JournalKind = 'tweet' | 'note' | 'photo';
@@ -17,6 +18,8 @@ export type JournalEntry = {
   user_id: string;
   kind: JournalKind;
   body: string;
+  // A few handwritten words under a post (posts only).
+  caption: string;
   photo_path: string | null;
   audience: JournalAudience;
   hidden: boolean;
@@ -25,6 +28,8 @@ export type JournalEntry = {
 
 // The most letters each kind can have (the server has the same numbers).
 export const JOURNAL_MAX: Record<JournalKind, number> = { tweet: 280, note: 600, photo: 140 };
+// The few words under a post.
+export const CAPTION_MAX = 140;
 
 export const JOURNAL_AUDIENCES: { key: JournalAudience; label: string; icon: 'lock-closed-outline' | 'people-outline' | 'earth-outline' }[] = [
   { key: 'friends', label: 'Friends', icon: 'people-outline' },
@@ -32,7 +37,7 @@ export const JOURNAL_AUDIENCES: { key: JournalAudience; label: string; icon: 'lo
   { key: 'me', label: 'Only me', icon: 'lock-closed-outline' },
 ];
 
-const FIELDS = 'id, user_id, kind, body, photo_path, audience, hidden, created_at';
+const FIELDS = 'id, user_id, kind, body, caption, photo_path, audience, hidden, created_at';
 
 // A server that doesn't have journals yet (the database change isn't there).
 const NOT_HERE = new Set(['PGRST202', 'PGRST205', '42883', '42P01']);
@@ -107,8 +112,19 @@ export async function addToJournal(
   return data as string;
 }
 
-export async function editJournalEntry(me: string, entry: string, body: string, audience: JournalAudience): Promise<void> {
-  const { error, status } = await supabase.rpc('edit_journal_entry', { entry, body: body.trim(), audience, expected_user_id: me });
+// Change a thing's words and who sees it. `caption` = the few words under a post (left alone for a note or photo).
+export async function editJournalEntry(
+  me: string,
+  entry: string,
+  change: { body: string; caption?: string; audience: JournalAudience },
+): Promise<void> {
+  const { error, status } = await supabase.rpc('edit_journal_entry', {
+    entry,
+    body: change.body.trim(),
+    caption: (change.caption ?? '').trim(),
+    audience: change.audience,
+    expected_user_id: me,
+  });
   if (error) throw serverFailure(error, status);
 }
 
@@ -132,26 +148,32 @@ async function removePhoto(path: string): Promise<void> {
   }
 }
 
-// Which things go on which page. Two on a page; a long note, or a post with a photo, gets a page of its own.
-export function journalPages(entries: JournalEntry[]): JournalEntry[][] {
-  const pages: JournalEntry[][] = [];
-  let open: JournalEntry[] | null = null;
-  for (const entry of entries) {
-    if (needsWholePage(entry)) {
-      pages.push([entry]);
-      open = null;
-    } else if (open) {
-      open.push(entry);
-      open = null;
-    } else {
-      open = [entry];
-      pages.push(open);
-    }
+// ---- How the book looks: the cover, the handwriting and the name on the cover ----
+
+// Someone's look. `picked: false` = they haven't chosen yet (a new journal: plum leather) – on your own journal
+// that is when the welcome card shows. Someone who blocked you reads as not picked.
+export async function fetchJournalLook(person: string): Promise<{ look: JournalLook; picked: boolean }> {
+  const { data, error, status } = await supabase.from('journal_looks').select('cover, hand, title').eq('user_id', person).maybeSingle();
+  if (error) {
+    if (NOT_HERE.has(error.code ?? '')) return { look: FIRST_LOOK, picked: false };
+    throw serverFailure(error, status);
   }
-  return pages;
+  return { look: lookFrom(data), picked: !!data };
 }
 
-export function needsWholePage(entry: JournalEntry): boolean {
-  if (entry.kind === 'tweet') return !!entry.photo_path || entry.body.length > 180;
-  return entry.kind === 'note' && (entry.body.length > 130 || entry.body.split('\n').length > 5);
+// What's wrong with this name for the cover, or null. Everyone who opens the book sees it.
+export function journalTitleProblem(title: string): string | null {
+  if (title.trim().length > TITLE_MAX) return 'That name is too long – make it a bit shorter.';
+  return checkCommunityText(title);
+}
+
+// Save your own look. Only ever changes yours (the server checks who you are).
+export async function saveJournalLook(me: string, look: JournalLook): Promise<void> {
+  const { error, status } = await supabase.rpc('set_journal_look', {
+    cover: look.cover,
+    hand: look.hand,
+    title: look.title.trim(),
+    expected_user_id: me,
+  });
+  if (error) throw serverFailure(error, status);
 }

@@ -843,8 +843,19 @@ test('Friends | Pull up | Communities: Home opens on the feed; the map is second
     const flip = (view) => act(async () => { tree.root.findByType('HomeSwitch').props.onChange(view); });
     assert.equal(tree.root.findByType('HomeSwitch').props.value, 'friends', 'Home opens on the feed');
     assert.equal(tree.root.findByType('FriendMapView').props.active, false, 'the map is not on screen at the start');
-    assert.match(readSource('src/components/home/HomeSwitch.tsx'), /key: 'friends'[^]*key: 'pullup'[^]*key: 'communities'/);
+    assert.match(readSource('src/components/home/HomeSwitch.tsx'), /key: 'friends'[^]*key: 'journal'[^]*key: 'pullup'[^]*key: 'communities'/);
+    // 📓 Journal (the owner, 31 Dec 2026): between Friends and Pull up; your own notebook, only built once opened.
+    assert.equal(tree.root.findAllByType('JournalDesk').length, 0, 'the journal is not built before it is opened');
+    await flip('journal');
+    const desk = tree.root.findByType('JournalDesk');
+    assert.equal(desk.props.person, 'alice', 'your own journal');
+    assert.equal(desk.props.embedded, true);
+    assert.equal(desk.props.active, true);
+    assert.equal(tree.root.findByType('FriendMapView').props.active, false);
+    // A sideways swipe turns the journal's pages there, so Home's own sideways swipe is off (as on the map).
+    assert.equal(tree.root.findAll((node) => node.type === 'ScrollView' && node.props.horizontal && node.props.pagingEnabled)[0].props.scrollEnabled, false);
     await flip('pullup');
+    assert.equal(tree.root.findByType('JournalDesk').props.active, false, 'kept, but told it is not on screen');
     assert.equal(tree.root.findByType('FriendMapView').props.active, true, 'the map is on screen');
     assert.equal(tree.root.findByType('FriendMapView').props.embedded, true);
     assert.equal(tree.root.findAllByType('CommunitiesPage').length, 0, 'not built before it is opened');

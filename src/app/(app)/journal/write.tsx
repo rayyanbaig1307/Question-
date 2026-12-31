@@ -1,73 +1,55 @@
-import { Caveat_700Bold } from '@expo-google-fonts/caveat/700Bold';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFonts } from 'expo-font';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar } from '@/components/Avatar';
-import { HAND, paper } from '@/components/journal/paper';
-import { useOverlays } from '@/components/Overlays';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { PillButton } from '@/components/ui/PillButton';
+import { Desk } from '@/components/journal/Book';
+import { WHO_CHOICES } from '@/components/journal/CloseUp';
+import { useJournalFonts } from '@/components/journal/fonts';
+import { J } from '@/components/journal/paper';
+import { Choices, Hand, PaperButton, PaperCard, PaperInput, PaperRow, PaperTitle } from '@/components/journal/PaperBits';
 import { useMe } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
-import { addToJournal, editJournalEntry, fetchJournalEntry, journalProblem, JOURNAL_AUDIENCES, JOURNAL_MAX, type JournalAudience, type JournalKind } from '@/lib/journal';
-import { colors, font, radius, space } from '@/theme';
+import { addToJournal, journalProblem, JOURNAL_MAX, type JournalAudience, type JournalKind } from '@/lib/journal';
+import { setJustAdded } from '@/lib/journalJustAdded';
+import { handOf } from '@/lib/journalLooks';
 
-const TITLES: Record<JournalKind, string> = { tweet: 'Post', note: 'Write', photo: 'Photo' };
-const HINTS: Record<JournalKind, string> = { tweet: 'What’s happening?', note: 'Dear journal…', photo: 'Say something about it (you don’t have to)' };
+const KINDS: { key: JournalKind; label: string }[] = [
+  { key: 'tweet', label: 'post it' },
+  { key: 'note', label: 'write on the page' },
+  { key: 'photo', label: 'tape in a photo' },
+];
+const HINTS: Record<JournalKind, string> = { tweet: 'what are you up to?', note: 'write anything', photo: 'a few words under it' };
 
-// Add something to your journal 📓: `kind` = a post, writing on the page, or a photo. Pick who sees it, then Add.
-// `entry`: change something that is already there (its words and who sees it; the photo stays).
+// "what's new?" 📓 – the paper card for adding to your journal: post it (a little window taped on the page), write
+// on the page, or tape in a photo. Pick who sees it – friends is already picked – then tape it in.
+// `kind`: which of the three is picked at the start. `hand`: your journal's handwriting.
 export default function WriteInJournal() {
-  const params = useLocalSearchParams<{ kind?: string; entry?: string }>();
-  const kind: JournalKind = params.kind === 'note' || params.kind === 'photo' ? params.kind : 'tweet';
-  const editing = params.entry;
+  const params = useLocalSearchParams<{ kind?: string; hand?: string }>();
   const { userId, profile } = useMe();
-  const { showToast } = useOverlays();
   const insets = useSafeAreaInsets();
-  useFonts({ Caveat_700Bold });
+  const { width } = useWindowDimensions();
+  const fontsReady = useJournalFonts();
+  const hand = handOf(params.hand).id;
+  const [kind, setKind] = useState<JournalKind>(params.kind === 'note' || params.kind === 'photo' ? params.kind : 'tweet');
   const [text, setText] = useState('');
   const [audience, setAudience] = useState<JournalAudience>('friends');
   const [photo, setPhoto] = useState<string | null>(null);
-  // Changing something: does it have a photo already? (null = still loading it)
-  const [hadPhoto, setHadPhoto] = useState<boolean | null>(editing ? null : false);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!editing) return;
-    let onScreen = true;
-    fetchJournalEntry(editing)
-      .then((entry) => {
-        if (!onScreen) return;
-        if (!entry) {
-          setProblem('That page is gone.');
-          return;
-        }
-        setText(entry.body);
-        setAudience(entry.audience);
-        setHadPhoto(!!entry.photo_path);
-      })
-      .catch((error) => onScreen && setProblem(friendlyError(error)));
-    return () => {
-      onScreen = false;
-    };
-  }, [editing]);
-
   const left = JOURNAL_MAX[kind] - text.length;
-  const hasPhoto = !!photo || hadPhoto === true;
-  const empty = kind === 'photo' ? !hasPhoto : text.trim().length === 0 && !hasPhoto;
-  const ready = !empty && left >= 0 && hadPhoto !== null;
+  const hasPhoto = kind !== 'note' && !!photo;
 
   async function choosePhoto() {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
-    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
+    if (!result.canceled && result.assets[0]) {
+      setPhoto(result.assets[0].uri);
+      setProblem(null);
+    }
   }
   async function takePhoto() {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -76,148 +58,128 @@ export default function WriteInJournal() {
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 });
-    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
+    if (!result.canceled && result.assets[0]) {
+      setPhoto(result.assets[0].uri);
+      setProblem(null);
+    }
   }
 
   async function save() {
-    if (!ready || sending) return;
+    if (sending) return;
+    if (kind === 'photo' && !hasPhoto) return setProblem('Pick a photo first.');
+    if (!text.trim() && !hasPhoto) return setProblem('Write something first.');
+    if (left < 0) return setProblem('That is too long – make it a bit shorter.');
     const wrong = journalProblem(text, audience);
-    if (wrong) {
-      setProblem(wrong);
-      return;
-    }
+    if (wrong) return setProblem(wrong);
     setSending(true);
     try {
-      if (editing) await editJournalEntry(userId, editing, text, audience);
-      else await addToJournal(userId, { kind, body: text, audience, localPhoto: photo });
+      // The photo is made smaller and saved again as a fresh picture first, which leaves out where it was taken.
+      const id = await addToJournal(userId, { kind, body: text, audience, localPhoto: hasPhoto ? photo : null });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast(editing ? 'Saved' : 'Added to your journal 📓');
-      if (editing) router.back();
-      else router.dismissTo({ pathname: '/journal/[id]', params: { id: userId, newest: '1' } });
+      // Back to the journal you came from (its own screen, or Home's Journal tab); it opens at the new thing.
+      setJustAdded(id);
+      router.back();
     } catch (error) {
       setProblem(friendlyError(error));
       setSending(false);
     }
   }
 
-  const name = profile?.display_name || profile?.username || 'You';
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScreenHeader
-        title={editing ? 'Change it' : TITLES[kind]}
-        right={<PillButton title={editing ? 'Save' : 'Add'} small onPress={save} loading={sending} disabled={!ready} />}
-      />
-      <ScrollView
-        style={styles.fill}
-        contentContainerStyle={styles.body}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
-        <View style={styles.sheet}>
-          {kind === 'tweet' ? (
-            <View style={styles.author}>
-              <Avatar path={profile?.avatar_path ?? null} name={name} size={40} />
-              <View style={styles.names}>
-                <Text style={styles.name} numberOfLines={1}>{name}</Text>
-                <Text style={styles.handle} numberOfLines={1}>@{profile?.username}</Text>
+      <Desk />
+      {fontsReady ? (
+        <ScrollView
+          contentContainerStyle={[styles.body, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
+          <PaperCard style={{ width: Math.min(430, width - 28) }}>
+            <PaperTitle hand={hand} small>
+              what’s new?
+            </PaperTitle>
+            <Choices
+              hand={hand}
+              label="What to add"
+              options={KINDS}
+              value={kind}
+              onPick={(next) => {
+                setKind(next);
+                setProblem(null);
+              }}
+            />
+            <PaperInput
+              hand={hand}
+              value={text}
+              onChangeText={(value) => {
+                setText(value);
+                setProblem(null);
+              }}
+              placeholder={HINTS[kind]}
+              multiline
+              autoFocus={kind !== 'photo'}
+              scrollEnabled={false}
+              style={styles.input}
+              accessibilityLabel="Your words"
+            />
+            {left < 40 ? (
+              <Hand hand={hand} size={15} colour={left < 0 ? J.warn : J.cardInk} style={styles.left}>
+                {left}
+              </Hand>
+            ) : null}
+            {kind === 'note' ? null : photo ? (
+              <View style={styles.photoRow}>
+                <View style={styles.print}>
+                  <Image source={photo} style={styles.photo} contentFit="cover" accessibilityLabel="Your photo" />
+                </View>
+                <PaperButton hand={hand} title="take it off" onPress={() => setPhoto(null)} label="Remove the photo" />
               </View>
-            </View>
-          ) : null}
-          {photo ? (
-            <View>
-              <Image source={photo} style={styles.photo} contentFit="cover" accessibilityLabel="Your photo" />
-              <Pressable onPress={() => setPhoto(null)} hitSlop={8} style={styles.remove} accessibilityRole="button" accessibilityLabel="Remove the photo">
-                <Ionicons name="close" size={18} color="#FFFFFF" />
-              </Pressable>
-            </View>
-          ) : null}
-          {kind !== 'note' && !editing && !photo ? (
-            <View style={styles.pickers}>
-              <Picker icon="image-outline" label="Photos" onPress={choosePhoto} />
-              <Picker icon="camera-outline" label="Camera" onPress={takePhoto} />
-            </View>
-          ) : null}
-          <TextInput
-            value={text}
-            onChangeText={(value) => {
-              setText(value);
-              setProblem(null);
-            }}
-            placeholder={HINTS[kind]}
-            placeholderTextColor={paper.faint}
-            selectionColor={paper.red}
-            keyboardAppearance="light"
-            multiline
-            autoFocus={kind !== 'photo'}
-            scrollEnabled={false}
-            style={[styles.input, kind === 'tweet' ? styles.postInput : styles.handInput]}
-            accessibilityLabel="Your words"
-          />
-          <Text style={[styles.left, left < 0 ? styles.leftOver : null]}>{left < 40 ? left : ''}</Text>
-        </View>
-        {problem ? <Text style={styles.problem}>{problem}</Text> : null}
-        <Text style={styles.who}>Who can see it?</Text>
-        <View style={styles.chips}>
-          {JOURNAL_AUDIENCES.map((choice) => {
-            const on = audience === choice.key;
-            return (
-              <Pressable
-                key={choice.key}
-                onPress={() => {
-                  setAudience(choice.key);
+            ) : (
+              <View style={styles.buttons}>
+                <PaperButton hand={hand} title="pick a photo" onPress={choosePhoto} label="Add a photo from Photos" />
+                <PaperButton hand={hand} title="use the camera" onPress={takePhoto} label="Take a photo" />
+              </View>
+            )}
+            <PaperRow hand={hand} name="who sees">
+              <Choices
+                hand={hand}
+                label="Who sees it"
+                options={WHO_CHOICES}
+                value={audience}
+                onPick={(next) => {
+                  setAudience(next);
                   setProblem(null);
                 }}
-                style={[styles.chip, on ? styles.chipOn : null]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={choice.label}>
-                <Ionicons name={choice.icon} size={16} color={on ? colors.onAccent : colors.text} />
-                <Text style={[styles.chipWord, on ? styles.chipWordOn : null]}>{choice.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {audience === 'everyone' && profile?.is_private ? (
-          <Text style={styles.small}>Your account is private, so “Everyone” means your followers.</Text>
-        ) : null}
-        <View style={{ height: insets.bottom + space.lg }} />
-      </ScrollView>
+              />
+            </PaperRow>
+            {audience === 'everyone' && profile?.is_private ? (
+              <Hand hand={hand} size={16} style={styles.small}>
+                Your account is private, so “everyone” means your followers.
+              </Hand>
+            ) : null}
+            {problem ? (
+              <Hand hand={hand} colour={J.warn}>
+                {problem}
+              </Hand>
+            ) : null}
+            <View style={styles.buttons}>
+              <PaperButton hand={hand} big title={kind === 'note' ? 'write it in' : 'tape it in'} onPress={save} disabled={sending} />
+              <PaperButton hand={hand} title="not now" onPress={() => router.back()} disabled={sending} />
+            </View>
+          </PaperCard>
+        </ScrollView>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
 
-function Picker({ icon, label, onPress }: { icon: 'image-outline' | 'camera-outline'; label: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={styles.picker} accessibilityRole="button" accessibilityLabel={label === 'Photos' ? 'Add a photo from Photos' : 'Take a photo'}>
-      <Ionicons name={icon} size={20} color={paper.ink} />
-      <Text style={styles.pickerWord}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.bg },
-  body: { padding: space.lg, gap: space.md },
-  sheet: { backgroundColor: paper.page, borderRadius: radius.md, padding: space.lg, gap: space.md },
-  author: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  names: { flex: 1, minWidth: 0 },
-  name: { fontSize: 16, fontWeight: '800', color: paper.windowText },
-  handle: { fontSize: 14, color: paper.windowMuted },
-  input: { minHeight: 130, textAlignVertical: 'top', padding: 0 },
-  postInput: { fontSize: 18, lineHeight: 25, fontWeight: '500', color: paper.windowText },
-  handInput: { fontFamily: HAND, fontSize: 28, lineHeight: 33, color: paper.ink },
-  pickers: { flexDirection: 'row', gap: space.sm },
-  picker: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.sm, borderWidth: 1, borderColor: 'rgba(29,36,64,0.25)' },
-  pickerWord: { fontSize: 15, fontWeight: '700', color: paper.ink },
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.sm },
-  remove: { position: 'absolute', top: 8, right: 8, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
-  left: { alignSelf: 'flex-end', fontSize: 13, color: paper.faint },
-  leftOver: { color: paper.red, fontWeight: '700' },
-  problem: { ...font.small, color: colors.red },
-  who: { ...font.label },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.card },
-  chipOn: { backgroundColor: colors.accent },
-  chipWord: { fontSize: 15, fontWeight: '700', color: colors.text },
-  chipWordOn: { color: colors.onAccent },
-  small: { ...font.small },
+  fill: { flex: 1, backgroundColor: '#182828' },
+  body: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  input: { minHeight: 92, textAlignVertical: 'top' },
+  left: { alignSelf: 'flex-end', opacity: 0.8 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 6 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 },
+  print: { padding: 5, backgroundColor: '#ffffff', boxShadow: '0 3px 10px rgba(45,32,18,0.33)', transform: [{ rotate: '-1.2deg' }] },
+  photo: { width: 120, height: 90 },
+  small: { opacity: 0.8 },
 });

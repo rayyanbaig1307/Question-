@@ -17,7 +17,10 @@ import { asUser, createLocalDatabase, friend, seedUsers, FIRST_FIX_MIGRATION } f
 // Each new table adds a few entries, so the limit has a little room for them.
 // (20 Dec 2026: the coin history table brought it to 441, so the limit moved from 440 to 480 to leave room
 // for the other coin tables.)
-const MAX_LOCK_ENTRIES = 480;
+// (31 Dec 2026: the journal's three tables – pages, reports, cover choice – brought it to 487, so the limit
+// moved from 480 to 520. The number is the same for a small account and a huge one: it grows with the number of
+// tables, never with how much someone has posted, which is what this test guards.)
+const MAX_LOCK_ENTRIES = 520;
 
 const one = async (db, sql, args = []) => (await db.query(sql, args)).rows[0];
 const outcome = (run) => Promise.resolve().then(run).then(() => 'ok', (error) => `error: ${error.message}`);

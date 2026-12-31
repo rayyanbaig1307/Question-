@@ -4,7 +4,7 @@
 --
 -- Everyone has one journal: a little book on their profile. A page can hold three kinds of things:
 -- * 'tweet' – a short post (up to 280 characters), shown in a little window with your picture and name. It can
---             have a photo.
+--             have a photo, and a few handwritten words under it (the caption, up to 140 characters).
 -- * 'note'  – words written straight on the page, like handwriting (up to 600 characters).
 -- * 'photo' – a picture taped on the page, with a few words under it if you like (up to 140 characters).
 --
@@ -23,9 +23,14 @@
 --   A photo that was reported can't be deleted by its owner from the store until it was looked at (the page itself
 --   can be deleted; then nobody but the owner of Peekaboo can still find the picture).
 --
+-- The look of the book (public.journal_looks, one row per person): which of the eight covers, which handwriting and
+-- the name on the cover. Only you can change yours (through set_journal_look); everyone who may open your journal
+-- sees it (never someone you blocked or who blocked you). No row yet = plum leather, "my journal".
+--
 -- Functions for the app (all need a login):
 --   public.add_journal_entry(kind, body, photo, audience, expected_user_id)  -> the new entry's id
---   public.edit_journal_entry(entry, body, audience, expected_user_id)       -> nothing
+--   public.edit_journal_entry(entry, body, caption, audience, expected_user_id) -> nothing
+--   public.set_journal_look(cover, hand, title, expected_user_id)            -> nothing
 --   public.delete_journal_entry(entry, expected_user_id)                     -> nothing
 --   public.report_journal_entry(entry, reason, expected_user_id)             -> nothing
 --
@@ -41,6 +46,8 @@ create table if not exists public.journal_entries (
   user_id uuid not null references public.profiles (id) on delete cascade,
   kind text not null constraint journal_entries_kind check (kind in ('tweet', 'note', 'photo')),
   body text not null default '',
+  -- A few handwritten words under a post ('tweet' only; a note or photo keeps its words in body).
+  caption text not null default '',
   photo_path text,
   audience text not null default 'friends' constraint journal_entries_audience check (audience in ('me', 'friends', 'everyone')),
   hidden boolean not null default false,
@@ -49,6 +56,7 @@ create table if not exists public.journal_entries (
     photo_path is null
     or photo_path ~ ('^' || user_id::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$')
   ),
+  constraint journal_entries_caption check (char_length(caption) <= 140 and (kind = 'tweet' or caption = '')),
   constraint journal_entries_shape check (
     (kind = 'tweet' and char_length(body) <= 280 and (char_length(btrim(body)) >= 1 or photo_path is not null))
     or (kind = 'note' and char_length(body) <= 600 and char_length(btrim(body)) >= 1 and photo_path is null)
@@ -192,11 +200,12 @@ begin
 end;
 $$;
 
-create or replace function public.edit_journal_entry(entry uuid, body text, audience text, expected_user_id uuid)
+create or replace function public.edit_journal_entry(entry uuid, body text, caption text, audience text, expected_user_id uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := private.community_me(expected_user_id);
   words text := btrim(coalesce(body, ''));
+  under text := btrim(coalesce(caption, ''));
   e public.journal_entries;
 begin
   select * into e from public.journal_entries x where x.id = entry and x.user_id = me for update;
@@ -206,8 +215,15 @@ begin
     raise exception 'That is too long - make it a bit shorter';
   end if;
   if words = '' and e.photo_path is null then raise exception 'Write something first'; end if;
-  if audience = 'everyone' then perform private.check_community_text(words); end if;
-  update public.journal_entries x set body = words, audience = edit_journal_entry.audience where x.id = entry;
+  if e.kind <> 'tweet' then under := ''; end if;
+  if char_length(under) > 140 then raise exception 'That is too long - make it a bit shorter'; end if;
+  if audience = 'everyone' then
+    perform private.check_community_text(words);
+    perform private.check_community_text(under);
+  end if;
+  update public.journal_entries x
+     set body = words, caption = under, audience = edit_journal_entry.audience
+   where x.id = entry;
 end;
 $$;
 
@@ -248,13 +264,70 @@ end;
 $$;
 
 revoke all on function public.add_journal_entry(text, text, text, text, uuid) from public, anon;
-revoke all on function public.edit_journal_entry(uuid, text, text, uuid) from public, anon;
+revoke all on function public.edit_journal_entry(uuid, text, text, text, uuid) from public, anon;
 revoke all on function public.delete_journal_entry(uuid, uuid) from public, anon;
 revoke all on function public.report_journal_entry(uuid, text, uuid) from public, anon;
 grant execute on function public.add_journal_entry(text, text, text, text, uuid) to authenticated;
-grant execute on function public.edit_journal_entry(uuid, text, text, uuid) to authenticated;
+grant execute on function public.edit_journal_entry(uuid, text, text, text, uuid) to authenticated;
 grant execute on function public.delete_journal_entry(uuid, uuid) to authenticated;
 grant execute on function public.report_journal_entry(uuid, text, uuid) to authenticated;
+
+-- 5. The look of the book: cover, handwriting and the name on the cover
+create table if not exists public.journal_looks (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  -- The same ids as COVERS and HANDS in src/lib/journalLooks.ts (a test compares them).
+  cover text not null default 'plum' constraint journal_looks_cover
+    check (cover in ('plum', 'midnight', 'pink', 'teal', 'denim', 'forest', 'marble', 'computer')),
+  hand text not null default 'kalam' constraint journal_looks_hand
+    check (hand in ('kalam', 'patrick', 'caveat', 'shadows')),
+  title text not null default 'my journal' constraint journal_looks_title
+    check (char_length(title) between 1 and 28 and title = btrim(title) and title !~ '[[:cntrl:]]'),
+  updated_at timestamptz not null default now()
+);
+
+-- Who may see how someone's book looks: you, and anyone who could open the journal at all.
+create or replace function private.can_see_journal_look(owner uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and (
+    owner = auth.uid()
+    or (not private.is_banned(auth.uid()) and not private.is_banned(owner) and not private.is_blocked(owner, auth.uid()))
+  );
+$$;
+revoke all on function private.can_see_journal_look(uuid) from public, anon, authenticated;
+grant execute on function private.can_see_journal_look(uuid) to authenticated;
+
+alter table public.journal_looks enable row level security;
+drop policy if exists "The look of a journal is for whoever may open it" on public.journal_looks;
+create policy "The look of a journal is for whoever may open it"
+  on public.journal_looks for select to authenticated
+  using (user_id = (select auth.uid()) or private.can_see_journal_look(user_id));
+revoke all on table public.journal_looks from anon;
+revoke insert, update, delete, truncate, references, trigger on table public.journal_looks from authenticated;
+grant select on table public.journal_looks to authenticated;
+
+-- Pick your cover, handwriting and the name on the cover. Only ever changes your own row.
+create or replace function public.set_journal_look(cover text, hand text, title text, expected_user_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := private.community_me(expected_user_id);
+  name text := btrim(regexp_replace(coalesce(title, ''), '[[:cntrl:]]', ' ', 'g'));
+begin
+  if cover is null or cover not in ('plum', 'midnight', 'pink', 'teal', 'denim', 'forest', 'marble', 'computer') then
+    raise exception 'Pick a cover';
+  end if;
+  if hand is null or hand not in ('kalam', 'patrick', 'caveat', 'shadows') then raise exception 'Pick a handwriting'; end if;
+  if name = '' then name := 'my journal'; end if;
+  if char_length(name) > 28 then raise exception 'That name is too long - make it a bit shorter'; end if;
+  -- The name is on show to everyone who may open the book: no links or phone numbers (the communities rule).
+  perform private.check_community_text(name);
+  insert into public.journal_looks as l (user_id, cover, hand, title)
+  values (me, set_journal_look.cover, set_journal_look.hand, name)
+  on conflict (user_id) do update
+    set cover = excluded.cover, hand = excluded.hand, title = excluded.title, updated_at = now();
+end;
+$$;
+revoke all on function public.set_journal_look(text, text, text, uuid) from public, anon;
+grant execute on function public.set_journal_look(text, text, text, uuid) to authenticated;
 
 notify pgrst, 'reload schema';
 commit;

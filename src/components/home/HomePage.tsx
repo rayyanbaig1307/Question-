@@ -26,6 +26,7 @@ import { CircleButton } from '@/components/ui/CircleButton';
 import { TabHeader } from '@/components/ui/TabHeader';
 import { CommunitiesPage } from '@/components/communities/CommunitiesPage';
 import { FriendMapView } from '@/app/(app)/map';
+import { JournalDesk } from '@/components/journal/JournalDesk';
 import { useMe } from '@/lib/auth';
 import { PLANS_TAB_SHOWN } from '@/lib/homeTabs';
 import { COMMUNITIES_SHOWN } from '@/lib/communities';
@@ -104,7 +105,10 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
   // map, the second page), then Communities. The three sit side by side: tap a word or swipe sideways (on the map a sideways swipe moves the map,
   // so from there you tap). Communities is only built once it is first opened; the feed stays loaded, so switching
   // back keeps your place.
+  // 📓 Journal (your own notebook, the owner 31 Dec) sits between Friends and Pull up. Like the map it is only built
+  // once it is first opened, and while you are on it a sideways swipe turns its pages, so you leave by tapping a word.
   const [view, setView] = useState<HomeView>('friends');
+  const [journalOpened, setJournalOpened] = useState(false);
   const [communitiesOpened, setCommunitiesOpened] = useState(false);
   const pager = useRef<ScrollViewInstance>(null);
   const screenWidth = useWindowDimensions().width;
@@ -114,6 +118,7 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
     (next: HomeView, slide: boolean) => {
       setView(next);
       if (next === 'communities') setCommunitiesOpened(true);
+      if (next === 'journal') setJournalOpened(true);
       if (slide) pager.current?.scrollTo({ x: viewIndex(next) * pageWidth, animated: true });
     },
     [pageWidth],
@@ -685,7 +690,7 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
         bounces={false}
         showsHorizontalScrollIndicator={false}
         // On the map a sideways swipe moves the map, not the page.
-        scrollEnabled={view !== 'pullup'}
+        scrollEnabled={view !== 'pullup' && view !== 'journal'}
         keyboardShouldPersistTaps="handled"
         style={styles.fill}
         onLayout={(event) => {
@@ -770,6 +775,9 @@ export function HomePage({ visible, onCamera, onPlans, toTop = 0, inboxCount = 0
           />
         </View>
         {/* 📍 Pull up (the friend map) is the middle page: on it a sideways swipe moves the map, so you tap a word to leave. */}
+        <View style={[styles.fill, { width: pageWidth }]}>
+          {journalOpened ? <JournalDesk person={userId} embedded active={visible && view === 'journal'} bottomSpace={tabSpace} /> : null}
+        </View>
         <View style={[styles.fill, { width: pageWidth }]}>
           <FriendMapView embedded active={visible && view === 'pullup'} bottomSpace={tabSpace} />
         </View>
