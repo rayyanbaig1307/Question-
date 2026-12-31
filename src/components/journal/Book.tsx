@@ -110,15 +110,11 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
   const last = Math.max(0, pages.length / 2 - 1);
   const firstPlace = () => (showPage !== null && showPage >= 0 ? { spread: showPage >> 1, side: showPage % 2, shown: showPage } : { spread: last, side: 0, shown: showPage });
   const [place, setPlace] = useState(firstPlace);
-  const [turning, setTurning] = useState<{ low: number; to: number; way: 1 | -1 } | null>(null);
+  // hand: a finger is turning it (nothing moves by itself until the finger lets go).
+  const [turning, setTurning] = useState<{ low: number; to: number; way: 1 | -1; hand?: boolean } | null>(null);
   const [sliding, setSliding] = useState(false);
-  // A phone, while one page is being flipped over by a finger (or a tap on a corner): the page it started on,
-  // the page it goes to, and which way. Meanwhile the book underneath already shows the page that will be on top
-  // when the flipping page is out of the way.
-  const [fold, setFold] = useState<{ from: number; to: number; way: 1 | -1 } | null>(null);
-  const under = fold ? (fold.way > 0 ? fold.to : fold.from) : null;
-  const spread = under !== null ? under >> 1 : Math.min(place.spread, last);
-  const side = two ? 0 : under !== null ? under % 2 : place.side;
+  const spread = Math.min(place.spread, last);
+  const side = two ? 0 : place.side;
 
   const [v] = useState(() => ({
     a: new Animated.Value(startOpen ? 1 : 0),
@@ -127,8 +123,6 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
     shift: new Animated.Value(openX(place.side) - W / 2),
     // The page being turned: 0 = lying on the right, 1 = turned over onto the left.
     leaf: new Animated.Value(0),
-    // A phone's flipping page: 0 = lying flat on top, 1 = turned over and gone to the left.
-    over: new Animated.Value(0),
   }));
 
   // Asked to show another page (something was just added): go there.
@@ -173,18 +167,7 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
   }
   // ---- Turning pages ----
   function turn(way: 1 | -1) {
-    if (stage !== 'open' || turning || sliding || fold) return;
-    if (!two) {
-      // A phone: the page you see flips over, every time.
-      const from = spread * 2 + side;
-      const to = from + way;
-      if (to < 0) return close();
-      if (to >= pages.length) return;
-      v.over.setValue(way > 0 ? 0 : 1);
-      setFold({ from, to, way });
-      finishFlip({ from, to, way }, true, 520);
-      return;
-    }
+    if (stage !== 'open' || turning || sliding) return;
     if (!two && (way > 0 ? side === 0 : side === 1)) {
       // A phone: first slide across to the other page of the two.
       const to = way > 0 ? 1 : 0;
@@ -201,24 +184,33 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
     v.leaf.setValue(way > 0 ? 0 : 1);
     setTurning({ low: Math.min(spread, to), to, way });
   }
-  // The flipping page goes the rest of the way (or falls back if the finger let go too early).
-  function finishFlip(one: { from: number; to: number; way: 1 | -1 }, through: boolean, long: number) {
-    const end = through ? (one.way > 0 ? 1 : 0) : one.way > 0 ? 0 : 1;
-    Animated.timing(v.over, { toValue: end, duration: long * ms, easing: SOFT, useNativeDriver: NATIVE }).start(() => {
-      if (through) setPlace((now) => ({ ...now, spread: one.to >> 1, side: one.to % 2 }));
+  // The finger on the page (a phone). 'no' = this swipe can't go anywhere (the first or the last page).
+  //  · on the left page, a swipe left slides across to the right page; on the right page, a swipe right slides back;
+  //  · on the right page, a swipe left turns the page over; on the left page, a swipe right turns back.
+  // Both follow the finger, and fall back if it lets go too early.
+  type Drag = { kind: 'slide'; from: number; to: number; way: 1 | -1 } | { kind: 'turn'; from: number; to: number; way: 1 | -1 };
+  const dragging = useRef<Drag | 'no' | null>(null);
+  const share = (g: { dx: number }, way: 1 | -1) => Math.min(1, Math.max(0, (-way * g.dx) / (w * 0.85)));
+  const between = (from: number, to: number, p: number) => openX(from) + (openX(to) - openX(from)) * p - W / 2;
+  function letGo(one: Drag, through: boolean) {
+    const long = (through ? 300 : 200) * ms;
+    const sideAfter = one.kind === 'slide' ? one.to : one.way > 0 ? 0 : 1;
+    const sideEnd = through ? sideAfter : one.from;
+    const moves = [Animated.timing(v.shift, { toValue: openX(sideEnd) - W / 2, duration: long, easing: SOFT, useNativeDriver: NATIVE })];
+    if (one.kind === 'turn') moves.push(Animated.timing(v.leaf, { toValue: through ? (one.way > 0 ? 1 : 0) : one.way > 0 ? 0 : 1, duration: long, easing: SOFT, useNativeDriver: NATIVE }));
+    Animated.parallel(moves).start(() => {
+      if (through) setPlace((now) => ({ ...now, spread: one.kind === 'turn' ? one.to : spread, side: sideAfter }));
       dragging.current = null;
-      setFold(null);
+      setSliding(false);
+      setTurning(null);
     });
   }
-  // The finger on the page: 'no' = this swipe can't turn anything (the first or last page).
-  const dragging = useRef<{ from: number; to: number; way: 1 | -1 } | 'no' | null>(null);
-  const share = (g: { dx: number }, way: 1 | -1) => Math.min(1, Math.max(0, (-way * g.dx) / (w * 0.85)));
 
   // Flipping through 📖: the pages turn over quickly, one after the other, until this page shows (a tap on a
   // month's tab). Never more than MOST_FLIPS pages – from further away the book first skips ahead.
   const rush = useRef<{ spread: number; side: number } | null>(null);
   function flipTo(index: number) {
-    if (stage !== 'open' || turning || sliding || fold || index < 0 || index >= pages.length) return;
+    if (stage !== 'open' || turning || sliding || index < 0 || index >= pages.length) return;
     const to = index >> 1;
     const toSide = two ? 0 : index % 2;
     if (to === spread) {
@@ -234,7 +226,7 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
   }
   useImperativeHandle(ref, () => ({ open, close, flipTo }));
   useEffect(() => {
-    if (!turning) return;
+    if (!turning || turning.hand) return;
     // The page really turns over; on a phone the book slides at the same time so you end up on the next page.
     // While flipping through, each page goes over much quicker and the next one starts right after.
     const fast = rush.current;
@@ -261,41 +253,50 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
   // newest pages; making it costs nothing.)
   const sideways = (g: { dx: number; dy: number }, far: number) => Math.abs(g.dx) > far && Math.abs(g.dx) > Math.abs(g.dy) * 1.4;
   const swipes = usePan({
-    move: (g) => stage === 'open' && !turning && !sliding && !fold && sideways(g, 14),
+    move: (g) => stage === 'open' && !turning && !sliding && sideways(g, 14),
+    letGo: () => !dragging.current,
     onMove: (g) => {
       if (two) return;
-      // A phone: the page follows your finger.
       if (!dragging.current) {
         const way = g.dx < 0 ? 1 : -1;
-        const from = spread * 2 + side;
-        const to = from + way;
-        if (to < 0 || to >= pages.length) {
-          dragging.current = 'no';
-          return;
+        if (way > 0 ? side === 0 : side === 1) {
+          dragging.current = { kind: 'slide', from: side, to: way > 0 ? 1 : 0, way };
+          setSliding(true);
+        } else {
+          const to = spread + way;
+          if (to < 0 || to > last) {
+            dragging.current = 'no';
+            return;
+          }
+          dragging.current = { kind: 'turn', from: side, to, way };
+          v.leaf.setValue(way > 0 ? 0 : 1);
+          setTurning({ low: Math.min(spread, to), to, way, hand: true });
         }
-        dragging.current = { from, to, way };
-        v.over.setValue(way > 0 ? 0 : 1);
-        setFold({ from, to, way });
       }
       const one = dragging.current;
-      if (one !== 'no') v.over.setValue(one.way > 0 ? share(g, 1) : 1 - share(g, -1));
+      if (one === 'no') return;
+      const p = share(g, one.way);
+      if (one.kind === 'slide') v.shift.setValue(between(one.from, one.to, p));
+      else {
+        v.leaf.setValue(one.way > 0 ? p : 1 - p);
+        v.shift.setValue(between(one.from, one.way > 0 ? 0 : 1, p));
+      }
     },
     onEnd: (g) => {
       const one = dragging.current;
       if (two || !one || one === 'no') {
         dragging.current = null;
         if (two && sideways(g, 45)) turn(g.dx < 0 ? 1 : -1);
-        // A phone on the first page: swiping back shuts the book.
+        // A phone on the very first page: swiping back shuts the book.
         else if (!two && one === 'no' && g.dx > 45) close();
         return;
       }
-      // Far enough, or a quick flick: it goes over. Otherwise it falls back.
-      const through = share(g, one.way) > 0.3 || -one.way * g.vx > 0.35;
-      finishFlip(one, through, through ? 320 : 220);
+      // Far enough, or a quick flick: it goes all the way. Otherwise it falls back.
+      letGo(one, share(g, one.way) > 0.3 || -one.way * g.vx > 0.35);
     },
     onLost: () => {
       const one = dragging.current;
-      if (one && one !== 'no') finishFlip(one, false, 200);
+      if (one && one !== 'no') letGo(one, false);
       else dragging.current = null;
     },
   });
@@ -349,7 +350,7 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
   const monthNow = months.reduce((found, one) => (one.index <= lookingAt ? one.index : found), -1);
   const tabTall = Math.max(30, 2.1 * em);
   const tabs = useRef<ScrollViewInstance>(null);
-  const busy = !!turning || sliding || !!fold;
+  const busy = !!turning || sliding ;
   const leftPage = turning ? turning.low * 2 : spread * 2;
   const rightPage = turning ? turning.low * 2 + 3 : spread * 2 + 1;
   const page = (index: number, live: boolean) => (
@@ -422,30 +423,6 @@ export const Book = forwardRef<BookHandle, Props>(function Book(
               <Animated.View style={[StyleSheet.absoluteFill, { opacity: flip(v.leaf, 1, 0) }]}>{page(turning.low * 2 + 1, false)}</Animated.View>
               <Animated.View style={[StyleSheet.absoluteFill, { opacity: flip(v.leaf, 0, 1), transform: [{ scaleX: -1 }] }]}>{page(turning.low * 2 + 2, false)}</Animated.View>
               <Animated.View style={[StyleSheet.absoluteFill, styles.dark, { opacity: shadowOf(v.leaf, 0.3) }]} />
-            </Animated.View>
-          ) : null}
-
-          {/* A phone: the page that flips over under your finger. It turns on its left edge, like a notepad, and
-              shows its plain back once it is past upright. */}
-          {fold ? (
-            <Animated.View
-              style={{
-                position: 'absolute',
-                left: (fold.way > 0 ? fold.to : fold.from) % 2 === 0 ? m : X0,
-                top: Y0,
-                width: w,
-                height: h,
-                transformOrigin: 'left center',
-                opacity: v.over.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
-                transform: [{ perspective: w * 5 }, { rotateY: turned(v.over, '0deg', '-150deg') }],
-              }}
-              renderToHardwareTextureAndroid
-              pointerEvents="none">
-              <Animated.View style={[StyleSheet.absoluteFill, { opacity: v.over.interpolate({ inputRange: [0, 0.6, 0.6001, 1], outputRange: [1, 1, 0, 0] }) }]}>
-                {page(fold.way > 0 ? fold.from : fold.to, false)}
-              </Animated.View>
-              <Animated.View style={[StyleSheet.absoluteFill, styles.back, { borderRadius: 1.3 * em, opacity: v.over.interpolate({ inputRange: [0, 0.6, 0.6001, 1], outputRange: [0, 0, 1, 1] }) }]} />
-              <Animated.View style={[StyleSheet.absoluteFill, styles.dark, { opacity: shadowOf(v.over, 0.28) }]} />
             </Animated.View>
           ) : null}
 
@@ -561,7 +538,6 @@ const MOST_FLIPS = 7;
 
 const styles = StyleSheet.create({
   book: { position: 'absolute', left: 0, top: 0 },
-  back: { backgroundColor: J.paper },
   dark: { backgroundColor: '#1a1206' },
   tabs: { flexGrow: 1, justifyContent: 'flex-end', alignItems: 'flex-end' },
   tab: { minWidth: 46, paddingHorizontal: 10, marginLeft: 4, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 8, borderTopRightRadius: 8 },

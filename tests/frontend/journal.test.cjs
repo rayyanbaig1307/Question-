@@ -496,7 +496,7 @@ test('The "+ add something" box says it can be dragged, and its saved place is u
   } finally { await unmount(tree); }
 });
 
-test('A swipe on the page flips it over: the page follows the finger, and letting go early drops it back', async () => {
+test('Swipes follow the finger: left page → across to the right page; letting go early drops it back', async () => {
   const { tree } = await openDesk({ state: { entries: [GYM, SNOW] } });
   try {
     await press(tree, /^Open the journal/);
@@ -510,7 +510,7 @@ test('A swipe on the page flips it over: the page follows the finger, and lettin
     await act(() => book().props.onPanResponderRelease({}, { dx: -30, dy: 0, vx: 0 }));
     await settle();
     assert.equal(byLabel(tree, 'Next page').length, 1, 'still on the same page');
-    // A real drag: on to the last page (nothing after it).
+    // A real drag: across to the right page of the same two (nothing after it, so no "next" corner).
     await act(() => book().props.onPanResponderMove({}, { dx: -200, dy: 0, vx: 0 }));
     await act(() => book().props.onPanResponderRelease({}, { dx: -200, dy: 0, vx: 0 }));
     await settle();
