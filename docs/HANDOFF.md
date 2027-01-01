@@ -3,6 +3,27 @@
 Read this first in a new session, together with `CLAUDE.md`. It says what's done, what's open, how we work,
 and the owner's standing preferences.
 
+## 1 Jan 2027 (evening) – sign-up asks "Who invited you?" – on `testing` (TestFlight) only
+
+- The owner: "create something in the sign up where … it puts in their username and … it automatically counts
+  towards the 5 users", then "Implement everything and send it to test flight".
+- New first sign-up step `src/app/(app)/onboarding/invited.tsx` (home opens it after the birthday question; it goes
+  on to `/onboarding/friends`). It asks the server first (`my_invite_reward`) and steps aside by itself when the
+  account may not answer (already answered, older than 14 days, no rewards on the server, no answer in 4 seconds).
+  No database change: it uses the live `say_who_invited_me`.
+- The invite message now ends with: type it at "Who invited you?" when you sign up (`inviteMessage` in
+  `lib/invite.ts`). The Privacy Policy still quotes the shorter message – wording only; not changed.
+- Published to `testing`: group `513033e5-a6ed-4719-a432-687683b04c8f`, commit `3d55e34` (branch
+  `claude/festive-brown-n48nok`, which has merged `claude/peekaboo-journal`). NOT on `production`. To take it back
+  on testing, republish the group before it (commit 7ee6779).
+- This update also carries the R2 app code, switched off (`R2_IN_APP = false` in `lib/r2.ts` – the owner: "leave
+  that alone for now"), so phones never ask the R2 functions.
+- It is not truly automatic: a new phone cannot know who sent the invite, so the new person types the username
+  once. A link that fills it in by itself would need the website's invite page and a way to carry the name through
+  the App Store install – not built.
+- Tests: `tests/frontend/onboarding-invited.test.cjs`. One screen test fails that this work did not touch
+  (`journal.test.cjs`, a date and time format check); lint reports the journal's font imports.
+
 ## Newest: photos and videos on Cloudflare R2 (31 Dec 2026) – written, NOT live
 
 The owner asked to move photo/video storage to Cloudflare R2 to cut the bandwidth bill. Everything is written
