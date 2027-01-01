@@ -44,6 +44,8 @@ function setup({ on = true, keepCopy = true, begin = 'go', putStatus = 200, fini
   // The photo is 5000 bytes, its small copy 300, a WebP of it 2000.
   const sizes = { 'file:///photo.jpg': 5000, 'file:///small.webp': 300, 'file:///small.jpg': 320, 'file:///video.mp4': 90000, 'file:///voice.m4a': 4000, 'file:///layer.png': 700 };
   const media = loadLibrary('media', {
+    // The app ships with R2 switched off (R2_IN_APP in src/lib/r2.ts); these tests check the code behind the switch.
+    rewrite: (source) => source.replace('export const R2_IN_APP: boolean = false;', 'export const R2_IN_APP: boolean = true;'),
     supabase,
     globals: { fetch, AbortController },
     mocks: {
@@ -196,4 +198,20 @@ it('more than 200 files are asked for in pieces', async () => {
   const many = Array.from({ length: 450 }, (_, i) => `${i}.jpg`);
   expect(Object.keys(await media.getMediaUrls(many)).length).toBe(450);
   expect(calls.invoke.map(([, body]) => body.paths.length)).toEqual([200, 200, 50]);
+});
+
+it('as shipped, R2 is switched off: the server functions are never asked', async () => {
+  const invoke = vi.fn();
+  const upload = vi.fn(async () => ({ data: null, error: null }));
+  const media = loadLibrary('media', {
+    supabase: {
+      auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+      functions: { invoke },
+      storage: { from: () => ({ upload, createSignedUrls: async (paths) => ({ data: paths.map((path) => ({ path, signedUrl: `test-only://${path}` })), error: null }) }) },
+    },
+  });
+  await media.uploadMedia(ME, 'posts', 'file:///photo.jpg');
+  await media.getMediaUrls(['a.jpg']);
+  expect(invoke).not.toHaveBeenCalled();
+  expect(upload).toHaveBeenCalledTimes(1);
 });

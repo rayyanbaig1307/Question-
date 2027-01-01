@@ -58,7 +58,7 @@ export function InviteRewardCard() {
         🎁 Bring {reward.need} friends, get {reward.months} months of Peekaboo+ free
       </Text>
       <Text style={styles.body} maxFontSizeMultiplier={1.4}>
-        When a friend makes an account, they type your username{profile?.username ? ` @${profile.username}` : ''} at “Who invited you?”.
+        When a friend makes an account, the app asks “Who invited you?” – they type your username{profile?.username ? ` @${profile.username}` : ''}.
       </Text>
 
       {/* Five dots: one filled for each friend who joined this round. */}

@@ -140,7 +140,8 @@ export default function AppLayout() {
       <Stack.Screen name="camera" options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="map" options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="plus" options={{ animation: 'slide_from_bottom' }} />
-      {/* New accounts 👯: Find your friends, then your invite card. Scan a code slides up like the camera. */}
+      {/* New accounts 👯: Who invited you?, Find your friends, then your invite card. Scan a code slides up like the camera. */}
+      <Stack.Screen name="onboarding/invited" />
       <Stack.Screen name="onboarding/friends" />
       <Stack.Screen name="invite-friends" />
       <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />

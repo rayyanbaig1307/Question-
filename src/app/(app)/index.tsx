@@ -112,9 +112,10 @@ export default function Home() {
         // 3 friends is asked to add some, once (lib/friendSuggestions.ts). It can be skipped.
         if (cancelled || !(await needsAddFriendsStep(userId, profile?.created_at)) || cancelled) return;
         markAddFriendsStepShown(userId);
-        // The new sign-up steps: "Find your friends" (/onboarding/friends), then "Invite your friends"
-        // (/invite-friends?first=1), then back here. Both can be skipped.
-        router.push('/onboarding/friends');
+        // The new sign-up steps: "Who invited you?" (/onboarding/invited – it steps aside by itself when there is
+        // nothing to ask), "Find your friends" (/onboarding/friends), then "Invite your friends"
+        // (/invite-friends?first=1), then back here. All can be skipped.
+        router.push('/onboarding/invited');
       })
       .catch(() => {});
     return () => {

@@ -72,11 +72,13 @@ const addressOf = (to) => (typeof to === 'string' ? to : to.pathname);
 //   - the new screen is in the app          → /onboarding/friends, and nothing else.
 // If it fails right after the new screen went in: change the one line in src/app/(app)/index.tsx to
 // router.push('/onboarding/friends').
-const NEW_STEP = '/onboarding/friends';
+// Since 1 Jan 2027 the step starts one screen earlier, on "Who invited you?" (/onboarding/invited), which goes on
+// to /onboarding/friends by itself (tests/frontend/onboarding-invited.test.cjs).
+const NEW_STEP = '/onboarding/invited';
 const newStepIsThere = screenIsThere(NEW_STEP);
 const FIRST_STEP = newStepIsThere ? NEW_STEP : { pathname: '/add-friends', params: { first: '1' } };
 const WHY_THIS_STEP = newStepIsThere
-  ? 'the new Find your friends screen is in the app: the home screen (src/app/(app)/index.tsx) must open /onboarding/friends now'
+  ? 'the new sign-up steps are in the app: the home screen (src/app/(app)/index.tsx) must open /onboarding/invited now'
   : 'the new Find your friends screen is not in the app yet: the home screen must still open /add-friends?first=1';
 
 test('a new account with too few friends gets the Find your friends step once – after the birthday step, never before it', async () => {

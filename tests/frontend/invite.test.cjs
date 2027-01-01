@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { loadScreen } = require('./harness.cjs');
 
 const APP_STORE = 'https://apps.apple.com/app/id6829561855';
-const ALICE_MESSAGE = `Add me on Peekaboo 👀 My username is @alice\n${APP_STORE}`;
+const ALICE_MESSAGE = `Add me on Peekaboo 👀 My username is @alice – type it at "Who invited you?" when you sign up\n${APP_STORE}`;
 const inviteCode = loadScreen('src/lib/inviteCode.ts').exports;
 
 // Loads lib/invite.ts as if it ran on a phone (`os`) with an update channel (`channel`, null = Expo Go).

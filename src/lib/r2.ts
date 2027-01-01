@@ -17,7 +17,9 @@
 import { supabase } from './supabase';
 
 // One switch for the whole app, like DROPS_NEED_A_POST. Off = this file always answers "use Supabase".
-export const R2_IN_APP: boolean = true;
+// OFF for now (the owner, 1 Jan 2027: "leave that alone for now"): the server side isn't set up, so the app
+// doesn't even ask. Turn it on only together with the steps in docs/R2.md. Tests load it switched on.
+export const R2_IN_APP: boolean = false;
 
 // After a "no" from the server (or a problem), don't ask again for this long.
 export const R2_PAUSE_MS = 10 * 60 * 1000;

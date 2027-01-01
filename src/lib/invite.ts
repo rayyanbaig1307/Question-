@@ -28,12 +28,15 @@ function cleanUsername(username?: string | null): string | null {
   return name ? name : null;
 }
 
-// The invite message: your username, then the App Store link.
-//   Add me on Peekaboo 👀 My username is @alice
+// The invite message: your username, where to type it (so you get the point for "Bring 5 friends" 🎁 –
+// lib/inviteReward.ts), then the App Store link.
+//   Add me on Peekaboo 👀 My username is @alice – type it at "Who invited you?" when you sign up
 //   https://apps.apple.com/app/id6829561855
 export function inviteMessage(username?: string | null): string {
   const name = cleanUsername(username);
-  return withAppLink(name ? `Add me on Peekaboo 👀 My username is @${name}` : 'Come hang out with me on Peekaboo 👀');
+  return withAppLink(
+    name ? `Add me on Peekaboo 👀 My username is @${name} – type it at "Who invited you?" when you sign up` : 'Come hang out with me on Peekaboo 👀',
+  );
 }
 
 // ---------------------------------------------------------------------------
