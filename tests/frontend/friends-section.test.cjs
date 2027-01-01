@@ -329,7 +329,7 @@ test('Friends: the invite card opens the share sheet straight away with your use
   try {
     const card = tap(tree, 'Invite friends');
     assert.equal(card.props.accessibilityRole, 'button');
-    assert.equal(card.props.accessibilityHint, 'Sends your username and the App Store link');
+    assert.equal(card.props.accessibilityHint, 'Opens your invite card and ways to send it');
     // Your own picture is on it.
     const picture = card.findByType('Avatar');
     assert.deepEqual([picture.props.path, picture.props.name], ['alice/me.jpg', 'Alice A']);

@@ -91,6 +91,10 @@ const features = (warpsOn: boolean): { emoji: string; title: string; soon?: bool
 // Apple said yes, but RevenueCat didn't switch Peekaboo+ on (yet).
 const NOT_SWITCHED_ON = "Apple says you subscribed, but Peekaboo+ hasn't switched on yet. Wait a minute, then tap Restore purchases.";
 
+// The Weekly | Monthly | Yearly picker. The owner wanted it sent to the live app on its own, after the journal
+// (1 Jan 2027), so it has a switch.
+const PLAN_PICKER_SHOWN: boolean = true;
+
 export default function PlusScreen() {
   const plus = usePlus();
   // The App Store says you're paying, but the server hasn't heard yet (it usually takes a few seconds).
@@ -243,7 +247,7 @@ export default function PlusScreen() {
           <BigButton title="Couldn't load the price · Retry" onPress={retryPrice} />
         ) : (
           <>
-            {plans.length > 1 ? (
+            {PLAN_PICKER_SHOWN && plans.length > 1 ? (
               <View style={styles.plans}>
                 {plans.map((p) => {
                   const on = p.plan === (pickedPlan?.plan ?? 'monthly');

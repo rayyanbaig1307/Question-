@@ -13,7 +13,7 @@ import { TabHeader } from '@/components/ui/TabHeader';
 import { CoinChip } from '@/components/coins/CoinChip';
 import { useMe } from '@/lib/auth';
 import { CONTACTS_AVAILABLE } from '@/lib/contacts';
-import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
+import { fetchFriendSuggestions, shuffleSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
 import { fetchFollowState, friendAsksIn, friendsIn, relationIn, type FollowState } from '@/lib/follows';
 import { filterPeople, friendsChanged, searchUsers } from '@/lib/friends';
 import { hiddenSuggestionIds, hideSuggestion } from '@/lib/hiddenSuggestions';
@@ -157,6 +157,8 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   const pullToRefresh = async () => {
     setRefreshing(true);
     friendsChanged();
+    // A new shuffle first, so Quick Add comes back with other new people on top.
+    await shuffleSuggestions(userId);
     await Promise.all([loadLinks(), loadQuickAdd()]);
     setRefreshing(false);
   };
@@ -281,7 +283,9 @@ export function FriendsPage({ visible }: { visible: boolean }) {
                 Only on app builds that can read contacts. */}
             {CONTACTS_AVAILABLE ? <ImportContactsCard onPress={() => router.push('/contacts')} /> : null}
             {/* Invite friends: opens the share sheet straight away (your username + the App Store link). */}
-            <InviteFriendsCard profile={profile} onPress={invite} />
+            {/* Opens your invite card (QR code, ways to send it, the 5 friends reward) – since 1 Jan 2027 this
+                is the way in, now that Me has no Share profile button. */}
+            <InviteFriendsCard profile={profile} onPress={() => router.push('/invite-friends')} />
             {/* No Down now, Pull up or Plans rows here (the owner, 28 Nov: "there's already a place for it"), and no
                 My friends or Besties rows (the owner, 8 Dec). */}
 

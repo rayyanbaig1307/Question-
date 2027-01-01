@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InviteCard } from '@/components/InviteCard';
+import { InviteRewardCard } from '@/components/InviteRewardCard';
 import { useOverlays } from '@/components/Overlays';
 import { CircleButton } from '@/components/ui/CircleButton';
 import { PillButton } from '@/components/ui/PillButton';
@@ -106,6 +107,8 @@ export default function InviteFriends() {
         <InviteCard name={profile?.display_name || profile?.username} username={username} />
 
         <PillButton title="Scan a code" icon="scan" tone="soft" onPress={() => router.push('/scan')} style={styles.scan} />
+
+        <InviteRewardCard />
 
         {/* At the bottom of the screen when there is room; right after the card on a small phone. */}
         <View style={styles.bottom}>

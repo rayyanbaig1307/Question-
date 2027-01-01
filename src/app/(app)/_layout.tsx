@@ -123,6 +123,9 @@ export default function AppLayout() {
         contentStyle: { backgroundColor: colors.bg },
       }}>
       <Stack.Screen name="editor" options={{ animation: 'fade', gestureEnabled: false }} />
+      {/* 📓 The journal: its own dark desk, and sideways swipes turn its pages (so no swipe-back here). */}
+      <Stack.Screen name="journal/[id]" options={{ animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: '#182828' } }} />
+      <Stack.Screen name="journal/write" options={{ animation: 'fade', contentStyle: { backgroundColor: '#182828' } }} />
       <Stack.Screen name="post/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.black } }} />
       <Stack.Screen name="snap/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.black } }} />
       <Stack.Screen

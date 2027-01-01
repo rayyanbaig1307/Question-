@@ -50,6 +50,42 @@ never been tried for real. Before publishing from this branch, merge the newest 
 | App review account | `review@peekaboo.invalid` / `@peekaboo_review` (password is in App Store Connect → App Review Information) |
 | Legal operator | 2865113 Ontario Inc. (Ontario, Canada), rbaig18@z2automation.net. There's no mailing address, on purpose. |
 
+## 31 Dec – Journal 📓 (a notebook for every person) – on `testing` (TestFlight) only; database file LIVE; branch `claude/peekaboo-journal`
+
+**31 Dec, later (the owner said yes to both):** published to `testing` (group `7a42000d-0775-4a1d-af2b-493b8765a39e`, commit af83383) and `20270303000000_journals.sql` was run on the live database. The `delete-account` function was deployed the same night (version 14: the live version 13 plus the journal photo folder). Nothing is on `production`. Steps 1 and 3 below are done.
+
+The owner's ask is `docs/journal/PROMPT.md`; the look is `docs/journal/journal-design.html` (rebuilt in React
+Native, the web page is not inside the app). Later the same day: "put this tab in between the friends tab and
+pull up" – Home's words are now **Friends | Journal | Pull up | Communities**.
+
+**What is done (on the branch only):**
+- The book: closed and tilted on a dark desk, opens in one move (1.25 s; skipped with "reduce motion"), pages that
+  turn, months on a new left page, posts in a "Classic mail" window, handwriting notes, taped photos, the "+ add
+  something" box, "Aa" (name, 8 covers, 4 handwritings), the big view (change words / who sees it / tear it out;
+  report on someone else's), the first-time welcome card.
+- Home's Journal tab shows YOUR journal (`JournalDesk embedded`); the little book on a profile opens that
+  person's journal as its own screen (`/journal/[id]`).
+- Each person's cover, handwriting and journal name are saved in the database (`public.journal_looks`, only
+  changed through `set_journal_look`, only your own).
+- Tests: `tests/frontend/journal.test.cjs` (+ `journal-kit.cjs`), `tests/unit/journal-pages.test.mjs`,
+  `tests/unit/journal-photo.test.mjs`, `tests/database/journals.test.mjs`. Everything passes except the 4 old
+  "Safe on its own" database tests that fail on this line of branches without the journal too.
+
+**Still to do – each needs the owner's yes first:**
+1. Run `supabase/migrations/20270303000000_journals.sql` on the live database (nothing of it is there yet).
+2. (done) Deploy the `delete-account` function (it now also removes the `journal` photo folder).
+3. Publish to `testing` first (never straight to `production`). Before the database file is run, an app with this
+   code shows a quiet "no journal here yet" card in the Journal tab – so do 1 before 3.
+
+**Not checked yet:** nothing has been seen on a real phone – only in a browser with made-up data (small phone,
+big phone, tablet, empty journal, very long note, no internet, big text). The opening move uses 3D turns, which
+phones draw a little differently from a browser: look at it on TestFlight before anyone else gets it.
+
+**Choices made without asking (easy to change):** a small faint back arrow on the desk; posts got a "few words
+under it" line (`caption`); the paper/leather/cloth textures are small pictures made by our own script
+(`scripts/make-journal-textures.py` → `assets/journal/`); fonts come from `@expo-google-fonts/*` (JS only, no new
+build); in the Journal tab a sideways swipe turns pages, so you leave the tab by tapping a word (like the map).
+
 ## 27 Dec – Meme stickers free for everyone, ragebait stickers, meme map icons, avatars; Googly moods gone – `testing` only
 
 The owner: "add more GIFS and memes people can buy … show me them … more cooler looking icons … meme like … cool avatars
@@ -3874,3 +3910,30 @@ stand-ins for Supabase's `auth`, `storage`, `realtime`, `vault`, `cron` and `net
 release against `tests/database/deployment-preflight.sql`. When a new migration adds a public function that
 app users may call, add it to the allow-list in `tests/database/review-media.test.mjs` on purpose (or revoke
 it). Never point the tests at the live project.
+
+- **31 Dec 2026 – the owner: "automatically push the test flight … Don't ask me"**: publish finished work to the `testing` channel (TestFlight) without asking first, and post the link. Still ask before `production` (the App Store app) and before changing the real database.
+
+## 1 Jan 2027 – the journal, coins and the shop are LIVE for everyone (`production`)
+
+- The owner (after being told a live push sends everything on `testing`, coins and shop included): "Push the journal. And
+  all of it … to the live app" and "push … the weekly and yearly Peekaboo Plus picker separately after".
+- `production` before this: group `b8aecb89-2ede-4eee-832b-2d6d565277d7` (commit `44c99a4`) – republish it to take
+  everything back.
+- Push 1: commit `d0b0d9d` (this branch with `PLAN_PICKER_SHOWN = false` in `plus.tsx`) – `testing` group
+  `d442c7a6-8195-4d83-8e68-f07f05c59461`, `production` group `e5941da3-8315-47bd-a8ac-c3298c8826a5`.
+- Push 2: the next commit, the same with the picker switched on (it still only shows where more than one plan is for sale,
+  so nothing is seen until Weekly and Annual are in RevenueCat and approved by Apple).
+- So "`testing` only" in the notes above and in CLAUDE.md no longer holds for the journal, coins, the shop, stickers,
+  avatars and backgrounds. Lives are still held back by their own switch (`LIVE_FOR_EVERYONE = false`).
+- Not checked: whether Apple was reviewing a build at the time, and the journal's swipes on a real phone.
+
+## 1 Jan 2027 – bring 5 friends (free Peekaboo+) and Quick Add rotation
+
+- Built and on `testing`: the 🎁 card on the invite screen (progress "N of 5", and "Who invited you?" for accounts
+  under 14 days old). The owner chose: 3 months per 5 friends; the new person types the inviter's username.
+- Both database files (`20270305000000_invite_rewards.sql`, `20270306000000_quick_add_rotation.sql`) are live on
+  the database since 1 Jan 2027 (the owner said yes). The app side (reward card, refresh shuffle, Me without
+  Share profile / Friends) is live on `production` since 1 Jan 2027: group `3a6a1939-1f52-4967-89d7-21f8cd8aad1b`.
+  To roll back, republish group `2f447af9-4706-4d11-9c75-2bf677d49f5d` (commit 1b5b742).
+- The invite message does not yet tell the friend to type the username at "Who invited you?" – worth adding once
+  the reward is live for everyone.

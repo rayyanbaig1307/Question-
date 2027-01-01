@@ -11,6 +11,7 @@ import { ProfileCrown, ProfileRichPill } from '@/components/coins/ProfileRichBad
 import { ProfileSendCoins } from '@/components/coins/ProfileSendCoins';
 import { FollowButton } from '@/components/FollowButton';
 import { HitUpButton } from '@/components/HitUpButton';
+import { JournalCard } from '@/components/journal/JournalCard';
 import { useOverlays } from '@/components/Overlays';
 import { PlusBadge } from '@/components/PlusBadge';
 import { PostGrid } from '@/components/PostGrid';
@@ -55,7 +56,7 @@ import { colors, font, pageBackground, radius, space } from '@/theme';
 // How much the words may grow with the phone's big-text setting (the numbers and your name a little less).
 const BIG_TEXT_LIMIT = 1.4;
 const NUMBER_TEXT_LIMIT = 1.3;
-// The narrowest an Edit profile / Friends / Keeps button may get (at normal text size). On a small phone, or with
+// The narrowest an Edit profile / Keeps button may get (at normal text size). On a small phone, or with
 // big text, the three don't fit side by side any more: then they go onto two lines instead of being cut off.
 const ACTION_MIN_WIDTH = 100;
 
@@ -85,8 +86,9 @@ type Loaded = {
 // It is used in two places, so they always look the same:
 //   • someone's profile screen (app/(app)/profile/[id].tsx) – also your own when it's opened from somewhere else;
 //   • the Me tab of the home screen (components/home/MePage.tsx) – your own, like the old app's profile.
-// On your own profile: "Share profile" (right under your Snapchat / Instagram / TikTok), your song, Edit profile /
-// Friends / Keeps, and 👀 Profile views. On someone else's: Follow and Hit up, or the row of small buttons for a
+// On your own profile: your song, Edit profile / Keeps, and 👀 Profile views. ("Share profile" and "Friends" were
+// taken off on 1 Jan 2027 – the owner: "too many buttons". Your invite card opens from the Friends tab; your
+// friends are behind the Followers / Following numbers.) On someone else's: Follow and Hit up, or the row of small buttons for a
 // friend (you follow each other), and the ••• menu.
 // `active`: it is on screen right now. It loads each time this turns on (e.g. back from Edit profile, or after
 // posting), and nothing is loaded before that.
@@ -397,7 +399,7 @@ export function ProfilePage({ id, active, tab }: {
   const whose = isMe ? 'My' : `${profile.username}'s`;
   const openList = (list: 'followers' | 'following') =>
     router.push({ pathname: '/follows/[id]', params: { id: profile.id, list } });
-  // Edit profile / Friends / Keeps: each at least this wide (wider with big text), sharing the row evenly.
+  // Edit profile / Keeps: each at least this wide (wider with big text), sharing the row evenly.
   const actionStyle = [styles.action, { minWidth: ACTION_MIN_WIDTH * fontScale }];
 
   const profileHeader = (
@@ -487,19 +489,6 @@ export function ProfilePage({ id, active, tab }: {
             🙈 Your usernames are hidden from your friends (Settings → Privacy &amp; safety). Your link still shows.
           </Text>
         ) : null}
-        {/* 💌 Your own profile: your QR invite card and ways to send it – right under your Snapchat / Instagram /
-            TikTok (the owner, 8 Dec 2026). */}
-        {isMe ? (
-          <Button
-            title="Share profile"
-            icon="qr-code-outline"
-            variant="secondary"
-            small
-            style={styles.share}
-            accessibilityLabel="Share profile: your Peekaboo code and ways to send it"
-            onPress={() => router.push('/invite-friends')}
-          />
-        ) : null}
         {song ? (
           <SongCard
             key={songTake}
@@ -549,14 +538,6 @@ export function ProfilePage({ id, active, tab }: {
             style={actionStyle}
             onPress={() => router.push('/edit-profile')}
           />
-          <Button
-            title="Friends"
-            icon="people"
-            variant="secondary"
-            small
-            style={actionStyle}
-            onPress={() => router.push('/friends')}
-          />
           <Button title="Keeps" icon="albums" variant="secondary" small style={actionStyle} onPress={() => router.push('/keeps')} />
         </View>
       ) : null}
@@ -586,6 +567,10 @@ export function ProfilePage({ id, active, tab }: {
           <FollowButton person={profile} relation={data.relation} onChanged={load} />
           {locked ? null : <HitUpButton person={profile} onConnected={load} />}
         </View>
+      )}
+      {/* 📓 Their journal: a little book to tap (someone else's only when they shared something with you). */}
+      {locked ? null : (
+        <JournalCard person={profile.id} name={profile.display_name || profile.username} isMe={isMe} active={active} />
       )}
     </View>
   );
@@ -740,10 +725,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
-  share: {
-    marginTop: space.xs,
-  },
-  // Edit profile / Friends / Keeps: one row, or two when they don't fit (see ACTION_MIN_WIDTH).
+  // Edit profile / Keeps: one row, or two when they don't fit (see ACTION_MIN_WIDTH).
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

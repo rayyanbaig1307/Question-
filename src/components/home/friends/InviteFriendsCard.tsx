@@ -25,7 +25,7 @@ export function InviteFriendsCard({ profile, onPress }: {
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityLabel="Invite friends"
-      accessibilityHint="Sends your username and the App Store link">
+      accessibilityHint="Opens your invite card and ways to send it">
       <Avatar path={profile?.avatar_path} name={profile?.display_name || profile?.username} size={44} />
       <View style={styles.words}>
         <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={BIG_TEXT_LIMIT}>

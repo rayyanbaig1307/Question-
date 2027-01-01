@@ -278,7 +278,7 @@ test('link: none, or one the app may not open (not https, a number address…): 
   } finally { await unmount(socialsOnly.tree); }
 });
 
-test('link on the profile: with the real buttons, the link sits with the social links, above "Share profile"', async () => {
+test('link on the profile: with the real buttons, the link sits with the social links, above the Edit profile row', async () => {
   const realPills = loadScreen('src/components/SocialPills.tsx', { '@/lib/socials': realSocials(), '@/lib/profileLink': realProfileLink(checkClean) });
   const setup = profileScreen({ id: 'alice', me: 'alice', sent: { snapchat: 'ali.snap', instagram: null, tiktok: null, link: 'https://example.com/shop', shown: true } });
   const page = loadProfileScreen({ ...setup.mocks, '@/components/SocialPills': realPills.exports });
@@ -287,10 +287,10 @@ test('link on the profile: with the real buttons, the link sits with the social 
     await flush();
     const all = tree.root.findAll(() => true);
     const link = all.findIndex((node) => node.type === 'Pressable' && node.props.accessibilityLabel === 'Link: example.com/shop');
-    const share = all.findIndex((node) => node.props.title === 'Share profile');
+    const share = all.findIndex((node) => node.props.title === 'Edit profile');
     assert.ok(link > -1, 'the link button is there');
-    assert.ok(share > -1, 'Share profile is there');
-    assert.ok(link < share, 'the link is above Share profile');
+    assert.ok(share > -1, 'Edit profile is there');
+    assert.ok(link < share, 'the link is above Edit profile');
     assert.doesNotMatch(words(tree), /hidden from your friends/);
   } finally { await unmount(tree); }
 });

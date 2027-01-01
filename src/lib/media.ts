@@ -325,6 +325,13 @@ export async function uploadSoundFile(path: string, localUri: string, contentTyp
   await uploadWithRetries('sounds', path, await readBytes(localUri), contentType);
 }
 
+// 📓 Uploads a photo for your journal (lib/journal.ts) to the private "journal" store. Gives back where it was saved.
+export async function uploadJournalPhoto(userId: string, localUri: string): Promise<string> {
+  const path = `${userId}/${randomUUID()}.jpg`;
+  await uploadWithRetries('journal', path, await readBytes(localUri), 'image/jpeg');
+  return path;
+}
+
 // Is this video over the store's 30 MB? Checked on the phone before sending, so it's said at once (not after the
 // screen has closed). If the size can't be read, it isn't stopped here (the upload checks again).
 export function videoTooBig(uri: string): boolean {
@@ -355,7 +362,7 @@ export async function uploadAvatar(userId: string, localUri: string, options: { 
 export const UPLOAD_RETRY_WAITS_MS = [700, 1800];
 
 async function uploadWithRetries(
-  bucket: 'media' | 'avatars' | 'sounds',
+  bucket: 'media' | 'avatars' | 'sounds' | 'journal',
   path: string,
   bytes: ArrayBuffer,
   contentType: string,
