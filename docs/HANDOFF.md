@@ -3,7 +3,7 @@
 Read this first in a new session, together with `CLAUDE.md`. It says what's done, what's open, how we work,
 and the owner's standing preferences.
 
-## 1 Jan 2027 (evening) – sign-up asks "Who invited you?" – on `testing` (TestFlight) only
+## 1 Jan 2027 (evening) – sign-up asks "Who invited you?" – LIVE for everyone (`production`) since that night
 
 - The owner: "create something in the sign up where … it puts in their username and … it automatically counts
   towards the 5 users", then "Implement everything and send it to test flight".
@@ -16,6 +16,10 @@ and the owner's standing preferences.
 - Published to `testing`: group `513033e5-a6ed-4719-a432-687683b04c8f`, commit `3d55e34` (branch
   `claude/festive-brown-n48nok`, which has merged `claude/peekaboo-journal`). NOT on `production`. To take it back
   on testing, republish the group before it (commit 7ee6779).
+- **Live for everyone since 1 Jan 2027 (night):** the owner: "push all the way to the live app". `production` group
+  `6c968a0f-170d-4e34-97f5-dc92460d3bbe`, commit `6c6ac57`. To take it back, republish group
+  `3a6a1939-1f52-4967-89d7-21f8cd8aad1b`. Not checked: whether Apple was reviewing a build at the time, and the
+  step on a real phone.
 - This update also carries the R2 app code, switched off (`R2_IN_APP = false` in `lib/r2.ts` – the owner: "leave
   that alone for now"), so phones never ask the R2 functions.
 - It is not truly automatic: a new phone cannot know who sent the invite, so the new person types the username
