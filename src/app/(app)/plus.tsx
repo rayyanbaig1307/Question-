@@ -93,7 +93,7 @@ const NOT_SWITCHED_ON = "Apple says you subscribed, but Peekaboo+ hasn't switche
 
 // The Weekly | Monthly | Yearly picker. The owner wanted it sent to the live app on its own, after the journal
 // (1 Jan 2027), so it has a switch.
-const PLAN_PICKER_SHOWN: boolean = false;
+const PLAN_PICKER_SHOWN: boolean = true;
 
 export default function PlusScreen() {
   const plus = usePlus();

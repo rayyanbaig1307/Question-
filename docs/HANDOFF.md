@@ -3889,3 +3889,17 @@ app users may call, add it to the allow-list in `tests/database/review-media.tes
 it). Never point the tests at the live project.
 
 - **31 Dec 2026 – the owner: "automatically push the test flight … Don't ask me"**: publish finished work to the `testing` channel (TestFlight) without asking first, and post the link. Still ask before `production` (the App Store app) and before changing the real database.
+
+## 1 Jan 2027 – the journal, coins and the shop are LIVE for everyone (`production`)
+
+- The owner (after being told a live push sends everything on `testing`, coins and shop included): "Push the journal. And
+  all of it … to the live app" and "push … the weekly and yearly Peekaboo Plus picker separately after".
+- `production` before this: group `b8aecb89-2ede-4eee-832b-2d6d565277d7` (commit `44c99a4`) – republish it to take
+  everything back.
+- Push 1: commit `d0b0d9d` (this branch with `PLAN_PICKER_SHOWN = false` in `plus.tsx`) – `testing` group
+  `d442c7a6-8195-4d83-8e68-f07f05c59461`, `production` group `e5941da3-8315-47bd-a8ac-c3298c8826a5`.
+- Push 2: the next commit, the same with the picker switched on (it still only shows where more than one plan is for sale,
+  so nothing is seen until Weekly and Annual are in RevenueCat and approved by Apple).
+- So "`testing` only" in the notes above and in CLAUDE.md no longer holds for the journal, coins, the shop, stickers,
+  avatars and backgrounds. Lives are still held back by their own switch (`LIVE_FOR_EVERYONE = false`).
+- Not checked: whether Apple was reviewing a build at the time, and the journal's swipes on a real phone.
