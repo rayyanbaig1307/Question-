@@ -3903,3 +3903,12 @@ it). Never point the tests at the live project.
 - So "`testing` only" in the notes above and in CLAUDE.md no longer holds for the journal, coins, the shop, stickers,
   avatars and backgrounds. Lives are still held back by their own switch (`LIVE_FOR_EVERYONE = false`).
 - Not checked: whether Apple was reviewing a build at the time, and the journal's swipes on a real phone.
+
+## 1 Jan 2027 – bring 5 friends (free Peekaboo+) and Quick Add rotation
+
+- Built and on `testing`: the 🎁 card on the invite screen (progress "N of 5", and "Who invited you?" for accounts
+  under 14 days old). The owner chose: 3 months per 5 friends; the new person types the inviter's username.
+- Two database files wait for the owner's yes: `20270305000000_invite_rewards.sql` and
+  `20270306000000_quick_add_rotation.sql`. Until the first is live the card is simply not shown.
+- The invite message does not yet tell the friend to type the username at "Who invited you?" – worth adding once
+  the reward is live for everyone.

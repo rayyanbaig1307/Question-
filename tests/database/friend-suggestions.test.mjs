@@ -13,6 +13,8 @@ import { applyMigrationFile, asUser, createLocalDatabase, friend, seedUsers } fr
 
 const MIGRATION = '20270129000000_quick_add.sql';
 const OLD_MIGRATION = '20270117000000_friend_suggestions.sql';
+// The newest Quick Add file: tests that run an older file again put this one back when they are done.
+const NEWEST = '20270306000000_quick_add_rotation.sql';
 
 let db;
 let users;
@@ -49,10 +51,19 @@ const block = (blocker, blocked) => db.query('insert into blocks(blocker_id, blo
 const ban = (who) => db.query("update auth.users set banned_until = now() + interval '1 day' where id = $1", [users[who]]);
 const suggestions = async (i, howMany = 20, expected = users[i]) =>
   (await asUser(db, users[i], (tx) => tx.query('select friend_suggestions($1, $2) as r', [expected, howMany]))).rows[0].r;
+// Since 20270306000000_quick_add_rotation.sql new people are shuffled and mixed in (every third place), so these
+// two read the list in a settled order: people you may know first (in the server's order), then the new people,
+// newest account first. `placed` and `placedWho` give the server's real order.
+const settled = (list) => [
+  ...list.filter((row) => row.reason !== 'new'),
+  ...list.filter((row) => row.reason === 'new').sort((x, y) => users.indexOf(y.id) - users.indexOf(x.id)),
+];
+const placed = (list) => list.map((row) => `${users.indexOf(row.id)}:${row.mutual}:${row.reason}`);
+const placedWho = (list) => list.map((row) => users.indexOf(row.id));
 // The list as "index:mutual:reason".
-const short = (list) => list.map((row) => `${users.indexOf(row.id)}:${row.mutual}:${row.reason}`);
-// Just who is on the list (by number), in order.
-const who = (list) => list.map((row) => users.indexOf(row.id));
+const short = (list) => placed(settled(list));
+// Just who is on the list (by number).
+const who = (list) => placedWho(settled(list));
 
 // ---------------------------------------------------------------------------
 // The order: invite people, friends of friends, then everyone else your age (newest first)
@@ -70,8 +81,10 @@ test('Friends of your friends come first (most friends in common first), then ev
   const ids = (await suggestions(0)).map((row) => row.id);
   assert.ok(!ids.includes(users[0]) && !ids.includes(users[1]) && !ids.includes(users[2]));
   // how_many caps the list (at least 1, at most 50); the friends of friends are never pushed out by new people.
-  assert.deepEqual(short(await suggestions(0, 1)), ['3:2:mutual']);
-  assert.deepEqual(short(await suggestions(0, 3)), ['3:2:mutual', '4:1:mutual', '8:0:new']);
+  assert.deepEqual(placed(await suggestions(0, 1)), ['3:2:mutual']);
+  const three = placed(await suggestions(0, 3));
+  assert.deepEqual(three.slice(0, 2), ['3:2:mutual', '4:1:mutual']);
+  assert.match(three[2], /^[5-8]:0:new$/);
   assert.equal((await suggestions(0, 0)).length, 1);
   assert.equal((await suggestions(0, -5)).length, 1);
   assert.equal((await suggestions(0, 999)).length, 6);
@@ -103,8 +116,7 @@ test('At most 100, the newest accounts first; 20 when the app does not say how m
   await birthdays();
   const all = await suggestions(0, 100);
   assert.equal(all.length, 100);
-  assert.deepEqual(who(all).slice(0, 3), [109, 108, 107]);
-  assert.equal(who(all)[99], 10);
+  assert.equal(new Set(who(all)).size, 100, 'nobody twice');
   assert.ok(all.every((row) => row.reason === 'new' && row.mutual === 0));
   assert.equal((await suggestions(0, 105)).length, 100, 'never more than 100, however many are asked for');
   assert.equal((await suggestions(0, 1000)).length, 100);
@@ -280,6 +292,7 @@ test('The emergency off switch closes it, and running the file again brings it b
   // Running it twice is fine.
   await applyMigrationFile(db, MIGRATION);
   assert.equal((await suggestions(0)).length, 7);
+  await applyMigrationFile(db, NEWEST);
 });
 
 test('Running the old People you may know file again brings back friends of friends only', async () => {
@@ -292,6 +305,7 @@ test('Running the old People you may know file again brings back friends of frie
     await applyMigrationFile(db, MIGRATION);
   }
   assert.deepEqual(short(await suggestions(0)), ['2:1:mutual', '8:0:new', '7:0:new', '6:0:new', '5:0:new', '4:0:new', '3:0:new']);
+  await applyMigrationFile(db, NEWEST);
 });
 
 test('The file only reads, keeps the old answer, and is closed to logged-out callers', async () => {
@@ -322,4 +336,38 @@ test('The file only reads, keeps the old answer, and is closed to logged-out cal
   // It says how to switch it off, and how to go back.
   assert.ok(sql.includes('revoke execute on function public.friend_suggestions(uuid, integer) from authenticated;'));
   assert.ok(sql.includes('run 20270117000000_friend_suggestions.sql again'));
+});
+
+// ---------------------------------------------------------------------------
+// New people rotate (20270306000000_quick_add_rotation.sql)
+// ---------------------------------------------------------------------------
+
+test('Every third place is a new person, so people who just joined are seen even with many friends of friends', async () => {
+  await db.exec('truncate auth.users cascade;');
+  await seed(40);
+  await birthdays();
+  // 0 is friends with 1; 1 is friends with 2..25 (24 people with a friend in common). 26..39 are new to 0.
+  await befriend(0, 1);
+  for (let i = 2; i <= 25; i++) await befriend(1, i);
+  const list = await suggestions(0, 12);
+  assert.deepEqual(list.map((row) => row.reason), ['mutual', 'mutual', 'new', 'mutual', 'mutual', 'new', 'mutual', 'mutual', 'new', 'mutual', 'mutual', 'new']);
+  // When the people you may know run out, the new ones carry on (and the other way round).
+  const everyone = await suggestions(0, 100);
+  assert.equal(everyone.length, 38);
+  assert.equal(new Set(everyone.map((row) => row.id)).size, 38);
+});
+
+test('People who joined in the last 14 days come before older accounts, and the new ones are shuffled per person', async () => {
+  await db.exec('truncate auth.users cascade;');
+  await seed(40);
+  await birthdays();
+  // 30..39 joined this week; everyone else long ago.
+  for (let i = 30; i < 40; i++) await db.query("update profiles set created_at = now() - make_interval(days => $2) where id = $1", [users[i], i - 30]);
+  const mine = placedWho(await suggestions(0, 100));
+  assert.deepEqual([...mine.slice(0, 10)].sort((x, y) => x - y), [30, 31, 32, 33, 34, 35, 36, 37, 38, 39]);
+  assert.deepEqual(placedWho(await suggestions(0, 100)), mine, 'the same order when you look again straight away');
+  // Different people see the just-joined in a different order (so not everybody sees the same few first).
+  const orders = new Set();
+  for (const i of [0, 1, 2, 3, 4, 5]) orders.add(placedWho(await suggestions(i, 100)).filter((n) => n >= 30).join(','));
+  assert.ok(orders.size > 1);
 });

@@ -72,6 +72,7 @@ function loadInvite({ first, canGoBack = true, profile = RAY, outcomes = {}, ins
     },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ left: 0, right: 0, ...insets }) },
     '@/components/InviteCard': card.exports,
+    '@/components/InviteRewardCard': { InviteRewardCard: host('InviteRewardCard') },
     '@/lib/auth': { useMe: () => ({ userId: profile?.id ?? 'ray', profile }) },
     '@/lib/inviteApps': {
       copyInviteLink: shareWith('copy', 'copied'),
