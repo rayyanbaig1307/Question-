@@ -48,7 +48,7 @@ async function quietly(work) {
 // `contacts`: an app build that can read the phone's contacts (then "Import contacts" shows).
 function loadPage({ me = ALICE, links = [], suggestions = [], found = [], besties = false, memory = new Map(), answer = 'pending', tabSpace = 80, contacts = false } = {}) {
   const calls = {
-    routes: [], toasts: [], sheets: [], invited: [], linkLoads: 0, suggestionAsks: [], searches: [], sent: [], answered: [], removed: [],
+    routes: [], toasts: [], sheets: [], invited: [], linkLoads: 0, suggestionAsks: [], order: [], searches: [], sent: [], answered: [], removed: [],
     changed: 0, besties: [], bestieRefreshes: [], plus: [], channels: [], closed: [],
   };
   const state = { links, suggestions, found, answer, linksFail: false, suggestionsFail: false, searchFail: false, addFails: false, linksWait: null };
@@ -110,7 +110,9 @@ function loadPage({ me = ALICE, links = [], suggestions = [], found = [], bestie
         './friends': { fetchMyFriendLinks: async () => [] },
         './supabase': { supabase: {} },
       }),
+      shuffleSuggestions: async (who) => { (calls.shuffles ??= []).push(who); calls.order.push('shuffle'); },
       fetchFriendSuggestions: async (who, howMany) => {
+        calls.order.push('load');
         calls.suggestionAsks.push([who, howMany]);
         if (state.suggestionsFail) throw new Error('no signal');
         return state.suggestions;
@@ -1091,5 +1093,16 @@ test('Friends: someone who follows you and sent a friend request from the older 
     assert.equal(tap(tree, "Decline @sam's friend request"), undefined);
     assert.ok(pill(tree, 'Follow'));
     assert.equal(pill(tree, 'Follow back'), undefined);
+  } finally { await unmount(tree); }
+});
+
+test('Friends: pulling down asks for a new shuffle first, then loads Quick Add again', async () => {
+  const page = loadPage({ suggestions: [suggestion('bob')] });
+  const tree = await page.render();
+  try {
+    const asked = page.calls.order.length;
+    await act(() => tree.root.findByType('ScrollView').props.refreshControl.props.onRefresh());
+    await flush();
+    assert.deepEqual(page.calls.order.slice(asked), ['shuffle', 'load']);
   } finally { await unmount(tree); }
 });

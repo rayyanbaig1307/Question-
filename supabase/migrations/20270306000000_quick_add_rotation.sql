@@ -5,11 +5,38 @@
 -- Before: people you may know came first (up to 100 of them), then new people, always the very newest first - so
 -- with enough friends of friends you never saw anyone new, and everybody saw the same newest few.
 -- Now: every third place is a new person. New people who joined in the last 14 days come first, in a shuffle
--- that is different for each person looking and changes every 6 hours.
+-- that is different for each person looking and changes every 6 hours - and at once when you pull down to refresh
+-- (public.shuffle_quick_add).
 -- Who may be shown to whom is unchanged (same age rules, blocks, bans, nobody you already follow or asked).
 -- Re-running an older quick add file puts the old order back - run this file again right after.
 -- =====================================================================
 begin;
+
+-- Pull down to refresh = a new shuffle. Each person has a number that goes up by one every time they refresh
+-- Quick Add; the shuffle of new people uses it, so a refresh brings other people to the top.
+create table if not exists private.quick_add_turns (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  turn integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table private.quick_add_turns enable row level security;
+revoke all on table private.quick_add_turns from public, anon, authenticated;
+
+create or replace function public.shuffle_quick_add(expected_user_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Please log in again'; end if;
+  if expected_user_id is null or me is distinct from expected_user_id then
+    raise exception 'Your login has changed - please try again';
+  end if;
+  insert into private.quick_add_turns (user_id, turn) values (me, 1)
+    on conflict (user_id) do update set turn = (private.quick_add_turns.turn + 1) % 1000000, updated_at = now();
+end;
+$$;
+revoke execute on function public.shuffle_quick_add(uuid) from public, anon;
+grant execute on function public.shuffle_quick_add(uuid) to authenticated;
 
 create or replace function public.friend_suggestions(expected_user_id uuid, how_many integer default 20)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -20,6 +47,8 @@ declare
   -- Your birthday was changed across 18 at some point (either way): no strangers for you.
   me_crossed boolean;
   result jsonb;
+  -- How many times you refreshed Quick Add (see shuffle_quick_add).
+  my_turn integer;
 begin
   if me is null then
     raise exception 'Please log in again';
@@ -37,6 +66,8 @@ begin
   me_crossed := exists (select 1 from private.birthday_changes b where b.user_id = me and b.was_adult <> b.is_adult);
   -- At least 1, at most 100.
   wanted := least(greatest(coalesce(how_many, 20), 1), 100);
+  select t.turn into my_turn from private.quick_add_turns t where t.user_id = me;
+  my_turn := coalesce(my_turn, 0);
 
   with my_friends as (
     select case when f.requester_id = me then f.addressee_id else f.requester_id end as friend
@@ -102,7 +133,7 @@ begin
              order by k.tier,
                       k.mutual desc,
                       case when k.tier = 2 then (k.created_at < now() - interval '14 days') end,
-                      case when k.tier = 2 then md5(k.person::text || me::text || floor(extract(epoch from now()) / 21600)::text) end,
+                      case when k.tier = 2 then md5(k.person::text || me::text || floor(extract(epoch from now()) / 21600)::text || ':' || my_turn::text) end,
                       k.created_at desc,
                       k.person) as spot
       from picked k

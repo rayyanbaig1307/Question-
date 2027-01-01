@@ -51,6 +51,17 @@ function reasonFrom(value: unknown): SuggestionReason {
 // HTTP 404), or the owner switched it off by taking away access (42501 – the emergency off switch).
 const NOT_THERE = new Set(['PGRST202', '42883', '42501']);
 
+// Pull down to refresh on Quick Add: asks the server for a new shuffle, so the next list brings other new people
+// to the top (20270306000000_quick_add_rotation.sql). A server without it, or any hiccup: nothing happens and the
+// list simply loads as before.
+export async function shuffleSuggestions(me: string): Promise<void> {
+  try {
+    await supabase.rpc('shuffle_quick_add', { expected_user_id: me });
+  } catch {
+    // The refresh still loads the list.
+  }
+}
+
 // People to add (Quick Add), best first. null = this server doesn't have suggestions (yet).
 export async function fetchFriendSuggestions(me: string, howMany = 20): Promise<Suggestion[] | null> {
   const { data, error, status } = await supabase.rpc('friend_suggestions', { expected_user_id: me, how_many: howMany });

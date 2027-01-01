@@ -777,6 +777,7 @@ const AUTHENTICATED_ALLOWED = [
   'public.set_snap_saved(message_id uuid, save boolean)',
   'public.set_socials_shown(shown boolean, expected_user_id uuid)',
   'public.shop_worn_of(people uuid[])',
+  'public.shuffle_quick_add(expected_user_id uuid)',
   'public.socials_of(person uuid)',
   'public.start_live(expected_user_id uuid)',
   'public.story_insights(story uuid)',

@@ -371,3 +371,22 @@ test('People who joined in the last 14 days come before older accounts, and the 
   for (const i of [0, 1, 2, 3, 4, 5]) orders.add(placedWho(await suggestions(i, 100)).filter((n) => n >= 30).join(','));
   assert.ok(orders.size > 1);
 });
+
+test('Pulling down to refresh gives a new shuffle of the new people, only for you', async () => {
+  await db.exec('truncate auth.users cascade;');
+  await seed(40);
+  await birthdays();
+  const before = placedWho(await suggestions(0, 100));
+  const other = placedWho(await suggestions(1, 100));
+  const seen = new Set([before.join(',')]);
+  for (let turn = 0; turn < 3; turn++) {
+    await asUser(db, users[0], (tx) => tx.query('select shuffle_quick_add($1)', [users[0]]));
+    const now = placedWho(await suggestions(0, 100));
+    assert.deepEqual([...now].sort((x, y) => x - y), [...before].sort((x, y) => x - y), 'the same people, another order');
+    seen.add(now.join(','));
+  }
+  assert.ok(seen.size >= 3, 'the order changes');
+  assert.deepEqual(placedWho(await suggestions(1, 100)), other, 'someone else is not touched');
+  assert.match(await outcome(asUser(db, users[0], (tx) => tx.query('select shuffle_quick_add($1)', [users[1]]))), /login has changed/);
+  await assert.rejects(asUser(db, null, (tx) => tx.query('select shuffle_quick_add($1)', [users[0]]), 'anon'), /permission denied/);
+});

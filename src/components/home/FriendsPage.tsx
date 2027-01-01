@@ -13,7 +13,7 @@ import { TabHeader } from '@/components/ui/TabHeader';
 import { CoinChip } from '@/components/coins/CoinChip';
 import { useMe } from '@/lib/auth';
 import { CONTACTS_AVAILABLE } from '@/lib/contacts';
-import { fetchFriendSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
+import { fetchFriendSuggestions, shuffleSuggestions, suggestionWhy, type Suggestion } from '@/lib/friendSuggestions';
 import { fetchFollowState, friendAsksIn, friendsIn, relationIn, type FollowState } from '@/lib/follows';
 import { filterPeople, friendsChanged, searchUsers } from '@/lib/friends';
 import { hiddenSuggestionIds, hideSuggestion } from '@/lib/hiddenSuggestions';
@@ -157,6 +157,8 @@ export function FriendsPage({ visible }: { visible: boolean }) {
   const pullToRefresh = async () => {
     setRefreshing(true);
     friendsChanged();
+    // A new shuffle first, so Quick Add comes back with other new people on top.
+    await shuffleSuggestions(userId);
     await Promise.all([loadLinks(), loadQuickAdd()]);
     setRefreshing(false);
   };
