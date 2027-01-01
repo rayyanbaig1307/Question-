@@ -298,21 +298,20 @@ test('Friends: nobody asked to follow you and nobody to suggest – a short frie
 // 2. The invite card and the rows
 // ---------------------------------------------------------------------------
 
-test('Friends: the invite card opens the share sheet straight away with your username', async () => {
+test('Friends: the invite card opens your invite card screen (QR code, ways to send it, the 5 friends reward)', async () => {
   const page = loadPage();
   const tree = await page.render();
   try {
     const card = tap(tree, 'Invite friends');
     assert.equal(card.props.accessibilityRole, 'button');
-    assert.equal(card.props.accessibilityHint, 'Sends your username and the App Store link');
+    assert.equal(card.props.accessibilityHint, 'Opens your invite card and ways to send it');
     // Your own picture is on it.
     const picture = card.findByType('Avatar');
     assert.deepEqual([picture.props.path, picture.props.name], ['alice/me.jpg', 'Alice A']);
     assert.deepEqual(card.findAllByType('Text').map(textOf), ['Invite friends to Peekaboo', '@alice']);
     await act(() => card.props.onPress());
-    assert.deepEqual(page.calls.invited, [ALICE]);
-    // Nothing else opens: no other screen in between.
-    assert.deepEqual(page.calls.routes, []);
+    assert.deepEqual(page.calls.routes, [['push', '/invite-friends']]);
+    assert.deepEqual(page.calls.invited, [], 'the share sheet does not open by itself');
   } finally { await unmount(tree); }
 });
 

@@ -219,7 +219,7 @@ function upToView(node) {
   return at;
 }
 
-// The old app's own-profile layout, with "Share profile" right under the social links.
+// The own-profile layout. No "Share profile" and no "Friends" button since 1 Jan 2027 (the owner: too many buttons).
 const MY_PROFILE = [
   'picture',
   'number:21 Posts',
@@ -230,9 +230,8 @@ const MY_PROFILE = [
   'text:@alice', 'plus',
   'text:Founder of Peekaboo',
   'socials',
-  'button:Share profile',
   'song:Tessa', 'button:Change',
-  'button:Edit profile', 'button:Friends', 'button:Keeps',
+  'button:Edit profile', 'button:Keeps',
   'button:👀 Profile views',
 ];
 
@@ -240,23 +239,17 @@ const MY_PROFILE = [
 // 1. The Me tab: the old profile layout
 // ---------------------------------------------------------------------------
 
-test('Me tab: the old profile layout, top to bottom – Snapchat / Instagram / TikTok sit right above Share profile', async () => {
+test('Me tab: the old profile layout, top to bottom – Snapchat / Instagram / TikTok sit right above the song; no Share profile or Friends button', async () => {
   const setup = world();
   const tree = await setup.me();
   try {
     assert.deepEqual(outline(tree), ['top:@alice', 'gear:Settings', ...MY_PROFILE, 'post:p1', 'post:p2']);
     const order = outline(tree);
-    assert.equal(order.indexOf('button:Share profile'), order.indexOf('socials') + 1, 'Share profile is right under the social links');
-    assert.ok(order.indexOf('button:Share profile') < order.indexOf('song:Tessa'), '…and above the song');
+    assert.equal(order.indexOf('song:Tessa'), order.indexOf('socials') + 1, 'the song is right under the social links');
     // The social links are yours, from the server.
     assert.equal(tree.root.findByType('SocialPills').props.socials, setup.state.socials);
-    // The same buttons as the old profile: small grey ones. Share profile is as wide as the page.
-    const share = button(tree, 'Share profile');
-    assert.equal(share.props.variant, 'secondary');
-    assert.equal(share.props.small, true);
-    assert.equal(share.props.icon, 'qr-code-outline');
-    assert.equal(flat(share.props.style).flex, undefined, 'not squeezed into a row');
-    assert.match(share.props.accessibilityLabel, /^Share profile/);
+    assert.equal(button(tree, 'Share profile'), undefined);
+    assert.equal(button(tree, 'Friends'), undefined);
     // Everything was asked for once, for your own account.
     assert.deepEqual(setup.loads(), { profile: 1, stats: 1, posts: 1, story: 1, socials: 1 });
     assert.deepEqual(setup.calls.profile, [ALICE]);
@@ -285,14 +278,12 @@ test('Me tab: no back button, the settings gear on the right, and room for the t
   } finally { await unmount(tree); }
 });
 
-test('Me tab: Share profile opens your QR invite card; every other button goes where it did on the old profile', async () => {
+test('Me tab: every button goes where it did on the old profile', async () => {
   const setup = world();
   const tree = await setup.me();
   try {
-    assert.deepEqual(await goes(setup, button(tree, 'Share profile')), [['push', '/invite-friends']]);
     assert.deepEqual(await goes(setup, button(tree, 'Change')), [['push', '/song']]);
     assert.deepEqual(await goes(setup, button(tree, 'Edit profile')), [['push', '/edit-profile']]);
-    assert.deepEqual(await goes(setup, button(tree, 'Friends')), [['push', '/friends']]);
     assert.deepEqual(await goes(setup, button(tree, 'Keeps')), [['push', '/keeps']]);
     assert.deepEqual(await goes(setup, button(tree, '👀 Profile views')), [['push', '/profile-views']]);
     // The two numbers open your Followers and Following lists (follows/[id].tsx).
@@ -316,34 +307,34 @@ test('Me tab: new screenshots of your profile show on the Profile views button, 
   } finally { await unmount(tree); }
 });
 
-test('Me tab: no song yet → "Add a profile song 🎵" in the song\'s place, still under Share profile', async () => {
+test('Me tab: no song yet → "Add a profile song 🎵" in the song\'s place, right under the social links', async () => {
   const setup = world({ profiles: { [ALICE]: alice() } });
   const tree = await setup.me();
   try {
     const order = outline(tree);
-    assert.equal(order.indexOf('button:Add a profile song 🎵'), order.indexOf('button:Share profile') + 1);
+    assert.equal(order.indexOf('button:Add a profile song 🎵'), order.indexOf('socials') + 1);
     assert.equal(tree.root.findAllByType('SongCard').length, 0);
     assert.deepEqual(await goes(setup, button(tree, 'Add a profile song 🎵')), [['push', '/song']]);
   } finally { await unmount(tree); }
 });
 
-test('Me tab: no social links → nothing there, and Share profile comes straight after the bio', async () => {
+test('Me tab: no social links → nothing there, and the song comes straight after the bio', async () => {
   const setup = world({ socials: null });
   const tree = await setup.me();
   try {
     assert.equal(tree.root.findByType('SocialPills').props.socials, null);
     const order = outline(tree);
-    assert.deepEqual(order.slice(order.indexOf('text:Founder of Peekaboo'), order.indexOf('song:Tessa')), ['text:Founder of Peekaboo', 'socials', 'button:Share profile']);
+    assert.deepEqual(order.slice(order.indexOf('text:Founder of Peekaboo'), order.indexOf('song:Tessa')), ['text:Founder of Peekaboo', 'socials']);
   } finally { await unmount(tree); }
 });
 
-test('Me tab: links hidden from your friends get the note – between the links and Share profile', async () => {
+test('Me tab: links hidden from your friends get the note – right under the links', async () => {
   const setup = world({ socials: { ...SNAP, shown: false } });
   const tree = await setup.me();
   try {
     const order = outline(tree);
     const note = 'text:🙈 Your usernames are hidden from your friends (Settings → Privacy & safety). Your link still shows.';
-    assert.deepEqual(order.slice(order.indexOf('socials'), order.indexOf('button:Share profile') + 1), ['socials', note, 'button:Share profile']);
+    assert.deepEqual(order.slice(order.indexOf('socials'), order.indexOf('socials') + 2), ['socials', note]);
   } finally { await unmount(tree); }
 });
 
@@ -519,7 +510,6 @@ test('your own profile opened from elsewhere is the same page – with a back bu
     assert.deepEqual(outline(tree).slice(0, 2 + MY_PROFILE.length), ['top:@alice', 'gear:Settings', ...MY_PROFILE]);
     assert.notEqual(tree.root.findByType('ScreenHeader').props.showBack, false, 'a back button');
     assert.equal(tree.root.findByType('PostGrid').props.bottomSpace, undefined, 'the grid keeps its own space at the bottom');
-    assert.deepEqual(await goes(setup, button(tree, 'Share profile')), [['push', '/invite-friends']]);
     assert.deepEqual(await goes(setup, button(tree, 'Take a photo')), [['dismissTo', { pathname: '/', params: { page: 'camera' } }]]);
   } finally { await unmount(tree); }
 });
@@ -615,12 +605,12 @@ test('profile/[id]: it loads when the screen comes into view, and again when you
 // 5. Small phones and big text
 // ---------------------------------------------------------------------------
 
-test('320-wide phone with big text: Edit profile / Friends / Keeps go onto two lines instead of being cut off; the numbers shrink to fit', async () => {
+test('320-wide phone with big text: Edit profile / Keeps wrap instead of being cut off; the numbers shrink to fit', async () => {
   for (const fontScale of [1, 1.5]) {
     const setup = world({ fontScale, stats: { posts: 12345, friends: 999 } });
     const tree = await setup.me();
     try {
-      const actions = ['Edit profile', 'Friends', 'Keeps'].map((title) => button(tree, title));
+      const actions = ['Edit profile', 'Keeps'].map((title) => button(tree, title));
       const row = upToView(actions[0]);
       assert.ok(actions.every((node) => upToView(node) === row), 'one row');
       assert.equal(flat(row.props.style).flexDirection, 'row');
@@ -654,9 +644,9 @@ test('Me files: the Me tab and profile/[id] are one page; the new-look Me parts 
   assert.match(route, /<ProfilePage id=\{id\} active=\{focused\} \/>/);
   const page = readSource('src/components/profile/ProfilePage.tsx');
   assert.doesNotMatch(page, /from '@\/lib\/supabase'/, 'the server is only asked through lib/');
-  // One Share profile, only on your own profile.
-  assert.equal(page.match(/title="Share profile"/g).length, 1);
-  assert.match(page, /\{isMe \? \(\s+<Button\s+title="Share profile"/);
+  // No Share profile and no Friends button any more (1 Jan 2027).
+  assert.doesNotMatch(page, /title="Share profile"/);
+  assert.doesNotMatch(page, /title="Friends"/);
   for (const gone of ['src/components/home/me/MeStat.tsx', 'src/components/home/me/SocialsCard.tsx', 'src/components/home/me/GridTabs.tsx', 'src/components/home/me/KeepTile.tsx', 'src/lib/meCards.ts']) {
     assert.equal(fs.existsSync(path.join(__dirname, '../..', gone)), false, gone);
   }
