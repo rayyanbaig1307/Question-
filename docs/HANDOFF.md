@@ -3908,7 +3908,8 @@ it). Never point the tests at the live project.
 
 - Built and on `testing`: the 🎁 card on the invite screen (progress "N of 5", and "Who invited you?" for accounts
   under 14 days old). The owner chose: 3 months per 5 friends; the new person types the inviter's username.
-- Two database files wait for the owner's yes: `20270305000000_invite_rewards.sql` and
-  `20270306000000_quick_add_rotation.sql`. Until the first is live the card is simply not shown.
+- Both database files (`20270305000000_invite_rewards.sql`, `20270306000000_quick_add_rotation.sql`) are live on
+  the database since 1 Jan 2027 (the owner said yes). The app side is on `testing` only – not on `production` yet,
+  so App Store users get the new Quick Add order but no reward card and no refresh shuffle.
 - The invite message does not yet tell the friend to type the username at "Who invited you?" – worth adding once
   the reward is live for everyone.
