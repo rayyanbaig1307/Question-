@@ -35,6 +35,7 @@ const FILES = [
   'src/components/home/friends/FollowPill.tsx',
   'src/components/home/friends/InviteFriendsCard.tsx',
   'src/components/home/friends/ImportContactsCard.tsx',
+  'src/components/home/friends/InviteRewardNote.tsx',
 ];
 // A failed load is written to the log by the page; that is expected in a few tests, so it is kept out of the output.
 async function quietly(work) {
@@ -46,12 +47,12 @@ async function quietly(work) {
 // The Friends page with a pretend server. `memory` is the phone's memory (give two pages the same one to see what
 // is remembered). `state` can be changed by a test while the page is open (what the server has, what fails).
 // `contacts`: an app build that can read the phone's contacts (then "Import contacts" shows).
-function loadPage({ me = ALICE, links = [], suggestions = [], found = [], besties = false, memory = new Map(), answer = 'pending', tabSpace = 80, contacts = false } = {}) {
+function loadPage({ me = ALICE, links = [], suggestions = [], found = [], besties = false, memory = new Map(), answer = 'pending', tabSpace = 80, contacts = false, reward = null } = {}) {
   const calls = {
     routes: [], toasts: [], sheets: [], invited: [], linkLoads: 0, suggestionAsks: [], order: [], searches: [], sent: [], answered: [], removed: [],
     changed: 0, besties: [], bestieRefreshes: [], plus: [], channels: [], closed: [],
   };
-  const state = { links, suggestions, found, answer, linksFail: false, suggestionsFail: false, searchFail: false, addFails: false, linksWait: null };
+  const state = { links, suggestions, found, answer, linksFail: false, suggestionsFail: false, searchFail: false, addFails: false, linksWait: null, reward, rewardFails: false, rewardAsks: 0 };
   const open = [];
   const supabase = {
     channel(name) {
@@ -120,6 +121,15 @@ function loadPage({ me = ALICE, links = [], suggestions = [], found = [], bestie
     },
     // The real "hide a suggestion" file, on the pretend phone memory.
     '@/lib/hiddenSuggestions': loadPure('src/lib/hiddenSuggestions.ts', { '@react-native-async-storage/async-storage': storage }),
+    // 🎁 The one-time invite note: the real "seen it" file on the pretend phone memory, a pretend server.
+    '@/lib/inviteNote': loadPure('src/lib/inviteNote.ts', { '@react-native-async-storage/async-storage': storage }),
+    '@/lib/inviteReward': {
+      fetchInviteReward: async () => {
+        state.rewardAsks += 1;
+        if (state.rewardFails) throw new Error('no signal');
+        return state.reward;
+      },
+    },
     '@/lib/invite': { inviteFriends: (username) => { calls.invited.push(username); } },
     '@/lib/contacts': { CONTACTS_AVAILABLE: contacts },
     '@/lib/supabase': { supabase },
@@ -135,12 +145,14 @@ function loadPage({ me = ALICE, links = [], suggestions = [], found = [], bestie
   const followPill = loadScreen('src/components/home/friends/FollowPill.tsx', { ...shared, './PersonLine': personLine.exports });
   const inviteCard = loadScreen('src/components/home/friends/InviteFriendsCard.tsx', shared);
   const contactsCard = loadScreen('src/components/home/friends/ImportContactsCard.tsx', shared);
+  const inviteNote = loadScreen('src/components/home/friends/InviteRewardNote.tsx', shared);
   const screen = loadScreen('src/components/home/FriendsPage.tsx', {
     ...shared,
     './friends/PersonLine': personLine.exports,
     './friends/FollowPill': followPill.exports,
     './friends/InviteFriendsCard': inviteCard.exports,
     './friends/ImportContactsCard': contactsCard.exports,
+    './friends/InviteRewardNote': inviteNote.exports,
   });
   const { FriendsPage } = screen.exports;
   return {
@@ -1104,4 +1116,101 @@ test('Friends: pulling down asks for a new shuffle first, then loads Quick Add a
     await flush();
     assert.deepEqual(page.calls.order.slice(asked), ['shuffle', 'load']);
   } finally { await unmount(tree); }
+});
+
+// ---------------------------------------------------------------------------
+// 🎁 The one-time note: "Invite 5 friends, get Peekaboo+ free" (the owner, 2 Jan 2027)
+// ---------------------------------------------------------------------------
+const REWARD = { friends: 0, need: 5, months: 3, rewards: 0, giftUntil: null, canSay: false };
+const NOTE = 'Invite 5 friends and get 3 months of Peekaboo+ free';
+
+test('The first time you open the Friends tab the invite note shows, above everything else', async () => {
+  const page = loadPage({ reward: REWARD });
+  const tree = await page.render();
+  assert.equal(body(tree)[0], `tap:${NOTE}`);
+  assert.ok(said(tree).includes('Invite 5 friends, get Peekaboo+ free'));
+  assert.ok(said(tree).includes('3 months free for every 5 friends who join. Tap to invite.'));
+});
+
+test('The note never comes a second time: not after leaving the tab, and not after opening the app again', async () => {
+  const memory = new Map();
+  const first = loadPage({ reward: REWARD, memory });
+  const tree = await first.render();
+  assert.ok(tap(tree, NOTE));
+  // The app is closed and opened again (the same phone memory).
+  const again = loadPage({ reward: REWARD, memory });
+  const later = await again.render();
+  assert.equal(tap(later, NOTE), undefined);
+  assert.equal(again.state.rewardAsks, 0, 'the server is not even asked once the note was seen');
+});
+
+test('A tap on the note opens your invite card and the note goes away', async () => {
+  const page = loadPage({ reward: REWARD });
+  const tree = await page.render();
+  await act(async () => { tap(tree, NOTE).props.onPress(); });
+  assert.deepEqual(page.calls.routes.at(-1), ['push', '/invite-friends']);
+  assert.equal(tap(tree, NOTE), undefined);
+});
+
+test('The ✕ puts the note away without opening anything', async () => {
+  const page = loadPage({ reward: REWARD });
+  const tree = await page.render();
+  await act(async () => { tap(tree, 'Close this note').props.onPress(); });
+  assert.equal(tap(tree, NOTE), undefined);
+  assert.deepEqual(page.calls.routes, []);
+});
+
+test('While the Friends tab is not the page you are on, nothing is asked and nothing is used up', async () => {
+  const memory = new Map();
+  const page = loadPage({ reward: REWARD, memory });
+  const tree = await page.render(false);
+  assert.equal(page.state.rewardAsks, 0);
+  assert.equal(memory.size, 0);
+  await page.show(tree, true);
+  assert.ok(tap(tree, NOTE));
+});
+
+test('A server without the invite reward shows no note', async () => {
+  const memory = new Map();
+  const page = loadPage({ reward: null, memory });
+  const tree = await page.render();
+  assert.equal(tap(tree, NOTE), undefined);
+  assert.equal(memory.size, 0);
+});
+
+test('No signal: no note now, and it is not used up – it comes the next time the app is opened', async () => {
+  const memory = new Map();
+  const page = loadPage({ reward: REWARD, memory });
+  page.state.rewardFails = true;
+  const tree = await page.render();
+  assert.equal(tap(tree, NOTE), undefined);
+  const next = loadPage({ reward: REWARD, memory });
+  assert.ok(tap(await next.render(), NOTE));
+});
+
+test('A phone that cannot remember shows no note at all, rather than again and again', async () => {
+  const page = loadPage({ reward: REWARD });
+  const broken = loadPure('src/lib/inviteNote.ts', {
+    '@react-native-async-storage/async-storage': { getItem: async () => null, setItem: async () => { throw new Error('full'); } },
+  });
+  assert.equal(await broken.markInviteNoteSeen(ALICE), false);
+  const unreadable = loadPure('src/lib/inviteNote.ts', {
+    '@react-native-async-storage/async-storage': { getItem: async () => { throw new Error('broken'); }, setItem: async () => {} },
+  });
+  assert.equal(await unreadable.inviteNoteSeen(ALICE), true);
+  assert.ok(page);
+});
+
+test('The note is kept per account: a second account on the same phone gets its own', async () => {
+  const memory = new Map();
+  await loadPage({ reward: REWARD, memory }).render();
+  const other = loadPage({ me: 'bob', reward: REWARD, memory });
+  assert.ok(tap(await other.render(), NOTE));
+});
+
+test('The note is not shown while you are searching', async () => {
+  const page = loadPage({ reward: REWARD });
+  const tree = await page.render();
+  await typeInSearch(tree, 'zed');
+  assert.equal(tap(tree, NOTE), undefined);
 });

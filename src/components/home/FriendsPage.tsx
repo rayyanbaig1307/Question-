@@ -25,6 +25,7 @@ import { colors, font, pageBackground, space } from '@/theme';
 import { FollowPill } from './friends/FollowPill';
 import { ImportContactsCard } from './friends/ImportContactsCard';
 import { InviteFriendsCard } from './friends/InviteFriendsCard';
+import { InviteRewardNote } from './friends/InviteRewardNote';
 import { PersonLine } from './friends/PersonLine';
 import { useTabBarSpace } from './HomeTabBar';
 
@@ -279,6 +280,8 @@ export function FriendsPage({ visible }: { visible: boolean }) {
           </>
         ) : (
           <>
+            {/* 🎁 Shown once, the first time you open this tab: invite 5 friends, get Peekaboo+ free. */}
+            <InviteRewardNote me={userId} visible={visible} onPress={() => router.push('/invite-friends')} />
             {/* 📇 Import contacts: your phone's contacts, each with Invite (a text with your username + the app link).
                 Only on app builds that can read contacts. */}
             {CONTACTS_AVAILABLE ? <ImportContactsCard onPress={() => router.push('/contacts')} /> : null}
