@@ -3,6 +3,16 @@
 Read this first in a new session, together with `CLAUDE.md`. It says what's done, what's open, how we work,
 and the owner's standing preferences.
 
+## 2 Jan 2027 – a one-time invite note on the Friends tab – on `testing` only so far
+
+The owner: a small note, once only, the first time someone opens the Quick Add page: invite 5 friends, get
+Peekaboo+ free. It is a note inside the app (not a push): `components/home/friends/InviteRewardNote.tsx`,
+`lib/inviteNote.ts` (a mark per account on the phone). JS only, no database change.
+
+- `testing` group `2757c6df-a932-4d9c-acda-84ed20594aaf`, commit `4cdde79`. NOT on `production` yet.
+- Not tried on a real phone.
+- Someone who deletes and reinstalls the app, or uses a second phone, sees the note once more there.
+
 ## 1 Jan 2027 (evening) – sign-up asks "Who invited you?" – LIVE for everyone (`production`) since that night
 
 - The owner: "create something in the sign up where … it puts in their username and … it automatically counts
